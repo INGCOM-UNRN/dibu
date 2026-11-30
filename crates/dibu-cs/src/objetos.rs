@@ -1174,7 +1174,19 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
                 entrar_por_abajo(&mut puntos, gx, d, &mut carriles_bajo);
             } else {
                 let k = entradas_der.entry(f.destino.clone()).or_insert(0);
-                let ty = fila_destino(k);
+                // Si de esa misma caja sale una flecha (un `int *` al que apunta un `int **`),
+                // se entra por arriba del punto para no pisarla.
+                let sale = flechas.iter().any(|g| {
+                    let (gx, gy) = g.desde;
+                    gx > d.x && gx < d.x + d.w && gy > d.y && gy < d.y + d.h
+                });
+                let ty = if sale {
+                    let t = (d.y + 5.0 + *k as f64 * 4.0).min(d.y + d.h / 2.0 - 4.0);
+                    *k += 1;
+                    t
+                } else {
+                    fila_destino(k)
+                };
                 puntos.push((gx, puntos.last().unwrap().1));
                 puntos.push((gx, ty));
                 puntos.push((d.x + d.w + 3.0, ty));
