@@ -21,7 +21,9 @@ fn envolver_tipo(tipo: &str, res: Result<Punto, ErrorDiagrama>) -> Result<Punto,
 
 /// Registra los 6 renderizadores de structs, TADs y algoritmos en el registro global.
 pub fn registrar(reg: &mut Registro) {
-    reg.registrar("struct", |c, b| envolver_tipo("struct", render_struct(c, b)));
+    reg.registrar("struct", |c, b| {
+        envolver_tipo("struct", render_struct(c, b).and_then(|t| crate::common::pie_resumen(c, b, t)))
+    });
     reg.registrar("adt", |c, b| envolver_tipo("adt", render_adt(c, b)));
     reg.registrar("complexity", |c, b| {
         envolver_tipo("complexity", render_complexity(c, b))
@@ -4162,5 +4164,16 @@ mod tests {
         assert_eq!(s.matches(">iteración<").count(), 1, "la etapa se escribe una vez por tramo");
         let pos = render_val(json!({"type": "trace_table", "variant": "program", "columns": ["a"], "rows": [[1], [null]]}), true).unwrap();
         assert!(pos.contains(">1<") && !pos.contains("Salida"));
+    }
+
+    #[test]
+    fn struct_con_resumen_al_pie() {
+        let sin = render_val(json!({"type": "struct", "fields": ["int a", "char b"]}), true).unwrap();
+        let con = render_val(json!({"type": "struct", "fields": ["int a", "char b"],
+            "summary": ["patrón de acceso: AoS", "3 bytes de relleno"]}), true).unwrap();
+        assert!(con.contains(">patrón de acceso: AoS<") && con.contains(">3 bytes de relleno<"));
+        assert!(extraer_attr_f64(&con, "height") > extraer_attr_f64(&sin, "height"));
+        let e = render_val(json!({"type": "struct", "fields": ["int a"], "summary": {"x": 1}}), true).unwrap_err().0;
+        assert!(e.contains("'summary'"), "{e}");
     }
 }

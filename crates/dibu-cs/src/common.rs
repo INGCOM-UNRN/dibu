@@ -617,6 +617,29 @@ pub fn agregar_sub_lienzo(c: &mut Lienzo, dx: f64, dy: f64, sub: Lienzo) {
     ));
 }
 
+/// `summary`: una o varias líneas de resumen al pie del diagrama (el `sizeof`, el relleno, el
+/// patrón de acceso), debajo de una línea fina. Devuelve el tamaño con el pie.
+pub fn pie_resumen(c: &mut Lienzo, b: &Bloque, (ancho, alto): Punto) -> Result<Punto, ErrorDiagrama> {
+    let lineas: Vec<String> = match b.get("summary") {
+        None | Some(Value::Null) => return Ok((ancho, alto)),
+        Some(Value::Array(l)) => l.iter().map(texto).collect(),
+        Some(v @ (Value::String(_) | Value::Number(_))) => texto(v).lines().map(str::to_string).collect(),
+        Some(_) => return Err(ErrorDiagrama::new("'summary' tiene que ser un texto o una lista de textos")),
+    };
+    let lineas: Vec<String> = lineas.into_iter().filter(|l| !l.trim().is_empty()).collect();
+    if lineas.is_empty() {
+        return Ok((ancho, alto));
+    }
+    let largo = lineas.iter().map(|l| ancho_texto(l, 11.0)).fold(0.0, f64::max);
+    let ancho = ancho.max(largo + 4.0);
+    let y = alto + 10.0;
+    c.linea(0.0, y, ancho, y, "strokeMuted", 1.0, None, "");
+    for (i, l) in lineas.iter().enumerate() {
+        c.t(0.0, y + 18.0 + i as f64 * 16.0, l, 11.0, 600, "textSub", "start", SANS);
+    }
+    Ok((ancho, y + 10.0 + lineas.len() as f64 * 16.0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -19,7 +19,7 @@ const ALTO_OCTETO: f64 = 34.0;
 
 pub fn registrar(reg: &mut Registro) {
     reg.registrar("byte_layout", |c, b| {
-        render_byte_layout(c, b).map_err(|e| {
+        render_byte_layout(c, b).and_then(|t| crate::common::pie_resumen(c, b, t)).map_err(|e| {
             if e.0.starts_with("byte_layout: ") {
                 e
             } else {
