@@ -594,6 +594,84 @@ struct Llamada {
     orden: usize,
     ancho_arbol: f64,
     en_blanco: bool,
+    /// `values`: el subarreglo de la llamada (divide y vencerás), como una fila de celdas.
+    valores: Option<Vec<String>>,
+    /// `merged`: el resultado de la fusión; en `split_merge`, si falta, dibu lo calcula.
+    fusion: Option<Vec<String>>,
+}
+
+const MAX_CELDAS_NODO: usize = 16;
+
+thread_local! {
+    /// Si el árbol se dibuja con `layout: split_merge` (para medir las columnas).
+    static PARTIDO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+const ALTO_CELDA_NODO: f64 = 22.0;
+
+fn lista_nodo(obj: &serde_json::Map<String, Value>, clave: &str) -> Result<Option<Vec<String>>, ErrorDiagrama> {
+    match obj.get(clave) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Array(l)) if l.len() <= MAX_CELDAS_NODO => Ok(Some(l.iter().map(texto).collect())),
+        Some(Value::Array(l)) => Err(ErrorDiagrama::new(format!(
+            "'{clave}' de un nodo tiene {} valores; el máximo es {MAX_CELDAS_NODO}",
+            l.len()
+        ))),
+        Some(_) => Err(ErrorDiagrama::new(format!("'{clave}' de un nodo tiene que ser una lista"))),
+    }
+}
+
+fn ancho_celda_nodo(vals: &[String]) -> f64 {
+    vals.iter().map(|v| ancho_texto(v, 11.0) + 12.0).fold(24.0, f64::max)
+}
+
+fn ancho_celdas_nodo(vals: &[String]) -> f64 {
+    ancho_celda_nodo(vals) * vals.len().max(1) as f64
+}
+
+/// Una fila de celdas centrada en `cx`; una lista vacía es una celda vacía (`[]`).
+fn dibujar_celdas_nodo(c: &mut Lienzo, cx: f64, y: f64, vals: &[String], relleno: &str, en_blanco: bool) {
+    let w = ancho_celda_nodo(vals);
+    let x0 = cx - w * vals.len().max(1) as f64 / 2.0;
+    if vals.is_empty() {
+        c.r(x0, y, w, ALTO_CELDA_NODO, relleno, 1.2, 0.0);
+        return;
+    }
+    for (i, v) in vals.iter().enumerate() {
+        let x = x0 + i as f64 * w;
+        c.r(x, y, w, ALTO_CELDA_NODO, relleno, 1.2, 0.0);
+        if en_blanco || v.is_empty() {
+            c.vacio(x + 4.0, x + w - 4.0, y + ALTO_CELDA_NODO - 5.0);
+        } else {
+            c.t(x + w / 2.0, y + 15.5, v, 11.0, 700, "textMain", "middle", MONO);
+        }
+    }
+}
+
+/// Ordena como números si todos lo son; si no, como textos (sin las marcas de blanco).
+fn fusionar(listas: &[Vec<String>]) -> Vec<String> {
+    let mut todo: Vec<String> = listas.iter().flatten().cloned().collect();
+    let num = |s: &str| dibu_core::sin_marcas(s).trim().parse::<f64>().ok();
+    if todo.iter().all(|s| num(s).is_some()) {
+        todo.sort_by(|a, b| num(a).partial_cmp(&num(b)).unwrap_or(Ordering::Equal));
+    } else {
+        todo.sort_by_key(|s| dibu_core::sin_marcas(s));
+    }
+    todo
+}
+
+/// El resultado de cada nodo en la fase de fusión: el de una hoja es su arreglo.
+fn completar_fusion(n: &mut Llamada) {
+    for h in &mut n.hijos {
+        completar_fusion(h);
+    }
+    if n.fusion.is_none() {
+        n.fusion = if n.hijos.is_empty() {
+            n.valores.clone()
+        } else {
+            let partes: Vec<Vec<String>> = n.hijos.iter().map(|h| h.fusion.clone().unwrap_or_default()).collect();
+            Some(fusionar(&partes))
+        };
+    }
 }
 
 fn parsear_llamada(
@@ -608,11 +686,14 @@ fn parsear_llamada(
         )));
     }
     if let Some(obj) = dato.as_object() {
-        let Some(call_val) = obj.get("call").filter(|v| es_truthy(v)) else {
+        let valores = lista_nodo(obj, "values")?;
+        let fusion = lista_nodo(obj, "merged")?;
+        let call_val = obj.get("call").filter(|v| es_truthy(v));
+        if call_val.is_none() && valores.is_none() {
             return Err(ErrorDiagrama::new(
-                "cada nodo de un árbol de llamadas tiene que tener 'call'",
+                "cada nodo de un árbol de llamadas tiene que tener 'call' (o 'values', su arreglo)",
             ));
-        };
+        }
         let hijos_slice: &[Value] = match obj.get("children") {
             None => &[],
             Some(v) if !es_truthy(v) => &[],
@@ -628,7 +709,7 @@ fn parsear_llamada(
             hijos.push(parsear_llamada(h, prof + 1, contador)?);
         }
         Ok(Llamada {
-            texto: texto(call_val),
+            texto: call_val.map(texto).unwrap_or_default(),
             retorno: obj.get("returns").map(texto).unwrap_or_default(),
             hijos,
             x: 0.0,
@@ -636,6 +717,8 @@ fn parsear_llamada(
             orden: 0,
             ancho_arbol: 0.0,
             en_blanco: obj.get("blank").is_some_and(es_truthy),
+            valores,
+            fusion,
         })
     } else {
         Ok(Llamada {
@@ -647,6 +730,8 @@ fn parsear_llamada(
             orden: 0,
             ancho_arbol: 0.0,
             en_blanco: false,
+            valores: None,
+            fusion: None,
         })
     }
 }
@@ -670,9 +755,20 @@ fn numerar_preorden(
 
 fn ancho_nodo_llamada(n: &Llamada) -> f64 {
     let ret = format!("→ {}", n.retorno);
+    let celdas = n.valores.as_deref().map(|v| ancho_celdas_nodo(v) + 16.0).unwrap_or(0.0);
     58.0_f64
         .max(ancho_texto(&n.texto, 11.0) + 18.0)
         .max(ancho_texto(&ret, 10.0) + 16.0)
+        .max(celdas)
+}
+
+/// En `split_merge`, el ancho de la columna de un nodo: su caja o la de su fusión.
+fn ancho_columna(n: &Llamada, partido: bool) -> f64 {
+    let fusion = match (&n.fusion, partido) {
+        (Some(f), true) => ancho_celdas_nodo(f) + 16.0,
+        _ => 0.0,
+    };
+    ancho_nodo_llamada(n).max(fusion)
 }
 
 fn medir_llamada(n: &mut Llamada, sep: f64) -> f64 {
@@ -681,7 +777,7 @@ fn medir_llamada(n: &mut Llamada, sep: f64) -> f64 {
         suma_hijos += medir_llamada(h, sep);
     }
     let sep_total = sep * n.hijos.len().saturating_sub(1) as f64;
-    n.ancho_arbol = ancho_nodo_llamada(n).max(suma_hijos + sep_total);
+    n.ancho_arbol = ancho_columna(n, PARTIDO.with(|p| p.get())).max(suma_hijos + sep_total);
     n.ancho_arbol
 }
 
@@ -738,7 +834,18 @@ fn dibujar_nodos_llamada(
     let relleno = if marcada { "fillHighlight" } else { "fillCell" };
     let trazo = if marcada { 2.4 } else { 1.6 };
     c.r(n.x - w / 2.0, y, w, alto_nodo, relleno, trazo, 4.0);
-    if sin_llamadas || n.en_blanco {
+    let con_llamada = !n.texto.is_empty();
+    if let Some(vals) = &n.valores {
+        if con_llamada {
+            if sin_llamadas || n.en_blanco {
+                c.vacio(n.x - w / 2.0 + 8.0, n.x + w / 2.0 - 8.0, y + 18.0);
+            } else {
+                c.t(n.x, y + 16.0, &n.texto, 10.5, 700, "textMain", "middle", MONO);
+            }
+        }
+        let yc = y + if con_llamada { 23.0 } else { (alto_nodo - ALTO_CELDA_NODO) / 2.0 - if con_retorno { 8.0 } else { 0.0 } };
+        dibujar_celdas_nodo(c, n.x, yc, vals, "fillCell", n.en_blanco);
+    } else if sin_llamadas || n.en_blanco {
         c.vacio(n.x - w / 2.0 + 8.0, n.x + w / 2.0 - 8.0, y + 20.0);
     } else {
         c.t(n.x, y + 18.0, &n.texto, 11.0, 700, "textMain", "middle", MONO);
@@ -747,7 +854,7 @@ fn dibujar_nodos_llamada(
         if sin_retornos || n.retorno.is_empty() {
             c.t(
                 n.x - w / 2.0 + 8.0,
-                y + 35.0,
+                y + alto_nodo - 7.0,
                 "→",
                 10.0,
                 400,
@@ -755,11 +862,11 @@ fn dibujar_nodos_llamada(
                 "start",
                 MONO,
             );
-            c.vacio(n.x - w / 2.0 + 22.0, n.x + w / 2.0 - 8.0, y + 37.0);
+            c.vacio(n.x - w / 2.0 + 22.0, n.x + w / 2.0 - 8.0, y + alto_nodo - 5.0);
         } else {
             c.t(
                 n.x,
-                y + 35.0,
+                y + alto_nodo - 7.0,
                 &format!("→ {}", n.retorno),
                 10.0,
                 400,
@@ -821,19 +928,65 @@ fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         )));
     }
 
+    let partido = match b.get("layout").filter(|v| !v.is_null()).map(texto).as_deref() {
+        None | Some("tree") => false,
+        Some("split_merge") => true,
+        Some(otro) => {
+            return Err(ErrorDiagrama::new(format!("layout '{otro}' no existe (tree o split_merge)")));
+        }
+    };
+    fn con_valores(n: &Llamada) -> bool {
+        n.valores.is_some() && n.hijos.iter().all(con_valores)
+    }
+    fn alguna(n: &Llamada, f: &dyn Fn(&Llamada) -> bool) -> bool {
+        f(n) || n.hijos.iter().any(|h| alguna(h, f))
+    }
+    if partido {
+        if !con_valores(&raiz) {
+            return Err(ErrorDiagrama::new("con layout: split_merge, cada nodo necesita 'values', su arreglo"));
+        }
+        completar_fusion(&mut raiz);
+    } else {
+        // En el árbol, la fusión se escribe como lo que devuelve la llamada; si el árbol tiene
+        // fusiones, una hoja (el caso base) devuelve su propio arreglo.
+        fn fusion_como_retorno(n: &mut Llamada, hojas: bool) {
+            if n.retorno.is_empty() {
+                let f = n.fusion.as_ref().or(n.valores.as_ref().filter(|_| hojas && n.hijos.is_empty()));
+                if let Some(f) = f {
+                    n.retorno = format!("[{}]", f.join(", "));
+                }
+            }
+            n.hijos.iter_mut().for_each(|h| fusion_como_retorno(h, hojas));
+        }
+        let hay_fusion = alguna(&raiz, &|n| n.fusion.is_some());
+        fusion_como_retorno(&mut raiz, hay_fusion);
+        hay_retorno = hay_retorno || alguna(&raiz, &|n| !n.retorno.is_empty());
+    }
+    let hay_celdas = alguna(&raiz, &|n| n.valores.is_some());
+    let hay_llamadas = alguna(&raiz, &|n| !n.texto.is_empty());
+    let sin_fusion = b.get("blankMerged").is_some_and(es_truthy);
     let sin_retornos = b.get("blankReturns").is_some_and(es_truthy);
     let sin_llamadas = b.get("blankCalls").is_some_and(es_truthy);
     let con_orden = b.get("showOrder").is_some_and(es_truthy);
     let resaltados = strings_set(b, "highlight")?;
-    let con_retorno = sin_retornos || hay_retorno;
+    let con_retorno = !partido && (sin_retornos || hay_retorno);
     let top = encabezado(c, b, "");
-    let alto_nodo = if con_retorno { 42.0 } else { 28.0 };
-    let nivel_h = 76.0_f64;
+    let alto_nodo = if hay_celdas {
+        (if hay_llamadas { 23.0 } else { 6.0 }) + ALTO_CELDA_NODO + 6.0 + if con_retorno { 16.0 } else { 0.0 }
+    } else if con_retorno {
+        42.0
+    } else {
+        28.0
+    };
+    let nivel_h = if hay_celdas { (alto_nodo + 34.0).max(76.0) } else { 76.0_f64 };
     let sep = 14.0_f64;
 
+    PARTIDO.with(|p| p.set(partido));
     medir_llamada(&mut raiz, sep);
-    ubicar_llamada(&mut raiz, if con_orden { 10.0 } else { 0.0 }, sep);
-    let y0 = top + 12.0;
+    PARTIDO.with(|p| p.set(false));
+    let margen = if partido { 74.0 } else if con_orden { 10.0 } else { 0.0 };
+    ubicar_llamada(&mut raiz, margen, sep);
+    let y0 = top + if partido { 20.0 } else { 12.0 };
 
     dibujar_enlaces_llamada(c, &raiz, y0, nivel_h, alto_nodo);
     dibujar_nodos_llamada(
@@ -849,8 +1002,16 @@ fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         &resaltados,
     );
 
-    let mut ancho = raiz.ancho_arbol + if con_orden { 10.0 } else { 0.0 };
+    let mut ancho = raiz.ancho_arbol + margen;
     let mut alto = y0 + profundidad as f64 * nivel_h + alto_nodo + 8.0;
+    if partido {
+        alto = dibujar_fusion(c, &raiz, y0, nivel_h, alto_nodo, profundidad, sin_fusion);
+        c.t(0.0, y0 + 14.0, "dividir", 10.5, 700, "textSub", "start", SANS);
+        c.linea(24.0, y0 + 22.0, 24.0, y0 + profundidad as f64 * nivel_h, "strokeSub", 1.2, Some("sub"), "");
+        let y_comb = y0 + (profundidad + 1) as f64 * nivel_h;
+        c.t(0.0, y_comb + 14.0, "combinar", 10.5, 700, "textSub", "start", SANS);
+        c.linea(24.0, y_comb + 22.0, 24.0, alto - 12.0, "strokeSub", 1.2, Some("sub"), "");
+    }
 
     let blank_level_costs = b.get("blankLevelCosts").is_some_and(es_truthy);
     let niveles_opt = b.get("levelCosts").filter(|v| !v.is_null());
@@ -912,6 +1073,57 @@ fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     }
 
     Ok((ancho, alto))
+}
+
+/// En `split_merge`, la fase de fusión debajo del árbol de división, como un árbol espejado: el
+/// resultado de cada nodo con hijos, a la misma altura que su nivel reflejado, con flechas desde
+/// las hojas (o las fusiones de sus hijos) hacia arriba de la caja. Devuelve el alto total.
+fn dibujar_fusion(
+    c: &mut Lienzo,
+    raiz: &Llamada,
+    y0: f64,
+    nivel_h: f64,
+    alto_nodo: f64,
+    prof_max: usize,
+    sin_fusion: bool,
+) -> f64 {
+    let alto_fusion = ALTO_CELDA_NODO + 12.0;
+    // Fila de la fusión de un nodo de profundidad d: la profundidad máxima es la de las hojas.
+    let y_fusion = |d: usize| y0 + (2 * prof_max - d) as f64 * nivel_h + (alto_nodo - alto_fusion) / 2.0;
+    let mut fondo = y0 + prof_max as f64 * nivel_h + alto_nodo;
+    #[allow(clippy::too_many_arguments)]
+    fn recorrer(
+        c: &mut Lienzo,
+        n: &Llamada,
+        y0: f64,
+        nivel_h: f64,
+        alto_nodo: f64,
+        alto_fusion: f64,
+        y_fusion: &dyn Fn(usize) -> f64,
+        sin_fusion: bool,
+        fondo: &mut f64,
+    ) {
+        if n.hijos.is_empty() {
+            return;
+        }
+        let yf = y_fusion(n.prof);
+        let vals = n.fusion.as_deref().unwrap_or_default();
+        let w = ancho_celdas_nodo(vals) + 16.0;
+        for h in &n.hijos {
+            recorrer(c, h, y0, nivel_h, alto_nodo, alto_fusion, y_fusion, sin_fusion, fondo);
+            let desde = if h.hijos.is_empty() {
+                y0 + h.prof as f64 * nivel_h + alto_nodo
+            } else {
+                y_fusion(h.prof) + alto_fusion
+            };
+            c.linea(h.x, desde, n.x, yf - 3.0, "accentPrimary", 1.5, Some("main"), "");
+        }
+        c.r(n.x - w / 2.0, yf, w, alto_fusion, "fillHighlight", 1.8, 4.0);
+        dibujar_celdas_nodo(c, n.x, yf + 6.0, vals, "fillCell", sin_fusion);
+        *fondo = fondo.max(yf + alto_fusion);
+    }
+    recorrer(c, raiz, y0, nivel_h, alto_nodo, alto_fusion, &y_fusion, sin_fusion, &mut fondo);
+    fondo + 8.0
 }
 
 // ---------------------------------------------------------------------------
@@ -2231,5 +2443,53 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(err_ct.contains("el máximo es 40"), "{err_ct}");
+    }
+
+    #[test]
+    fn call_tree_con_arreglos_y_split_merge() {
+        let s = render_val(json!({"type": "call_tree", "layout": "split_merge", "root": {
+            "values": [38, 27, 43, 3],
+            "children": [
+                {"values": [38, 27], "children": [{"values": [38]}, {"values": [27]}]},
+                {"values": [43, 3], "children": [{"values": [43]}, {"values": [3]}]}
+            ]
+        }}), true).unwrap();
+        let t = extraer_textos(&s);
+        // La fusión se calcula: el resultado final es el arreglo ordenado, abajo de todo.
+        assert!(t.contains(&"dividir".to_string()) && t.contains(&"combinar".to_string()));
+        assert_eq!(t.iter().filter(|v| *v == "38").count(), 5, "38: raíz, mitad, hoja, fusión de la mitad y final");
+        // El último arreglo dibujado es el resultado ordenado.
+        assert_eq!(t[t.len() - 6..t.len() - 2], ["3", "27", "38", "43"]);
+        // Con blankMerged, las fusiones quedan para completar: 38 sólo en la división.
+        let b = render_val(json!({"type": "call_tree", "layout": "split_merge", "blankMerged": true, "root": {
+            "values": [2, 1], "children": [{"values": [2]}, {"values": [1]}]
+        }}), true).unwrap();
+        assert_eq!(extraer_textos(&b).iter().filter(|v| *v == "2").count(), 2);
+        assert!(b.contains(r#"stroke-dasharray="3 2""#));
+        // merged explícito gana sobre el calculado.
+        let m = render_val(json!({"type": "call_tree", "layout": "split_merge", "root": {
+            "values": [2, 1], "merged": [9, 9], "children": [{"values": [2]}, {"values": [1]}]
+        }}), true).unwrap();
+        assert_eq!(extraer_textos(&m).iter().filter(|v| *v == "9").count(), 2);
+    }
+
+    #[test]
+    fn call_tree_arbol_con_arreglos_y_errores() {
+        let s = render_val(json!({"type": "call_tree", "root": {
+            "call": "ms(0, 1)", "values": [5, 2], "merged": [2, 5],
+            "children": [{"call": "ms(0, 0)", "values": [5]}, {"call": "ms(1, 1)", "values": [2]}]
+        }}), true).unwrap();
+        let t = extraer_textos(&s);
+        assert!(t.contains(&"→ [2, 5]".to_string()));
+        assert!(t.contains(&"→ [5]".to_string()), "el caso base devuelve su arreglo");
+        for (b, msj) in [
+            (json!({"type": "call_tree", "layout": "otro", "root": {"call": "f"}}), "tree o split_merge"),
+            (json!({"type": "call_tree", "layout": "split_merge", "root": {"call": "f"}}), "'values'"),
+            (json!({"type": "call_tree", "root": {"values": 3}}), "una lista"),
+            (json!({"type": "call_tree", "root": {"returns": 1}}), "'call'"),
+        ] {
+            let e = render_val(b, true).unwrap_err().0;
+            assert!(e.contains(msj), "{e}");
+        }
     }
 }
