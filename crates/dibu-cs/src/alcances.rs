@@ -71,6 +71,16 @@ struct Nombre {
     /// Declarado pero todavía sin valor (Python: `UnboundLocalError`; C y Java: sin inicializar).
     sin_valor: bool,
     en_blanco: bool,
+    /// `state: shadowed` o `active`: lo que marca el ejemplo, además de lo que calcula dibu.
+    estado: Option<EstadoNombre>,
+    /// `note`: una nota corta al costado (`oculta dentro del for`).
+    nota: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum EstadoNombre {
+    Oculto,
+    Activo,
 }
 
 #[derive(Debug)]
@@ -201,6 +211,8 @@ fn leer_alcances(b: &Bloque, n_lineas: usize, leng: Lenguaje) -> Result<Vec<Alca
             let mut declaracion = Declaracion::Propia;
             let mut sin_valor = false;
             let mut en_blanco = false;
+            let mut estado = None;
+            let mut nota = None;
             if !clave.is_empty() {
                 nombre_var = clave;
                 valor = if v.is_null() { String::new() } else { texto(&v) };
@@ -211,6 +223,15 @@ fn leer_alcances(b: &Bloque, n_lineas: usize, leng: Lenguaje) -> Result<Vec<Alca
                 // `indeterminate` (como en object_heap) es lo mismo: sin valor todavía.
                 sin_valor = m.get("unbound").is_some_and(es_truthy) || m.get("indeterminate").is_some_and(es_truthy);
                 en_blanco = m.get("blank").is_some_and(es_truthy);
+                nota = m.get("note").filter(|x| es_truthy(x)).map(texto);
+                estado = match m.get("state").filter(|x| !x.is_null()).map(texto).as_deref() {
+                    None => None,
+                    Some("shadowed") => Some(EstadoNombre::Oculto),
+                    Some("active") => Some(EstadoNombre::Activo),
+                    Some(e) => {
+                        return Err(error_alcances(format!("{donde}: 'state: {e}' no existe (shadowed o active)")));
+                    }
+                };
                 declaracion = match m.get("declare").filter(|x| !x.is_null()).map(texto).as_deref() {
                     None => Declaracion::Propia,
                     Some("global") if leng == Lenguaje::Python => Declaracion::Global,
@@ -238,7 +259,7 @@ fn leer_alcances(b: &Bloque, n_lineas: usize, leng: Lenguaje) -> Result<Vec<Alca
             if nombres.iter().any(|x| x.nombre == nombre_var) {
                 return Err(error_alcances(format!("{donde}: '{nombre_var}' está dos veces en el mismo ámbito")));
             }
-            nombres.push(Nombre { nombre: nombre_var, tipo, valor, declaracion, sin_valor, en_blanco });
+            nombres.push(Nombre { nombre: nombre_var, tipo, valor, declaracion, sin_valor, en_blanco, estado, nota });
         }
         alcances.push(Alcance { nombre, clase, padre, lineas, nombres });
     }
@@ -442,6 +463,7 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     }
 
     let top = encabezado(c, b, "");
+    let con_codigo = n > 0;
     // ---------- Código, con las barras de los ámbitos y las flechas de línea ----------
     let con_rango: Vec<usize> = (0..alcances.len()).filter(|&a| alcances[a].lineas.is_some()).collect();
     let x_barras = 4.0;
@@ -451,7 +473,9 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let y0 = top + 22.0;
     let ancho_cod = lineas.iter().map(|l| ancho_texto(&espacios_duros(l), 11.0)).fold(160.0, f64::max);
     let fin_cod = x_cod + ancho_cod + 14.0;
-    c.r(x_num - 26.0, y0 - 6.0, fin_cod - x_num + 26.0, n as f64 * ALTO_LINEA + 12.0, "fillCell", 1.2, 4.0);
+    if con_codigo {
+        c.r(x_num - 26.0, y0 - 6.0, fin_cod - x_num + 26.0, n as f64 * ALTO_LINEA + 12.0, "fillCell", 1.2, 4.0);
+    }
     for (i, l) in lineas.iter().enumerate() {
         let y = y0 + i as f64 * ALTO_LINEA;
         let ln = i + 1;
@@ -491,10 +515,14 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         let y = y0 + (desde - 1) as f64 * ALTO_LINEA + 1.0;
         c.t(x + 1.0, y - 1.0, &(a + 1).to_string(), 7.5, 700, "textSub", "middle", SANS);
     }
-    let mut y_ley = y0 + n as f64 * ALTO_LINEA + 22.0;
-    let leyendas = ["flecha llena: la próxima línea", "punteada: la recién ejecutada", "barras: los ámbitos [1], [2]…"];
-    let mut fin_izq = fin_cod;
-    for l in leyendas {
+    let mut y_ley = if con_codigo { y0 + n as f64 * ALTO_LINEA + 22.0 } else { top };
+    let leyendas: &[&str] = if con_codigo {
+        &["flecha llena: la próxima línea", "punteada: la recién ejecutada", "barras: los ámbitos [1], [2]…"]
+    } else {
+        &[]
+    };
+    let mut fin_izq = if con_codigo { fin_cod } else { 0.0 };
+    for &l in leyendas {
         c.t(x_flecha, y_ley, l, 8.5, 400, "textMuted", "start", SANS);
         fin_izq = fin_izq.max(x_flecha + ancho_texto(l, 8.5));
         y_ley += 12.0;
@@ -502,7 +530,8 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let mut ancho = fin_izq;
 
     // ---------- Los ámbitos: primero la cadena de búsqueda, después los que no se ven ----------
-    let x_caja = fin_izq + 36.0;
+    // Sin código, los ámbitos solos.
+    let x_caja = if con_codigo { fin_izq + 36.0 } else { 0.0 };
     // En el modo ejercicio, del último de la lista al primero: el orden de la cadena la delataría.
     let invisibles: Vec<usize> = (0..alcances.len()).rev().filter(|a| !cad.contains(a)).collect();
     let orden: Vec<usize> = if sin_visibilidad {
@@ -526,7 +555,32 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             cab.max(filas)
         })
         .fold(200.0, f64::max);
-    let ancho_marca = ancho_texto("oculta por [9]", 9.0) + 14.0;
+    let marcas: Vec<Vec<String>> = alcances
+        .iter()
+        .enumerate()
+        .map(|(a, al)| {
+            al.nombres
+                .iter()
+                .enumerate()
+                .map(|(k, nm)| {
+                    if sin_visibilidad {
+                        return String::new();
+                    }
+                    let partes: Vec<String> = oculto_por[a][k]
+                        .map(|q| format!("oculta por {}", numero(q + 1)))
+                        .into_iter()
+                        .chain(nm.nota.clone())
+                        .collect();
+                    partes.join(" · ")
+                })
+                .collect()
+        })
+        .collect();
+    let ancho_marca = marcas
+        .iter()
+        .flatten()
+        .map(|m| if m.is_empty() { 0.0 } else { ancho_texto(m, 9.0) + 14.0 })
+        .fold(ancho_texto("oculta por [9]", 9.0) + 14.0, f64::max);
     let mut y = top + 16.0;
     if !sin_visibilidad {
         c.t(x_caja, y, "Búsqueda desde el ámbito actual", 10.0, 700, "textSub", "start", SANS);
@@ -564,9 +618,12 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         for (k, nm) in al.nombres.iter().enumerate() {
             let fy = y + ALTO_CABECERA + k as f64 * ALTO_FILA + 3.0;
             let oculto = oculto_por[a][k].filter(|_| !sin_visibilidad);
-            let tenue = oculto.is_some() || (!visible && !sin_visibilidad);
-            c.t(x_caja + 10.0, fy + 14.0, &rotulo_nombre(nm), 10.5, 400, if tenue { "textMuted" } else { "textMain" }, "start", MONO);
-            if oculto.is_some() {
+            let marcado = !sin_visibilidad && nm.estado == Some(EstadoNombre::Oculto);
+            let activo = !sin_visibilidad && nm.estado == Some(EstadoNombre::Activo);
+            let tenue = oculto.is_some() || marcado || (!visible && !sin_visibilidad);
+            let peso = if activo { 700 } else { 400 };
+            c.t(x_caja + 10.0, fy + 14.0, &rotulo_nombre(nm), 10.5, peso, if tenue { "textMuted" } else { "textMain" }, "start", MONO);
+            if oculto.is_some() || marcado {
                 let w = ancho_texto(&rotulo_nombre(nm), 10.5);
                 c.linea(x_caja + 9.0, fy + 10.0, x_caja + 11.0 + w, fy + 10.0, "strokeSub", 1.1, None, "");
             }
@@ -576,7 +633,15 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 continue;
             }
             let vx = x_caja + ancho_caja - ancho_valor - 8.0;
-            c.r(vx, fy, ancho_valor, ALTO_FILA - 6.0, "fillPointerBox", 1.2, 2.0);
+            if marcado || oculto.is_some() {
+                c.add(format!(
+                    r#"<rect x="{vx:.1}" y="{fy:.1}" width="{ancho_valor:.1}" height="{:.1}" rx="2" fill="none" stroke="{}" stroke-width="1.2" stroke-dasharray="3 2"/>"#,
+                    ALTO_FILA - 6.0,
+                    c.pal.stroke_muted
+                ));
+            } else {
+                c.r(vx, fy, ancho_valor, ALTO_FILA - 6.0, if activo { "fillHighlight" } else { "fillPointerBox" }, if activo { 2.0 } else { 1.2 }, 2.0);
+            }
             if sin_valores || nm.en_blanco {
                 c.vacio(vx + 5.0, vx + ancho_valor - 5.0, fy + ALTO_FILA - 10.0);
             } else {
@@ -584,8 +649,9 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 let (tam, color, fuente) = if nm.sin_valor { (9.0, "textMuted", SANS) } else { (11.0, "textMain", MONO) };
                 c.t(vx + ancho_valor / 2.0, fy + 13.0, &v, tam, 700, color, "middle", fuente);
             }
-            if let Some(q) = oculto {
-                c.t(x_caja + ancho_caja + 8.0, fy + 13.0, &format!("oculta por {}", numero(q + 1)), 9.0, 700, "textMuted", "start", SANS);
+            if !marcas[a][k].is_empty() {
+                let color = if tenue { "textMuted" } else { "textSub" };
+                c.t(x_caja + ancho_caja + 8.0, fy + 13.0, &marcas[a][k], 9.0, 700, color, "start", SANS);
             }
         }
         // Entre dos ámbitos de la cadena: si no está, se sigue buscando en el de abajo.
@@ -813,5 +879,24 @@ mod tests {
             let e = svg(b.clone()).unwrap_err().0;
             assert!(e.starts_with("scopes: ") && e.contains(esperado), "{b}: {e}");
         }
+    }
+
+    #[test]
+    fn scopes_sin_codigo_con_notas_y_estado() {
+        let s = svg(json!({"type": "scopes", "variant": "c", "scopes": [
+            {"name": "main()", "kind": "function", "vars": [{"name": "i", "value": 10, "note": "oculta dentro del for"}, {"name": "n", "value": 1, "state": "shadowed"}]},
+            {"name": "for", "kind": "block", "vars": [{"name": "i", "value": 0, "state": "active", "note": "toma precedencia"}]}
+        ]})).unwrap();
+        assert!(s.contains(">oculta por [2] · oculta dentro del for<"));
+        assert!(s.contains(">toma precedencia<"));
+        assert!(!s.contains("flecha llena"), "sin código no hay leyenda de líneas");
+        // n no está oculto por nadie, pero el ejemplo lo marca: caja punteada.
+        assert!(s.matches(r#"stroke-dasharray="3 2""#).count() >= 2);
+        let ej = svg(json!({"type": "scopes", "blankVisibility": true, "scopes": [
+            {"name": "g", "vars": [{"name": "x", "value": 1, "note": "pista"}]}
+        ]})).unwrap();
+        assert!(!ej.contains("pista"), "blankVisibility oculta las notas");
+        let e = svg(json!({"type": "scopes", "scopes": [{"name": "g", "vars": [{"name": "x", "state": "raro"}]}]})).unwrap_err().0;
+        assert!(e.contains("shadowed o active"), "{e}");
     }
 }
