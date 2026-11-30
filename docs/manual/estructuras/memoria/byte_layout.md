@@ -38,6 +38,7 @@ de relleno de cada fila, el offset en el archivo y a qué fila visual correspond
 | `pixels` | lista |  | En `bmp_rows`, las filas visuales, la de arriba primero: en 24 bits, colores `"RRGGBB"` o `[r, g, b]`; en 8 bits, índices de la paleta. Sin `pixels`, los datos quedan para completar. |
 | `paletteSize` | número |  | En `bmp_rows` de 8 bits, la cantidad de colores; un índice fuera de la paleta se tacha (el relleno no se valida). |
 | `available` | número |  | En `bmp_rows`, los bytes de filas que hay; el resto se dibuja como truncado. |
+| `summary` |  |  | Una o varias líneas de resumen al pie (texto o lista), como en `struct`. |
 | `blank` | lista |  | Lo que se deja en blanco: en `fields`, `fields` (los nombres), `offsets`, `bytes` y `values`; en `bmp_rows`, `stride`, `offsets`, `bytes` y `padding`. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).

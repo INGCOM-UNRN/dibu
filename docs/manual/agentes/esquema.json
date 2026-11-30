@@ -12,6 +12,18 @@
    "para": "Arreglos en memoria, con índices, direcciones, offsets, punteros que los recorren y su límite excluido, cadenas de C y secuencias de Python con sus cortes.",
    "area": "Estructuras de datos y algoritmos › Estructuras lineales",
    "campos": {
+    "header": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "El struct descriptor a la izquierda (una pila o una cola sobre el arreglo): `name`, `type` y `fields` (`\"elementos -> 0\"` con una flecha a esa celda, `\"tope = 3\"`)."
+    },
+    "circular": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Una flecha de la última celda a la primera, con `índice % N`: una cola circular sobre el arreglo."
+    },
     "values": {
      "tipo": "lista o texto",
      "valores": [],
@@ -156,6 +168,7 @@
    "ejemplos": [
     "type: array\ntitle: \"Arreglo v[0..2] con <p & q> → α·β\"\nvalues: [3, 1, 4]\npointers: \"p:0, q:2\"\nshowAddresses: true\nshowOffsets: true",
     "type: array\ntitle: Arreglo para completar\nvalues: [41, 42]\nblankValues: true\ninkSaver: false",
+    "type: array\ntitle: \"Cola circular sobre arreglo, con su struct\"\nvalues: [\"\", 15, 27, 41, 56, \"\"]\npointers: \"frente:1, final:5\"\ncircular: true\nheader:\n  name: struct cola\n  fields: [\"elementos -> 0\", \"frente = 1\", \"final = 5\", \"tamanio = 4\", \"capacidad = 6\"]",
     "type: array\ntitle: \"Corte con paso: a[-4:-1:2]\"\nvariant: python_sequence\nkind: list\nvalues: [2, 4, 7, 1, 8]\nshowNegativeIndices: true\nshowBoundaries: true\nslice: {start: -4, stop: -1, step: 2}",
     "type: array\ntitle: Corte de una cadena (para completar)\nvariant: python_sequence\nkind: str\nvalues: \"hola mundo\"\nshowNegativeIndices: true\nslice: {step: -2, blankSelection: true}\ninkSaver: false",
     "type: array\ntitle: \"Recorrido de [a+1, a+n): fin señala el límite excluido\"\nvalues: [3, 1, 4, 1, 5]\npointers: \"p:1, fin:5\"\nrange: {start: 1, stop: 5, label: \"[a+1, a+n)\", order: true}",
@@ -724,14 +737,26 @@
   },
   "call_tree": {
    "nombre": "Árbol de llamadas",
-   "para": "Las llamadas de una función recursiva, su orden, sus resultados y el costo por nivel.",
+   "para": "Las llamadas de una función recursiva, su orden, sus resultados y el costo por nivel, y las de divide y vencerás con sus subarreglos y la fusión.",
    "area": "Estructuras de datos y algoritmos › Memoria, tipos y recursión",
    "campos": {
     "root": {
      "tipo": "objeto",
      "valores": [],
      "defecto": null,
-     "descripcion": "La llamada inicial: `call`, `returns`, `children` (las llamadas que hace) y `blank`. Hasta 40 llamadas."
+     "descripcion": "La llamada inicial: `call`, `returns`, `children` (las llamadas que hace) y `blank`; además `values` (el subarreglo de la llamada, como una fila de celdas; con él, `call` es opcional) y `merged` (el resultado de la fusión). Hasta 40 llamadas y 16 valores por nodo."
+    },
+    "layout": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "`tree` (por omisión) o `split_merge`: divide y vencerás, con la división hacia abajo y, debajo, la fusión como un árbol espejado. Cada nodo necesita `values`."
+    },
+    "blankMerged": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `split_merge`, deja en blanco los resultados de la fusión."
     },
     "showOrder": {
      "tipo": "sí/no",
@@ -785,6 +810,7 @@
    "aceptados": [],
    "variantes": {},
    "ejercicio": [
+    "blankMerged",
     "blankReturns",
     "blankCalls",
     "blankLevelCosts",
@@ -792,7 +818,9 @@
    ],
    "ejemplos": [
     "type: call_tree\ntitle: Árbol de llamadas fib(3)\nshowOrder: true\nlevelCosts: [\"1\", \"2\", \"2\"]\ntotal: \"2^n\"\nroot:\n  call: \"fib(3)\"\n  returns: 2\n  children:\n    - call: \"fib(2)\"\n      returns: 1\n      children:\n        - {call: \"fib(1)\", returns: 1}\n        - {call: \"fib(0)\", returns: 0}\n    - {call: \"fib(1)\", returns: 1}",
-    "type: call_tree\ntitle: Árbol de llamadas (retornos en blanco)\nblankReturns: true\nblankLevelCosts: true\nlevelCosts: [\"n\", \"2n\"]\ntotal: \"n^2\"\nroot:\n  call: \"f(2)\"\n  returns: 2\n  children:\n    - {call: \"f(1)\", returns: 1}\n    - {call: \"f(0)\", returns: 0}\ninkSaver: false"
+    "type: call_tree\ntitle: Árbol de llamadas (retornos en blanco)\nblankReturns: true\nblankLevelCosts: true\nlevelCosts: [\"n\", \"2n\"]\ntotal: \"n^2\"\nroot:\n  call: \"f(2)\"\n  returns: 2\n  children:\n    - {call: \"f(1)\", returns: 1}\n    - {call: \"f(0)\", returns: 0}\ninkSaver: false",
+    "type: call_tree\ntitle: \"Merge sort: dividir y combinar\"\nlayout: split_merge\nroot:\n  call: \"ms(0, 3)\"\n  values: [38, 27, 43, 3]\n  children:\n    - {call: \"ms(0, 1)\", values: [38, 27], children: [{values: [38]}, {values: [27]}]}\n    - {call: \"ms(2, 3)\", values: [43, 3], merged: [3, 43], children: [{values: [43]}, {values: [3]}]}",
+    "type: call_tree\ntitle: \"Traza de mergeSort con [5, 2, 7]\"\nshowOrder: true\nroot:\n  call: \"mergeSort(0, 2)\"\n  values: [5, 2, 7]\n  merged: [2, 5, 7]\n  children:\n    - {call: \"mergeSort(0, 1)\", values: [5, 2], merged: [2, 5], children: [{call: \"mergeSort(0, 0)\", values: [5]}, {call: \"mergeSort(1, 1)\", values: [2]}]}\n    - {call: \"mergeSort(2, 2)\", values: [7]}"
    ]
   },
   "scopes": {
@@ -804,7 +832,7 @@
      "tipo": "texto",
      "valores": [],
      "defecto": null,
-     "descripcion": "El código, hasta 40 líneas. La sangría se conserva."
+     "descripcion": "El código, hasta 40 líneas. La sangría se conserva. Sin código, se dibujan sólo los ámbitos."
     },
     "line": {
      "tipo": "número",
@@ -828,7 +856,7 @@
      "tipo": "lista",
      "valores": [],
      "defecto": null,
-     "descripcion": "Los nombres de un ámbito (hasta 12): un mapa `{x: 1}` (se ordena alfabéticamente), o una lista de nombres sueltos o de `{name, type, value}`, en el orden dado. Además: `unbound: true` (o `indeterminate: true`) para uno declarado y todavía sin valor, `declare: global` o `declare: nonlocal` en Python (sin valor propio: el valor está en el otro ámbito) y `blank: true`."
+     "descripcion": "Los nombres de un ámbito (hasta 12): un mapa `{x: 1}` (se ordena alfabéticamente), o una lista de nombres sueltos o de `{name, type, value}`, en el orden dado. Además: `unbound: true` (o `indeterminate: true`) para uno declarado y todavía sin valor, `declare: global` o `declare: nonlocal` en Python (sin valor propio: el valor está en el otro ámbito), `blank: true`, `note` (una nota corta al costado, como «oculta dentro del for») y `state`: `shadowed` (atenuado y tachado, aunque dibu no lo calcule oculto) o `active` (resaltado)."
     },
     "current": {
      "tipo": "",
@@ -862,7 +890,7 @@
      "tipo": "sí/no",
      "valores": [],
      "defecto": null,
-     "descripcion": "Oculta la visibilidad: sin cadena de búsqueda, sin «oculta por», sin rótulos local o envolvente, y los ámbitos van del último de la lista al primero."
+     "descripcion": "Oculta la visibilidad: sin cadena de búsqueda, sin «oculta por» ni las notas y los `state`, sin rótulos local o envolvente, y los ámbitos van del último de la lista al primero."
     },
     "blankLookup": {
      "tipo": "sí/no",
@@ -887,6 +915,7 @@
     "type: scopes\nvariant: python\ntitle: \"global, nonlocal y UnboundLocalError\"\ncode: |\n  n = 0\n  def contador():\n      total = 0\n      def sumar():\n          nonlocal total\n          global n\n          total += 1\n          n += 1\n          print(k)\n          k = total\n      sumar()\n  contador()\nline: 9\nprev: 8\nscopes:\n  - {name: global, kind: global, lines: [1, 12], vars: {n: 1, contador: \"función\"}}\n  - {name: contador, kind: function, lines: [2, 11], vars: {total: 1, sumar: \"función\"}}\n  - name: sumar\n    kind: function\n    lines: [4, 10]\n    vars:\n      - {name: total, declare: nonlocal}\n      - {name: n, declare: global}\n      - {name: k, unbound: true}\nlookup: [total, n, k]",
     "type: scopes\nvariant: c\ntitle: \"C: bloques, ocultamiento y marcos activos que no se ven\"\ncode: |\n  int g = 1;\n  void f(int a) {\n    int g;\n    g = a * 2;\n  }\n  int main(void) {\n    int x = 2;\n    {\n      int x = 3;\n      f(x);\n    }\n    return 0;\n  }\nline: 4\nscopes:\n  - {name: archivo, kind: file, lines: [1, 13], vars: [{name: g, type: int, value: 1}, {name: f, value: \"función\"}, {name: main, value: \"función\"}]}\n  - {name: main, kind: function, parent: archivo, lines: [6, 13], vars: [{name: x, type: int, value: 2}]}\n  - {name: \"bloque 8–11\", kind: block, parent: main, lines: [8, 11], vars: [{name: x, type: int, value: 3}]}\n  - {name: f, kind: function, parent: archivo, lines: [2, 5], vars: [{name: a, type: int, value: 3}, {name: g, type: int, indeterminate: true}]}\nlookup: [g, a, x]",
     "type: scopes\nvariant: java\ntitle: \"Java: el parámetro oculta al campo; this.x llega al campo\"\ncode: |\n  class Punto {\n    int x = 1;\n    int y = 2;\n    void mover(int x) {\n      for (int i = 0; i < 1; i++) {\n        this.x = x + i;\n      }\n    }\n  }\nline: 6\nscopes:\n  - {name: Punto, kind: class, lines: [1, 9], vars: [{name: x, type: int, value: 1}, {name: y, type: int, value: 2}]}\n  - {name: mover, kind: method, lines: [4, 8], vars: [{name: x, type: int, value: 5}]}\n  - {name: for, kind: block, lines: [5, 7], vars: [{name: i, type: int, value: 0}]}\nlookup: [x, this.x, y, i, j]",
+    "type: scopes\nvariant: c\ntitle: \"Shadowing: la i del for oculta la de main\"\nscopes:\n  - name: \"main()\"\n    kind: function\n    vars:\n      - {name: i, type: int, value: 10, note: \"oculta dentro del for\"}\n  - name: \"for (...)\"\n    kind: block\n    vars:\n      - {name: i, type: int, value: 0, state: active, note: \"toma precedencia\"}",
     "type: scopes\nvariant: python\ntitle: \"¿Qué ámbitos se ven y a qué se refiere cada nombre? (para completar)\"\ncode: |\n  x = 10\n  def externa():\n      y = 1\n      def f(z):\n          x = y + z\n          return x\n      return f(2)\n  print(externa())\nline: 6\nscopes:\n  - {name: builtins, kind: builtins, parent: false, vars: {print: \"función\"}}\n  - {name: global, kind: global, parent: builtins, lines: [1, 8], vars: {x: 10, externa: \"función\"}}\n  - {name: externa, kind: function, lines: [2, 7], vars: {y: 1, f: \"función\"}}\n  - {name: f, kind: function, lines: [4, 6], vars: {z: 2, x: 3}}\nlookup: [x, y, print]\nblankLookup: true\nblankVisibility: true\ninkSaver: false"
    ]
   },
@@ -977,6 +1006,12 @@
      "defecto": null,
      "descripcion": "Deja el `sizeof` en blanco."
     },
+    "summary": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Una o varias líneas de resumen al pie (texto o lista): el `sizeof`, el relleno, el patrón de acceso (AoS o SoA)."
+    },
     "operations": {
      "tipo": "lista",
      "valores": [],
@@ -1057,7 +1092,8 @@
     "type: struct\ntitle: Layout LP64 con padding\nname: struct outer\nfields:\n  - {name: c, type: char}\n  - {name: pos, type: struct punto, size: 8, align: 4}",
     "type: struct\ntitle: TAD opaco en C\nvariant: opaque\nname: struct pila\ntypedef: pila_t\noperations: [\"void f(pila_t p)\"]\nfields: [\"int *datos\", \"size_t tope\"]\nhidden: true\ninkSaver: false",
     "type: struct\nvariant: union\ntitle: Unión con discriminante\nname: union dato\nfields: [\"char c = 'A'\", \"int i = 65\", \"double d\"]\nactive: i\ntag: {outer: struct valor, name: tipo, type: enum tipo, value: ENTERO}\ncompareStruct: true",
-    "type: struct\nvariant: union\ntitle: \"union con char e int (para completar)\"\nname: union u\nfields: [\"char c\", \"int i\"]\nactive: c\ntag: {outer: struct marcado, name: marca, value: CARACTER}\nblankLayout: true\nblankTag: true\ninkSaver: false"
+    "type: struct\nvariant: union\ntitle: \"union con char e int (para completar)\"\nname: union u\nfields: [\"char c\", \"int i\"]\nactive: c\ntag: {outer: struct marcado, name: marca, value: CARACTER}\nblankLayout: true\nblankTag: true\ninkSaver: false",
+    "type: struct\ntitle: \"Partícula en un arreglo de structs (AoS)\"\nname: struct particula\nfields: [\"float x\", \"float y\", \"float z\", \"float m\"]\nsummary: [\"Recorrer sólo x lee 4 de cada 16 bytes\", \"el resto de la línea de caché se desperdicia\"]"
    ]
   },
   "byte_layout": {
@@ -1139,6 +1175,12 @@
      "valores": [],
      "defecto": null,
      "descripcion": "En `bmp_rows`, los bytes de filas que hay; el resto se dibuja como truncado."
+    },
+    "summary": {
+     "tipo": "",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Una o varias líneas de resumen al pie (texto o lista), como en `struct`."
     },
     "blank": {
      "tipo": "lista",
@@ -1240,6 +1282,7 @@
     "type: object_heap\ntitle: Reasignación de un parámetro\nsnapshots:\n  - label: \"Al entrar a modificar(numeros)\"\n    frames:\n      - function: main\n        vars: [{name: numeros, type: \"int[]\", ref: A}]\n      - function: modificar\n        params: [{name: arr, type: \"int[]\", ref: A}]\n    objects:\n      - {id: A, type: \"int[]\", elements: [1, 2, 3]}\n  - label: \"Después de arr = new int[] {7, 8}\"\n    frames:\n      - function: main\n        vars: [{name: numeros, type: \"int[]\", ref: A}]\n      - function: modificar\n        params: [{name: arr, type: \"int[]\", ref: B}]\n    objects:\n      - {id: A, type: \"int[]\", elements: [1, 2, 3]}\n      - {id: B, type: \"int[]\", elements: [7, 8]}",
     "type: object_heap\ntitle: \"Tras p = null (para completar las referencias)\"\nframes:\n  - function: main\n    vars: [{name: p, type: Nodo, ref: null}, {name: lista, type: \"Nodo[]\", ref: L}]\nobjects:\n  - id: L\n    type: \"Nodo[]\"\n    elements: [{ref: N2}, {ref: null}]\n  - id: N1\n    type: Nodo\n    fields: [{name: dato, type: int, value: 1}, {name: sig, type: Nodo, ref: N2}]\n  - id: N2\n    type: Nodo\n    fields: [{name: dato, type: int, value: 2}, {name: sig, type: Nodo, ref: N2}]\nblankRefs: true",
     "type: object_heap\nvariant: c\ntitle: \"reservar(&q): un int ** cambia el puntero del llamador\"\nframes:\n  - function: main\n    vars:\n      - {name: q, type: \"int *\", id: q, ref: B1}\n      - {name: n, type: int, value: 4}\n  - function: reservar\n    params:\n      - {name: pp, type: \"int **\", ref: q}\n      - {name: i, type: int, indeterminate: true}\nobjects:\n  - {id: B1, type: \"int[4]\", address: \"0x5000\", elements: [0, 0, 0, 0]}",
+    "type: object_heap\nvariant: c\ntitle: \"inicializar(&v): direcciones en el stack y en el heap\"\nframes:\n  - function: main\n    vars:\n      - {name: v, type: \"int *\", id: v, address: \"0x7fe0\", ref: B}\n  - function: inicializar\n    params:\n      - {name: ptr, type: \"int **\", address: \"0x7fc8\", ref: v}\nobjects:\n  - {id: B, type: \"int[4]\", address: \"0x55a0\", elements: [1, 2, 3, 4]}",
     "type: object_heap\nvariant: c\ntitle: \"Copia superficial: struct vec b = a;\"\nframes:\n  - function: main\n    vars: [{name: fin, type: \"int *\", ref: \"D[3]\"}]\nobjects:\n  - id: a\n    type: struct vec\n    storage: auto\n    frame: main\n    fields: [{name: datos, type: \"int *\", ref: D}, {name: largo, type: size_t, value: 3}]\n  - id: b\n    type: struct vec\n    storage: auto\n    frame: main\n    fields: [{name: datos, type: \"int *\", ref: D}, {name: largo, type: size_t, value: 3}]\n  - {id: D, type: \"int[3]\", elements: [7, 9, 2]}\n  - {id: llamadas, type: int, storage: static, value: 1}",
     "type: object_heap\nvariant: c\ntitle: \"free(p) con dos alias, y la dirección reutilizada\"\nsnapshots:\n  - label: \"Antes de free(p)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: B}, {name: q, type: \"int *\", ref: \"B[1]\"}]\n    objects:\n      - {id: B, type: \"int[3]\", address: \"0x5010\", elements: [1, 2, 3]}\n  - label: \"Después de free(p); r = malloc(...)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: B}, {name: q, type: \"int *\", ref: \"B[1]\"}, {name: r, type: \"int *\", ref: N}]\n    objects:\n      - {id: B, type: \"int[3]\", address: \"0x5010\", ended: true, elements: [1, 2, 3]}\n      - {id: N, type: \"int[2]\", address: \"0x5010\", elements: [8, 8]}",
     "type: object_heap\nvariant: c\ntitle: \"realloc con éxito y con fallo (para completar los estados)\"\nblankStates: true\nblankValues: true\nsnapshots:\n  - label: \"Éxito: q = realloc(p, 16)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: A}, {name: q, type: \"int *\", ref: A2}]\n    objects:\n      - {id: A, type: \"int[2]\", ended: true, elements: [1, 2]}\n      - {id: A2, type: \"int[4]\", elements: [1, 2, {indeterminate: true}, {indeterminate: true}]}\n  - label: \"Fallo: q = realloc(p, 1 << 40)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: A}, {name: q, type: \"int *\", ref: null}]\n    objects:\n      - {id: A, type: \"int[2]\", elements: [1, 2]}",

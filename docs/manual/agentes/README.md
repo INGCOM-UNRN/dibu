@@ -90,7 +90,7 @@ Todos los tipos aceptan, además de los propios:
 **Memoria, tipos y recursión**
 
 - [`call_stack`](referencia.md#call_stack): Pila de llamadas. Los marcos de activación de una ejecución, con parámetros, variables y punteros entre marcos.
-- [`call_tree`](referencia.md#call_tree): Árbol de llamadas. Las llamadas de una función recursiva, su orden, sus resultados y el costo por nivel.
+- [`call_tree`](referencia.md#call_tree): Árbol de llamadas. Las llamadas de una función recursiva, su orden, sus resultados y el costo por nivel, y las de divide y vencerás con sus subarreglos y la fusión.
 - [`scopes`](referencia.md#scopes): Ámbitos y visibilidad. Qué nombres se ven desde una línea del programa y a qué variable se refiere cada uno, como en Python Tutor, con las reglas de C, Python o Java.
 - [`struct`](referencia.md#struct): Struct. La disposición de un struct en memoria (offsets, relleno, sizeof), las uniones con su discriminante y los tipos opacos.
 - [`byte_layout`](referencia.md#byte_layout): Disposición de octetos. Los campos de un formato binario con su ancho, offset y orden de bytes, y las filas de píxeles de un BMP con su stride y su relleno.

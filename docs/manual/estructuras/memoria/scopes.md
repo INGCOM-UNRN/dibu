@@ -29,16 +29,16 @@ error que daría el compilador o el intérprete.
 | Campo | Tipo | Valores y valor por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `scopes` | Obligatorio. |
-| `code` | texto |  | El código, hasta 40 líneas. La sangría se conserva. |
+| `code` | texto |  | El código, hasta 40 líneas. La sangría se conserva. Sin código, se dibujan sólo los ámbitos. |
 | `line` | número |  | La próxima línea a ejecutar (desde 1); tiene que estar dentro del ámbito actual. |
 | `prev` | número |  | La línea recién ejecutada. |
 | `scopes` | lista |  | Los ámbitos, del más externo al actual (hasta 10). Cada uno con `name` (único: `f#1`, `f#2` para dos llamadas), `kind` (`builtins`, `global`/`module`/`file`, `function`/`method`, `class` o `block`; por omisión el primero es global y los demás funciones), `parent` (el nombre de un ámbito anterior; por omisión el anterior de la lista, `false` para ninguno), `lines` (`[desde, hasta]`) y `vars`. |
-| `vars` | lista |  | Los nombres de un ámbito (hasta 12): un mapa `{x: 1}` (se ordena alfabéticamente), o una lista de nombres sueltos o de `{name, type, value}`, en el orden dado. Además: `unbound: true` (o `indeterminate: true`) para uno declarado y todavía sin valor, `declare: global` o `declare: nonlocal` en Python (sin valor propio: el valor está en el otro ámbito) y `blank: true`. |
+| `vars` | lista |  | Los nombres de un ámbito (hasta 12): un mapa `{x: 1}` (se ordena alfabéticamente), o una lista de nombres sueltos o de `{name, type, value}`, en el orden dado. Además: `unbound: true` (o `indeterminate: true`) para uno declarado y todavía sin valor, `declare: global` o `declare: nonlocal` en Python (sin valor propio: el valor está en el otro ámbito), `blank: true`, `note` (una nota corta al costado, como «oculta dentro del for») y `state`: `shadowed` (atenuado y tachado, aunque dibu no lo calcule oculto) o `active` (resaltado). |
 | `current` |  |  | El ámbito actual, por su nombre (por omisión el último de la lista). |
 | `lookup` | lista |  | Los nombres a resolver desde el ámbito actual (hasta 12), como lista o separados por comas. |
 | `variant` | texto |  | Variante, ver arriba. |
 | `blankValues` | sí/no |  | Deja los valores en blanco. |
-| `blankVisibility` | sí/no |  | Oculta la visibilidad: sin cadena de búsqueda, sin «oculta por», sin rótulos local o envolvente, y los ámbitos van del último de la lista al primero. |
+| `blankVisibility` | sí/no |  | Oculta la visibilidad: sin cadena de búsqueda, sin «oculta por» ni las notas y los `state`, sin rótulos local o envolvente, y los ámbitos van del último de la lista al primero. |
 | `blankLookup` | sí/no |  | Deja en blanco dónde se resuelve cada nombre de `lookup` y su valor. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
@@ -180,6 +180,27 @@ lookup: [x, this.x, y, i, j]
 [![Java: el parámetro oculta al campo; this.x llega al campo](img/ks_cs_scopes_java_this.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc2NvcGVzCnZhcmlhbnQ6IGphdmEKdGl0bGU6ICJKYXZhOiBlbCBwYXLDoW1ldHJvIG9jdWx0YSBhbCBjYW1wbzsgdGhpcy54IGxsZWdhIGFsIGNhbXBvIgpjb2RlOiB8CiAgY2xhc3MgUHVudG8gewogICAgaW50IHggPSAxOwogICAgaW50IHkgPSAyOwogICAgdm9pZCBtb3ZlcihpbnQgeCkgewogICAgICBmb3IgKGludCBpID0gMDsgaSA8IDE7IGkrKykgewogICAgICAgIHRoaXMueCA9IHggKyBpOwogICAgICB9CiAgICB9CiAgfQpsaW5lOiA2CnNjb3BlczoKICAtIHtuYW1lOiBQdW50bywga2luZDogY2xhc3MsIGxpbmVzOiBbMSwgOV0sIHZhcnM6IFt7bmFtZTogeCwgdHlwZTogaW50LCB2YWx1ZTogMX0sIHtuYW1lOiB5LCB0eXBlOiBpbnQsIHZhbHVlOiAyfV19CiAgLSB7bmFtZTogbW92ZXIsIGtpbmQ6IG1ldGhvZCwgbGluZXM6IFs0LCA4XSwgdmFyczogW3tuYW1lOiB4LCB0eXBlOiBpbnQsIHZhbHVlOiA1fV19CiAgLSB7bmFtZTogZm9yLCBraW5kOiBibG9jaywgbGluZXM6IFs1LCA3XSwgdmFyczogW3tuYW1lOiBpLCB0eXBlOiBpbnQsIHZhbHVlOiAwfV19Cmxvb2t1cDogW3gsIHRoaXMueCwgeSwgaSwgal0K)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc2NvcGVzCnZhcmlhbnQ6IGphdmEKdGl0bGU6ICJKYXZhOiBlbCBwYXLDoW1ldHJvIG9jdWx0YSBhbCBjYW1wbzsgdGhpcy54IGxsZWdhIGFsIGNhbXBvIgpjb2RlOiB8CiAgY2xhc3MgUHVudG8gewogICAgaW50IHggPSAxOwogICAgaW50IHkgPSAyOwogICAgdm9pZCBtb3ZlcihpbnQgeCkgewogICAgICBmb3IgKGludCBpID0gMDsgaSA8IDE7IGkrKykgewogICAgICAgIHRoaXMueCA9IHggKyBpOwogICAgICB9CiAgICB9CiAgfQpsaW5lOiA2CnNjb3BlczoKICAtIHtuYW1lOiBQdW50bywga2luZDogY2xhc3MsIGxpbmVzOiBbMSwgOV0sIHZhcnM6IFt7bmFtZTogeCwgdHlwZTogaW50LCB2YWx1ZTogMX0sIHtuYW1lOiB5LCB0eXBlOiBpbnQsIHZhbHVlOiAyfV19CiAgLSB7bmFtZTogbW92ZXIsIGtpbmQ6IG1ldGhvZCwgbGluZXM6IFs0LCA4XSwgdmFyczogW3tuYW1lOiB4LCB0eXBlOiBpbnQsIHZhbHVlOiA1fV19CiAgLSB7bmFtZTogZm9yLCBraW5kOiBibG9jaywgbGluZXM6IFs1LCA3XSwgdmFyczogW3tuYW1lOiBpLCB0eXBlOiBpbnQsIHZhbHVlOiAwfV19Cmxvb2t1cDogW3gsIHRoaXMueCwgeSwgaSwgal0K) para explorarlo y modificarlo.
+
+### Shadowing: la i del for oculta la de main
+
+```yaml
+type: scopes
+variant: c
+title: "Shadowing: la i del for oculta la de main"
+scopes:
+  - name: "main()"
+    kind: function
+    vars:
+      - {name: i, type: int, value: 10, note: "oculta dentro del for"}
+  - name: "for (...)"
+    kind: block
+    vars:
+      - {name: i, type: int, value: 0, state: active, note: "toma precedencia"}
+```
+
+[![Shadowing: la i del for oculta la de main](img/ks_cs_scopes_notas.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc2NvcGVzCnZhcmlhbnQ6IGMKdGl0bGU6ICJTaGFkb3dpbmc6IGxhIGkgZGVsIGZvciBvY3VsdGEgbGEgZGUgbWFpbiIKc2NvcGVzOgogIC0gbmFtZTogIm1haW4oKSIKICAgIGtpbmQ6IGZ1bmN0aW9uCiAgICB2YXJzOgogICAgICAtIHtuYW1lOiBpLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCwgbm90ZTogIm9jdWx0YSBkZW50cm8gZGVsIGZvciJ9CiAgLSBuYW1lOiAiZm9yICguLi4pIgogICAga2luZDogYmxvY2sKICAgIHZhcnM6CiAgICAgIC0ge25hbWU6IGksIHR5cGU6IGludCwgdmFsdWU6IDAsIHN0YXRlOiBhY3RpdmUsIG5vdGU6ICJ0b21hIHByZWNlZGVuY2lhIn0K)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc2NvcGVzCnZhcmlhbnQ6IGMKdGl0bGU6ICJTaGFkb3dpbmc6IGxhIGkgZGVsIGZvciBvY3VsdGEgbGEgZGUgbWFpbiIKc2NvcGVzOgogIC0gbmFtZTogIm1haW4oKSIKICAgIGtpbmQ6IGZ1bmN0aW9uCiAgICB2YXJzOgogICAgICAtIHtuYW1lOiBpLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCwgbm90ZTogIm9jdWx0YSBkZW50cm8gZGVsIGZvciJ9CiAgLSBuYW1lOiAiZm9yICguLi4pIgogICAga2luZDogYmxvY2sKICAgIHZhcnM6CiAgICAgIC0ge25hbWU6IGksIHR5cGU6IGludCwgdmFsdWU6IDAsIHN0YXRlOiBhY3RpdmUsIG5vdGU6ICJ0b21hIHByZWNlZGVuY2lhIn0K) para explorarlo y modificarlo.
 
 ### ¿Qué ámbitos se ven y a qué se refiere cada nombre? (para completar)
 

@@ -33,6 +33,8 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
+| `header` | objeto |  | El struct descriptor a la izquierda (una pila o una cola sobre el arreglo): `name`, `type` y `fields` (`"elementos -> 0"` con una flecha a esa celda, `"tope = 3"`). |
+| `circular` | sí/no |  | Una flecha de la última celda a la primera, con `índice % N`: una cola circular sobre el arreglo. |
 | `values` | lista o texto |  | Los valores, en orden. Un valor vacío (`""`) deja la celda sin contenido. |
 | `capacity` | número |  | Cantidad total de celdas; las que sobran después de `values` se dibujan vacías (el espacio reservado sin usar). |
 | `pointers` | texto |  | Punteros o índices sobre el arreglo, como texto `"p:0, q:3"` (nombre y posición). La posición `n` (una más que la última celda) es el límite excluido: se marca en el borde, sin una celda. |
@@ -77,6 +79,19 @@ title: Arreglo para completar
 values: [41, 42]
 blankValues: true
 inkSaver: false
+```
+
+Ejemplo: Cola circular sobre arreglo, con su struct
+
+```yaml
+type: array
+title: "Cola circular sobre arreglo, con su struct"
+values: ["", 15, 27, 41, 56, ""]
+pointers: "frente:1, final:5"
+circular: true
+header:
+  name: struct cola
+  fields: ["elementos -> 0", "frente = 1", "final = 5", "tamanio = 4", "capacidad = 6"]
 ```
 
 Ejemplo: Corte con paso: a[-4:-1:2]
@@ -546,15 +561,21 @@ inkSaver: false
 
 ## `call_tree`: Árbol de llamadas
 
-*Estructuras de datos y algoritmos › Memoria, tipos y recursión.* Las llamadas de una función recursiva, su orden, sus resultados y el costo por nivel.
+*Estructuras de datos y algoritmos › Memoria, tipos y recursión.* Las llamadas de una función recursiva, su orden, sus resultados y el costo por nivel, y las de divide y vencerás con sus subarreglos y la fusión.
 
 Dibuja el árbol de llamadas de una función recursiva con lo que devuelve cada una. Sirve para
 seguir la ejecución (`showOrder` numera el orden), para mostrar subproblemas repetidos
-(`highlight`) y para resolver una recurrencia sumando el costo de cada nivel.
+(`highlight`) y para resolver una recurrencia sumando el costo de cada nivel. Con `values`, cada
+nodo es un pequeño arreglo; con `layout: split_merge`, debajo de la división va la fase de
+fusión, de las hojas al arreglo ordenado.
+
+**Calcula:** En `split_merge`, la fusión de cada nodo que no trae `merged`: los resultados de sus hijos, ordenados (como números si todos lo son). Una hoja se fusiona tal cual. En el árbol, `merged` se escribe como lo que devuelve la llamada; si alguna lo trae, cada hoja (el caso base) devuelve su propio arreglo.
 
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
-| `root` | objeto |  | La llamada inicial: `call`, `returns`, `children` (las llamadas que hace) y `blank`. Hasta 40 llamadas. |
+| `root` | objeto |  | La llamada inicial: `call`, `returns`, `children` (las llamadas que hace) y `blank`; además `values` (el subarreglo de la llamada, como una fila de celdas; con él, `call` es opcional) y `merged` (el resultado de la fusión). Hasta 40 llamadas y 16 valores por nodo. |
+| `layout` | texto |  | `tree` (por omisión) o `split_merge`: divide y vencerás, con la división hacia abajo y, debajo, la fusión como un árbol espejado. Cada nodo necesita `values`. |
+| `blankMerged` | sí/no |  | En `split_merge`, deja en blanco los resultados de la fusión. |
 | `showOrder` | sí/no |  | Numera las llamadas en el orden en que se hacen. |
 | `highlight` | lista |  | Llamadas resaltadas, por su texto (por ejemplo `["fib(1)"]`). |
 | `levelCosts` | lista |  | El costo de cada nivel, al costado. |
@@ -564,7 +585,7 @@ seguir la ejecución (`showOrder` numera el orden), para mostrar subproblemas re
 | `blankLevelCosts` | sí/no |  | Deja en blanco los costos por nivel. |
 | `blankTotal` | sí/no |  | Deja en blanco el total. |
 
-**Modo ejercicio:** Campos: `blankReturns`, `blankCalls`, `blankLevelCosts`, `blankTotal`.
+**Modo ejercicio:** Campos: `blankMerged`, `blankReturns`, `blankCalls`, `blankLevelCosts`, `blankTotal`.
 
 Ejemplo: Árbol de llamadas fib(3)
 
@@ -604,6 +625,35 @@ root:
 inkSaver: false
 ```
 
+Ejemplo: Merge sort: dividir y combinar
+
+```yaml
+type: call_tree
+title: "Merge sort: dividir y combinar"
+layout: split_merge
+root:
+  call: "ms(0, 3)"
+  values: [38, 27, 43, 3]
+  children:
+    - {call: "ms(0, 1)", values: [38, 27], children: [{values: [38]}, {values: [27]}]}
+    - {call: "ms(2, 3)", values: [43, 3], merged: [3, 43], children: [{values: [43]}, {values: [3]}]}
+```
+
+Ejemplo: Traza de mergeSort con [5, 2, 7]
+
+```yaml
+type: call_tree
+title: "Traza de mergeSort con [5, 2, 7]"
+showOrder: true
+root:
+  call: "mergeSort(0, 2)"
+  values: [5, 2, 7]
+  merged: [2, 5, 7]
+  children:
+    - {call: "mergeSort(0, 1)", values: [5, 2], merged: [2, 5], children: [{call: "mergeSort(0, 0)", values: [5]}, {call: "mergeSort(1, 1)", values: [2]}]}
+    - {call: "mergeSort(2, 2)", values: [7]}
+```
+
 <a id="scopes"></a>
 
 ## `scopes`: Ámbitos y visibilidad
@@ -627,16 +677,16 @@ error que daría el compilador o el intérprete.
 
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
-| `code` | texto |  | El código, hasta 40 líneas. La sangría se conserva. |
+| `code` | texto |  | El código, hasta 40 líneas. La sangría se conserva. Sin código, se dibujan sólo los ámbitos. |
 | `line` | número |  | La próxima línea a ejecutar (desde 1); tiene que estar dentro del ámbito actual. |
 | `prev` | número |  | La línea recién ejecutada. |
 | `scopes` | lista |  | Los ámbitos, del más externo al actual (hasta 10). Cada uno con `name` (único: `f#1`, `f#2` para dos llamadas), `kind` (`builtins`, `global`/`module`/`file`, `function`/`method`, `class` o `block`; por omisión el primero es global y los demás funciones), `parent` (el nombre de un ámbito anterior; por omisión el anterior de la lista, `false` para ninguno), `lines` (`[desde, hasta]`) y `vars`. |
-| `vars` | lista |  | Los nombres de un ámbito (hasta 12): un mapa `{x: 1}` (se ordena alfabéticamente), o una lista de nombres sueltos o de `{name, type, value}`, en el orden dado. Además: `unbound: true` (o `indeterminate: true`) para uno declarado y todavía sin valor, `declare: global` o `declare: nonlocal` en Python (sin valor propio: el valor está en el otro ámbito) y `blank: true`. |
+| `vars` | lista |  | Los nombres de un ámbito (hasta 12): un mapa `{x: 1}` (se ordena alfabéticamente), o una lista de nombres sueltos o de `{name, type, value}`, en el orden dado. Además: `unbound: true` (o `indeterminate: true`) para uno declarado y todavía sin valor, `declare: global` o `declare: nonlocal` en Python (sin valor propio: el valor está en el otro ámbito), `blank: true`, `note` (una nota corta al costado, como «oculta dentro del for») y `state`: `shadowed` (atenuado y tachado, aunque dibu no lo calcule oculto) o `active` (resaltado). |
 | `current` |  |  | El ámbito actual, por su nombre (por omisión el último de la lista). |
 | `lookup` | lista |  | Los nombres a resolver desde el ámbito actual (hasta 12), como lista o separados por comas. |
 | `variant` | texto |  | Variante, ver arriba. |
 | `blankValues` | sí/no |  | Deja los valores en blanco. |
-| `blankVisibility` | sí/no |  | Oculta la visibilidad: sin cadena de búsqueda, sin «oculta por», sin rótulos local o envolvente, y los ámbitos van del último de la lista al primero. |
+| `blankVisibility` | sí/no |  | Oculta la visibilidad: sin cadena de búsqueda, sin «oculta por» ni las notas y los `state`, sin rótulos local o envolvente, y los ámbitos van del último de la lista al primero. |
 | `blankLookup` | sí/no |  | Deja en blanco dónde se resuelve cada nombre de `lookup` y su valor. |
 
 **Modo ejercicio:** Con `blankVisibility` y `blankLookup`, quedan el código, la línea y los ámbitos con sus
@@ -755,6 +805,23 @@ scopes:
 lookup: [x, this.x, y, i, j]
 ```
 
+Ejemplo: Shadowing: la i del for oculta la de main
+
+```yaml
+type: scopes
+variant: c
+title: "Shadowing: la i del for oculta la de main"
+scopes:
+  - name: "main()"
+    kind: function
+    vars:
+      - {name: i, type: int, value: 10, note: "oculta dentro del for"}
+  - name: "for (...)"
+    kind: block
+    vars:
+      - {name: i, type: int, value: 0, state: active, note: "toma precedencia"}
+```
+
 Ejemplo: ¿Qué ámbitos se ven y a qué se refiere cada nombre? (para completar)
 
 ```yaml
@@ -819,6 +886,7 @@ puntero y el `.c` con los campos. Con `union`, los miembros superpuestos desde e
 | `blankSizes` | sí/no |  | Deja los tamaños en blanco. |
 | `blankPadding` | sí/no |  | Saca las filas de relleno, para deducirlas de los offsets. |
 | `blankSizeof` | sí/no |  | Deja el `sizeof` en blanco. |
+| `summary` | lista |  | Una o varias líneas de resumen al pie (texto o lista): el `sizeof`, el relleno, el patrón de acceso (AoS o SoA). |
 | `operations` | lista |  | En `opaque`, las operaciones del `.h`. |
 | `header` | texto |  | En `opaque`, el nombre del `.h`. |
 | `source` | texto |  | En `opaque`, el nombre del `.c`. |
@@ -885,6 +953,16 @@ blankTag: true
 inkSaver: false
 ```
 
+Ejemplo: Partícula en un arreglo de structs (AoS)
+
+```yaml
+type: struct
+title: "Partícula en un arreglo de structs (AoS)"
+name: struct particula
+fields: ["float x", "float y", "float z", "float m"]
+summary: ["Recorrer sólo x lee 4 de cada 16 bytes", "el resto de la línea de caché se desperdicia"]
+```
+
 <a id="byte_layout"></a>
 
 ## `byte_layout`: Disposición de octetos
@@ -918,6 +996,7 @@ de relleno de cada fila, el offset en el archivo y a qué fila visual correspond
 | `pixels` | lista |  | En `bmp_rows`, las filas visuales, la de arriba primero: en 24 bits, colores `"RRGGBB"` o `[r, g, b]`; en 8 bits, índices de la paleta. Sin `pixels`, los datos quedan para completar. |
 | `paletteSize` | número |  | En `bmp_rows` de 8 bits, la cantidad de colores; un índice fuera de la paleta se tacha (el relleno no se valida). |
 | `available` | número |  | En `bmp_rows`, los bytes de filas que hay; el resto se dibuja como truncado. |
+| `summary` |  |  | Una o varias líneas de resumen al pie (texto o lista), como en `struct`. |
 | `blank` | lista |  | Lo que se deja en blanco: en `fields`, `fields` (los nombres), `offsets`, `bytes` y `values`; en `bmp_rows`, `stride`, `offsets`, `bytes` y `padding`. |
 
 **Modo ejercicio:** Campos: `blank`.
@@ -1117,6 +1196,23 @@ objects:
   - {id: B1, type: "int[4]", address: "0x5000", elements: [0, 0, 0, 0]}
 ```
 
+Ejemplo: inicializar(&v): direcciones en el stack y en el heap
+
+```yaml
+type: object_heap
+variant: c
+title: "inicializar(&v): direcciones en el stack y en el heap"
+frames:
+  - function: main
+    vars:
+      - {name: v, type: "int *", id: v, address: "0x7fe0", ref: B}
+  - function: inicializar
+    params:
+      - {name: ptr, type: "int **", address: "0x7fc8", ref: v}
+objects:
+  - {id: B, type: "int[4]", address: "0x55a0", elements: [1, 2, 3, 4]}
+```
+
 Ejemplo: Copia superficial: struct vec b = a;
 
 ```yaml
@@ -1243,6 +1339,7 @@ snapshots:
 - En C: `storage` dice dónde vive un objeto: `heap` (por omisión), `static` (en un recuadro «estático») o `auto`, con `frame` (la función o su índice, 0 es `main`): un local agregado, como un `struct` o un arreglo, dentro de su marco.
 - En C: `ended: true` es un objeto con la vida terminada (un bloque liberado, un local de una función que retornó): queda visible, con el rótulo «vida terminada» y sin valores legibles. Los punteros que llegan a él son colgantes: con guiones y rotulados. Un `auto` de un marco que no está en `frames` va en un marco «(terminó)» y tiene que llevar `ended`.
 - En C: `indeterminate: true` en una variable es un valor indeterminado (sin inicializar); `ref: null` es `NULL`.
+- En C: `address` en una variable de un marco es su dirección (`0x7ffc`), al lado del nombre: sirve para mostrar que un `int **` guarda la dirección de un `int *`.
 - En C: `address` es una dirección simbólica. Dos objetos vivos no comparten una dirección, pero uno terminado y el que reutiliza su dirección sí: siguen siendo dos objetos, cada uno con su ID.
 - Hasta 8 marcos, 16 objetos y 12 variables, campos o celdas por marco u objeto.
 - Una referencia a un ID que no está en `objects`, un ID repetido o `value` junto con `ref` son errores.

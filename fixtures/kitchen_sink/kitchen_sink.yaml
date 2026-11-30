@@ -663,6 +663,16 @@
   blankValues: true
   inkSaver: false
 
+- id: ks_cs_array_header_circular
+  type: array
+  title: "Cola circular sobre arreglo, con su struct"
+  values: ["", 15, 27, 41, 56, ""]
+  pointers: "frente:1, final:5"
+  circular: true
+  header:
+    name: struct cola
+    fields: ["elementos -> 0", "frente = 1", "final = 5", "tamanio = 4", "capacidad = 6"]
+
 - id: ks_cs_array_python_corte
   type: array
   title: "Corte con paso: a[-4:-1:2]"
@@ -922,6 +932,29 @@
   showArray: true
   inkSaver: false
 
+- id: ks_cs_call_tree_split_merge
+  type: call_tree
+  title: "Merge sort: dividir y combinar"
+  layout: split_merge
+  root:
+    call: "ms(0, 3)"
+    values: [38, 27, 43, 3]
+    children:
+      - {call: "ms(0, 1)", values: [38, 27], children: [{values: [38]}, {values: [27]}]}
+      - {call: "ms(2, 3)", values: [43, 3], merged: [3, 43], children: [{values: [43]}, {values: [3]}]}
+
+- id: ks_cs_call_tree_arreglos
+  type: call_tree
+  title: "Traza de mergeSort con [5, 2, 7]"
+  showOrder: true
+  root:
+    call: "mergeSort(0, 2)"
+    values: [5, 2, 7]
+    merged: [2, 5, 7]
+    children:
+      - {call: "mergeSort(0, 1)", values: [5, 2], merged: [2, 5], children: [{call: "mergeSort(0, 0)", values: [5]}, {call: "mergeSort(1, 1)", values: [2]}]}
+      - {call: "mergeSort(2, 2)", values: [7]}
+
 - id: ks_cs_scopes_python_legb
   type: scopes
   variant: python
@@ -1022,6 +1055,20 @@
     - {name: for, kind: block, lines: [5, 7], vars: [{name: i, type: int, value: 0}]}
   lookup: [x, this.x, y, i, j]
 
+- id: ks_cs_scopes_notas
+  type: scopes
+  variant: c
+  title: "Shadowing: la i del for oculta la de main"
+  scopes:
+    - name: "main()"
+      kind: function
+      vars:
+        - {name: i, type: int, value: 10, note: "oculta dentro del for"}
+    - name: "for (...)"
+      kind: block
+      vars:
+        - {name: i, type: int, value: 0, state: active, note: "toma precedencia"}
+
 - id: ks_cs_scopes_blank
   type: scopes
   variant: python
@@ -1086,6 +1133,13 @@
   blankLayout: true
   blankTag: true
   inkSaver: false
+
+- id: ks_cs_struct_resumen
+  type: struct
+  title: "Partícula en un arreglo de structs (AoS)"
+  name: struct particula
+  fields: ["float x", "float y", "float z", "float m"]
+  summary: ["Recorrer sólo x lee 4 de cada 16 bytes", "el resto de la línea de caché se desperdicia"]
 
 - id: ks_cs_byte_layout_trama
   type: byte_layout
@@ -1219,6 +1273,20 @@
         - {name: i, type: int, indeterminate: true}
   objects:
     - {id: B1, type: "int[4]", address: "0x5000", elements: [0, 0, 0, 0]}
+
+- id: ks_cs_object_heap_c_direcciones
+  type: object_heap
+  variant: c
+  title: "inicializar(&v): direcciones en el stack y en el heap"
+  frames:
+    - function: main
+      vars:
+        - {name: v, type: "int *", id: v, address: "0x7fe0", ref: B}
+    - function: inicializar
+      params:
+        - {name: ptr, type: "int **", address: "0x7fc8", ref: v}
+  objects:
+    - {id: B, type: "int[4]", address: "0x55a0", elements: [1, 2, 3, 4]}
 
 - id: ks_cs_object_heap_c_registro
   type: object_heap

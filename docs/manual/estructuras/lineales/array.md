@@ -27,6 +27,8 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | Campo | Tipo | Valores y valor por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `array` | Obligatorio. |
+| `header` | objeto |  | El struct descriptor a la izquierda (una pila o una cola sobre el arreglo): `name`, `type` y `fields` (`"elementos -> 0"` con una flecha a esa celda, `"tope = 3"`). |
+| `circular` | sí/no |  | Una flecha de la última celda a la primera, con `índice % N`: una cola circular sobre el arreglo. |
 | `values` | lista o texto |  | Los valores, en orden. Un valor vacío (`""`) deja la celda sin contenido. |
 | `capacity` | número |  | Cantidad total de celdas; las que sobran después de `values` se dibujan vacías (el espacio reservado sin usar). |
 | `pointers` | texto |  | Punteros o índices sobre el arreglo, como texto `"p:0, q:3"` (nombre y posición). La posición `n` (una más que la última celda) es el límite excluido: se marca en el borde, sin una celda. |
@@ -88,6 +90,23 @@ inkSaver: false
 [![Arreglo para completar](img/ks_cs_array_blank.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdGl0bGU6IEFycmVnbG8gcGFyYSBjb21wbGV0YXIKdmFsdWVzOiBbNDEsIDQyXQpibGFua1ZhbHVlczogdHJ1ZQppbmtTYXZlcjogZmFsc2UK)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdGl0bGU6IEFycmVnbG8gcGFyYSBjb21wbGV0YXIKdmFsdWVzOiBbNDEsIDQyXQpibGFua1ZhbHVlczogdHJ1ZQppbmtTYXZlcjogZmFsc2UK) para explorarlo y modificarlo.
+
+### Cola circular sobre arreglo, con su struct
+
+```yaml
+type: array
+title: "Cola circular sobre arreglo, con su struct"
+values: ["", 15, 27, 41, 56, ""]
+pointers: "frente:1, final:5"
+circular: true
+header:
+  name: struct cola
+  fields: ["elementos -> 0", "frente = 1", "final = 5", "tamanio = 4", "capacidad = 6"]
+```
+
+[![Cola circular sobre arreglo, con su struct](img/ks_cs_array_header_circular.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdGl0bGU6ICJDb2xhIGNpcmN1bGFyIHNvYnJlIGFycmVnbG8sIGNvbiBzdSBzdHJ1Y3QiCnZhbHVlczogWyIiLCAxNSwgMjcsIDQxLCA1NiwgIiJdCnBvaW50ZXJzOiAiZnJlbnRlOjEsIGZpbmFsOjUiCmNpcmN1bGFyOiB0cnVlCmhlYWRlcjoKICBuYW1lOiBzdHJ1Y3QgY29sYQogIGZpZWxkczogWyJlbGVtZW50b3MgLT4gMCIsICJmcmVudGUgPSAxIiwgImZpbmFsID0gNSIsICJ0YW1hbmlvID0gNCIsICJjYXBhY2lkYWQgPSA2Il0K)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdGl0bGU6ICJDb2xhIGNpcmN1bGFyIHNvYnJlIGFycmVnbG8sIGNvbiBzdSBzdHJ1Y3QiCnZhbHVlczogWyIiLCAxNSwgMjcsIDQxLCA1NiwgIiJdCnBvaW50ZXJzOiAiZnJlbnRlOjEsIGZpbmFsOjUiCmNpcmN1bGFyOiB0cnVlCmhlYWRlcjoKICBuYW1lOiBzdHJ1Y3QgY29sYQogIGZpZWxkczogWyJlbGVtZW50b3MgLT4gMCIsICJmcmVudGUgPSAxIiwgImZpbmFsID0gNSIsICJ0YW1hbmlvID0gNCIsICJjYXBhY2lkYWQgPSA2Il0K) para explorarlo y modificarlo.
 
 ### Corte con paso: a[-4:-1:2]
 

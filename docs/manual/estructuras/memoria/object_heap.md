@@ -179,6 +179,27 @@ objects:
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogYwp0aXRsZTogInJlc2VydmFyKCZxKTogdW4gaW50ICoqIGNhbWJpYSBlbCBwdW50ZXJvIGRlbCBsbGFtYWRvciIKZnJhbWVzOgogIC0gZnVuY3Rpb246IG1haW4KICAgIHZhcnM6CiAgICAgIC0ge25hbWU6IHEsIHR5cGU6ICJpbnQgKiIsIGlkOiBxLCByZWY6IEIxfQogICAgICAtIHtuYW1lOiBuLCB0eXBlOiBpbnQsIHZhbHVlOiA0fQogIC0gZnVuY3Rpb246IHJlc2VydmFyCiAgICBwYXJhbXM6CiAgICAgIC0ge25hbWU6IHBwLCB0eXBlOiAiaW50ICoqIiwgcmVmOiBxfQogICAgICAtIHtuYW1lOiBpLCB0eXBlOiBpbnQsIGluZGV0ZXJtaW5hdGU6IHRydWV9Cm9iamVjdHM6CiAgLSB7aWQ6IEIxLCB0eXBlOiAiaW50WzRdIiwgYWRkcmVzczogIjB4NTAwMCIsIGVsZW1lbnRzOiBbMCwgMCwgMCwgMF19Cg) para explorarlo y modificarlo.
 
+### inicializar(&v): direcciones en el stack y en el heap
+
+```yaml
+type: object_heap
+variant: c
+title: "inicializar(&v): direcciones en el stack y en el heap"
+frames:
+  - function: main
+    vars:
+      - {name: v, type: "int *", id: v, address: "0x7fe0", ref: B}
+  - function: inicializar
+    params:
+      - {name: ptr, type: "int **", address: "0x7fc8", ref: v}
+objects:
+  - {id: B, type: "int[4]", address: "0x55a0", elements: [1, 2, 3, 4]}
+```
+
+[![inicializar(&v): direcciones en el stack y en el heap](img/ks_cs_object_heap_c_direcciones.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogYwp0aXRsZTogImluaWNpYWxpemFyKCZ2KTogZGlyZWNjaW9uZXMgZW4gZWwgc3RhY2sgeSBlbiBlbCBoZWFwIgpmcmFtZXM6CiAgLSBmdW5jdGlvbjogbWFpbgogICAgdmFyczoKICAgICAgLSB7bmFtZTogdiwgdHlwZTogImludCAqIiwgaWQ6IHYsIGFkZHJlc3M6ICIweDdmZTAiLCByZWY6IEJ9CiAgLSBmdW5jdGlvbjogaW5pY2lhbGl6YXIKICAgIHBhcmFtczoKICAgICAgLSB7bmFtZTogcHRyLCB0eXBlOiAiaW50ICoqIiwgYWRkcmVzczogIjB4N2ZjOCIsIHJlZjogdn0Kb2JqZWN0czoKICAtIHtpZDogQiwgdHlwZTogImludFs0XSIsIGFkZHJlc3M6ICIweDU1YTAiLCBlbGVtZW50czogWzEsIDIsIDMsIDRdfQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogYwp0aXRsZTogImluaWNpYWxpemFyKCZ2KTogZGlyZWNjaW9uZXMgZW4gZWwgc3RhY2sgeSBlbiBlbCBoZWFwIgpmcmFtZXM6CiAgLSBmdW5jdGlvbjogbWFpbgogICAgdmFyczoKICAgICAgLSB7bmFtZTogdiwgdHlwZTogImludCAqIiwgaWQ6IHYsIGFkZHJlc3M6ICIweDdmZTAiLCByZWY6IEJ9CiAgLSBmdW5jdGlvbjogaW5pY2lhbGl6YXIKICAgIHBhcmFtczoKICAgICAgLSB7bmFtZTogcHRyLCB0eXBlOiAiaW50ICoqIiwgYWRkcmVzczogIjB4N2ZjOCIsIHJlZjogdn0Kb2JqZWN0czoKICAtIHtpZDogQiwgdHlwZTogImludFs0XSIsIGFkZHJlc3M6ICIweDU1YTAiLCBlbGVtZW50czogWzEsIDIsIDMsIDRdfQo) para explorarlo y modificarlo.
+
 ### Copia superficial: struct vec b = a;
 
 ```yaml
@@ -327,6 +348,7 @@ snapshots:
 - En C: `storage` dice dónde vive un objeto: `heap` (por omisión), `static` (en un recuadro «estático») o `auto`, con `frame` (la función o su índice, 0 es `main`): un local agregado, como un `struct` o un arreglo, dentro de su marco.
 - En C: `ended: true` es un objeto con la vida terminada (un bloque liberado, un local de una función que retornó): queda visible, con el rótulo «vida terminada» y sin valores legibles. Los punteros que llegan a él son colgantes: con guiones y rotulados. Un `auto` de un marco que no está en `frames` va en un marco «(terminó)» y tiene que llevar `ended`.
 - En C: `indeterminate: true` en una variable es un valor indeterminado (sin inicializar); `ref: null` es `NULL`.
+- En C: `address` en una variable de un marco es su dirección (`0x7ffc`), al lado del nombre: sirve para mostrar que un `int **` guarda la dirección de un `int *`.
 - En C: `address` es una dirección simbólica. Dos objetos vivos no comparten una dirección, pero uno terminado y el que reutiliza su dirección sí: siguen siendo dos objetos, cada uno con su ID.
 - Hasta 8 marcos, 16 objetos y 12 variables, campos o celdas por marco u objeto.
 - Una referencia a un ID que no está en `objects`, un ID repetido o `value` junto con `ref` son errores.

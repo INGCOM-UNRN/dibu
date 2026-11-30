@@ -37,6 +37,7 @@ puntero y el `.c` con los campos. Con `union`, los miembros superpuestos desde e
 | `blankSizes` | sí/no |  | Deja los tamaños en blanco. |
 | `blankPadding` | sí/no |  | Saca las filas de relleno, para deducirlas de los offsets. |
 | `blankSizeof` | sí/no |  | Deja el `sizeof` en blanco. |
+| `summary` | lista |  | Una o varias líneas de resumen al pie (texto o lista): el `sizeof`, el relleno, el patrón de acceso (AoS o SoA). |
 | `operations` | lista |  | En `opaque`, las operaciones del `.h`. |
 | `header` | texto |  | En `opaque`, el nombre del `.h`. |
 | `source` | texto |  | En `opaque`, el nombre del `.c`. |
@@ -124,6 +125,20 @@ inkSaver: false
 [![union con char e int (para completar)](img/ks_cs_struct_union_blank.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc3RydWN0CnZhcmlhbnQ6IHVuaW9uCnRpdGxlOiAidW5pb24gY29uIGNoYXIgZSBpbnQgKHBhcmEgY29tcGxldGFyKSIKbmFtZTogdW5pb24gdQpmaWVsZHM6IFsiY2hhciBjIiwgImludCBpIl0KYWN0aXZlOiBjCnRhZzoge291dGVyOiBzdHJ1Y3QgbWFyY2FkbywgbmFtZTogbWFyY2EsIHZhbHVlOiBDQVJBQ1RFUn0KYmxhbmtMYXlvdXQ6IHRydWUKYmxhbmtUYWc6IHRydWUKaW5rU2F2ZXI6IGZhbHNlCg)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc3RydWN0CnZhcmlhbnQ6IHVuaW9uCnRpdGxlOiAidW5pb24gY29uIGNoYXIgZSBpbnQgKHBhcmEgY29tcGxldGFyKSIKbmFtZTogdW5pb24gdQpmaWVsZHM6IFsiY2hhciBjIiwgImludCBpIl0KYWN0aXZlOiBjCnRhZzoge291dGVyOiBzdHJ1Y3QgbWFyY2FkbywgbmFtZTogbWFyY2EsIHZhbHVlOiBDQVJBQ1RFUn0KYmxhbmtMYXlvdXQ6IHRydWUKYmxhbmtUYWc6IHRydWUKaW5rU2F2ZXI6IGZhbHNlCg) para explorarlo y modificarlo.
+
+### Partícula en un arreglo de structs (AoS)
+
+```yaml
+type: struct
+title: "Partícula en un arreglo de structs (AoS)"
+name: struct particula
+fields: ["float x", "float y", "float z", "float m"]
+summary: ["Recorrer sólo x lee 4 de cada 16 bytes", "el resto de la línea de caché se desperdicia"]
+```
+
+[![Partícula en un arreglo de structs (AoS)](img/ks_cs_struct_resumen.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc3RydWN0CnRpdGxlOiAiUGFydMOtY3VsYSBlbiB1biBhcnJlZ2xvIGRlIHN0cnVjdHMgKEFvUykiCm5hbWU6IHN0cnVjdCBwYXJ0aWN1bGEKZmllbGRzOiBbImZsb2F0IHgiLCAiZmxvYXQgeSIsICJmbG9hdCB6IiwgImZsb2F0IG0iXQpzdW1tYXJ5OiBbIlJlY29ycmVyIHPDs2xvIHggbGVlIDQgZGUgY2FkYSAxNiBieXRlcyIsICJlbCByZXN0byBkZSBsYSBsw61uZWEgZGUgY2FjaMOpIHNlIGRlc3BlcmRpY2lhIl0K)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc3RydWN0CnRpdGxlOiAiUGFydMOtY3VsYSBlbiB1biBhcnJlZ2xvIGRlIHN0cnVjdHMgKEFvUykiCm5hbWU6IHN0cnVjdCBwYXJ0aWN1bGEKZmllbGRzOiBbImZsb2F0IHgiLCAiZmxvYXQgeSIsICJmbG9hdCB6IiwgImZsb2F0IG0iXQpzdW1tYXJ5OiBbIlJlY29ycmVyIHPDs2xvIHggbGVlIDQgZGUgY2FkYSAxNiBieXRlcyIsICJlbCByZXN0byBkZSBsYSBsw61uZWEgZGUgY2FjaMOpIHNlIGRlc3BlcmRpY2lhIl0K) para explorarlo y modificarlo.
 
 ## Ver también
 
