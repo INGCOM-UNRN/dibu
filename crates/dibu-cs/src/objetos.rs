@@ -73,6 +73,8 @@ struct Ranura {
     id: Option<String>,
     /// En C, una variable sin inicializar.
     indeterminado: bool,
+    /// En C, la dirección de una variable de un marco (`0x7ffc`), al lado de su nombre.
+    direccion: Option<String>,
 }
 
 impl Ranura {
@@ -182,6 +184,7 @@ fn leer_ranura(dato: &Value, nombre_por_omision: &str, donde: &str) -> Result<Ra
             en_blanco: false,
             id: None,
             indeterminado: false,
+            direccion: None,
         });
     };
     let nombre = obj.get("name").map(texto).unwrap_or_else(|| nombre_por_omision.to_string());
@@ -217,6 +220,7 @@ fn leer_ranura(dato: &Value, nombre_por_omision: &str, donde: &str) -> Result<Ra
         en_blanco: obj.get("blank").is_some_and(es_truthy),
         id,
         indeterminado,
+        direccion: if c { obj.get("address").filter(|v| !v.is_null()).map(texto).filter(|s| !s.is_empty()) } else { None },
     })
 }
 
@@ -294,6 +298,7 @@ fn leer_ranuras(dato: Option<&Value>, donde: &str, celdas: bool) -> Result<Vec<R
                     en_blanco: false,
                     id: None,
                     indeterminado: false,
+                    direccion: None,
                 })
             })
             .collect::<Result<_, ErrorDiagrama>>()?,
@@ -686,7 +691,11 @@ struct Destino {
 
 fn medir_marco(m: &Marco) -> (f64, f64) {
     let nombre = titulo_marco(&m.funcion);
-    let rotulos = m.ranuras.iter().map(|r| ancho_texto(&r.rotulo(), 10.5)).fold(0.0, f64::max);
+    let rotulos = m
+        .ranuras
+        .iter()
+        .map(|r| ancho_texto(&r.rotulo(), 10.5) + r.direccion.as_ref().map(|d| ancho_texto(d, 9.0) + 12.0).unwrap_or(0.0))
+        .fold(0.0, f64::max);
     let valores = m.ranuras.iter().map(ancho_valor).fold(36.0, f64::max);
     let w = (rotulos + valores + 34.0).max(ancho_texto(&nombre, 11.0) + 20.0).max(110.0);
     (w, valores)
@@ -1064,6 +1073,9 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
             let fy = y + ALTO_CABECERA + k as f64 * ALTO_FILA + (ALTO_FILA - ALTO_CAJA) / 2.0;
             c.t(8.0, fy + ALTO_CAJA / 2.0 + 4.0, &r.rotulo(), 10.5, 400, "textMain", "start", MONO);
             let vx = ancho_stack - ancho_valores - 8.0;
+            if let Some(d) = &r.direccion {
+                c.t(vx - 6.0, fy + ALTO_CAJA / 2.0 + 3.5, d, 9.0, 400, "textMuted", "end", MONO);
+            }
             c.r(vx, fy, ancho_valores, ALTO_CAJA, "fillPointerBox", 1.4, 2.0);
             if let Some(id) = &r.id {
                 destinos.insert(
@@ -1710,5 +1722,17 @@ mod tests {
         // Java no acepta destinos de C.
         let java = json!({"type": "object_heap", "frames": [{"function": "main", "vars": [{"name": "p", "ref": "A[0]"}]}], "objects": [{"id": "A", "elements": [1]}]});
         assert!(error_de(java).contains("refiere a 'A[0]'"));
+    }
+
+    #[test]
+    fn c_direcciones_de_las_variables() {
+        let s = svg(json!({"type": "object_heap", "variant": "c", "frames": [
+            {"function": "main", "vars": [{"name": "v", "type": "int *", "id": "v", "address": "0x7fe0", "ref": "B"}]},
+            {"function": "f", "params": [{"name": "p", "type": "int **", "address": "0x7fc8", "ref": "v"}]}
+        ], "objects": [{"id": "B", "type": "int[2]", "elements": [1, 2]}]})).unwrap();
+        assert!(s.contains(">0x7fe0<") && s.contains(">0x7fc8<"));
+        // Fuera de C, `address` no se dibuja.
+        let j = svg(json!({"type": "object_heap", "frames": [{"function": "main", "vars": [{"name": "x", "value": 1, "address": "0x10"}]}]})).unwrap();
+        assert!(!j.contains("0x10"));
     }
 }
