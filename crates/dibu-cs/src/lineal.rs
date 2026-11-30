@@ -115,25 +115,61 @@ fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
     let ptrs = punteros(b, cap + 1);
     let rango = leer_rango(b, cap)?;
 
-    let x0 = 78.0_f64;
     let celda_w = 64.0_f64;
     let celda_h = 54.0_f64;
-    let y = top + if ptrs.is_empty() { 30.0 } else { 64.0 };
+    let mut y = top + if ptrs.is_empty() { 30.0 } else { 64.0 };
 
-    if indices {
+    // `header`: el struct descriptor a la izquierda (`elementos -> 0`, `tope = 3`), con una flecha
+    // desde cada campo puntero a su celda.
+    let cabecera_val = b.get("header").filter(|v| !v.is_null());
+    let mut campos = Vec::new();
+    let mut valores_cabecera = Vec::new();
+    let mut destinos_cabecera = Vec::new();
+    let mut cabeza_w = 0.0;
+    if let Some(cab_val) = cabecera_val {
+        campos = campos_cabecera(cab_val, "header")?;
+        let Some(cab_obj) = cab_val.as_object() else {
+            return Err(ErrorDiagrama::new("'header' necesita 'fields', la lista de sus campos"));
+        };
+        for campo in &campos {
+            let Some(dest) = &campo.destino else {
+                valores_cabecera.push(campo.valor.clone());
+                destinos_cabecera.push(None);
+                continue;
+            };
+            let idx = dest.parse::<usize>().ok().filter(|&i| i < cap && dest.chars().all(|ch| ch.is_ascii_digit()));
+            let Some(idx) = idx else {
+                return Err(ErrorDiagrama::new(format!(
+                    "'header': {} apunta a la celda '{dest}', y hay {cap} celdas (de 0 a {})",
+                    campo.nombre,
+                    cap - 1
+                )));
+            };
+            valores_cabecera.push(if direcciones && !sin_dirs {
+                fmt_hex(base.saturating_add((idx as i64).saturating_mul(paso)))
+            } else {
+                String::new()
+            });
+            destinos_cabecera.push(Some(idx));
+        }
+        cabeza_w = ancho_cabecera(cab_obj, &campos, &valores_cabecera).ceil();
+        // El primer campo puntero queda a la altura de las celdas; el título del struct, arriba.
+        let k = destinos_cabecera.iter().position(Option::is_some).unwrap_or(0) as f64;
+        let y_cab = y + celda_h / 2.0 - FILA_CABECERA / 2.0 - k * FILA_CABECERA;
+        if y_cab < top + 22.0 {
+            y += top + 22.0 - y_cab;
+        }
+    }
+    let x0 = if cabecera_val.is_some() { cabeza_w + 56.0 } else { 78.0_f64 };
+    let rotulos = cabecera_val.is_none();
+
+    if indices && rotulos {
         c.t(x0 - 10.0, y - 8.0, "Índice [i]:", 10.0, 600, "textSub", "end", MONO);
     }
-    c.t(
-        x0 - 10.0,
-        y + celda_h / 2.0 + 4.0,
-        "Valor:",
-        10.5,
-        700,
-        "textMain",
-        "end",
-        MONO,
-    );
-    if direcciones {
+    if rotulos {
+        c.t(x0 - 10.0, y + celda_h / 2.0 + 4.0, "Valor:", 10.5, 700, "textMain", "end", MONO);
+    }
+    if direcciones && rotulos {
         c.t(
             x0 - 10.0,
             y + celda_h + 17.0,
@@ -145,7 +181,7 @@ fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
             MONO,
         );
     }
-    if offsets {
+    if offsets && rotulos {
         c.t(
             x0 - 10.0,
             y + celda_h + 32.0,
@@ -229,6 +265,46 @@ fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         ancho = ancho.max(limite_excluido(c, x0 + cap as f64 * celda_w, y, celda_h, &etiquetas.join(", ")));
     }
     let mut alto = y + celda_h + if offsets { 42.0 } else if direcciones { 26.0 } else { 12.0 };
+    // `circular`: el arreglo como cola circular; una flecha de la última celda a la primera, `% N`.
+    if flag_f(b, "circular") {
+        let xa = x0 + cap as f64 * celda_w;
+        let yb = alto + 8.0;
+        let medio = y + celda_h / 2.0;
+        c.add(format!(
+            r#"<path d="M {:.1} {medio:.1} L {:.1} {medio:.1} L {:.1} {yb:.1} L {:.1} {yb:.1} L {:.1} {:.1}" fill="none" stroke="{}" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#flecha-main-{})"/>"#,
+            xa + 2.0,
+            xa + 18.0,
+            xa + 18.0,
+            x0 + celda_w / 2.0,
+            x0 + celda_w / 2.0,
+            y + celda_h + if direcciones || offsets { alto - y - celda_h - 4.0 } else { 3.0 },
+            c.pal.accent_primary,
+            c.sufijo
+        ));
+        let rotulo = format!("[{}] → [0]: índice % {cap}", cap - 1);
+        c.t((x0 + xa) / 2.0, yb + 14.0, &rotulo, 10.0, 600, "textSub", "middle", MONO);
+        ancho = ancho.max(xa + 26.0);
+        alto = yb + 22.0;
+    }
+    if let Some(cab_obj) = cabecera_val.and_then(Value::as_object) {
+        let k0 = destinos_cabecera.iter().position(Option::is_some).unwrap_or(0) as f64;
+        let y_cab = y + celda_h / 2.0 - FILA_CABECERA / 2.0 - k0 * FILA_CABECERA;
+        let centros = cabecera(c, 0.0, y_cab, cabeza_w, cab_obj, &campos, &valores_cabecera)?;
+        let mut abajo = alto + 6.0;
+        for (k, (dest, centro)) in destinos_cabecera.iter().zip(centros.iter().copied()).enumerate() {
+            let Some(idx) = *dest else { continue };
+            if idx == 0 && (centro - (y + celda_h / 2.0)).abs() < 0.5 {
+                c.linea(cabeza_w, centro, x0 - 3.0, centro, "accentPrimary", 1.75, Some("main"), "");
+                continue;
+            }
+            let codo = cabeza_w + 14.0 + 8.0 * k as f64;
+            let xc = x0 + idx as f64 * celda_w + celda_w / 2.0;
+            c.ruta(&[(cabeza_w, centro), (codo, centro), (codo, abajo), (xc, abajo), (xc, y + celda_h + 3.0)]);
+            abajo += 10.0;
+        }
+        let fondo_cab = y_cab + campos.len() as f64 * FILA_CABECERA + 8.0;
+        alto = alto.max(abajo - 6.0).max(fondo_cab);
+    }
     if let Some(r) = &rango {
         let (a, w) = dibujar_rango(c, r, x0, celda_w, alto + 4.0);
         alto = a;
@@ -4413,5 +4489,20 @@ mod tests {
         assert!(s.contains("fila 1: desde [3]") && s.contains("free(m[0]); free(m);"));
         let blanco = render(json!({"type": "matrix", "variant": "row_pointers", "rows": 2, "cols": 2, "blankPointers": true}), true);
         assert_eq!(blanco.split("</defs>").nth(1).unwrap().matches("<path d=\"M ").count(), 1, "sólo m → la tabla");
+    }
+
+    #[test]
+    fn array_con_cabecera_y_vuelta_circular() {
+        let s = render(json!({"type": "array", "values": [10, 20, 30, "", ""], "circular": true,
+            "header": {"name": "struct pila", "fields": ["elementos -> 0", "tope = 3", "datos2 -> 2"]}}), true);
+        let t = textos_svg(&s);
+        assert!(t.contains(&"struct pila".to_string()) && t.contains(&"tope".to_string()));
+        assert!(t.contains(&"[4] → [0]: índice % 5".to_string()));
+        assert!(!t.contains(&"Valor:".to_string()), "con cabecera, sin los rótulos de fila");
+        assert!(s.matches("flecha-main").count() >= 3);
+        let e = render_err(json!({"type": "array", "values": [1, 2], "header": {"fields": ["p -> 5"]}}));
+        assert!(e.contains("apunta a la celda '5'"), "{e}");
+        let e = render_err(json!({"type": "array", "values": [1], "header": "mal"}));
+        assert!(e.contains("fields"), "{e}");
     }
 }
