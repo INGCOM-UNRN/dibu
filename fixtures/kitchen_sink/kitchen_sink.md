@@ -360,6 +360,12 @@ Los `14` tipos de `dibu-cs` usando también fences `statics` (tanto con backtick
       - "n = 2"
       - "largos -> lengths"
       - "filas -> rows"
+- type: matrix
+  title: Matriz de C como arreglo plano
+  variant: mapping
+  values: [[1, 2, 3], [4, 5, 6]]
+  showAddresses: true
+  trace: "1,2; 0,1"
 ```
 
 ~~~statics
