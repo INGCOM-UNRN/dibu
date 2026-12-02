@@ -67,7 +67,7 @@ jobs:
       - name: render de cada fixture
         run: |
           set -euo pipefail
-          for f in fixtures/*.yaml fixtures/kitchen_sink/*.yaml; do
+          for f in fixtures/*.yaml fixtures/kitchen_sink/*.yaml fixtures/laminas/*.yaml; do
             echo "::group::$f"
             ./target/release/dibu render "$f" -o "$RUNNER_TEMP/tinta"
             ./target/release/dibu render "$f" -o "$RUNNER_TEMP/color" --color

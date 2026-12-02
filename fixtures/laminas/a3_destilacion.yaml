@@ -1,0 +1,114 @@
+# Lámina A3 apaisada: columna de destilación con su sistema de cabeza y de fondo, con la banda
+# de equipos de un PFD arriba y el balance de corrientes abajo.
+type: process
+title: Columna de destilación C-100
+subtitle: P&ID — precalentamiento, cabeza con reflujo y rehervidor
+banner: true
+page:
+  size: A3
+  titleBlock:
+    company: UNRN — Ingeniería en Procesos
+    project: Separación etanol-agua
+    drawing: PID-100
+    revision: "0"
+    date: "2026-12-02"
+    drawnBy: dibu
+    checkedBy: —
+    sheet: 1/2
+  notes:
+    - Todas las válvulas de control fallan a la posición segura indicada (FO o FC).
+    - La presión de la columna se fija con el agua de enfriamiento del condensador.
+    - Ver la hoja 2 para el tratamiento del producto de fondo.
+equipment:
+  - {id: ALIM, kind: offpage, at: [-1.2, 10.03], label: ALIMENTACIÓN}
+  - {id: P-100, kind: pump, at: [3, 10.03], name: Bomba de alimentación, specs: "8 m³/h"}
+  - {id: FV-100, kind: control_valve, at: [5.6, 9.575], fail: closed}
+  - {id: E-100, kind: exchanger, at: [8.5, 9.575], name: Precalentador, specs: "120 kW"}
+  - {id: VAPOR-1, kind: offpage, at: [7.0, 7.6], label: VAPOR BP}
+  - {id: COND-1, kind: offpage, at: [6.2, 12.2], label: CONDENSADO, direction: left}
+  - {id: C-100, kind: column, at: [12, 8], size: [1.4, 11], trays: 20, name: Columna, specs: ["20 platos", "Ø 0,8 m"]}
+  - {id: CWS, kind: offpage, at: [8, 0.95], label: AGUA ENF.}
+  - {id: CWR, kind: offpage, at: [8, 1.85], label: RETORNO, direction: left}
+  - {id: E-101, kind: heat_exchanger, at: [17, 1.4], name: Condensador, specs: "450 kW"}
+  - {id: D-101, kind: vessel, at: [21.5, 4], size: [3, 1.1], name: Acumulador de reflujo, level: 0.5}
+  - {id: P-101, kind: pump, at: [23, 6.5], name: Bomba de reflujo}
+  - {id: N1, kind: node, at: [25.5, 6.05]}
+  - {id: FV-101, kind: control_valve, at: [18, 7.2], fail: open}
+  - {id: LV-102, kind: control_valve, at: [27.5, 6.05], fail: closed}
+  - {id: DEST, kind: offpage, at: [32, 6.05], label: DESTILADO}
+  - {id: E-102, kind: heat_exchanger, at: [16.5, 12.5], name: Rehervidor, specs: "520 kW"}
+  - {id: VAPOR-2, kind: offpage, at: [24, 11.2], label: VAPOR MP, direction: left}
+  - {id: TV-102, kind: control_valve, at: [20.5, 11.2], fail: closed}
+  - {id: COND-2, kind: offpage, at: [20.5, 13.7], label: CONDENSADO}
+  - {id: P-102, kind: pump, at: [14.5, 15.6], name: Bomba de fondo}
+  - {id: LV-103, kind: control_valve, at: [22, 15.15], fail: closed}
+  - {id: FONDO, kind: offpage, at: [32, 15.15], label: A HOJA 2}
+  - {id: PSV-101, kind: safety_valve, at: [22.55, 2.4], tag: PSV-101}
+  - {id: FLARE, kind: offpage, at: [26.5, 1.2], label: A ANTORCHA}
+instruments:
+  - {tag: FT 100, at: [4.4, 8.2]}
+  - {tag: FIC 100, at: [4.4, 6.4], location: dcs}
+  - {tag: PI 101, at: [14, -1.0]}
+  - {tag: LT 102, at: [24.8, 3.0]}
+  - {tag: LIC 102, at: [27.5, 3.0], location: dcs}
+  - {tag: FT 101, at: [20.3, 5.9]}
+  - {tag: FIC 101, at: [18, 5.4], location: dcs}
+  - {tag: TT 102, at: [14, 9.8]}
+  - {tag: TIC 102, at: [20.5, 9.4], location: dcs}
+  - {tag: LT 103, at: [9.8, 13.2]}
+  - {tag: LIC 103, at: [9.8, 15.4], location: dcs}
+  - {tag: PAH 101, at: [16.5, -1.0], location: plc}
+lines:
+  - {from: ALIM, to: P-100.suction, label: 3"-P-001, stream: 1}
+  - {from: P-100.discharge, to: FV-100.in}
+  - {from: FV-100.out, to: E-100.w}
+  - {from: E-100.e, to: C-100.feed, label: 3"-P-002, stream: 2}
+  - {from: VAPOR-1, to: E-100.n, kind: utility}
+  - {from: E-100.s, to: COND-1, kind: utility}
+  - {from: C-100.overhead, to: E-101.shell_in, via: [[12, 0.2], [17.6, 0.2]], label: 8"-P-003, stream: 3}
+  - {from: CWS, to: E-101.tube_in, kind: utility}
+  - {from: E-101.tube_out, to: CWR, kind: utility}
+  - {from: E-101.shell_out, to: D-101.inlet, label: 6"-P-004}
+  - {from: D-101.outlet, to: P-101.suction, via: [[21.5, 6.5]]}
+  - {from: P-101.discharge, to: N1}
+  - {from: N1, to: LV-102.in}
+  - {from: LV-102.out, to: DEST, label: 2"-P-006, stream: 5}
+  - {from: N1, to: FV-101.e, via: [[25.5, 7.2]]}
+  - {from: FV-101.w, to: C-100.reflux, label: 3"-P-005, stream: 4}
+  - {from: D-101.n@0.85, to: PSV-101.in, kind: minor, arrow: false}
+  - {from: PSV-101.out, to: FLARE, kind: minor}
+  - {from: C-100.e@0.95, to: E-102.w@0.75}
+  - {from: E-102.w@0.25, to: C-100.reboil}
+  - {from: VAPOR-2, to: TV-102.e, kind: utility}
+  - {from: TV-102.w, to: E-102.shell_in, kind: utility}
+  - {from: E-102.shell_out, to: COND-2, kind: utility}
+  - {from: C-100.bottoms, to: P-102.suction, label: 4"-P-007}
+  - {from: P-102.discharge, to: LV-103.in}
+  - {from: LV-103.out, to: FONDO, label: 3"-P-008, stream: 6}
+  - {from: FT 100.s, to: [4.4, 9.575], kind: capillary, arrow: false}
+  - {from: FT 100, to: FIC 100, kind: electric}
+  - {from: FIC 100.e, to: FV-100.actuator, kind: pneumatic}
+  - {from: PI 101.s, to: [14, 0.2], kind: capillary, arrow: false}
+  - {from: PI 101, to: PAH 101, kind: data}
+  - {from: D-101.e, to: LT 102.s, kind: capillary, arrow: false}
+  - {from: LT 102, to: LIC 102, kind: electric}
+  - {from: LIC 102.s, to: LV-102.actuator, kind: pneumatic}
+  - {from: FT 101.s, to: [20.3, 7.2], kind: capillary, arrow: false}
+  - {from: FT 101, to: FIC 101.e, kind: electric}
+  - {from: FIC 101.s, to: FV-101.actuator, kind: pneumatic}
+  - {from: C-100.e@0.7, to: TT 102.w, kind: capillary, arrow: false}
+  - {from: TT 102, to: TIC 102, kind: electric}
+  - {from: TIC 102.s, to: TV-102.actuator, kind: pneumatic}
+  - {from: C-100.w@0.95, to: LT 103.e, kind: capillary, arrow: false}
+  - {from: LT 103, to: LIC 103, kind: electric}
+  - {from: LIC 103.s, to: LV-103.actuator, kind: pneumatic, via: [[9.8, 17], [23.6, 17], [23.6, 13.7], [22, 13.7]]}
+streamTable:
+  title: Balance de corrientes
+  columns: [Corriente, Descripción, "T (°C)", "P (bar)", "Caudal (kg/h)", "Etanol (% p/p)"]
+  rows:
+    - [1, Alimentación, 25, 1.2, 6500, 12]
+    - [2, Alimentación precalentada, 85, 2.5, 6500, 12]
+    - [3, Vapor de cabeza, 78, 1.1, 2400, 89]
+    - [4, Reflujo, 76, 3.0, 1600, 89]
+    - [5, Destilado, 76, 3.0, 800, 89]
+    - [6, Producto de fondo, 102, 1.4, 5700, 1]

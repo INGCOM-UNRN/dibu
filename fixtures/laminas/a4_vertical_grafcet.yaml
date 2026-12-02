@@ -1,0 +1,23 @@
+# El modo de página completa con un tipo cualquiera: un GRAFCET en A4 vertical. El diagrama se
+# escala para llenar el área de dibujo (hasta maxScale) y el título va al cajetín.
+type: grafcet
+title: Secuencia de llenado y mezcla
+subtitle: GRAFCET de la planta piloto
+page:
+  size: A4
+  orientation: portrait
+  maxScale: 2.5
+  titleBlock: {company: UNRN — Ingeniería, project: Planta piloto de ejemplo, drawing: SEC-001, revision: "0", date: "2026-12-02", drawnBy: dibu, sheet: 1/1}
+  notes:
+    - Las receptividades usan las señales del P&ID PID-001.
+steps:
+  - {step: 0, initial: true}
+  - {transition: "Marcha · nivel bajo"}
+  - {step: 1, actions: ["Abrir V1"]}
+  - {transition: "nivel alto"}
+  - and:
+      - [{step: 2, actions: ["Agitador"]}, {transition: "t/X2/30 s"}, {step: 4}]
+      - [{step: 3, actions: ["Calentar"]}, {transition: "T > 60 °C"}, {step: 5}]
+  - {transition: "1"}
+  - {step: 6, actions: ["Abrir V2"]}
+  - {transition: "nivel bajo"}

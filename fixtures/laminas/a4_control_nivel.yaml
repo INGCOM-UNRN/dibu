@@ -1,0 +1,50 @@
+# Lámina A4 apaisada: control de nivel y de caudal de un tanque pulmón.
+type: process
+title: Tanque pulmón con control de nivel
+subtitle: P&ID — lazo de nivel en cascada sobre el caudal de salida
+page:
+  size: A4
+  titleBlock:
+    company: UNRN — Ingeniería
+    project: Planta piloto de ejemplo
+    drawing: PID-001
+    revision: B
+    date: "2026-12-02"
+    drawnBy: dibu
+    sheet: 1/1
+  revisions:
+    - {rev: A, date: "2026-11-20", description: Emisión para revisión, by: MRV}
+    - {rev: B, date: "2026-12-02", description: Se agrega el lazo de caudal, by: MRV}
+  notes:
+    - Las cañerías sin indicación son de acero al carbono, 2".
+    - FV-101 falla cerrada: ante una falla de aire se corta la salida.
+equipment:
+  - {id: T-101, kind: tank, at: [4, 4], size: [2.6, 3.2], name: Tanque pulmón, specs: "20 m³ · AC", level: 0.55}
+  - {id: P-101, kind: pump, at: [8, 7], name: Bomba de salida, specs: "15 m³/h · 3 bar"}
+  - {id: FE-101, kind: orifice, at: [11.5, 6.55]}
+  - {id: FV-101, kind: control_valve, at: [14, 6.55], tag: FV-101, fail: closed}
+  - {id: V-101, kind: valve, at: [1, 1.5], tag: HV-101}
+  - {id: SALIDA, kind: offpage, at: [18, 6.55], label: A PLANTA}
+  - {id: ENTRADA, kind: offpage, at: [-1.6, 1.5], label: DE CARGA}
+instruments:
+  - {tag: LT 101, at: [7, 2]}
+  - {tag: LIC 101, at: [10, 2], location: dcs}
+  - {tag: FT 101, at: [11.5, 4.6]}
+  - {tag: FIC 101, at: [13, 2], location: dcs}
+  - {tag: PI 102, at: [8, 4.8]}
+  - {tag: LAH 101, at: [10, 0.5], location: dcs}
+lines:
+  - {from: ENTRADA, to: V-101.in, label: 2"-P-100}
+  - {from: V-101.out, to: T-101.inlet, stream: 1}
+  - {from: T-101.outlet, to: P-101.suction, label: 3"-P-101, stream: 2}
+  - {from: P-101.discharge, to: FE-101.in}
+  - {from: FE-101.out, to: FV-101.in}
+  - {from: FV-101.out, to: SALIDA, label: 2"-P-102, stream: 3}
+  - {from: T-101.e@0.3, to: LT 101, kind: capillary, arrow: false}
+  - {from: LT 101, to: LIC 101, kind: electric}
+  - {from: LIC 101, to: FIC 101, kind: data}
+  - {from: LIC 101, to: LAH 101, kind: software}
+  - {from: FE-101, to: FT 101, kind: capillary}
+  - {from: FT 101.n, to: FIC 101.s, kind: electric}
+  - {from: FIC 101.e, to: FV-101.actuator, kind: pneumatic}
+  - {from: P-101.discharge, to: PI 102, kind: minor, arrow: false}

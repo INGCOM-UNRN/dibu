@@ -1,0 +1,857 @@
+# Generado por generar_stress.py: no editar a mano.
+type: process
+title: Planta de 16 unidades (stress test)
+subtitle: P&ID completo en A0 — cabezales de servicios, reciclos y 16 lazos por unidad
+page:
+  size: A0
+  titleBlock: {company: UNRN — Ingeniería, project: Stress test de dibu, drawing: PID-900, revision: A, date: '2026-12-02', drawnBy: dibu, sheet: 1/1}
+  notes:
+    - Plano generado para probar el rendimiento y la legibilidad con cientos de elementos.
+    - Los cruces entre cañerías llevan salto; las señales se cruzan sin salto.
+equipment:
+  - {id: VAP-0, kind: offpage, at: [-1.5, 0.8], label: VAPOR}
+  - {id: CW-0, kind: offpage, at: [-1.5, 1.4], label: AGUA ENF.}
+  - {id: NV-100, kind: node, at: [9.6, 0.8]}
+  - {id: NA-100, kind: node, at: [10.4, 1.4]}
+  - {id: NV-200, kind: node, at: [25.6, 0.8]}
+  - {id: NA-200, kind: node, at: [26.4, 1.4]}
+  - {id: NV-300, kind: node, at: [41.6, 0.8]}
+  - {id: NA-300, kind: node, at: [42.4, 1.4]}
+  - {id: NV-400, kind: node, at: [57.6, 0.8]}
+  - {id: NA-400, kind: node, at: [58.4, 1.4]}
+  - {id: VAP-1, kind: offpage, at: [-1.5, 11.8], label: VAPOR}
+  - {id: CW-1, kind: offpage, at: [-1.5, 12.4], label: AGUA ENF.}
+  - {id: NV-500, kind: node, at: [9.6, 11.8]}
+  - {id: NA-500, kind: node, at: [10.4, 12.4]}
+  - {id: NV-600, kind: node, at: [25.6, 11.8]}
+  - {id: NA-600, kind: node, at: [26.4, 12.4]}
+  - {id: NV-700, kind: node, at: [41.6, 11.8]}
+  - {id: NA-700, kind: node, at: [42.4, 12.4]}
+  - {id: NV-800, kind: node, at: [57.6, 11.8]}
+  - {id: NA-800, kind: node, at: [58.4, 12.4]}
+  - {id: VAP-2, kind: offpage, at: [-1.5, 22.8], label: VAPOR}
+  - {id: CW-2, kind: offpage, at: [-1.5, 23.4], label: AGUA ENF.}
+  - {id: NV-900, kind: node, at: [9.6, 22.8]}
+  - {id: NA-900, kind: node, at: [10.4, 23.4]}
+  - {id: NV-1000, kind: node, at: [25.6, 22.8]}
+  - {id: NA-1000, kind: node, at: [26.4, 23.4]}
+  - {id: NV-1100, kind: node, at: [41.6, 22.8]}
+  - {id: NA-1100, kind: node, at: [42.4, 23.4]}
+  - {id: NV-1200, kind: node, at: [57.6, 22.8]}
+  - {id: NA-1200, kind: node, at: [58.4, 23.4]}
+  - {id: VAP-3, kind: offpage, at: [-1.5, 33.8], label: VAPOR}
+  - {id: CW-3, kind: offpage, at: [-1.5, 34.4], label: AGUA ENF.}
+  - {id: NV-1300, kind: node, at: [9.6, 33.8]}
+  - {id: NA-1300, kind: node, at: [10.4, 34.4]}
+  - {id: NV-1400, kind: node, at: [25.6, 33.8]}
+  - {id: NA-1400, kind: node, at: [26.4, 34.4]}
+  - {id: NV-1500, kind: node, at: [41.6, 33.8]}
+  - {id: NA-1500, kind: node, at: [42.4, 34.4]}
+  - {id: NV-1600, kind: node, at: [57.6, 33.8]}
+  - {id: NA-1600, kind: node, at: [58.4, 34.4]}
+  - {id: T-101, kind: tank, at: [1.2, 5.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-101, kind: pump, at: [3.4, 7.6], name: Bomba de carga}
+  - {id: FV-101, kind: control_valve, at: [5.4, 7.15], fail: closed}
+  - {id: E-101, kind: heat_exchanger, at: [7.6, 7.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-101, kind: reactor, at: [10.6, 6.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-101, kind: control_valve, at: [9.6, 3.6], orientation: v, fail: closed}
+  - {id: D-101, kind: vessel, at: [13.2, 8.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-102, kind: pump, at: [12.6, 10.4], name: Bomba de producto}
+  - {id: LV-102, kind: control_valve, at: [14.4, 9.95], fail: closed}
+  - {id: T-201, kind: tank, at: [17.2, 5.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-201, kind: pump, at: [19.4, 7.6], name: Bomba de carga}
+  - {id: FV-201, kind: control_valve, at: [21.4, 7.15], fail: closed}
+  - {id: E-201, kind: heat_exchanger, at: [23.6, 7.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-201, kind: reactor, at: [26.6, 6.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-201, kind: control_valve, at: [25.6, 3.6], orientation: v, fail: closed}
+  - {id: D-201, kind: vessel, at: [29.2, 8.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-202, kind: pump, at: [28.6, 10.4], name: Bomba de producto}
+  - {id: LV-202, kind: control_valve, at: [30.4, 9.95], fail: closed}
+  - {id: T-301, kind: tank, at: [33.2, 5.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-301, kind: pump, at: [35.4, 7.6], name: Bomba de carga}
+  - {id: FV-301, kind: control_valve, at: [37.4, 7.15], fail: closed}
+  - {id: E-301, kind: heat_exchanger, at: [39.6, 7.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-301, kind: reactor, at: [42.6, 6.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-301, kind: control_valve, at: [41.6, 3.6], orientation: v, fail: closed}
+  - {id: D-301, kind: vessel, at: [45.2, 8.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-302, kind: pump, at: [44.6, 10.4], name: Bomba de producto}
+  - {id: LV-302, kind: control_valve, at: [46.4, 9.95], fail: closed}
+  - {id: T-401, kind: tank, at: [49.2, 5.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-401, kind: pump, at: [51.4, 7.6], name: Bomba de carga}
+  - {id: FV-401, kind: control_valve, at: [53.4, 7.15], fail: closed}
+  - {id: E-401, kind: heat_exchanger, at: [55.6, 7.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-401, kind: reactor, at: [58.6, 6.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-401, kind: control_valve, at: [57.6, 3.6], orientation: v, fail: closed}
+  - {id: D-401, kind: vessel, at: [61.2, 8.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-402, kind: pump, at: [60.6, 10.4], name: Bomba de producto}
+  - {id: LV-402, kind: control_valve, at: [62.4, 9.95], fail: closed}
+  - {id: SAL-0, kind: offpage, at: [66, 9.95], label: "PRODUCTO 1"}
+  - {id: T-501, kind: tank, at: [1.2, 16.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-501, kind: pump, at: [3.4, 18.6], name: Bomba de carga}
+  - {id: FV-501, kind: control_valve, at: [5.4, 18.15], fail: closed}
+  - {id: E-501, kind: heat_exchanger, at: [7.6, 18.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-501, kind: reactor, at: [10.6, 17.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-501, kind: control_valve, at: [9.6, 14.6], orientation: v, fail: closed}
+  - {id: D-501, kind: vessel, at: [13.2, 19.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-502, kind: pump, at: [12.6, 21.4], name: Bomba de producto}
+  - {id: LV-502, kind: control_valve, at: [14.4, 20.95], fail: closed}
+  - {id: T-601, kind: tank, at: [17.2, 16.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-601, kind: pump, at: [19.4, 18.6], name: Bomba de carga}
+  - {id: FV-601, kind: control_valve, at: [21.4, 18.15], fail: closed}
+  - {id: E-601, kind: heat_exchanger, at: [23.6, 18.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-601, kind: reactor, at: [26.6, 17.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-601, kind: control_valve, at: [25.6, 14.6], orientation: v, fail: closed}
+  - {id: D-601, kind: vessel, at: [29.2, 19.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-602, kind: pump, at: [28.6, 21.4], name: Bomba de producto}
+  - {id: LV-602, kind: control_valve, at: [30.4, 20.95], fail: closed}
+  - {id: T-701, kind: tank, at: [33.2, 16.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-701, kind: pump, at: [35.4, 18.6], name: Bomba de carga}
+  - {id: FV-701, kind: control_valve, at: [37.4, 18.15], fail: closed}
+  - {id: E-701, kind: heat_exchanger, at: [39.6, 18.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-701, kind: reactor, at: [42.6, 17.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-701, kind: control_valve, at: [41.6, 14.6], orientation: v, fail: closed}
+  - {id: D-701, kind: vessel, at: [45.2, 19.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-702, kind: pump, at: [44.6, 21.4], name: Bomba de producto}
+  - {id: LV-702, kind: control_valve, at: [46.4, 20.95], fail: closed}
+  - {id: T-801, kind: tank, at: [49.2, 16.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-801, kind: pump, at: [51.4, 18.6], name: Bomba de carga}
+  - {id: FV-801, kind: control_valve, at: [53.4, 18.15], fail: closed}
+  - {id: E-801, kind: heat_exchanger, at: [55.6, 18.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-801, kind: reactor, at: [58.6, 17.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-801, kind: control_valve, at: [57.6, 14.6], orientation: v, fail: closed}
+  - {id: D-801, kind: vessel, at: [61.2, 19.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-802, kind: pump, at: [60.6, 21.4], name: Bomba de producto}
+  - {id: LV-802, kind: control_valve, at: [62.4, 20.95], fail: closed}
+  - {id: SAL-1, kind: offpage, at: [66, 20.95], label: "PRODUCTO 2"}
+  - {id: T-901, kind: tank, at: [1.2, 27.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-901, kind: pump, at: [3.4, 29.6], name: Bomba de carga}
+  - {id: FV-901, kind: control_valve, at: [5.4, 29.15], fail: closed}
+  - {id: E-901, kind: heat_exchanger, at: [7.6, 29.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-901, kind: reactor, at: [10.6, 28.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-901, kind: control_valve, at: [9.6, 25.6], orientation: v, fail: closed}
+  - {id: D-901, kind: vessel, at: [13.2, 30.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-902, kind: pump, at: [12.6, 32.4], name: Bomba de producto}
+  - {id: LV-902, kind: control_valve, at: [14.4, 31.95], fail: closed}
+  - {id: T-1001, kind: tank, at: [17.2, 27.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-1001, kind: pump, at: [19.4, 29.6], name: Bomba de carga}
+  - {id: FV-1001, kind: control_valve, at: [21.4, 29.15], fail: closed}
+  - {id: E-1001, kind: heat_exchanger, at: [23.6, 29.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-1001, kind: reactor, at: [26.6, 28.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-1001, kind: control_valve, at: [25.6, 25.6], orientation: v, fail: closed}
+  - {id: D-1001, kind: vessel, at: [29.2, 30.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-1002, kind: pump, at: [28.6, 32.4], name: Bomba de producto}
+  - {id: LV-1002, kind: control_valve, at: [30.4, 31.95], fail: closed}
+  - {id: T-1101, kind: tank, at: [33.2, 27.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-1101, kind: pump, at: [35.4, 29.6], name: Bomba de carga}
+  - {id: FV-1101, kind: control_valve, at: [37.4, 29.15], fail: closed}
+  - {id: E-1101, kind: heat_exchanger, at: [39.6, 29.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-1101, kind: reactor, at: [42.6, 28.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-1101, kind: control_valve, at: [41.6, 25.6], orientation: v, fail: closed}
+  - {id: D-1101, kind: vessel, at: [45.2, 30.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-1102, kind: pump, at: [44.6, 32.4], name: Bomba de producto}
+  - {id: LV-1102, kind: control_valve, at: [46.4, 31.95], fail: closed}
+  - {id: T-1201, kind: tank, at: [49.2, 27.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-1201, kind: pump, at: [51.4, 29.6], name: Bomba de carga}
+  - {id: FV-1201, kind: control_valve, at: [53.4, 29.15], fail: closed}
+  - {id: E-1201, kind: heat_exchanger, at: [55.6, 29.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-1201, kind: reactor, at: [58.6, 28.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-1201, kind: control_valve, at: [57.6, 25.6], orientation: v, fail: closed}
+  - {id: D-1201, kind: vessel, at: [61.2, 30.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-1202, kind: pump, at: [60.6, 32.4], name: Bomba de producto}
+  - {id: LV-1202, kind: control_valve, at: [62.4, 31.95], fail: closed}
+  - {id: SAL-2, kind: offpage, at: [66, 31.95], label: "PRODUCTO 3"}
+  - {id: T-1301, kind: tank, at: [1.2, 38.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-1301, kind: pump, at: [3.4, 40.6], name: Bomba de carga}
+  - {id: FV-1301, kind: control_valve, at: [5.4, 40.15], fail: closed}
+  - {id: E-1301, kind: heat_exchanger, at: [7.6, 40.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-1301, kind: reactor, at: [10.6, 39.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-1301, kind: control_valve, at: [9.6, 36.6], orientation: v, fail: closed}
+  - {id: D-1301, kind: vessel, at: [13.2, 41.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-1302, kind: pump, at: [12.6, 43.4], name: Bomba de producto}
+  - {id: LV-1302, kind: control_valve, at: [14.4, 42.95], fail: closed}
+  - {id: T-1401, kind: tank, at: [17.2, 38.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-1401, kind: pump, at: [19.4, 40.6], name: Bomba de carga}
+  - {id: FV-1401, kind: control_valve, at: [21.4, 40.15], fail: closed}
+  - {id: E-1401, kind: heat_exchanger, at: [23.6, 40.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-1401, kind: reactor, at: [26.6, 39.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-1401, kind: control_valve, at: [25.6, 36.6], orientation: v, fail: closed}
+  - {id: D-1401, kind: vessel, at: [29.2, 41.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-1402, kind: pump, at: [28.6, 43.4], name: Bomba de producto}
+  - {id: LV-1402, kind: control_valve, at: [30.4, 42.95], fail: closed}
+  - {id: T-1501, kind: tank, at: [33.2, 38.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-1501, kind: pump, at: [35.4, 40.6], name: Bomba de carga}
+  - {id: FV-1501, kind: control_valve, at: [37.4, 40.15], fail: closed}
+  - {id: E-1501, kind: heat_exchanger, at: [39.6, 40.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-1501, kind: reactor, at: [42.6, 39.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-1501, kind: control_valve, at: [41.6, 36.6], orientation: v, fail: closed}
+  - {id: D-1501, kind: vessel, at: [45.2, 41.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-1502, kind: pump, at: [44.6, 43.4], name: Bomba de producto}
+  - {id: LV-1502, kind: control_valve, at: [46.4, 42.95], fail: closed}
+  - {id: T-1601, kind: tank, at: [49.2, 38.6], size: [1.8, 2.4], name: Tanque de carga, level: 0.6}
+  - {id: P-1601, kind: pump, at: [51.4, 40.6], name: Bomba de carga}
+  - {id: FV-1601, kind: control_valve, at: [53.4, 40.15], fail: closed}
+  - {id: E-1601, kind: heat_exchanger, at: [55.6, 40.15], size: [2, 0.8], name: Precalentador}
+  - {id: R-1601, kind: reactor, at: [58.6, 39.6], size: [1.8, 2.4], jacket: true, name: Reactor}
+  - {id: TV-1601, kind: control_valve, at: [57.6, 36.6], orientation: v, fail: closed}
+  - {id: D-1601, kind: vessel, at: [61.2, 41.6], size: [2.0, 0.9], name: Separador, level: 0.4}
+  - {id: P-1602, kind: pump, at: [60.6, 43.4], name: Bomba de producto}
+  - {id: LV-1602, kind: control_valve, at: [62.4, 42.95], fail: closed}
+  - {id: SAL-3, kind: offpage, at: [66, 42.95], label: "PRODUCTO 4"}
+  - {id: ENT-0, kind: offpage, at: [-1.5, 2.9], label: "MATERIA PRIMA 1"}
+  - {id: ENT-1, kind: offpage, at: [-1.5, 13.9], label: "MATERIA PRIMA 2"}
+  - {id: ENT-2, kind: offpage, at: [-1.5, 24.9], label: "MATERIA PRIMA 3"}
+  - {id: ENT-3, kind: offpage, at: [-1.5, 35.9], label: "MATERIA PRIMA 4"}
+instruments:
+  - {tag: "LT 101", at: [2.8, 4.4], location: field}
+  - {tag: "LIC 101", at: [4.2, 4.4], location: dcs}
+  - {tag: "FT 101", at: [4.4, 6], location: field}
+  - {tag: "FIC 101", at: [5.4, 5.4], location: dcs}
+  - {tag: "TT 101", at: [12.4, 5.6], location: field}
+  - {tag: "TIC 101", at: [11.4, 3.6], location: dcs}
+  - {tag: "PT 101", at: [12.4, 4.4], location: field}
+  - {tag: "PAH 101", at: [13.6, 4.4], location: plc}
+  - {tag: "LT 102", at: [14.6, 7.6], location: field}
+  - {tag: "LIC 102", at: [14.6, 6.4], location: dcs}
+  - {tag: "LT 201", at: [18.8, 4.4], location: field}
+  - {tag: "LIC 201", at: [20.2, 4.4], location: dcs}
+  - {tag: "FT 201", at: [20.4, 6], location: field}
+  - {tag: "FIC 201", at: [21.4, 5.4], location: dcs}
+  - {tag: "TT 201", at: [28.4, 5.6], location: field}
+  - {tag: "TIC 201", at: [27.4, 3.6], location: dcs}
+  - {tag: "PT 201", at: [28.4, 4.4], location: field}
+  - {tag: "PAH 201", at: [29.6, 4.4], location: plc}
+  - {tag: "LT 202", at: [30.6, 7.6], location: field}
+  - {tag: "LIC 202", at: [30.6, 6.4], location: dcs}
+  - {tag: "LT 301", at: [34.8, 4.4], location: field}
+  - {tag: "LIC 301", at: [36.2, 4.4], location: dcs}
+  - {tag: "FT 301", at: [36.4, 6], location: field}
+  - {tag: "FIC 301", at: [37.4, 5.4], location: dcs}
+  - {tag: "TT 301", at: [44.4, 5.6], location: field}
+  - {tag: "TIC 301", at: [43.4, 3.6], location: dcs}
+  - {tag: "PT 301", at: [44.4, 4.4], location: field}
+  - {tag: "PAH 301", at: [45.6, 4.4], location: plc}
+  - {tag: "LT 302", at: [46.6, 7.6], location: field}
+  - {tag: "LIC 302", at: [46.6, 6.4], location: dcs}
+  - {tag: "LT 401", at: [50.8, 4.4], location: field}
+  - {tag: "LIC 401", at: [52.2, 4.4], location: dcs}
+  - {tag: "FT 401", at: [52.4, 6], location: field}
+  - {tag: "FIC 401", at: [53.4, 5.4], location: dcs}
+  - {tag: "TT 401", at: [60.4, 5.6], location: field}
+  - {tag: "TIC 401", at: [59.4, 3.6], location: dcs}
+  - {tag: "PT 401", at: [60.4, 4.4], location: field}
+  - {tag: "PAH 401", at: [61.6, 4.4], location: plc}
+  - {tag: "LT 402", at: [62.6, 7.6], location: field}
+  - {tag: "LIC 402", at: [62.6, 6.4], location: dcs}
+  - {tag: "LT 501", at: [2.8, 15.4], location: field}
+  - {tag: "LIC 501", at: [4.2, 15.4], location: dcs}
+  - {tag: "FT 501", at: [4.4, 17], location: field}
+  - {tag: "FIC 501", at: [5.4, 16.4], location: dcs}
+  - {tag: "TT 501", at: [12.4, 16.6], location: field}
+  - {tag: "TIC 501", at: [11.4, 14.6], location: dcs}
+  - {tag: "PT 501", at: [12.4, 15.4], location: field}
+  - {tag: "PAH 501", at: [13.6, 15.4], location: plc}
+  - {tag: "LT 502", at: [14.6, 18.6], location: field}
+  - {tag: "LIC 502", at: [14.6, 17.4], location: dcs}
+  - {tag: "LT 601", at: [18.8, 15.4], location: field}
+  - {tag: "LIC 601", at: [20.2, 15.4], location: dcs}
+  - {tag: "FT 601", at: [20.4, 17], location: field}
+  - {tag: "FIC 601", at: [21.4, 16.4], location: dcs}
+  - {tag: "TT 601", at: [28.4, 16.6], location: field}
+  - {tag: "TIC 601", at: [27.4, 14.6], location: dcs}
+  - {tag: "PT 601", at: [28.4, 15.4], location: field}
+  - {tag: "PAH 601", at: [29.6, 15.4], location: plc}
+  - {tag: "LT 602", at: [30.6, 18.6], location: field}
+  - {tag: "LIC 602", at: [30.6, 17.4], location: dcs}
+  - {tag: "LT 701", at: [34.8, 15.4], location: field}
+  - {tag: "LIC 701", at: [36.2, 15.4], location: dcs}
+  - {tag: "FT 701", at: [36.4, 17], location: field}
+  - {tag: "FIC 701", at: [37.4, 16.4], location: dcs}
+  - {tag: "TT 701", at: [44.4, 16.6], location: field}
+  - {tag: "TIC 701", at: [43.4, 14.6], location: dcs}
+  - {tag: "PT 701", at: [44.4, 15.4], location: field}
+  - {tag: "PAH 701", at: [45.6, 15.4], location: plc}
+  - {tag: "LT 702", at: [46.6, 18.6], location: field}
+  - {tag: "LIC 702", at: [46.6, 17.4], location: dcs}
+  - {tag: "LT 801", at: [50.8, 15.4], location: field}
+  - {tag: "LIC 801", at: [52.2, 15.4], location: dcs}
+  - {tag: "FT 801", at: [52.4, 17], location: field}
+  - {tag: "FIC 801", at: [53.4, 16.4], location: dcs}
+  - {tag: "TT 801", at: [60.4, 16.6], location: field}
+  - {tag: "TIC 801", at: [59.4, 14.6], location: dcs}
+  - {tag: "PT 801", at: [60.4, 15.4], location: field}
+  - {tag: "PAH 801", at: [61.6, 15.4], location: plc}
+  - {tag: "LT 802", at: [62.6, 18.6], location: field}
+  - {tag: "LIC 802", at: [62.6, 17.4], location: dcs}
+  - {tag: "LT 901", at: [2.8, 26.4], location: field}
+  - {tag: "LIC 901", at: [4.2, 26.4], location: dcs}
+  - {tag: "FT 901", at: [4.4, 28], location: field}
+  - {tag: "FIC 901", at: [5.4, 27.4], location: dcs}
+  - {tag: "TT 901", at: [12.4, 27.6], location: field}
+  - {tag: "TIC 901", at: [11.4, 25.6], location: dcs}
+  - {tag: "PT 901", at: [12.4, 26.4], location: field}
+  - {tag: "PAH 901", at: [13.6, 26.4], location: plc}
+  - {tag: "LT 902", at: [14.6, 29.6], location: field}
+  - {tag: "LIC 902", at: [14.6, 28.4], location: dcs}
+  - {tag: "LT 1001", at: [18.8, 26.4], location: field}
+  - {tag: "LIC 1001", at: [20.2, 26.4], location: dcs}
+  - {tag: "FT 1001", at: [20.4, 28], location: field}
+  - {tag: "FIC 1001", at: [21.4, 27.4], location: dcs}
+  - {tag: "TT 1001", at: [28.4, 27.6], location: field}
+  - {tag: "TIC 1001", at: [27.4, 25.6], location: dcs}
+  - {tag: "PT 1001", at: [28.4, 26.4], location: field}
+  - {tag: "PAH 1001", at: [29.6, 26.4], location: plc}
+  - {tag: "LT 1002", at: [30.6, 29.6], location: field}
+  - {tag: "LIC 1002", at: [30.6, 28.4], location: dcs}
+  - {tag: "LT 1101", at: [34.8, 26.4], location: field}
+  - {tag: "LIC 1101", at: [36.2, 26.4], location: dcs}
+  - {tag: "FT 1101", at: [36.4, 28], location: field}
+  - {tag: "FIC 1101", at: [37.4, 27.4], location: dcs}
+  - {tag: "TT 1101", at: [44.4, 27.6], location: field}
+  - {tag: "TIC 1101", at: [43.4, 25.6], location: dcs}
+  - {tag: "PT 1101", at: [44.4, 26.4], location: field}
+  - {tag: "PAH 1101", at: [45.6, 26.4], location: plc}
+  - {tag: "LT 1102", at: [46.6, 29.6], location: field}
+  - {tag: "LIC 1102", at: [46.6, 28.4], location: dcs}
+  - {tag: "LT 1201", at: [50.8, 26.4], location: field}
+  - {tag: "LIC 1201", at: [52.2, 26.4], location: dcs}
+  - {tag: "FT 1201", at: [52.4, 28], location: field}
+  - {tag: "FIC 1201", at: [53.4, 27.4], location: dcs}
+  - {tag: "TT 1201", at: [60.4, 27.6], location: field}
+  - {tag: "TIC 1201", at: [59.4, 25.6], location: dcs}
+  - {tag: "PT 1201", at: [60.4, 26.4], location: field}
+  - {tag: "PAH 1201", at: [61.6, 26.4], location: plc}
+  - {tag: "LT 1202", at: [62.6, 29.6], location: field}
+  - {tag: "LIC 1202", at: [62.6, 28.4], location: dcs}
+  - {tag: "LT 1301", at: [2.8, 37.4], location: field}
+  - {tag: "LIC 1301", at: [4.2, 37.4], location: dcs}
+  - {tag: "FT 1301", at: [4.4, 39], location: field}
+  - {tag: "FIC 1301", at: [5.4, 38.4], location: dcs}
+  - {tag: "TT 1301", at: [12.4, 38.6], location: field}
+  - {tag: "TIC 1301", at: [11.4, 36.6], location: dcs}
+  - {tag: "PT 1301", at: [12.4, 37.4], location: field}
+  - {tag: "PAH 1301", at: [13.6, 37.4], location: plc}
+  - {tag: "LT 1302", at: [14.6, 40.6], location: field}
+  - {tag: "LIC 1302", at: [14.6, 39.4], location: dcs}
+  - {tag: "LT 1401", at: [18.8, 37.4], location: field}
+  - {tag: "LIC 1401", at: [20.2, 37.4], location: dcs}
+  - {tag: "FT 1401", at: [20.4, 39], location: field}
+  - {tag: "FIC 1401", at: [21.4, 38.4], location: dcs}
+  - {tag: "TT 1401", at: [28.4, 38.6], location: field}
+  - {tag: "TIC 1401", at: [27.4, 36.6], location: dcs}
+  - {tag: "PT 1401", at: [28.4, 37.4], location: field}
+  - {tag: "PAH 1401", at: [29.6, 37.4], location: plc}
+  - {tag: "LT 1402", at: [30.6, 40.6], location: field}
+  - {tag: "LIC 1402", at: [30.6, 39.4], location: dcs}
+  - {tag: "LT 1501", at: [34.8, 37.4], location: field}
+  - {tag: "LIC 1501", at: [36.2, 37.4], location: dcs}
+  - {tag: "FT 1501", at: [36.4, 39], location: field}
+  - {tag: "FIC 1501", at: [37.4, 38.4], location: dcs}
+  - {tag: "TT 1501", at: [44.4, 38.6], location: field}
+  - {tag: "TIC 1501", at: [43.4, 36.6], location: dcs}
+  - {tag: "PT 1501", at: [44.4, 37.4], location: field}
+  - {tag: "PAH 1501", at: [45.6, 37.4], location: plc}
+  - {tag: "LT 1502", at: [46.6, 40.6], location: field}
+  - {tag: "LIC 1502", at: [46.6, 39.4], location: dcs}
+  - {tag: "LT 1601", at: [50.8, 37.4], location: field}
+  - {tag: "LIC 1601", at: [52.2, 37.4], location: dcs}
+  - {tag: "FT 1601", at: [52.4, 39], location: field}
+  - {tag: "FIC 1601", at: [53.4, 38.4], location: dcs}
+  - {tag: "TT 1601", at: [60.4, 38.6], location: field}
+  - {tag: "TIC 1601", at: [59.4, 36.6], location: dcs}
+  - {tag: "PT 1601", at: [60.4, 37.4], location: field}
+  - {tag: "PAH 1601", at: [61.6, 37.4], location: plc}
+  - {tag: "LT 1602", at: [62.6, 40.6], location: field}
+  - {tag: "LIC 1602", at: [62.6, 39.4], location: dcs}
+lines:
+  - {from: VAP-0, to: NV-100, kind: utility, arrow: false}
+  - {from: CW-0, to: NA-100, kind: utility, arrow: false}
+  - {from: NV-100, to: NV-200, kind: utility, arrow: false}
+  - {from: NA-100, to: NA-200, kind: utility, arrow: false}
+  - {from: NV-200, to: NV-300, kind: utility, arrow: false}
+  - {from: NA-200, to: NA-300, kind: utility, arrow: false}
+  - {from: NV-300, to: NV-400, kind: utility, arrow: false}
+  - {from: NA-300, to: NA-400, kind: utility, arrow: false}
+  - {from: VAP-1, to: NV-500, kind: utility, arrow: false}
+  - {from: CW-1, to: NA-500, kind: utility, arrow: false}
+  - {from: NV-500, to: NV-600, kind: utility, arrow: false}
+  - {from: NA-500, to: NA-600, kind: utility, arrow: false}
+  - {from: NV-600, to: NV-700, kind: utility, arrow: false}
+  - {from: NA-600, to: NA-700, kind: utility, arrow: false}
+  - {from: NV-700, to: NV-800, kind: utility, arrow: false}
+  - {from: NA-700, to: NA-800, kind: utility, arrow: false}
+  - {from: VAP-2, to: NV-900, kind: utility, arrow: false}
+  - {from: CW-2, to: NA-900, kind: utility, arrow: false}
+  - {from: NV-900, to: NV-1000, kind: utility, arrow: false}
+  - {from: NA-900, to: NA-1000, kind: utility, arrow: false}
+  - {from: NV-1000, to: NV-1100, kind: utility, arrow: false}
+  - {from: NA-1000, to: NA-1100, kind: utility, arrow: false}
+  - {from: NV-1100, to: NV-1200, kind: utility, arrow: false}
+  - {from: NA-1100, to: NA-1200, kind: utility, arrow: false}
+  - {from: VAP-3, to: NV-1300, kind: utility, arrow: false}
+  - {from: CW-3, to: NA-1300, kind: utility, arrow: false}
+  - {from: NV-1300, to: NV-1400, kind: utility, arrow: false}
+  - {from: NA-1300, to: NA-1400, kind: utility, arrow: false}
+  - {from: NV-1400, to: NV-1500, kind: utility, arrow: false}
+  - {from: NA-1400, to: NA-1500, kind: utility, arrow: false}
+  - {from: NV-1500, to: NV-1600, kind: utility, arrow: false}
+  - {from: NA-1500, to: NA-1600, kind: utility, arrow: false}
+  - {from: T-101.outlet, to: P-101.suction, stream: 1}
+  - {from: P-101.discharge, to: FV-101.in}
+  - {from: FV-101.out, to: E-101.tube_in}
+  - {from: E-101.tube_out, to: R-101.inlet, via: [[6.2, 8.6], [9, 8.6], [9, 4.9], [10.06, 4.9]], label: "2-P-101"}
+  - {from: R-101.outlet, to: D-101.inlet, via: [[10.6, 8.2], [12.8, 8.2]]}
+  - {from: D-101.outlet, to: P-102.suction, via: [[13.2, 9.75], [11.9, 9.75], [11.9, 10.4]]}
+  - {from: P-102.discharge, to: LV-102.in, stream: 2}
+  - {from: NV-100, to: TV-101.out, kind: utility}
+  - {from: TV-101.in, to: R-101.jacket_out, kind: utility, via: [[9.6, 5.7]]}
+  - {from: NA-100, to: E-101.shell_in, kind: utility, via: [[10.4, 2.4], [8.1, 2.4]]}
+  - {from: T-101.e@0.2, to: LT 101.s, kind: capillary, arrow: false}
+  - {from: LT 101, to: LIC 101, kind: electric}
+  - {from: FT 101.s, to: [4.4, 7.15], kind: capillary, arrow: false}
+  - {from: FT 101, to: FIC 101.s, kind: electric}
+  - {from: LIC 101.e, to: FIC 101.n, kind: data}
+  - {from: FIC 101.e, to: FV-101.actuator, kind: pneumatic}
+  - {from: R-101.e@0.5, to: TT 101.s, kind: capillary, arrow: false}
+  - {from: TT 101.w, to: TIC 101.s, kind: electric}
+  - {from: TIC 101.w, to: TV-101.actuator, kind: pneumatic}
+  - {from: R-101.vent, to: PT 101.w, kind: capillary, arrow: false}
+  - {from: PT 101, to: PAH 101, kind: data}
+  - {from: D-101.e, to: LT 102.s, kind: capillary, arrow: false}
+  - {from: LT 102, to: LIC 102, kind: electric}
+  - {from: LIC 102.e, to: LV-102.actuator, kind: pneumatic, via: [[15.4, 6.4], [15.4, 8.8], [14.4, 8.8]]}
+  - {from: LV-102.out, to: T-201.inlet, via: [[15.8, 9.95], [15.8, 2.9], [16.66, 2.9]]}
+  - {from: T-201.outlet, to: P-201.suction, stream: 3}
+  - {from: P-201.discharge, to: FV-201.in}
+  - {from: FV-201.out, to: E-201.tube_in}
+  - {from: E-201.tube_out, to: R-201.inlet, via: [[22.2, 8.6], [25, 8.6], [25, 4.9], [26.06, 4.9]], label: "2-P-201"}
+  - {from: R-201.outlet, to: D-201.inlet, via: [[26.6, 8.2], [28.8, 8.2]]}
+  - {from: D-201.outlet, to: P-202.suction, via: [[29.2, 9.75], [27.9, 9.75], [27.9, 10.4]]}
+  - {from: P-202.discharge, to: LV-202.in, stream: 4}
+  - {from: NV-200, to: TV-201.out, kind: utility}
+  - {from: TV-201.in, to: R-201.jacket_out, kind: utility, via: [[25.6, 5.7]]}
+  - {from: NA-200, to: E-201.shell_in, kind: utility, via: [[26.4, 2.4], [24.1, 2.4]]}
+  - {from: T-201.e@0.2, to: LT 201.s, kind: capillary, arrow: false}
+  - {from: LT 201, to: LIC 201, kind: electric}
+  - {from: FT 201.s, to: [20.4, 7.15], kind: capillary, arrow: false}
+  - {from: FT 201, to: FIC 201.s, kind: electric}
+  - {from: LIC 201.e, to: FIC 201.n, kind: data}
+  - {from: FIC 201.e, to: FV-201.actuator, kind: pneumatic}
+  - {from: R-201.e@0.5, to: TT 201.s, kind: capillary, arrow: false}
+  - {from: TT 201.w, to: TIC 201.s, kind: electric}
+  - {from: TIC 201.w, to: TV-201.actuator, kind: pneumatic}
+  - {from: R-201.vent, to: PT 201.w, kind: capillary, arrow: false}
+  - {from: PT 201, to: PAH 201, kind: data}
+  - {from: D-201.e, to: LT 202.s, kind: capillary, arrow: false}
+  - {from: LT 202, to: LIC 202, kind: electric}
+  - {from: LIC 202.e, to: LV-202.actuator, kind: pneumatic, via: [[31.4, 6.4], [31.4, 8.8], [30.4, 8.8]]}
+  - {from: LV-202.out, to: T-301.inlet, via: [[31.8, 9.95], [31.8, 2.9], [32.66, 2.9]]}
+  - {from: T-301.outlet, to: P-301.suction, stream: 5}
+  - {from: P-301.discharge, to: FV-301.in}
+  - {from: FV-301.out, to: E-301.tube_in}
+  - {from: E-301.tube_out, to: R-301.inlet, via: [[38.2, 8.6], [41, 8.6], [41, 4.9], [42.06, 4.9]], label: "2-P-301"}
+  - {from: R-301.outlet, to: D-301.inlet, via: [[42.6, 8.2], [44.8, 8.2]]}
+  - {from: D-301.outlet, to: P-302.suction, via: [[45.2, 9.75], [43.9, 9.75], [43.9, 10.4]]}
+  - {from: P-302.discharge, to: LV-302.in, stream: 6}
+  - {from: NV-300, to: TV-301.out, kind: utility}
+  - {from: TV-301.in, to: R-301.jacket_out, kind: utility, via: [[41.6, 5.7]]}
+  - {from: NA-300, to: E-301.shell_in, kind: utility, via: [[42.4, 2.4], [40.1, 2.4]]}
+  - {from: T-301.e@0.2, to: LT 301.s, kind: capillary, arrow: false}
+  - {from: LT 301, to: LIC 301, kind: electric}
+  - {from: FT 301.s, to: [36.4, 7.15], kind: capillary, arrow: false}
+  - {from: FT 301, to: FIC 301.s, kind: electric}
+  - {from: LIC 301.e, to: FIC 301.n, kind: data}
+  - {from: FIC 301.e, to: FV-301.actuator, kind: pneumatic}
+  - {from: R-301.e@0.5, to: TT 301.s, kind: capillary, arrow: false}
+  - {from: TT 301.w, to: TIC 301.s, kind: electric}
+  - {from: TIC 301.w, to: TV-301.actuator, kind: pneumatic}
+  - {from: R-301.vent, to: PT 301.w, kind: capillary, arrow: false}
+  - {from: PT 301, to: PAH 301, kind: data}
+  - {from: D-301.e, to: LT 302.s, kind: capillary, arrow: false}
+  - {from: LT 302, to: LIC 302, kind: electric}
+  - {from: LIC 302.e, to: LV-302.actuator, kind: pneumatic, via: [[47.4, 6.4], [47.4, 8.8], [46.4, 8.8]]}
+  - {from: LV-302.out, to: T-401.inlet, via: [[47.8, 9.95], [47.8, 2.9], [48.66, 2.9]]}
+  - {from: T-401.outlet, to: P-401.suction, stream: 7}
+  - {from: P-401.discharge, to: FV-401.in}
+  - {from: FV-401.out, to: E-401.tube_in}
+  - {from: E-401.tube_out, to: R-401.inlet, via: [[54.2, 8.6], [57, 8.6], [57, 4.9], [58.06, 4.9]], label: "2-P-401"}
+  - {from: R-401.outlet, to: D-401.inlet, via: [[58.6, 8.2], [60.8, 8.2]]}
+  - {from: D-401.outlet, to: P-402.suction, via: [[61.2, 9.75], [59.9, 9.75], [59.9, 10.4]]}
+  - {from: P-402.discharge, to: LV-402.in, stream: 8}
+  - {from: NV-400, to: TV-401.out, kind: utility}
+  - {from: TV-401.in, to: R-401.jacket_out, kind: utility, via: [[57.6, 5.7]]}
+  - {from: NA-400, to: E-401.shell_in, kind: utility, via: [[58.4, 2.4], [56.1, 2.4]]}
+  - {from: T-401.e@0.2, to: LT 401.s, kind: capillary, arrow: false}
+  - {from: LT 401, to: LIC 401, kind: electric}
+  - {from: FT 401.s, to: [52.4, 7.15], kind: capillary, arrow: false}
+  - {from: FT 401, to: FIC 401.s, kind: electric}
+  - {from: LIC 401.e, to: FIC 401.n, kind: data}
+  - {from: FIC 401.e, to: FV-401.actuator, kind: pneumatic}
+  - {from: R-401.e@0.5, to: TT 401.s, kind: capillary, arrow: false}
+  - {from: TT 401.w, to: TIC 401.s, kind: electric}
+  - {from: TIC 401.w, to: TV-401.actuator, kind: pneumatic}
+  - {from: R-401.vent, to: PT 401.w, kind: capillary, arrow: false}
+  - {from: PT 401, to: PAH 401, kind: data}
+  - {from: D-401.e, to: LT 402.s, kind: capillary, arrow: false}
+  - {from: LT 402, to: LIC 402, kind: electric}
+  - {from: LIC 402.e, to: LV-402.actuator, kind: pneumatic, via: [[63.4, 6.4], [63.4, 8.8], [62.4, 8.8]]}
+  - {from: LV-402.out, to: SAL-0}
+  - {from: D-401.s@0.8, to: T-501.w@0.3, kind: minor, label: RECICLO, via: [[61.6, 12.65], [-1.0, 12.65], [-1.0, 16.12]]}
+  - {from: T-501.outlet, to: P-501.suction, stream: 9}
+  - {from: P-501.discharge, to: FV-501.in}
+  - {from: FV-501.out, to: E-501.tube_in}
+  - {from: E-501.tube_out, to: R-501.inlet, via: [[6.2, 19.6], [9, 19.6], [9, 15.9], [10.06, 15.9]], label: "2-P-501"}
+  - {from: R-501.outlet, to: D-501.inlet, via: [[10.6, 19.2], [12.8, 19.2]]}
+  - {from: D-501.outlet, to: P-502.suction, via: [[13.2, 20.75], [11.9, 20.75], [11.9, 21.4]]}
+  - {from: P-502.discharge, to: LV-502.in, stream: 10}
+  - {from: NV-500, to: TV-501.out, kind: utility}
+  - {from: TV-501.in, to: R-501.jacket_out, kind: utility, via: [[9.6, 16.7]]}
+  - {from: NA-500, to: E-501.shell_in, kind: utility, via: [[10.4, 13.4], [8.1, 13.4]]}
+  - {from: T-501.e@0.2, to: LT 501.s, kind: capillary, arrow: false}
+  - {from: LT 501, to: LIC 501, kind: electric}
+  - {from: FT 501.s, to: [4.4, 18.15], kind: capillary, arrow: false}
+  - {from: FT 501, to: FIC 501.s, kind: electric}
+  - {from: LIC 501.e, to: FIC 501.n, kind: data}
+  - {from: FIC 501.e, to: FV-501.actuator, kind: pneumatic}
+  - {from: R-501.e@0.5, to: TT 501.s, kind: capillary, arrow: false}
+  - {from: TT 501.w, to: TIC 501.s, kind: electric}
+  - {from: TIC 501.w, to: TV-501.actuator, kind: pneumatic}
+  - {from: R-501.vent, to: PT 501.w, kind: capillary, arrow: false}
+  - {from: PT 501, to: PAH 501, kind: data}
+  - {from: D-501.e, to: LT 502.s, kind: capillary, arrow: false}
+  - {from: LT 502, to: LIC 502, kind: electric}
+  - {from: LIC 502.e, to: LV-502.actuator, kind: pneumatic, via: [[15.4, 17.4], [15.4, 19.8], [14.4, 19.8]]}
+  - {from: LV-502.out, to: T-601.inlet, via: [[15.8, 20.95], [15.8, 13.9], [16.66, 13.9]]}
+  - {from: T-601.outlet, to: P-601.suction, stream: 11}
+  - {from: P-601.discharge, to: FV-601.in}
+  - {from: FV-601.out, to: E-601.tube_in}
+  - {from: E-601.tube_out, to: R-601.inlet, via: [[22.2, 19.6], [25, 19.6], [25, 15.9], [26.06, 15.9]], label: "2-P-601"}
+  - {from: R-601.outlet, to: D-601.inlet, via: [[26.6, 19.2], [28.8, 19.2]]}
+  - {from: D-601.outlet, to: P-602.suction, via: [[29.2, 20.75], [27.9, 20.75], [27.9, 21.4]]}
+  - {from: P-602.discharge, to: LV-602.in, stream: 12}
+  - {from: NV-600, to: TV-601.out, kind: utility}
+  - {from: TV-601.in, to: R-601.jacket_out, kind: utility, via: [[25.6, 16.7]]}
+  - {from: NA-600, to: E-601.shell_in, kind: utility, via: [[26.4, 13.4], [24.1, 13.4]]}
+  - {from: T-601.e@0.2, to: LT 601.s, kind: capillary, arrow: false}
+  - {from: LT 601, to: LIC 601, kind: electric}
+  - {from: FT 601.s, to: [20.4, 18.15], kind: capillary, arrow: false}
+  - {from: FT 601, to: FIC 601.s, kind: electric}
+  - {from: LIC 601.e, to: FIC 601.n, kind: data}
+  - {from: FIC 601.e, to: FV-601.actuator, kind: pneumatic}
+  - {from: R-601.e@0.5, to: TT 601.s, kind: capillary, arrow: false}
+  - {from: TT 601.w, to: TIC 601.s, kind: electric}
+  - {from: TIC 601.w, to: TV-601.actuator, kind: pneumatic}
+  - {from: R-601.vent, to: PT 601.w, kind: capillary, arrow: false}
+  - {from: PT 601, to: PAH 601, kind: data}
+  - {from: D-601.e, to: LT 602.s, kind: capillary, arrow: false}
+  - {from: LT 602, to: LIC 602, kind: electric}
+  - {from: LIC 602.e, to: LV-602.actuator, kind: pneumatic, via: [[31.4, 17.4], [31.4, 19.8], [30.4, 19.8]]}
+  - {from: LV-602.out, to: T-701.inlet, via: [[31.8, 20.95], [31.8, 13.9], [32.66, 13.9]]}
+  - {from: T-701.outlet, to: P-701.suction, stream: 13}
+  - {from: P-701.discharge, to: FV-701.in}
+  - {from: FV-701.out, to: E-701.tube_in}
+  - {from: E-701.tube_out, to: R-701.inlet, via: [[38.2, 19.6], [41, 19.6], [41, 15.9], [42.06, 15.9]], label: "2-P-701"}
+  - {from: R-701.outlet, to: D-701.inlet, via: [[42.6, 19.2], [44.8, 19.2]]}
+  - {from: D-701.outlet, to: P-702.suction, via: [[45.2, 20.75], [43.9, 20.75], [43.9, 21.4]]}
+  - {from: P-702.discharge, to: LV-702.in, stream: 14}
+  - {from: NV-700, to: TV-701.out, kind: utility}
+  - {from: TV-701.in, to: R-701.jacket_out, kind: utility, via: [[41.6, 16.7]]}
+  - {from: NA-700, to: E-701.shell_in, kind: utility, via: [[42.4, 13.4], [40.1, 13.4]]}
+  - {from: T-701.e@0.2, to: LT 701.s, kind: capillary, arrow: false}
+  - {from: LT 701, to: LIC 701, kind: electric}
+  - {from: FT 701.s, to: [36.4, 18.15], kind: capillary, arrow: false}
+  - {from: FT 701, to: FIC 701.s, kind: electric}
+  - {from: LIC 701.e, to: FIC 701.n, kind: data}
+  - {from: FIC 701.e, to: FV-701.actuator, kind: pneumatic}
+  - {from: R-701.e@0.5, to: TT 701.s, kind: capillary, arrow: false}
+  - {from: TT 701.w, to: TIC 701.s, kind: electric}
+  - {from: TIC 701.w, to: TV-701.actuator, kind: pneumatic}
+  - {from: R-701.vent, to: PT 701.w, kind: capillary, arrow: false}
+  - {from: PT 701, to: PAH 701, kind: data}
+  - {from: D-701.e, to: LT 702.s, kind: capillary, arrow: false}
+  - {from: LT 702, to: LIC 702, kind: electric}
+  - {from: LIC 702.e, to: LV-702.actuator, kind: pneumatic, via: [[47.4, 17.4], [47.4, 19.8], [46.4, 19.8]]}
+  - {from: LV-702.out, to: T-801.inlet, via: [[47.8, 20.95], [47.8, 13.9], [48.66, 13.9]]}
+  - {from: T-801.outlet, to: P-801.suction, stream: 15}
+  - {from: P-801.discharge, to: FV-801.in}
+  - {from: FV-801.out, to: E-801.tube_in}
+  - {from: E-801.tube_out, to: R-801.inlet, via: [[54.2, 19.6], [57, 19.6], [57, 15.9], [58.06, 15.9]], label: "2-P-801"}
+  - {from: R-801.outlet, to: D-801.inlet, via: [[58.6, 19.2], [60.8, 19.2]]}
+  - {from: D-801.outlet, to: P-802.suction, via: [[61.2, 20.75], [59.9, 20.75], [59.9, 21.4]]}
+  - {from: P-802.discharge, to: LV-802.in, stream: 16}
+  - {from: NV-800, to: TV-801.out, kind: utility}
+  - {from: TV-801.in, to: R-801.jacket_out, kind: utility, via: [[57.6, 16.7]]}
+  - {from: NA-800, to: E-801.shell_in, kind: utility, via: [[58.4, 13.4], [56.1, 13.4]]}
+  - {from: T-801.e@0.2, to: LT 801.s, kind: capillary, arrow: false}
+  - {from: LT 801, to: LIC 801, kind: electric}
+  - {from: FT 801.s, to: [52.4, 18.15], kind: capillary, arrow: false}
+  - {from: FT 801, to: FIC 801.s, kind: electric}
+  - {from: LIC 801.e, to: FIC 801.n, kind: data}
+  - {from: FIC 801.e, to: FV-801.actuator, kind: pneumatic}
+  - {from: R-801.e@0.5, to: TT 801.s, kind: capillary, arrow: false}
+  - {from: TT 801.w, to: TIC 801.s, kind: electric}
+  - {from: TIC 801.w, to: TV-801.actuator, kind: pneumatic}
+  - {from: R-801.vent, to: PT 801.w, kind: capillary, arrow: false}
+  - {from: PT 801, to: PAH 801, kind: data}
+  - {from: D-801.e, to: LT 802.s, kind: capillary, arrow: false}
+  - {from: LT 802, to: LIC 802, kind: electric}
+  - {from: LIC 802.e, to: LV-802.actuator, kind: pneumatic, via: [[63.4, 17.4], [63.4, 19.8], [62.4, 19.8]]}
+  - {from: LV-802.out, to: SAL-1}
+  - {from: D-801.s@0.8, to: T-901.w@0.3, kind: minor, label: RECICLO, via: [[61.6, 23.65], [-1.0, 23.65], [-1.0, 27.12]]}
+  - {from: T-901.outlet, to: P-901.suction, stream: 17}
+  - {from: P-901.discharge, to: FV-901.in}
+  - {from: FV-901.out, to: E-901.tube_in}
+  - {from: E-901.tube_out, to: R-901.inlet, via: [[6.2, 30.6], [9, 30.6], [9, 26.9], [10.06, 26.9]], label: "2-P-901"}
+  - {from: R-901.outlet, to: D-901.inlet, via: [[10.6, 30.2], [12.8, 30.2]]}
+  - {from: D-901.outlet, to: P-902.suction, via: [[13.2, 31.75], [11.9, 31.75], [11.9, 32.4]]}
+  - {from: P-902.discharge, to: LV-902.in, stream: 18}
+  - {from: NV-900, to: TV-901.out, kind: utility}
+  - {from: TV-901.in, to: R-901.jacket_out, kind: utility, via: [[9.6, 27.7]]}
+  - {from: NA-900, to: E-901.shell_in, kind: utility, via: [[10.4, 24.4], [8.1, 24.4]]}
+  - {from: T-901.e@0.2, to: LT 901.s, kind: capillary, arrow: false}
+  - {from: LT 901, to: LIC 901, kind: electric}
+  - {from: FT 901.s, to: [4.4, 29.15], kind: capillary, arrow: false}
+  - {from: FT 901, to: FIC 901.s, kind: electric}
+  - {from: LIC 901.e, to: FIC 901.n, kind: data}
+  - {from: FIC 901.e, to: FV-901.actuator, kind: pneumatic}
+  - {from: R-901.e@0.5, to: TT 901.s, kind: capillary, arrow: false}
+  - {from: TT 901.w, to: TIC 901.s, kind: electric}
+  - {from: TIC 901.w, to: TV-901.actuator, kind: pneumatic}
+  - {from: R-901.vent, to: PT 901.w, kind: capillary, arrow: false}
+  - {from: PT 901, to: PAH 901, kind: data}
+  - {from: D-901.e, to: LT 902.s, kind: capillary, arrow: false}
+  - {from: LT 902, to: LIC 902, kind: electric}
+  - {from: LIC 902.e, to: LV-902.actuator, kind: pneumatic, via: [[15.4, 28.4], [15.4, 30.8], [14.4, 30.8]]}
+  - {from: LV-902.out, to: T-1001.inlet, via: [[15.8, 31.95], [15.8, 24.9], [16.66, 24.9]]}
+  - {from: T-1001.outlet, to: P-1001.suction, stream: 19}
+  - {from: P-1001.discharge, to: FV-1001.in}
+  - {from: FV-1001.out, to: E-1001.tube_in}
+  - {from: E-1001.tube_out, to: R-1001.inlet, via: [[22.2, 30.6], [25, 30.6], [25, 26.9], [26.06, 26.9]], label: "2-P-1001"}
+  - {from: R-1001.outlet, to: D-1001.inlet, via: [[26.6, 30.2], [28.8, 30.2]]}
+  - {from: D-1001.outlet, to: P-1002.suction, via: [[29.2, 31.75], [27.9, 31.75], [27.9, 32.4]]}
+  - {from: P-1002.discharge, to: LV-1002.in, stream: 20}
+  - {from: NV-1000, to: TV-1001.out, kind: utility}
+  - {from: TV-1001.in, to: R-1001.jacket_out, kind: utility, via: [[25.6, 27.7]]}
+  - {from: NA-1000, to: E-1001.shell_in, kind: utility, via: [[26.4, 24.4], [24.1, 24.4]]}
+  - {from: T-1001.e@0.2, to: LT 1001.s, kind: capillary, arrow: false}
+  - {from: LT 1001, to: LIC 1001, kind: electric}
+  - {from: FT 1001.s, to: [20.4, 29.15], kind: capillary, arrow: false}
+  - {from: FT 1001, to: FIC 1001.s, kind: electric}
+  - {from: LIC 1001.e, to: FIC 1001.n, kind: data}
+  - {from: FIC 1001.e, to: FV-1001.actuator, kind: pneumatic}
+  - {from: R-1001.e@0.5, to: TT 1001.s, kind: capillary, arrow: false}
+  - {from: TT 1001.w, to: TIC 1001.s, kind: electric}
+  - {from: TIC 1001.w, to: TV-1001.actuator, kind: pneumatic}
+  - {from: R-1001.vent, to: PT 1001.w, kind: capillary, arrow: false}
+  - {from: PT 1001, to: PAH 1001, kind: data}
+  - {from: D-1001.e, to: LT 1002.s, kind: capillary, arrow: false}
+  - {from: LT 1002, to: LIC 1002, kind: electric}
+  - {from: LIC 1002.e, to: LV-1002.actuator, kind: pneumatic, via: [[31.4, 28.4], [31.4, 30.8], [30.4, 30.8]]}
+  - {from: LV-1002.out, to: T-1101.inlet, via: [[31.8, 31.95], [31.8, 24.9], [32.66, 24.9]]}
+  - {from: T-1101.outlet, to: P-1101.suction, stream: 21}
+  - {from: P-1101.discharge, to: FV-1101.in}
+  - {from: FV-1101.out, to: E-1101.tube_in}
+  - {from: E-1101.tube_out, to: R-1101.inlet, via: [[38.2, 30.6], [41, 30.6], [41, 26.9], [42.06, 26.9]], label: "2-P-1101"}
+  - {from: R-1101.outlet, to: D-1101.inlet, via: [[42.6, 30.2], [44.8, 30.2]]}
+  - {from: D-1101.outlet, to: P-1102.suction, via: [[45.2, 31.75], [43.9, 31.75], [43.9, 32.4]]}
+  - {from: P-1102.discharge, to: LV-1102.in, stream: 22}
+  - {from: NV-1100, to: TV-1101.out, kind: utility}
+  - {from: TV-1101.in, to: R-1101.jacket_out, kind: utility, via: [[41.6, 27.7]]}
+  - {from: NA-1100, to: E-1101.shell_in, kind: utility, via: [[42.4, 24.4], [40.1, 24.4]]}
+  - {from: T-1101.e@0.2, to: LT 1101.s, kind: capillary, arrow: false}
+  - {from: LT 1101, to: LIC 1101, kind: electric}
+  - {from: FT 1101.s, to: [36.4, 29.15], kind: capillary, arrow: false}
+  - {from: FT 1101, to: FIC 1101.s, kind: electric}
+  - {from: LIC 1101.e, to: FIC 1101.n, kind: data}
+  - {from: FIC 1101.e, to: FV-1101.actuator, kind: pneumatic}
+  - {from: R-1101.e@0.5, to: TT 1101.s, kind: capillary, arrow: false}
+  - {from: TT 1101.w, to: TIC 1101.s, kind: electric}
+  - {from: TIC 1101.w, to: TV-1101.actuator, kind: pneumatic}
+  - {from: R-1101.vent, to: PT 1101.w, kind: capillary, arrow: false}
+  - {from: PT 1101, to: PAH 1101, kind: data}
+  - {from: D-1101.e, to: LT 1102.s, kind: capillary, arrow: false}
+  - {from: LT 1102, to: LIC 1102, kind: electric}
+  - {from: LIC 1102.e, to: LV-1102.actuator, kind: pneumatic, via: [[47.4, 28.4], [47.4, 30.8], [46.4, 30.8]]}
+  - {from: LV-1102.out, to: T-1201.inlet, via: [[47.8, 31.95], [47.8, 24.9], [48.66, 24.9]]}
+  - {from: T-1201.outlet, to: P-1201.suction, stream: 23}
+  - {from: P-1201.discharge, to: FV-1201.in}
+  - {from: FV-1201.out, to: E-1201.tube_in}
+  - {from: E-1201.tube_out, to: R-1201.inlet, via: [[54.2, 30.6], [57, 30.6], [57, 26.9], [58.06, 26.9]], label: "2-P-1201"}
+  - {from: R-1201.outlet, to: D-1201.inlet, via: [[58.6, 30.2], [60.8, 30.2]]}
+  - {from: D-1201.outlet, to: P-1202.suction, via: [[61.2, 31.75], [59.9, 31.75], [59.9, 32.4]]}
+  - {from: P-1202.discharge, to: LV-1202.in, stream: 24}
+  - {from: NV-1200, to: TV-1201.out, kind: utility}
+  - {from: TV-1201.in, to: R-1201.jacket_out, kind: utility, via: [[57.6, 27.7]]}
+  - {from: NA-1200, to: E-1201.shell_in, kind: utility, via: [[58.4, 24.4], [56.1, 24.4]]}
+  - {from: T-1201.e@0.2, to: LT 1201.s, kind: capillary, arrow: false}
+  - {from: LT 1201, to: LIC 1201, kind: electric}
+  - {from: FT 1201.s, to: [52.4, 29.15], kind: capillary, arrow: false}
+  - {from: FT 1201, to: FIC 1201.s, kind: electric}
+  - {from: LIC 1201.e, to: FIC 1201.n, kind: data}
+  - {from: FIC 1201.e, to: FV-1201.actuator, kind: pneumatic}
+  - {from: R-1201.e@0.5, to: TT 1201.s, kind: capillary, arrow: false}
+  - {from: TT 1201.w, to: TIC 1201.s, kind: electric}
+  - {from: TIC 1201.w, to: TV-1201.actuator, kind: pneumatic}
+  - {from: R-1201.vent, to: PT 1201.w, kind: capillary, arrow: false}
+  - {from: PT 1201, to: PAH 1201, kind: data}
+  - {from: D-1201.e, to: LT 1202.s, kind: capillary, arrow: false}
+  - {from: LT 1202, to: LIC 1202, kind: electric}
+  - {from: LIC 1202.e, to: LV-1202.actuator, kind: pneumatic, via: [[63.4, 28.4], [63.4, 30.8], [62.4, 30.8]]}
+  - {from: LV-1202.out, to: SAL-2}
+  - {from: D-1201.s@0.8, to: T-1301.w@0.3, kind: minor, label: RECICLO, via: [[61.6, 34.65], [-1.0, 34.65], [-1.0, 38.12]]}
+  - {from: T-1301.outlet, to: P-1301.suction, stream: 25}
+  - {from: P-1301.discharge, to: FV-1301.in}
+  - {from: FV-1301.out, to: E-1301.tube_in}
+  - {from: E-1301.tube_out, to: R-1301.inlet, via: [[6.2, 41.6], [9, 41.6], [9, 37.9], [10.06, 37.9]], label: "2-P-1301"}
+  - {from: R-1301.outlet, to: D-1301.inlet, via: [[10.6, 41.2], [12.8, 41.2]]}
+  - {from: D-1301.outlet, to: P-1302.suction, via: [[13.2, 42.75], [11.9, 42.75], [11.9, 43.4]]}
+  - {from: P-1302.discharge, to: LV-1302.in, stream: 26}
+  - {from: NV-1300, to: TV-1301.out, kind: utility}
+  - {from: TV-1301.in, to: R-1301.jacket_out, kind: utility, via: [[9.6, 38.7]]}
+  - {from: NA-1300, to: E-1301.shell_in, kind: utility, via: [[10.4, 35.4], [8.1, 35.4]]}
+  - {from: T-1301.e@0.2, to: LT 1301.s, kind: capillary, arrow: false}
+  - {from: LT 1301, to: LIC 1301, kind: electric}
+  - {from: FT 1301.s, to: [4.4, 40.15], kind: capillary, arrow: false}
+  - {from: FT 1301, to: FIC 1301.s, kind: electric}
+  - {from: LIC 1301.e, to: FIC 1301.n, kind: data}
+  - {from: FIC 1301.e, to: FV-1301.actuator, kind: pneumatic}
+  - {from: R-1301.e@0.5, to: TT 1301.s, kind: capillary, arrow: false}
+  - {from: TT 1301.w, to: TIC 1301.s, kind: electric}
+  - {from: TIC 1301.w, to: TV-1301.actuator, kind: pneumatic}
+  - {from: R-1301.vent, to: PT 1301.w, kind: capillary, arrow: false}
+  - {from: PT 1301, to: PAH 1301, kind: data}
+  - {from: D-1301.e, to: LT 1302.s, kind: capillary, arrow: false}
+  - {from: LT 1302, to: LIC 1302, kind: electric}
+  - {from: LIC 1302.e, to: LV-1302.actuator, kind: pneumatic, via: [[15.4, 39.4], [15.4, 41.8], [14.4, 41.8]]}
+  - {from: LV-1302.out, to: T-1401.inlet, via: [[15.8, 42.95], [15.8, 35.9], [16.66, 35.9]]}
+  - {from: T-1401.outlet, to: P-1401.suction, stream: 27}
+  - {from: P-1401.discharge, to: FV-1401.in}
+  - {from: FV-1401.out, to: E-1401.tube_in}
+  - {from: E-1401.tube_out, to: R-1401.inlet, via: [[22.2, 41.6], [25, 41.6], [25, 37.9], [26.06, 37.9]], label: "2-P-1401"}
+  - {from: R-1401.outlet, to: D-1401.inlet, via: [[26.6, 41.2], [28.8, 41.2]]}
+  - {from: D-1401.outlet, to: P-1402.suction, via: [[29.2, 42.75], [27.9, 42.75], [27.9, 43.4]]}
+  - {from: P-1402.discharge, to: LV-1402.in, stream: 28}
+  - {from: NV-1400, to: TV-1401.out, kind: utility}
+  - {from: TV-1401.in, to: R-1401.jacket_out, kind: utility, via: [[25.6, 38.7]]}
+  - {from: NA-1400, to: E-1401.shell_in, kind: utility, via: [[26.4, 35.4], [24.1, 35.4]]}
+  - {from: T-1401.e@0.2, to: LT 1401.s, kind: capillary, arrow: false}
+  - {from: LT 1401, to: LIC 1401, kind: electric}
+  - {from: FT 1401.s, to: [20.4, 40.15], kind: capillary, arrow: false}
+  - {from: FT 1401, to: FIC 1401.s, kind: electric}
+  - {from: LIC 1401.e, to: FIC 1401.n, kind: data}
+  - {from: FIC 1401.e, to: FV-1401.actuator, kind: pneumatic}
+  - {from: R-1401.e@0.5, to: TT 1401.s, kind: capillary, arrow: false}
+  - {from: TT 1401.w, to: TIC 1401.s, kind: electric}
+  - {from: TIC 1401.w, to: TV-1401.actuator, kind: pneumatic}
+  - {from: R-1401.vent, to: PT 1401.w, kind: capillary, arrow: false}
+  - {from: PT 1401, to: PAH 1401, kind: data}
+  - {from: D-1401.e, to: LT 1402.s, kind: capillary, arrow: false}
+  - {from: LT 1402, to: LIC 1402, kind: electric}
+  - {from: LIC 1402.e, to: LV-1402.actuator, kind: pneumatic, via: [[31.4, 39.4], [31.4, 41.8], [30.4, 41.8]]}
+  - {from: LV-1402.out, to: T-1501.inlet, via: [[31.8, 42.95], [31.8, 35.9], [32.66, 35.9]]}
+  - {from: T-1501.outlet, to: P-1501.suction, stream: 29}
+  - {from: P-1501.discharge, to: FV-1501.in}
+  - {from: FV-1501.out, to: E-1501.tube_in}
+  - {from: E-1501.tube_out, to: R-1501.inlet, via: [[38.2, 41.6], [41, 41.6], [41, 37.9], [42.06, 37.9]], label: "2-P-1501"}
+  - {from: R-1501.outlet, to: D-1501.inlet, via: [[42.6, 41.2], [44.8, 41.2]]}
+  - {from: D-1501.outlet, to: P-1502.suction, via: [[45.2, 42.75], [43.9, 42.75], [43.9, 43.4]]}
+  - {from: P-1502.discharge, to: LV-1502.in, stream: 30}
+  - {from: NV-1500, to: TV-1501.out, kind: utility}
+  - {from: TV-1501.in, to: R-1501.jacket_out, kind: utility, via: [[41.6, 38.7]]}
+  - {from: NA-1500, to: E-1501.shell_in, kind: utility, via: [[42.4, 35.4], [40.1, 35.4]]}
+  - {from: T-1501.e@0.2, to: LT 1501.s, kind: capillary, arrow: false}
+  - {from: LT 1501, to: LIC 1501, kind: electric}
+  - {from: FT 1501.s, to: [36.4, 40.15], kind: capillary, arrow: false}
+  - {from: FT 1501, to: FIC 1501.s, kind: electric}
+  - {from: LIC 1501.e, to: FIC 1501.n, kind: data}
+  - {from: FIC 1501.e, to: FV-1501.actuator, kind: pneumatic}
+  - {from: R-1501.e@0.5, to: TT 1501.s, kind: capillary, arrow: false}
+  - {from: TT 1501.w, to: TIC 1501.s, kind: electric}
+  - {from: TIC 1501.w, to: TV-1501.actuator, kind: pneumatic}
+  - {from: R-1501.vent, to: PT 1501.w, kind: capillary, arrow: false}
+  - {from: PT 1501, to: PAH 1501, kind: data}
+  - {from: D-1501.e, to: LT 1502.s, kind: capillary, arrow: false}
+  - {from: LT 1502, to: LIC 1502, kind: electric}
+  - {from: LIC 1502.e, to: LV-1502.actuator, kind: pneumatic, via: [[47.4, 39.4], [47.4, 41.8], [46.4, 41.8]]}
+  - {from: LV-1502.out, to: T-1601.inlet, via: [[47.8, 42.95], [47.8, 35.9], [48.66, 35.9]]}
+  - {from: T-1601.outlet, to: P-1601.suction, stream: 31}
+  - {from: P-1601.discharge, to: FV-1601.in}
+  - {from: FV-1601.out, to: E-1601.tube_in}
+  - {from: E-1601.tube_out, to: R-1601.inlet, via: [[54.2, 41.6], [57, 41.6], [57, 37.9], [58.06, 37.9]], label: "2-P-1601"}
+  - {from: R-1601.outlet, to: D-1601.inlet, via: [[58.6, 41.2], [60.8, 41.2]]}
+  - {from: D-1601.outlet, to: P-1602.suction, via: [[61.2, 42.75], [59.9, 42.75], [59.9, 43.4]]}
+  - {from: P-1602.discharge, to: LV-1602.in, stream: 32}
+  - {from: NV-1600, to: TV-1601.out, kind: utility}
+  - {from: TV-1601.in, to: R-1601.jacket_out, kind: utility, via: [[57.6, 38.7]]}
+  - {from: NA-1600, to: E-1601.shell_in, kind: utility, via: [[58.4, 35.4], [56.1, 35.4]]}
+  - {from: T-1601.e@0.2, to: LT 1601.s, kind: capillary, arrow: false}
+  - {from: LT 1601, to: LIC 1601, kind: electric}
+  - {from: FT 1601.s, to: [52.4, 40.15], kind: capillary, arrow: false}
+  - {from: FT 1601, to: FIC 1601.s, kind: electric}
+  - {from: LIC 1601.e, to: FIC 1601.n, kind: data}
+  - {from: FIC 1601.e, to: FV-1601.actuator, kind: pneumatic}
+  - {from: R-1601.e@0.5, to: TT 1601.s, kind: capillary, arrow: false}
+  - {from: TT 1601.w, to: TIC 1601.s, kind: electric}
+  - {from: TIC 1601.w, to: TV-1601.actuator, kind: pneumatic}
+  - {from: R-1601.vent, to: PT 1601.w, kind: capillary, arrow: false}
+  - {from: PT 1601, to: PAH 1601, kind: data}
+  - {from: D-1601.e, to: LT 1602.s, kind: capillary, arrow: false}
+  - {from: LT 1602, to: LIC 1602, kind: electric}
+  - {from: LIC 1602.e, to: LV-1602.actuator, kind: pneumatic, via: [[63.4, 39.4], [63.4, 41.8], [62.4, 41.8]]}
+  - {from: LV-1602.out, to: SAL-3}
+  - {from: ENT-0, to: T-101.inlet}
+  - {from: ENT-1, to: T-501.inlet}
+  - {from: ENT-2, to: T-901.inlet}
+  - {from: ENT-3, to: T-1301.inlet}
+areas:
+  - {label: "Unidad 100", from: [-0.8, 2.2], to: [14.6, 12.3]}
+  - {label: "Unidad 200", from: [15.2, 2.2], to: [30.6, 12.3]}
+  - {label: "Unidad 300", from: [31.2, 2.2], to: [46.6, 12.3]}
+  - {label: "Unidad 400", from: [47.2, 2.2], to: [62.6, 12.3]}
+  - {label: "Unidad 500", from: [-0.8, 13.2], to: [14.6, 23.3]}
+  - {label: "Unidad 600", from: [15.2, 13.2], to: [30.6, 23.3]}
+  - {label: "Unidad 700", from: [31.2, 13.2], to: [46.6, 23.3]}
+  - {label: "Unidad 800", from: [47.2, 13.2], to: [62.6, 23.3]}
+  - {label: "Unidad 900", from: [-0.8, 24.2], to: [14.6, 34.3]}
+  - {label: "Unidad 1000", from: [15.2, 24.2], to: [30.6, 34.3]}
+  - {label: "Unidad 1100", from: [31.2, 24.2], to: [46.6, 34.3]}
+  - {label: "Unidad 1200", from: [47.2, 24.2], to: [62.6, 34.3]}
+  - {label: "Unidad 1300", from: [-0.8, 35.2], to: [14.6, 45.3]}
+  - {label: "Unidad 1400", from: [15.2, 35.2], to: [30.6, 45.3]}
+  - {label: "Unidad 1500", from: [31.2, 35.2], to: [46.6, 45.3]}
+  - {label: "Unidad 1600", from: [47.2, 35.2], to: [62.6, 45.3]}
+streamTable:
+  title: Balance de corrientes
+  columns: [Corriente, Descripción, "T (°C)", "P (bar)", "Caudal (kg/h)"]
+  rows:
+    - [1, "Carga U100", 25, 1.2, 1100]
+    - [2, "Producto U100", 80, 2.0, 1050]
+    - [3, "Carga U200", 25, 1.2, 1200]
+    - [4, "Producto U200", 80, 2.0, 1150]
+    - [5, "Carga U300", 25, 1.2, 1300]
+    - [6, "Producto U300", 80, 2.0, 1250]
+    - [7, "Carga U400", 25, 1.2, 1400]
+    - [8, "Producto U400", 80, 2.0, 1350]
+    - [9, "Carga U500", 25, 1.2, 1500]
+    - [10, "Producto U500", 80, 2.0, 1450]
+    - [11, "Carga U600", 25, 1.2, 1600]
+    - [12, "Producto U600", 80, 2.0, 1550]
+    - [13, "Carga U700", 25, 1.2, 1700]
+    - [14, "Producto U700", 80, 2.0, 1650]
+    - [15, "Carga U800", 25, 1.2, 1800]
+    - [16, "Producto U800", 80, 2.0, 1750]
+    - [17, "Carga U900", 25, 1.2, 1900]
+    - [18, "Producto U900", 80, 2.0, 1850]
+    - [19, "Carga U1000", 25, 1.2, 2000]
+    - [20, "Producto U1000", 80, 2.0, 1950]
+    - [21, "Carga U1100", 25, 1.2, 2100]
+    - [22, "Producto U1100", 80, 2.0, 2050]
+    - [23, "Carga U1200", 25, 1.2, 2200]
+    - [24, "Producto U1200", 80, 2.0, 2150]
+    - [25, "Carga U1300", 25, 1.2, 2300]
+    - [26, "Producto U1300", 80, 2.0, 2250]
+    - [27, "Carga U1400", 25, 1.2, 2400]
+    - [28, "Producto U1400", 80, 2.0, 2350]
+    - [29, "Carga U1500", 25, 1.2, 2500]
+    - [30, "Producto U1500", 80, 2.0, 2450]
+    - [31, "Carga U1600", 25, 1.2, 2600]
+    - [32, "Producto U1600", 80, 2.0, 2550]
