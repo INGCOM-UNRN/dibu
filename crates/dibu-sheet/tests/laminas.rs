@@ -1,0 +1,143 @@
+//! Las láminas de `fixtures/laminas` y un stress test del modo de página completa.
+
+use dibu_core::{leer_bloques, Registro};
+use serde_json::{json, Value};
+use std::time::Instant;
+
+fn registro() -> Registro {
+    let mut reg = Registro::new();
+    dibu_control::registrar(&mut reg);
+    dibu_sheet::registrar(&mut reg);
+    reg
+}
+
+const LAMINAS: &[(&str, &str, &str)] = &[
+    (
+        "a4_control_nivel",
+        include_str!("../../../fixtures/laminas/a4_control_nivel.yaml"),
+        "297mm",
+    ),
+    (
+        "a3_destilacion",
+        include_str!("../../../fixtures/laminas/a3_destilacion.yaml"),
+        "420mm",
+    ),
+    (
+        "a4_vertical_grafcet",
+        include_str!("../../../fixtures/laminas/a4_vertical_grafcet.yaml"),
+        "210mm",
+    ),
+    (
+        "a0_stress",
+        include_str!("../../../fixtures/laminas/a0_stress.yaml"),
+        "1189mm",
+    ),
+];
+
+#[test]
+fn las_laminas_se_dibujan_en_su_formato() {
+    let reg = registro();
+    for (nombre, yaml, ancho) in LAMINAS {
+        let bloques = leer_bloques(yaml).unwrap_or_else(|e| panic!("{nombre}: {e}"));
+        for tinta in [true, false] {
+            let svg = reg
+                .renderizar(&bloques[0], tinta)
+                .unwrap_or_else(|e| panic!("{nombre}: {e}"));
+            assert!(
+                svg.contains(&format!(r#"width="{ancho}""#)),
+                "{nombre}: no es de {ancho} de ancho"
+            );
+            assert!(!svg.contains("NaN") && !svg.contains("inf"), "{nombre}");
+            assert!(svg.contains("N.º de plano"), "{nombre}: falta el cajetín");
+        }
+    }
+}
+
+#[test]
+fn stress_a0_de_las_fixtures() {
+    let bloques = leer_bloques(LAMINAS[3].1).unwrap();
+    let b = &bloques[0];
+    let n_lineas = b["lines"].as_array().unwrap().len();
+    let n_equipos = b["equipment"].as_array().unwrap().len();
+    assert!(
+        n_lineas >= 400 && n_equipos >= 150,
+        "{n_lineas} líneas, {n_equipos} equipos"
+    );
+    let reg = registro();
+    let t = Instant::now();
+    let svg = reg.renderizar(b, true).unwrap();
+    let dt = t.elapsed();
+    assert!(dt.as_secs_f64() < 5.0, "tardó {dt:?}");
+    // Los cabezales de servicios cruzan las bajadas de las otras unidades: hay saltos.
+    let saltos = svg.matches(" A 4.5 4.5 0 0 ").count();
+    assert!(saltos >= 50, "{saltos} saltos");
+    for k in 1..=16 {
+        assert!(
+            svg.contains(&format!(">R-{}<", k * 100 + 1)),
+            "falta R-{}",
+            k * 100 + 1
+        );
+    }
+}
+
+/// Una planta generada de `n × n` trenes, para medir cómo escala (con muchos cruces).
+fn planta(n: usize) -> Value {
+    let mut equipos = Vec::new();
+    let mut instrumentos = Vec::new();
+    let mut lineas = Vec::new();
+    for f in 0..n {
+        for c in 0..n {
+            let (x, y) = (c as f64 * 10.0, f as f64 * 7.0 + 2.0);
+            let k = f * n + c;
+            equipos.push(json!({"id": format!("T{k}"), "kind": "tank", "at": [x + 1.0, y + 2.0], "level": 0.5}));
+            equipos.push(json!({"id": format!("P{k}"), "kind": "pump", "at": [x + 3.5, y + 3.6]}));
+            equipos.push(
+                json!({"id": format!("V{k}"), "kind": "control_valve", "at": [x + 5.5, y + 3.15]}),
+            );
+            equipos.push(json!({"id": format!("E{k}"), "kind": "heat_exchanger", "at": [x + 8.0, y + 3.15], "size": [2, 0.8]}));
+            instrumentos.push(json!({"tag": format!("FT {k}"), "at": [x + 4.6, y + 1.6]}));
+            instrumentos.push(
+                json!({"tag": format!("FIC {k}"), "at": [x + 5.5, y + 0.6], "location": "dcs"}),
+            );
+            lineas.push(json!({"from": format!("T{k}.outlet"), "to": format!("P{k}.suction"), "stream": k + 1}));
+            lineas.push(json!({"from": format!("P{k}.discharge"), "to": format!("V{k}.in")}));
+            lineas.push(json!({"from": format!("V{k}.out"), "to": format!("E{k}.tube_in")}));
+            lineas.push(
+                json!({"from": format!("FT {k}"), "to": format!("FIC {k}"), "kind": "electric"}),
+            );
+            lineas.push(json!({"from": format!("FIC {k}"), "to": format!("V{k}.actuator"), "kind": "pneumatic"}));
+            // Un cabezal vertical por columna y uno horizontal por fila: se cruzan todos.
+            lineas.push(
+                json!({"from": [x + 9.4, 0.5], "to": format!("E{k}.shell_in"), "kind": "utility"}),
+            );
+            lineas.push(json!({"from": format!("E{k}.tube_out"), "to": [n as f64 * 10.0, y + 5.4], "via": [[x + 6.9, y + 5.4]], "kind": "minor"}));
+        }
+    }
+    json!({
+        "type": "process",
+        "title": "Planta generada",
+        "page": {"size": "A0", "titleBlock": {"drawing": "STRESS"}},
+        "equipment": equipos,
+        "instruments": instrumentos,
+        "lines": lineas
+    })
+}
+
+#[test]
+fn stress_planta_generada_escala() {
+    let reg = registro();
+    let v = planta(12);
+    let b = v.as_object().unwrap();
+    assert_eq!(b["equipment"].as_array().unwrap().len(), 576);
+    let t = Instant::now();
+    let svg = reg.renderizar(b, true).unwrap();
+    let dt = t.elapsed();
+    // 576 equipos, 288 instrumentos y 1008 líneas; en debug tarda bastante menos que esto.
+    assert!(dt.as_secs_f64() < 10.0, "tardó {dt:?}");
+    assert!(svg.len() > 500_000);
+    assert!(
+        svg.matches(" A 4.5 4.5 0 0 ").count() > 500,
+        "faltan saltos"
+    );
+    assert!(svg.contains(r#"width="1189mm" height="841mm""#));
+}

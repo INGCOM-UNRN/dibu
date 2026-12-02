@@ -117,6 +117,8 @@ fn construir_registro() -> Registro {
     dibu_comp::registrar(&mut reg);
     #[cfg(feature = "math")]
     dibu_math::registrar(&mut reg);
+    #[cfg(feature = "sheet")]
+    dibu_sheet::registrar(&mut reg);
     reg
 }
 

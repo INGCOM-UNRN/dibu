@@ -1,0 +1,15 @@
+//! Diagramas de página completa: el modo `page` (una hoja de formato A con marco, zonas y
+//! cajetín, para cualquier tipo) y `process`, el diagrama de proceso industrial pensado para
+//! llenar la hoja.
+//!
+//! Este crate entra en la CLI y no en `dibu-wasm`: el editor web no tiene ni el modo ni el tipo.
+
+pub mod pagina;
+pub mod proceso;
+
+use dibu_core::Registro;
+
+pub fn registrar(reg: &mut Registro) {
+    reg.registrar_pagina(pagina::medir, pagina::componer);
+    reg.registrar("process", proceso::render_process);
+}

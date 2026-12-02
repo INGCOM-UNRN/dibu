@@ -8,6 +8,7 @@ members = [
     "crates/dibu-cs",
     "crates/dibu-comp",
     "crates/dibu-math",
+    "crates/dibu-sheet",
     "crates/dibu-cli",
     "crates/dibu-wasm",
 ]
@@ -27,6 +28,7 @@ dibu-chem = { path = "crates/dibu-chem" }
 dibu-cs = { path = "crates/dibu-cs" }
 dibu-comp = { path = "crates/dibu-comp" }
 dibu-math = { path = "crates/dibu-math" }
+dibu-sheet = { path = "crates/dibu-sheet" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
