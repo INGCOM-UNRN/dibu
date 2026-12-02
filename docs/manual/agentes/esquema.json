@@ -4,7 +4,8 @@
   "subtitle": "Subtítulo, debajo del título, en letra más chica.",
   "id": "Nombre del archivo al exportar (`dibu render` escribe `<id>.svg`).",
   "inkSaver": "`true` usa el theme `ink` y `false` el `color`, sea cual sea el theme global.",
-  "theme": "Theme de este diagrama: un preset (`ink`, `color`, `high-contrast`, `dark`) o un objeto `{extends, colors, typography}`. Ver [Themes](../themes.md)."
+  "theme": "Theme de este diagrama: un preset (`ink`, `color`, `high-contrast`, `dark`) o un objeto `{extends, colors, typography}`. Ver [Themes](../themes.md).",
+  "page": "Dibuja el diagrama en una hoja de formato A (`A4`, o `{size, orientation, titleBlock, ...}`), con marco y cajetín. Sólo en la CLI. Ver [Página completa](../pagina-completa.md)."
  },
  "tipos": {
   "array": {
@@ -5506,6 +5507,93 @@
    ],
    "ejemplos": [
     "type: phasor\ntitle: Suma de fasores\nphasors:\n  - { label: V1, magnitude: 10, angle: 30 }\n  - { label: V2, magnitude: 6, angle: -45 }\n  - { label: V3, magnitude: 4, angle: 120 }\nsum: true\nunit: V"
+   ]
+  },
+  "process": {
+   "nombre": "Diagrama de proceso",
+   "para": "P&ID y PFD de una planta entera, para dibujar en una hoja (sólo en la CLI).",
+   "area": "Láminas de página completa › Procesos industriales",
+   "campos": {
+    "equipment": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Los equipos: `id`, `kind`, `at: [x, y]` (el centro, en unidades de la grilla), `tag` (por omisión el id), `name` y `specs` (texto o lista), `size: [ancho, alto]`, `orientation` (`h` o `v`), `labelAt` (`below`, `above`, `left`, `right`) y `blank`. Según el tipo: `level` (0 a 1) en `tank`, `vessel` y `silo`; `open` en `tank`; `jacket` y `agitator` en `reactor`; `trays` y `packed` en `column`; `fail` (`open`, `closed`, `last`) en `control_valve`; `label` y `direction: left` en `offpage`."
+    },
+    "equipment[].kind": {
+     "tipo": "",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "`tank`, `vessel`, `reactor`, `column`, `pump`, `compressor`, `blower`, `heat_exchanger` (de tubos y coraza), `exchanger`, `air_cooler`, `furnace`, `filter`, `cyclone`, `mixer`, `silo`, `conveyor`, `motor`, válvulas (`valve`, `globe_valve`, `ball_valve`, `butterfly_valve`, `check_valve`, `control_valve`, `safety_valve`), `orifice`, `offpage` (conector a otra hoja) y `node` (una unión)."
+    },
+    "instruments": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Los instrumentos: `tag` (`\"LIC 101\"`; también es el id, salvo que se dé `id`), `at`, `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`, `computer`, `interlock`) y `blank`."
+    },
+    "lines": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Las líneas: `from` y `to` (un id, `id.puerto` o `[x, y]`), `kind` (`process`, `minor`, `utility`, `electric`, `pneumatic`, `data`, `software`, `capillary`, `signal`), `via` (puntos intermedios), `route` (`hv` o `vh`), `label` (número de línea), `stream` (número de corriente) y `arrow`."
+    },
+    "lines[].puertos": {
+     "tipo": "",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Cualquier equipo tiene `n`, `s`, `e` y `w`, y `n@0.25` a una fracción del lado. Además: `pump` `suction` y `discharge`; `compressor` y `blower` `suction` y `discharge`; `heat_exchanger` `tube_in`, `tube_out`, `shell_in` y `shell_out`; `column` `overhead`, `bottoms`, `feed`, `reflux`, `reboil` y `side_draw`; `tank` y `silo` `inlet` y `outlet`; `vessel` y `reactor` `inlet`, `outlet` y `vent` (y `jacket_in`, `jacket_out` en el reactor); `furnace` `inlet`, `outlet`, `fuel` y `stack`; `cyclone` `inlet`, `gas_out` y `solids_out`; las válvulas `in` y `out` (y `actuator` en `control_valve`). Un instrumento tiene `n`, `s`, `e` y `w`."
+    },
+    "areas": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Áreas o límites de batería: `label`, `from: [x, y]` y `to: [x, y]`."
+    },
+    "banner": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "La banda de equipos de un PFD arriba del diagrama, con el tag, el nombre y los datos de cada equipo; junto al símbolo queda sólo el tag."
+    },
+    "streamTable": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "La tabla de corrientes abajo: `title`, `columns` y `rows` (una lista por corriente)."
+    },
+    "legend": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "La leyenda de los tipos de línea que aparecen (por omisión, sí, si hay más de uno)."
+    },
+    "hops": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Los saltos donde una cañería cruza otra (por omisión, sí)."
+    },
+    "grid": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Píxeles por unidad de la grilla (de 4 a 400). Por omisión, 40; con `page`, la que llena la hoja."
+    },
+    "extent": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "El tamaño de la grilla `[ancho, alto]`, si tiene que ser mayor que lo que ocupan los equipos."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [],
+   "ejemplos": [
+    "type: process\ntitle: Lazo de nivel de un tanque\nequipment:\n  - {id: T-101, kind: tank, at: [2, 2], name: Tanque pulmón, level: 0.6}\n  - {id: P-101, kind: pump, at: [6, 4], name: Bomba}\n  - {id: LV-101, kind: control_valve, at: [9, 3.55], fail: closed}\n  - {id: SAL, kind: offpage, at: [12.5, 3.55], label: A PLANTA}\ninstruments:\n  - {tag: LT 101, at: [4.5, 0.6]}\n  - {tag: LIC 101, at: [9, 0.6], location: dcs}\nlines:\n  - {from: T-101.outlet, to: P-101.suction, label: 3\"-P-101, stream: 1}\n  - {from: P-101.discharge, to: LV-101.in}\n  - {from: LV-101.out, to: SAL, stream: 2}\n  - {from: T-101.n@0.8, to: LT 101.w, kind: capillary, arrow: false}\n  - {from: LT 101, to: LIC 101, kind: electric}\n  - {from: LIC 101, to: LV-101.actuator, kind: pneumatic}",
+    "type: process\ntitle: Reactor con precalentamiento (PFD)\nbanner: true\nhops: true\ngrid: 36\nextent: [16, 7]\nequipment:\n  - {id: P-201, kind: pump, at: [1.5, 5], name: Bomba de carga, specs: \"4 m³/h\"}\n  - {id: E-201, kind: heat_exchanger, at: [5, 4.55], name: Precalentador, specs: \"60 kW\"}\n  - {id: R-201, kind: reactor, at: [9.5, 3.6], jacket: true, name: Reactor, specs: \"2 m³\"}\n  - {id: C-201, kind: column, at: [13.5, 3.2], size: [0.9, 4.4], packed: true, name: Lavador}\n  - {id: VAP, kind: offpage, at: [5.6, 1.2], label: VAPOR}\nlines:\n  - {from: P-201.discharge, to: E-201.tube_in, stream: 1}\n  - {from: E-201.tube_out, to: R-201.inlet, via: [[3.4, 5.6], [7.2, 5.6], [7.2, 1.6], [9.06, 1.6]], stream: 2}\n  - {from: R-201.outlet, to: C-201.feed, stream: 3}\n  - {from: VAP, to: E-201.shell_in, kind: utility}\n  - {from: VAP.out, to: R-201.jacket_in, kind: utility, via: [[11.2, 1.2], [11.2, 4.68]]}\nareas:\n  - {label: Unidad 200, from: [0.4, 0.4], to: [15, 6.6]}\nstreamTable:\n  title: Corrientes\n  columns: [N.º, \"T (°C)\", \"Caudal (kg/h)\"]\n  rows:\n    - [1, 25, 4000]\n    - [2, 90, 4000]\n    - [3, 120, 3900]\nlegend: true",
+    "type: process\ntitle: Separador flash\npage:\n  size: A5\n  titleBlock: {drawing: PID-300, date: \"2026-12-02\", drawnBy: dibu, sheet: 1/1}\nequipment:\n  - {id: V-301, kind: vessel, at: [5, 3], name: Separador, level: 0.4}\n  - {id: CV-301, kind: control_valve, at: [1.5, 2.55]}\n  - {id: PSV-301, kind: safety_valve, at: [7.5, 0.4]}\n  - {id: F-301, kind: filter, at: [9, 5.2]}\ninstruments:\n  - {tag: PIC 301, at: [3, 0.4], location: plc}\n  - {tag: LAH 301, at: [8, 2.5], location: interlock}\nlines:\n  - {from: [0, 2.55], to: CV-301.in}\n  - {from: CV-301.out, to: V-301.w@0.27}\n  - {from: V-301.vent, to: PSV-301.in, kind: minor}\n  - {from: V-301.outlet, to: F-301.in, route: vh}\n  - {from: PIC 301, to: CV-301.actuator, kind: software}\n  - {from: V-301.e@0.6, to: LAH 301, kind: signal}"
    ]
   }
  }

@@ -4,7 +4,7 @@
 
 Esta guía es para un agente (o una persona) que redacta apuntes, guías o exámenes y necesita
 **escribir diagramas de dibu e integrarlos** en el documento. Reúne en un lugar la sintaxis, el
-catálogo de los 73 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
+catálogo de los 74 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
 antes de entregar.
 
 | Archivo | Para qué |
@@ -74,6 +74,7 @@ Todos los tipos aceptan, además de los propios:
 | `id` | texto | Nombre del archivo al exportar (`dibu render` escribe `<id>.svg`). |
 | `inkSaver` | sí/no | `true` usa el theme `ink` y `false` el `color`, sea cual sea el theme global. |
 | `theme` | texto u objeto | Theme de este diagrama: un preset (`ink`, `color`, `high-contrast`, `dark`) o un objeto `{extends, colors, typography}`. |
+| `page` | texto | Dibuja el diagrama en una hoja de formato A (`A4`, o `{size, orientation, titleBlock, ...}`), con marco y cajetín. Sólo en la CLI. Ver [Página completa](../../pagina-completa.md). |
 
 ## Catálogo de tipos
 
@@ -234,6 +235,12 @@ Todos los tipos aceptan, además de los propios:
 
 - [`circuit`](referencia.md#circuit): Circuito. Redes serie y paralelo con su fuente, impedancia equivalente y corriente.
 - [`phasor`](referencia.md#phasor): Diagrama fasorial. Fasores en el plano complejo y su suma.
+
+### Láminas de página completa
+
+**Procesos industriales**
+
+- [`process`](referencia.md#process): Diagrama de proceso. P&ID y PFD de una planta entera, para dibujar en una hoja (sólo en la CLI).
 
 ## Integración
 

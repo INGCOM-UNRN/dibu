@@ -51,6 +51,9 @@ RAIZ = Path(__file__).resolve().parents[2]
 MANUAL = RAIZ / "docs" / "manual"
 DATOS = MANUAL / "datos"
 KITCHEN_SINK = RAIZ / "fixtures" / "kitchen_sink" / "kitchen_sink.yaml"
+# Ejemplos de los tipos que están sólo en la CLI (no en dibu-wasm): fuera del kitchen sink, que
+# también usan los tests de la web y de los plugins.
+KITCHEN_SINK_CLI = RAIZ / "fixtures" / "kitchen_sink" / "solo_cli.yaml"
 CRATES = RAIZ / "crates"
 
 # El editor web: abre un diagrama desde la URL (`#t=` + el texto en base64url, uno de los dos
@@ -72,6 +75,7 @@ COMUNES = OrderedDict([
     ("id", "Nombre del archivo al exportar (`dibu render` escribe `<id>.svg`)."),
     ("inkSaver", "`true` usa el theme `ink` y `false` el `color`, sea cual sea el theme global."),
     ("theme", "Theme de este diagrama: un preset (`ink`, `color`, `high-contrast`, `dark`) o un objeto `{extends, colors, typography}`. Ver [Themes](../../themes.md)."),
+    ("page", "Dibuja el diagrama en una hoja de formato A (`A4`, o `{size, orientation, titleBlock, ...}`), con marco y cajetín. Sólo en la CLI. Ver [Página completa](../../pagina-completa.md)."),
 ])
 
 
@@ -203,6 +207,8 @@ def esquema_codigo() -> dict:
 def ejemplos_kitchen_sink() -> dict[str, list[tuple[str, str, dict]]]:
     """{tipo: [(id, yaml_sin_id, bloque)]} en el orden del archivo."""
     texto = KITCHEN_SINK.read_text(encoding="utf-8")
+    if KITCHEN_SINK_CLI.is_file():
+        texto += "\n" + KITCHEN_SINK_CLI.read_text(encoding="utf-8")
     trozos: list[list[str]] = []
     for linea in texto.split("\n"):
         if linea.startswith("- "):
@@ -464,6 +470,7 @@ def indice(areas, tipos) -> str:
          "- [Campos comunes](campos-comunes.md): `title`, `subtitle`, `id`, `inkSaver` y `theme`.",
          "- [Modo ejercicio](ejercicios.md): `blank` y los campos `blank*`.",
          "- [Themes](themes.md): presets, themes propios y tipografía.",
+         "- [Página completa](pagina-completa.md): `page`, hojas A0 a A6 con marco y cajetín (sólo en la CLI).",
          "- [Línea de comandos](cli.md): `render`, `batch`, `sync-md`, `list-types` y `list-themes`.",
          f"- [Editor web]({EDITOR}): el playground, para escribir bloques con vista previa en vivo. Cada "
          "ejemplo del manual tiene un enlace que lo abre ahí, para ver cómo está construido y modificarlo.",

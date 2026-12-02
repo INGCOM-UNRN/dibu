@@ -1,0 +1,34 @@
+process:
+  nombre: Diagrama de proceso
+  para: P&ID y PFD de una planta entera, para dibujar en una hoja (sólo en la CLI).
+  resumen: |
+    Dibuja un diagrama de proceso industrial: equipos con los símbolos de ISO 10628, instrumentos
+    de ISA-5.1, cañerías y señales que se conectan a puertos con nombre (`P-101.discharge`,
+    `C-100.reflux`, `T-101.e@0.3`), con ruteo ortogonal y un salto donde se cruzan dos cañerías.
+    Las líneas llevan su número (`label`) y el de corriente (`stream`, en un rombo). Arriba puede
+    ir la banda de equipos de un PFD (`banner`) y abajo, la tabla de corrientes y la leyenda.
+    Con `page`, la grilla se elige para que el diagrama llene el área de dibujo de la hoja; las
+    letras y los trazos conservan su tamaño. Sin `page`, es un diagrama común.
+  calcula:
+    - La grilla que llena el área de dibujo de la hoja (con `page`).
+    - El recorrido ortogonal de cada línea desde y hacia los puertos, y los saltos en los cruces.
+    - La ubicación de los ítems de la banda de equipos, sin superponerse.
+  campos:
+    equipment: 'Los equipos: `id`, `kind`, `at: [x, y]` (el centro, en unidades de la grilla), `tag` (por omisión el id), `name` y `specs` (texto o lista), `size: [ancho, alto]`, `orientation` (`h` o `v`), `labelAt` (`below`, `above`, `left`, `right`) y `blank`. Según el tipo: `level` (0 a 1) en `tank`, `vessel` y `silo`; `open` en `tank`; `jacket` y `agitator` en `reactor`; `trays` y `packed` en `column`; `fail` (`open`, `closed`, `last`) en `control_valve`; `label` y `direction: left` en `offpage`.'
+    equipment[].kind: '`tank`, `vessel`, `reactor`, `column`, `pump`, `compressor`, `blower`, `heat_exchanger` (de tubos y coraza), `exchanger`, `air_cooler`, `furnace`, `filter`, `cyclone`, `mixer`, `silo`, `conveyor`, `motor`, válvulas (`valve`, `globe_valve`, `ball_valve`, `butterfly_valve`, `check_valve`, `control_valve`, `safety_valve`), `orifice`, `offpage` (conector a otra hoja) y `node` (una unión).'
+    instruments: 'Los instrumentos: `tag` (`"LIC 101"`; también es el id, salvo que se dé `id`), `at`, `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`, `computer`, `interlock`) y `blank`.'
+    lines: 'Las líneas: `from` y `to` (un id, `id.puerto` o `[x, y]`), `kind` (`process`, `minor`, `utility`, `electric`, `pneumatic`, `data`, `software`, `capillary`, `signal`), `via` (puntos intermedios), `route` (`hv` o `vh`), `label` (número de línea), `stream` (número de corriente) y `arrow`.'
+    lines[].puertos: 'Cualquier equipo tiene `n`, `s`, `e` y `w`, y `n@0.25` a una fracción del lado. Además: `pump` `suction` y `discharge`; `compressor` y `blower` `suction` y `discharge`; `heat_exchanger` `tube_in`, `tube_out`, `shell_in` y `shell_out`; `column` `overhead`, `bottoms`, `feed`, `reflux`, `reboil` y `side_draw`; `tank` y `silo` `inlet` y `outlet`; `vessel` y `reactor` `inlet`, `outlet` y `vent` (y `jacket_in`, `jacket_out` en el reactor); `furnace` `inlet`, `outlet`, `fuel` y `stack`; `cyclone` `inlet`, `gas_out` y `solids_out`; las válvulas `in` y `out` (y `actuator` en `control_valve`). Un instrumento tiene `n`, `s`, `e` y `w`.'
+    areas: 'Áreas o límites de batería: `label`, `from: [x, y]` y `to: [x, y]`.'
+    banner: La banda de equipos de un PFD arriba del diagrama, con el tag, el nombre y los datos de cada equipo; junto al símbolo queda sólo el tag.
+    streamTable: 'La tabla de corrientes abajo: `title`, `columns` y `rows` (una lista por corriente).'
+    legend: La leyenda de los tipos de línea que aparecen (por omisión, sí, si hay más de uno).
+    hops: Los saltos donde una cañería cruza otra (por omisión, sí).
+    grid: 'Píxeles por unidad de la grilla (de 4 a 400). Por omisión, 40; con `page`, la que llena la hoja.'
+    extent: 'El tamaño de la grilla `[ancho, alto]`, si tiene que ser mayor que lo que ocupan los equipos.'
+  anidados: [puertos, kind]
+  notas:
+    - Las cañerías (`process`, `minor`, `utility`) llevan flecha al llegar y saltan al cruzar otra cañería; las señales se cruzan sin salto.
+    - 'Un extremo sin puerto (`from: T-101`) se apoya en el borde del equipo, hacia el tramo vecino.'
+    - El tipo y el modo de página completa están en el crate `dibu-sheet`, que entra en la CLI y no en `dibu-wasm`.
+    - 'Para una planta entera en A0, ver `fixtures/laminas/` y su generador `generar_stress.py`.'

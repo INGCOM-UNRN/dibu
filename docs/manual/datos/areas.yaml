@@ -147,3 +147,16 @@ areas:
         nombre: Circuitos eléctricos
         descripcion: Redes serie y paralelo, impedancia equivalente y fasores.
         tipos: [circuit, phasor]
+
+  - clave: laminas
+    nombre: Láminas de página completa
+    crate: dibu-sheet
+    descripcion: |
+      Diagramas de mayor complejidad pensados para ocupar una hoja entera, con el modo de
+      [página completa](../pagina-completa.md) (`page`). **Sólo en la CLI**: este crate no se
+      compila para la web, así que el editor web y los plugins de MyST y Typst no lo tienen.
+    subareas:
+      - clave: procesos
+        nombre: Procesos industriales
+        descripcion: P&ID y PFD de una planta, con símbolos de ISO 10628 e ISA-5.1, la banda de equipos y la tabla de corrientes.
+        tipos: [process]

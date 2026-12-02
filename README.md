@@ -11,8 +11,9 @@ Motor en Rust para generar diagramas educativos SVG a partir de bloques YAML/JSO
 - `dibu-cs`: 17 tipos de estructuras de datos y algoritmos.
 - `dibu-comp`: 18 tipos de ingeniería en computación: sistemas digitales, arquitectura, sistemas operativos, redes, bases de datos y estructuras de datos y algoritmos.
 - `dibu-math`: 8 tipos de señales y sistemas, probabilidad y circuitos eléctricos.
-- `dibu-cli`: binario unificado `dibu` (`render`, `batch`, `sync-md`, `list-types`) con `--features` por familia (`cs`, `control`, `chem`).
-- `dibu-wasm`: el motor para WebAssembly, con todas las familias. Tiene una API pura (texto → JSON)
+- `dibu-sheet`: el modo de página completa (`page`: hojas A0 a A6 con marco y cajetín) y `process`, el diagrama de proceso industrial para la hoja entera. Sólo entra en la CLI.
+- `dibu-cli`: binario unificado `dibu` (`render`, `batch`, `sync-md`, `list-types`) con `--features` por familia (`cs`, `control`, `chem`, `comp`, `math`, `sheet`).
+- `dibu-wasm`: el motor para WebAssembly, con todas las familias salvo `dibu-sheet` (la web no tiene el modo de página completa). Tiene una API pura (texto → JSON)
   y, con la feature `abi-c`, el módulo `dibu.wasm` sin imports que usan las integraciones.
 
 ## Integraciones

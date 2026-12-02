@@ -1,6 +1,6 @@
 # Manual de dibu
 
-dibu dibuja **73 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
+dibu dibuja **74 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
 
 ## Primeros pasos
 
@@ -8,6 +8,7 @@ dibu dibuja **73 tipos** de diagramas educativos como SVG a partir de bloques YA
 - [Campos comunes](campos-comunes.md): `title`, `subtitle`, `id`, `inkSaver` y `theme`.
 - [Modo ejercicio](ejercicios.md): `blank` y los campos `blank*`.
 - [Themes](themes.md): presets, themes propios y tipografía.
+- [Página completa](pagina-completa.md): `page`, hojas A0 a A6 con marco y cajetín (sólo en la CLI).
 - [Línea de comandos](cli.md): `render`, `batch`, `sync-md`, `list-types` y `list-themes`.
 - [Editor web](https://ingcom-unrn.github.io/dibu-web/): el playground, para escribir bloques con vista previa en vivo. Cada ejemplo del manual tiene un enlace que lo abre ahí, para ver cómo está construido y modificarlo.
 - [Guía para agentes de IA](agentes/README.md): reglas, referencia compacta de todos los tipos, integración en Markdown, MyST, Typst y alucarD, y un validador de bloques.
@@ -53,6 +54,10 @@ dibu dibuja **73 tipos** de diagramas educativos como SVG a partir de bloques YA
 - **[Señales y sistemas](matematica/senales/README.md)**: [`signal`](matematica/senales/signal.md), [`convolution`](matematica/senales/convolution.md), [`fourier`](matematica/senales/fourier.md), [`sampling`](matematica/senales/sampling.md)
 - **[Probabilidad](matematica/probabilidad/README.md)**: [`distribution`](matematica/probabilidad/distribution.md), [`venn`](matematica/probabilidad/venn.md)
 - **[Circuitos eléctricos](matematica/circuitos/README.md)**: [`circuit`](matematica/circuitos/circuit.md), [`phasor`](matematica/circuitos/phasor.md)
+
+### [Láminas de página completa](laminas/README.md)
+
+- **[Procesos industriales](laminas/procesos/README.md)**: [`process`](laminas/procesos/process.md)
 
 ## Índice alfabético
 
@@ -110,6 +115,7 @@ dibu dibuja **73 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`phasor`](matematica/circuitos/phasor.md) | Diagrama fasorial | Matemática aplicada › Circuitos eléctricos |
 | [`pipeline`](computacion/arquitectura/pipeline.md) | Pipeline | Sistemas de computación › Arquitectura de computadoras |
 | [`pole_zero`](control/plano-s/pole_zero.md) | Polos y ceros | Control de procesos › Plano s |
+| [`process`](laminas/procesos/process.md) | Diagrama de proceso | Láminas de página completa › Procesos industriales |
 | [`queue`](estructuras/lineales/queue.md) | Cola | Estructuras de datos y algoritmos › Estructuras lineales |
 | [`reaction`](quimica/reacciones/reaction.md) | Reacción | Química › Reacciones y cinética |
 | [`root_locus`](control/plano-s/root_locus.md) | Lugar de las raíces | Control de procesos › Plano s |
