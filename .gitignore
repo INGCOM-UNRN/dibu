@@ -4,3 +4,7 @@ Cargo.lock
 !fixtures/**/*.svg
 !docs/manual/**/*.svg
 .DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
