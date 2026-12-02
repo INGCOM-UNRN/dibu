@@ -1,0 +1,101 @@
+# Changelog
+
+Todos los cambios notables de este proyecto se documentan en este archivo.
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/);
+versiones según la política uniforme `<año-release.minor>` (`AAAA-L.M`).
+
+## [2027-A.0] - 2026-12-02
+
+Primera versión con registro de cambios; lo anterior está en el historial de git.
+
+### Agregado
+
+- **matrix**: variante mapping, de la vista lógica al arreglo plano (`38b1fa4`)
+- **call_tree**: arreglos en los nodos y layout split_merge para divide y vencerás (`411dcc6`)
+- **object_heap**: dirección de las variables de los marcos en C (`0953373`)
+- **array**: struct descriptor con header y vuelta circular (`d69d1ba`)
+- **scopes**: note y state por nombre, y ámbitos sin código (`4653d8b`)
+- **struct**: líneas de resumen al pie con summary en struct y byte_layout (`e2b1374`)
+- **cli**: reconocer los fences ```dibu en sync-md (`9ee5078`)
+- **core**: valores en blanco con !blank X o X.blank en todos los tipos (`bfd96da`)
+- **control**: varias entradas y perturbaciones en block_diagram (`176374e`)
+- **cs**: tipo scopes para ámbitos y visibilidad, como en Python Tutor (`0fab3a5`)
+- **cs**: tipo byte_layout para campos binarios y filas de BMP (`88e3a31`)
+- **cs**: variante union de struct (`3d018e7`)
+- **cs**: límites y cadenas de C en array, cola por cantidad y matriz de un bloque (`969dced`)
+- **cs**: variante c de object_heap (`ca35584`)
+- **cs**: saltos y try en flowchart, y variante program de trace_table (`76e737a`)
+- **cs**: variante python de object_heap (`b2268c2`)
+- **cs**: variante python_sequence de array (`6f96e87`)
+- **cs**: tipo object_heap para el stack y el heap de Java (`1af12b7`)
+- **cs**: paso doWhile en flowchart (`d900c9e`)
+- **cs**: variante java de matrix (`bc9fb7a`)
+- **manual**: guía de la sintaxis para agentes de IA (`8d230a8`)
+- **wasm**: reexportar Theme desde dibu-wasm (`179fd72`)
+- **wasm**: crate dibu-wasm con el motor para WebAssembly (`9edae2b`)
+- **core**: dimensionar el texto según la tipografía del theme (`0f4c5e8`)
+- **cli**: elegir el theme con --theme, DIBU_THEME o por ítem en batch (`e719999`)
+- **core**: agregar themes con presets, herencia y tipografía (`8450ab4`)
+- **kitchen-sink**: incluir los 26 tipos de dibu-comp y dibu-math (`3dd3992`)
+- **cli**: registrar las familias comp y math (`af7b448`)
+- **math**: agregar diagramas de señales, probabilidad y circuitos (`fbd9f83`)
+- **comp**: agregar diagramas de ingeniería en computación (`7fd5b30`)
+- **kitchen-sink**: agregar catálogo de 44 tipos, stress test comparativo y reporte (`e76be9b`)
+- **chem**: portar motor químico y 21 tipos de diagramas de química (`e206981`)
+- **cs**: portá los 14 diagramas CS, arreglá sync-md y agregá paridad (`e90d2b3`)
+- **control**: implementar motor matemático y 9 diagramas de control de procesos (`d5fc29a`)
+- **core,plot,cli**: implementar núcleo SVG, ejes cartesianos y CLI con batch y sync-md (`aca63a1`)
+
+### Cambiado
+
+- **control**: validar sign de block_diagram con un match (`e93f570`)
+
+### Corregido
+
+- **object_heap**: entrar por arriba a un puntero del stack del que sale otra flecha (`20d3986`)
+- **manual**: enlaces al editor sin comprimir, iguales en cualquier máquina (`7b98f49`)
+- **manual**: reescribir los enlaces de la guía para agentes (`92a2680`)
+- **fixtures**: quitar el blank sin efecto del block_diagram en cascada (`28af380`)
+- **manual**: mostrar como texto un punto de «Qué calcula» de ieee754 (`d1b83da`)
+- **ci**: generar el index.html de cada carpeta del manual (`31643b2`)
+- **docs**: versionar las imágenes del manual (`a81c775`)
+- **ci**: pruebas en Windows, diff del manual y aviso de unsafe-libyaml (`9bebc0b`)
+- **hardening**: endurecer validación XML, límites geométricos y cotas DoS (Tier 5) (`8ea3cef`)
+- **control**: evitar panics en grafcet sin ramas y delay extremo en time_response (`72c7d63`)
+
+### Documentación
+
+- **manual**: variante mapping de matrix (`540dfc4`)
+- **manual**: summary, notas de scopes, header de array, direcciones y split_merge (`74ad3a0`)
+- **manual**: documentar los fences ```dibu en Markdown y sync-md (`3c131ab`)
+- **manual**: documentar scopes (`2e1b7e8`)
+- **manual**: documentar los diagramas de C (`8630d3c`)
+- mover propuestas de diagramas a docs/ y agregar c.md (`03cb472`)
+- agregar propuestas de diagramas para Java y Python (`472f215`)
+- **manual**: enlazar el editor web como playground y desde cada ejemplo (`ee7e045`)
+- **manual**: documentar los diagramas de Python (`022af07`)
+- **manual**: documentar object_heap, matrix java y doWhile (`7bc09ef`)
+- **manual**: generar el manual de los 70 tipos (`6bfb6bb`)
+- **manual**: datos y generador del manual por tipo de diagrama (`5a4d59e`)
+- documentar los themes (`91dd4ba`)
+- documentar los tipos de dibu-comp y dibu-math (`0b7c3b2`)
+- **kitchen-sink**: actualizar STRESS_REPORT.md tras hardening Tier 5 (`90466f7`)
+
+### Mantenimiento
+
+- **git**: ignorar artefactos de Python y registrar uv.lock (`51d6f2e`)
+- **fixtures**: matriz mapping en el kitchen sink de Markdown (`a29b60d`)
+- **fixtures**: regenerar el SVG de scopes del kitchen sink con sync-md (`bc81c9d`)
+- **cli**: cubrir los fences ```dibu de sync-md (`4db2e9f`)
+- **control**: valores imposibles en los nueve diagramas de control (`f3b76ab`)
+- **lint**: activar clippy::missing_safety_doc en todos los crates (`24f1ede`)
+- **manual**: comprobar sólo los enlaces relativos a .md (`4e62d0a`)
+- **manual**: mostrar los enlaces a .md que no se convirtieron (`1d37d2e`)
+- publicar el manual en GitHub Pages (`4c70475`)
+- verificar que el manual esté al día y enlazarlo desde el README (`d0a9944`)
+- **stress**: limitar la paridad con alucarD a los tipos portados (`f0cf605`)
+- reportar fmt y clippy como avisos sin marcar el job como fallido (`6652c6b`)
+- agregar CI, releases binarios multiplataforma y tareas de mantenimiento (`8192a00`)
+- **packaging**: configurar maturin con bindings = bin para instalar dibu vía uv (`32d8ccc`)
+- **e2e**: agregá la suite opaque-box de 4 tiers (605 casos) con TEST_INFRA.md y TEST_READY.md (`20f4d8a`)
+- inicializar workspace Cargo y fixtures de referencia (`6829ca4`)
