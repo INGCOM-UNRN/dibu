@@ -1,5 +1,5 @@
 # Publica un release con binarios del CLI `dibu` para Linux, macOS y Windows,
-# wheels de Python (maturin, bindings = "bin": `uv tool install dibu`) y sumas SHA-256.
+# wheels de Python (maturin, bindings = "bin": `uv tool install git+https://github.com/INGCOM-UNRN/dibu`) y sumas SHA-256.
 #
 # Disparo: empujar un tag `vX.Y.Z` que coincida con la versión del workspace
 #   git tag v0.2.0 && git push origin v0.2.0
