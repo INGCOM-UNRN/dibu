@@ -23,6 +23,62 @@ pub type Punto = (f64, f64);
 pub type Bloque = serde_json::Map<String, Value>;
 pub type RenderFn = fn(&mut Lienzo, &Bloque) -> Result<Punto, ErrorDiagrama>;
 
+// ---------------------------------------------------------------- modo de página completa
+//
+// Un bloque con `page` (por ejemplo `page: A3`) se dibuja en una hoja de tamaño físico: el
+// diagrama ocupa el área de dibujo y alrededor van el marco y el cajetín. El núcleo sólo sabe
+// pedir las medidas y componer la hoja; las dos funciones las registra quien implementa el modo
+// (`Registro::registrar_pagina`). Sin ellas, `page` es un error: así el modo puede quedar fuera
+// de una compilación (la de la web) sin que un bloque con `page` salga sin su hoja.
+
+/// Las medidas de una hoja: el tamaño físico y el área de dibujo, en unidades del SVG (px a 96 dpi).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pagina {
+    pub ancho_mm: f64,
+    pub alto_mm: f64,
+    pub ancho: f64,
+    pub alto: f64,
+    /// x, y, ancho y alto del área de dibujo.
+    pub area: (f64, f64, f64, f64),
+}
+
+/// Lee `page` del bloque y devuelve las medidas de la hoja.
+pub type MedirPaginaFn = fn(&Bloque) -> Result<Pagina, ErrorDiagrama>;
+/// Compone la hoja en `hoja`: el marco, el cajetín y `contenido` (de tamaño `tam`) en el área.
+pub type ComponerPaginaFn = fn(&mut Lienzo, &Bloque, &Pagina, Lienzo, Punto) -> Result<(), ErrorDiagrama>;
+
+thread_local! {
+    /// El área de dibujo (ancho, alto) de la hoja del render en curso, si es de página completa.
+    static AREA_PAGINA: std::cell::Cell<Option<Punto>> = const { std::cell::Cell::new(None) };
+}
+
+/// El tamaño del área de dibujo si el diagrama se está dibujando en una hoja (`page`). Un tipo
+/// pensado para la página completa lo usa para repartir el espacio en lugar de escalar al final.
+pub fn area_pagina() -> Option<Punto> {
+    AREA_PAGINA.with(std::cell::Cell::get)
+}
+
+struct GuardiaArea(Option<Punto>);
+
+impl GuardiaArea {
+    fn activar(area: Option<Punto>) -> Self {
+        let previa = area_pagina();
+        AREA_PAGINA.with(|c| c.set(area));
+        Self(previa)
+    }
+}
+
+impl Drop for GuardiaArea {
+    fn drop(&mut self) {
+        AREA_PAGINA.with(|c| c.set(self.0));
+    }
+}
+
+/// ¿El bloque pide el modo de página completa?
+pub fn pide_pagina(bloque: &Bloque) -> bool {
+    !matches!(bloque.get("page"), None | Some(Value::Null) | Some(Value::Bool(false)))
+}
+
 // ---------------------------------------------------------------- valores en blanco
 //
 // `!blank 34` (o `34.blank`) es un valor que se usa para calcular el diagrama pero se dibuja como
@@ -617,6 +673,7 @@ pub fn leer_bloques(texto: &str) -> Result<Vec<Bloque>, ErrorDiagrama> {
 #[derive(Default)]
 pub struct Registro {
     mapa: BTreeMap<&'static str, RenderFn>,
+    pagina: Option<(MedirPaginaFn, ComponerPaginaFn)>,
 }
 
 impl Registro {
@@ -626,6 +683,16 @@ impl Registro {
 
     pub fn registrar(&mut self, tipo: &'static str, f: RenderFn) {
         self.mapa.insert(tipo, f);
+    }
+
+    /// Habilita el modo de página completa (`page`).
+    pub fn registrar_pagina(&mut self, medir: MedirPaginaFn, componer: ComponerPaginaFn) {
+        self.pagina = Some((medir, componer));
+    }
+
+    /// ¿Esta compilación tiene el modo de página completa?
+    pub fn tiene_pagina(&self) -> bool {
+        self.pagina.is_some()
     }
 
     pub fn tipos(&self) -> Vec<&'static str> {
@@ -750,6 +817,9 @@ impl Registro {
             entrada.push_str(&tema.huella());
             sha1_hex(entrada.as_bytes())[..8].to_string()
         };
+        if pide_pagina(bloque) {
+            return self.renderizar_pagina(bloque, tipo, render_fn, &tema, sufijo);
+        }
         let mut lienzo = Lienzo::con_tema(&tema, sufijo.clone());
         let (ancho_raw, alto) = {
             let _tipografia = GuardiaTipografia::activar(&tema.typography);
@@ -801,6 +871,69 @@ impl Registro {
             neg_m = -mi
         );
         for p in &lienzo.partes {
+            svg.push_str(p);
+        }
+        svg.push_str("</svg>");
+        Ok((svg, sufijo))
+    }
+
+    /// Un bloque con `page`: el diagrama (sin su título, que va al cajetín) en el área de dibujo
+    /// de una hoja de tamaño físico.
+    fn renderizar_pagina(
+        &self,
+        bloque: &Bloque,
+        tipo: &str,
+        render_fn: &RenderFn,
+        tema: &Theme,
+        sufijo: String,
+    ) -> Result<(String, String), ErrorDiagrama> {
+        let Some((medir, componer)) = self.pagina else {
+            return Err(ErrorDiagrama::new(
+                "el modo de página completa ('page') no está en esta versión de dibu: usá la CLI",
+            ));
+        };
+        let pagina = medir(bloque)?;
+        let mut interno = bloque.clone();
+        for clave in ["title", "subtitle", "page"] {
+            interno.remove(clave);
+        }
+        let mut contenido = Lienzo::con_tema(tema, sufijo.clone());
+        let (ancho, alto) = {
+            let _tipografia = GuardiaTipografia::activar(&tema.typography);
+            let _area = GuardiaArea::activar(Some((pagina.area.2, pagina.area.3)));
+            render_fn(&mut contenido, &interno)?
+        };
+        let ancho = ancho.max(contenido.ancho_min);
+        if !ancho.is_finite() || !alto.is_finite() || ancho < 0.0 || alto < 0.0 || ancho > MAX_SVG_DIM || alto > MAX_SVG_DIM {
+            return Err(ErrorDiagrama::new(format!(
+                "{tipo}: dimensiones de SVG inválidas ({ancho}×{alto})"
+            )));
+        }
+        let mut hoja = Lienzo::con_tema(tema, sufijo.clone());
+        {
+            let _tipografia = GuardiaTipografia::activar(&tema.typography);
+            componer(&mut hoja, bloque, &pagina, contenido, (ancho, alto))?;
+        }
+        let aria = bloque
+            .get("title")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(tipo);
+        let defs = format!(
+            r#"<defs><marker id="flecha-main-{sufijo}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="{}"/></marker><marker id="flecha-sub-{sufijo}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="{}"/></marker></defs>"#,
+            tema.colors.accent_primary, tema.colors.stroke_sub
+        );
+        let (w, h) = (fmt_num_clean((pagina.ancho * 100.0).round() / 100.0), fmt_num_clean((pagina.alto * 100.0).round() / 100.0));
+        let mut svg = String::with_capacity(512 + hoja.partes.len() * 80);
+        let _ = write!(
+            &mut svg,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" class="estructura pagina" width="{}mm" height="{}mm" viewBox="0 0 {w} {h}" role="img" aria-label="{}">{defs}<rect x="0" y="0" width="{w}" height="{h}" fill="{}"/>"#,
+            fmt_num_clean(pagina.ancho_mm),
+            fmt_num_clean(pagina.alto_mm),
+            esc(aria),
+            tema.colors.background,
+        );
+        for p in &hoja.partes {
             svg.push_str(p);
         }
         svg.push_str("</svg>");
