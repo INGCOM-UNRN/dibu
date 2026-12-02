@@ -82,7 +82,7 @@ Todos los tipos aceptan, además de los propios:
 **Estructuras lineales**
 
 - [`array`](referencia.md#array): Arreglo. Arreglos en memoria, con índices, direcciones, offsets, punteros que los recorren y su límite excluido, cadenas de C y secuencias de Python con sus cortes.
-- [`matrix`](referencia.md#matrix): Matriz. Matrices estáticas, dinámicas, dentadas, planas, con punteros a filas de un solo bloque y de Java, como están en memoria.
+- [`matrix`](referencia.md#matrix): Matriz. Matrices estáticas, dinámicas, dentadas, planas, con punteros a filas de un solo bloque y de Java, como están en memoria, y el mapeo de una matriz de C a su arreglo plano.
 - [`linked_list`](referencia.md#linked_list): Lista enlazada. Listas simples, dobles y circulares, con direcciones, cursores y estructura cabecera.
 - [`stack`](referencia.md#stack): Pila. Pilas en arreglo, con el tope, y su evolución paso a paso.
 - [`queue`](referencia.md#queue): Cola. Colas lineales y circulares, con frente y final o con frente y cantidad, y deques circulares.

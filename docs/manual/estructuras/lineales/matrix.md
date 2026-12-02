@@ -6,12 +6,14 @@ Dibuja una matriz y cómo está guardada en memoria. La estática muestra la dec
 (`int m[3][4]`) y, con `showAddresses`, la dirección de cada celda en orden de filas; la
 dinámica, el puntero, el arreglo de punteros a filas y cada fila; la dentada, filas de distinto
 largo con el arreglo de largos o un centinela; la plana, un único bloque contiguo con la cuenta
-`m[i * C + j]`; la de Java, un arreglo de arreglos (`int[][]`) con cada fila como objeto aparte.
+`m[i * C + j]`; el mapeo, la vista lógica arriba y el arreglo plano abajo, con el tramo que
+ocupa cada fila y la cuenta de cada celda elegida; la de Java, un arreglo de arreglos (`int[][]`) con cada fila como objeto aparte.
 
 ## Qué calcula
 
 - La dirección de cada celda en orden de filas.
 - En la plana, el índice lineal de cada `(i, j)`.
+- En el mapeo, el tramo de cada fila (o columna) y, para cada celda de `trace`, `k = i * C + j` y su dirección.
 - En la dentada, el arreglo de largos a partir de las filas.
 
 ## Variantes
@@ -22,6 +24,7 @@ largo con el arreglo de largos o un centinela; la plana, un único bloque contig
 | `dynamic` | Un `int **`: el puntero, el arreglo de punteros a filas y cada fila por separado; `null` es un puntero a NULL. |
 | `jagged` | Dinámica con filas de distinto largo, con el arreglo de largos (`showLengths`) o un `sentinel` al final de cada fila. |
 | `flat` | Un `int *` con `F * C` elementos contiguos: cada celda con su índice `[k]` y su `(i, j)`. |
+| `mapping` | La matriz como la piensa el programa y como está en memoria, una fila detrás de la otra: cada fila ocupa un tramo del arreglo (`fila 1: [3..5]`). Las celdas de `trace` llevan una flecha a su lugar y la cuenta (`m[1][2] → k = 1 * 3 + 2 = 5 → 0x1000 + 5 * 4 = 0x1014`). Con `storage: heap` es un `int *` de `malloc` y la cuenta se escribe `m[1 * 3 + 2]`; con `order: column`, el orden por columnas (`k = j * F + i`), para comparar. |
 | `row_pointers` | Un `int **` con una tabla de punteros a filas y un solo bloque de `F * C` datos: `m[i]` apunta al índice `i * C` del bloque (para 2×3, la fila 1 empieza en el 3). Son dos reservas y se liberan las dos (`free(m[0]); free(m);`). Para comparar con `dynamic`, que reserva cada fila por separado. |
 | `java` | Un `int[][]` de Java: la variable refiere al arreglo exterior, que guarda una referencia por fila; cada fila es un objeto con su `length`. `null` es una referencia nula y `[]`, una fila de largo cero; `values: []` es un arreglo exterior vacío. |
 
@@ -56,8 +59,12 @@ largo con el arreglo de largos o un centinela; la plana, un único bloque contig
 | `lengthsAddr` | texto |  | Dirección del arreglo de largos. |
 | `blankLengths` | sí/no |  | Deja los largos en blanco (en la de Java, cada `length`). |
 | `sentinel` | texto |  | En la dentada, un valor centinela al final de cada fila, como `"'\\0'"` o `-1`. |
-| `showCoords` | sí/no |  | En la plana, el `(i, j)` de cada celda (por omisión, sí). |
-| `showFormula` | sí/no |  | En la plana, la fórmula `m[i * C + j]` (por omisión, sí). |
+| `showCoords` | sí/no |  | En la plana y en el mapeo, el `(i, j)` de cada celda (por omisión, sí). |
+| `showFormula` | sí/no |  | En la plana, la fórmula `m[i * C + j]`; en el mapeo, `k = i * C + j` y la inversa (por omisión, sí). |
+| `storage` | texto |  | En el mapeo, `static` (por omisión, `int m[F][C]`) o `heap` (`int *m = malloc(F * C * sizeof(int))`). |
+| `order` | texto |  | En el mapeo, `row` (por omisión, el de C) o `column`, sólo con `storage: heap`. |
+| `trace` | texto o lista |  | En el mapeo, las celdas que se siguen hasta el arreglo, como `"1,2; 0,1"` o `[[1, 2]]`. |
+| `blankMapping` | sí/no |  | En el mapeo, deja para completar el arreglo plano: los valores, los `(i, j)`, los tramos, las flechas y el resultado de las cuentas. |
 | `showLogical` | sí/no |  | En la plana, agrega la matriz como la piensa el programa. |
 | `zones` | sí/no |  | Enmarca el stack y el heap; `true` usa esos títulos, o `{stack, heap}` con títulos propios. |
 | `owner` | objeto |  | Una estructura dueña de la matriz en lugar del puntero: `name`, `type` y `fields` (`"filas -> rows"`, `"largos -> lengths"`). |
@@ -66,7 +73,7 @@ Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSa
 
 ## Modo ejercicio
 
-Campos que dejan casilleros para completar: `blankValues`, `blankAddrs`, `blankPointers`, `blankLengths`.
+Campos que dejan casilleros para completar: `blankValues`, `blankAddrs`, `blankPointers`, `blankLengths`, `blankMapping`.
 
 ## Ejemplos
 
@@ -160,6 +167,42 @@ inkSaver: false
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnRpdGxlOiBNYXRyaXogcGxhbmEgY29uIHZpc3RhIGzDs2dpY2EKdmFyaWFudDogZmxhdAp2YWx1ZXM6IFtbMSwgMl0sIFszLCA0XV0Kc2hvd0xvZ2ljYWw6IHRydWUKc2hvd0FkZHJlc3NlczogdHJ1ZQppbmtTYXZlcjogZmFsc2UK) para explorarlo y modificarlo.
 
+### int m[2][3] como arreglo plano
+
+```yaml
+type: matrix
+title: int m[2][3] como arreglo plano
+variant: mapping
+values: [[1, 2, 3], [4, 5, 6]]
+showAddresses: true
+trace: "1,2; 0,1"
+```
+
+[![int m[2][3] como arreglo plano](img/ks_cs_matrix_mapping.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnRpdGxlOiBpbnQgbVsyXVszXSBjb21vIGFycmVnbG8gcGxhbm8KdmFyaWFudDogbWFwcGluZwp2YWx1ZXM6IFtbMSwgMiwgM10sIFs0LCA1LCA2XV0Kc2hvd0FkZHJlc3NlczogdHJ1ZQp0cmFjZTogIjEsMjsgMCwxIgo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnRpdGxlOiBpbnQgbVsyXVszXSBjb21vIGFycmVnbG8gcGxhbm8KdmFyaWFudDogbWFwcGluZwp2YWx1ZXM6IFtbMSwgMiwgM10sIFs0LCA1LCA2XV0Kc2hvd0FkZHJlc3NlczogdHJ1ZQp0cmFjZTogIjEsMjsgMCwxIgo) para explorarlo y modificarlo.
+
+### Por columnas, para completar el mapeo
+
+```yaml
+type: matrix
+title: Por columnas, para completar el mapeo
+variant: mapping
+storage: heap
+order: column
+name: a
+elementType: double
+typeSize: 8
+values: [[1.5, 2, 3], [4, 5, 6]]
+showAddresses: true
+trace: [[1, 2]]
+blankMapping: true
+```
+
+[![Por columnas, para completar el mapeo](img/ks_cs_matrix_mapping_columnas_blank.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnRpdGxlOiBQb3IgY29sdW1uYXMsIHBhcmEgY29tcGxldGFyIGVsIG1hcGVvCnZhcmlhbnQ6IG1hcHBpbmcKc3RvcmFnZTogaGVhcApvcmRlcjogY29sdW1uCm5hbWU6IGEKZWxlbWVudFR5cGU6IGRvdWJsZQp0eXBlU2l6ZTogOAp2YWx1ZXM6IFtbMS41LCAyLCAzXSwgWzQsIDUsIDZdXQpzaG93QWRkcmVzc2VzOiB0cnVlCnRyYWNlOiBbWzEsIDJdXQpibGFua01hcHBpbmc6IHRydWUK)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnRpdGxlOiBQb3IgY29sdW1uYXMsIHBhcmEgY29tcGxldGFyIGVsIG1hcGVvCnZhcmlhbnQ6IG1hcHBpbmcKc3RvcmFnZTogaGVhcApvcmRlcjogY29sdW1uCm5hbWU6IGEKZWxlbWVudFR5cGU6IGRvdWJsZQp0eXBlU2l6ZTogOAp2YWx1ZXM6IFtbMS41LCAyLCAzXSwgWzQsIDUsIDZdXQpzaG93QWRkcmVzc2VzOiB0cnVlCnRyYWNlOiBbWzEsIDJdXQpibGFua01hcHBpbmc6IHRydWUK) para explorarlo y modificarlo.
+
 ### Arreglo de arreglos en Java
 
 ```yaml
@@ -197,7 +240,7 @@ inkSaver: false
 
 ## Notas
 
-- El máximo es 10 filas por 10 columnas; en la plana y en `row_pointers`, 24 celdas.
+- El máximo es 10 filas por 10 columnas; en la plana, en el mapeo y en `row_pointers`, 24 celdas.
 - Para una reserva parcial de filas (un `malloc` que falla a mitad de camino), ver [`object_heap`](../memoria/object_heap.md) con `variant: c` y un instante por paso.
 - Las direcciones simbólicas (`"@F"`) van entre comillas en YAML.
 
