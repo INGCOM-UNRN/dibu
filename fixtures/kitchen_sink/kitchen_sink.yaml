@@ -772,6 +772,28 @@
   showAddresses: true
   inkSaver: false
 
+- id: ks_cs_matrix_mapping
+  type: matrix
+  title: int m[2][3] como arreglo plano
+  variant: mapping
+  values: [[1, 2, 3], [4, 5, 6]]
+  showAddresses: true
+  trace: "1,2; 0,1"
+
+- id: ks_cs_matrix_mapping_columnas_blank
+  type: matrix
+  title: Por columnas, para completar el mapeo
+  variant: mapping
+  storage: heap
+  order: column
+  name: a
+  elementType: double
+  typeSize: 8
+  values: [[1.5, 2, 3], [4, 5, 6]]
+  showAddresses: true
+  trace: [[1, 2]]
+  blankMapping: true
+
 - id: ks_cs_matrix_java_irregular
   type: matrix
   title: "Arreglo de arreglos en Java"

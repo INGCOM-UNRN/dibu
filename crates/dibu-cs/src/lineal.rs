@@ -577,8 +577,13 @@ fn parse_int_par(v: &Value) -> Option<i64> {
 }
 
 fn pares_highlight(b: &Bloque) -> Result<HashSet<(i64, i64)>, ErrorDiagrama> {
-    let mut celdas = HashSet::new();
-    let Some(valor) = b.get("highlight").filter(|v| es_truthy(v)) else {
+    Ok(pares_celdas(b, "highlight")?.into_iter().collect())
+}
+
+/// Celdas `(fila, columna)` de `clave`, como `"1,2; 0,0"` o `[[1, 2]]`, en orden y sin repetir.
+fn pares_celdas(b: &Bloque, clave: &str) -> Result<Vec<(i64, i64)>, ErrorDiagrama> {
+    let mut celdas: Vec<(i64, i64)> = Vec::new();
+    let Some(valor) = b.get(clave).filter(|v| es_truthy(v)) else {
         return Ok(celdas);
     };
     match valor {
@@ -587,40 +592,45 @@ fn pares_highlight(b: &Bloque) -> Result<HashSet<(i64, i64)>, ErrorDiagrama> {
                 let partes: Vec<&str> = seg.split(',').collect();
                 if partes.len() != 2 {
                     return Err(ErrorDiagrama::new(format!(
-                        "celda de 'highlight' inválida: {seg:?} (se espera [fila, columna])"
+                        "celda de '{clave}' inválida: {seg:?} (se espera [fila, columna])"
                     )));
                 }
                 let Ok(i) = partes[0].trim().parse::<i64>() else {
                     return Err(ErrorDiagrama::new(format!(
-                        "celda de 'highlight' inválida: {seg:?} (se espera [fila, columna])"
+                        "celda de '{clave}' inválida: {seg:?} (se espera [fila, columna])"
                     )));
                 };
                 let Ok(j) = partes[1].trim().parse::<i64>() else {
                     return Err(ErrorDiagrama::new(format!(
-                        "celda de 'highlight' inválida: {seg:?} (se espera [fila, columna])"
+                        "celda de '{clave}' inválida: {seg:?} (se espera [fila, columna])"
                     )));
                 };
-                celdas.insert((i, j));
+                if !celdas.contains(&(i, j)) {
+                    celdas.push((i, j));
+                }
             }
         }
         Value::Array(arr) => {
             for par in arr {
                 let Some(items) = par.as_array().filter(|a| a.len() == 2) else {
                     return Err(ErrorDiagrama::new(format!(
-                        "celda de 'highlight' inválida: {par} (se espera [fila, columna])"
+                        "celda de '{clave}' inválida: {par} (se espera [fila, columna])"
                     )));
                 };
-                let (Some(i), Some(j)) = (parse_int_par(&items[0]), parse_int_par(&items[1])) else {
+                let (Some(i), Some(j)) = (parse_int_par(&items[0]), parse_int_par(&items[1]))
+                else {
                     return Err(ErrorDiagrama::new(format!(
-                        "celda de 'highlight' inválida: {par} (se espera [fila, columna])"
+                        "celda de '{clave}' inválida: {par} (se espera [fila, columna])"
                     )));
                 };
-                celdas.insert((i, j));
+                if !celdas.contains(&(i, j)) {
+                    celdas.push((i, j));
+                }
             }
         }
         otro => {
             return Err(ErrorDiagrama::new(format!(
-                "celda de 'highlight' inválida: {} (se espera [fila, columna])",
+                "celda de '{clave}' inválida: {} (se espera [fila, columna])",
                 repr_val(otro)
             )));
         }
@@ -638,7 +648,7 @@ fn render_matrix_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
         Some(Value::String(s)) => s.as_str(),
         Some(otro) => {
             return Err(ErrorDiagrama::new(format!(
-                "variante de matriz no soportada: {} (static, dynamic, jagged, flat, row_pointers o java)",
+                "variante de matriz no soportada: {} (static, dynamic, jagged, flat, mapping, row_pointers o java)",
                 repr_val(otro)
             )));
         }
@@ -648,11 +658,12 @@ fn render_matrix_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
         "dynamic" | "pointers" => render_matrix_dinamica(c, b, false),
         "jagged" => render_matrix_dinamica(c, b, true),
         "flat" => render_matrix_plana(c, b),
+        "mapping" => render_matrix_mapeo(c, b),
         "static" => render_matrix_estatica(c, b),
         "java" => render_matrix_java(c, b),
         "row_pointers" => render_matrix_punteros_bloque(c, b),
         otra => Err(ErrorDiagrama::new(format!(
-            "variante de matriz no soportada: '{otra}' (static, dynamic, jagged, flat, row_pointers o java)"
+            "variante de matriz no soportada: '{otra}' (static, dynamic, jagged, flat, mapping, row_pointers o java)"
         ))),
     }
 }
@@ -1339,6 +1350,423 @@ fn render_matrix_plana(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     }
 
     Ok((ancho, alto))
+}
+
+/// Una matriz de C como la piensa el programa (filas y columnas) y como está en memoria (un
+/// arreglo plano), con el mapeo entre las dos: qué tramo del arreglo ocupa cada fila y, para las
+/// celdas de `trace`, una flecha y la cuenta del índice lineal (y de la dirección).
+fn render_matrix_mapeo(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let filas: Vec<Vec<String>> = filas_matriz(b)?
+        .into_iter()
+        .map(|f| f.unwrap_or_default())
+        .collect();
+    let def_rows = if filas.is_empty() { 2 } else { filas.len() };
+    let nf = dimension(b, "rows", def_rows, MAX_FILAS)?;
+    let max_cols = filas.iter().map(Vec::len).max().unwrap_or(0);
+    let def_cols = if max_cols == 0 { 3 } else { max_cols };
+    let nc = dimension(b, "cols", def_cols, MAX_COLUMNAS)?;
+    let n = nf * nc;
+    if n > MAX_CELDAS_PLANA {
+        return Err(ErrorDiagrama::new(format!(
+            "la matriz tiene {n} celdas; el arreglo plano se dibuja con hasta {MAX_CELDAS_PLANA}"
+        )));
+    }
+
+    let en_heap = match b
+        .get("storage")
+        .map(|v| dibu_core::sin_marcas(&dibu_core::valor_str(v)))
+    {
+        None => false,
+        Some(s) if s == "static" => false,
+        Some(s) if s == "heap" => true,
+        Some(otro) => {
+            return Err(ErrorDiagrama::new(format!(
+                "'storage' tiene que ser static o heap: {otro:?}"
+            )));
+        }
+    };
+    let por_columnas = match b
+        .get("order")
+        .map(|v| dibu_core::sin_marcas(&dibu_core::valor_str(v)))
+    {
+        None => false,
+        Some(s) if s == "row" => false,
+        Some(s) if s == "column" => true,
+        Some(otro) => {
+            return Err(ErrorDiagrama::new(format!(
+                "'order' tiene que ser row o column: {otro:?}"
+            )));
+        }
+    };
+    if por_columnas && !en_heap {
+        return Err(ErrorDiagrama::new(
+            "'order: column' va con 'storage: heap': una matriz de C (int m[F][C]) siempre se guarda por filas",
+        ));
+    }
+
+    let base = hex_b(b, "baseAddr", 0x1000);
+    let paso = entero_b(b, "typeSize", 4, 1, 64);
+    let nombre = str_o(b, "name", "m");
+    let tipo = str_o(b, "elementType", "int");
+    let direcciones = flag_f(b, "showAddresses");
+    let sin_valores = flag_f(b, "blankValues");
+    let sin_dirs = flag_f(b, "blankAddrs");
+    let sin_mapeo = flag_f(b, "blankMapping");
+    let coordenadas = flag_t(b, "showCoords");
+    let formula = flag_t(b, "showFormula");
+    let resaltadas = pares_highlight(b)?;
+    let filas_r = enteros_set(b, "highlightRows")?;
+    let cols_r = enteros_set(b, "highlightCols")?;
+    let traza = pares_celdas(b, "trace")?;
+    for &(i, j) in &traza {
+        if i < 0 || j < 0 || i as usize >= nf || j as usize >= nc {
+            return Err(ErrorDiagrama::new(format!(
+                "'trace': la celda ({i}, {j}) está fuera de la matriz de {nf} × {nc}"
+            )));
+        }
+    }
+
+    // El índice lineal de (i, j), y al revés.
+    let lineal = |i: usize, j: usize| if por_columnas { j * nf + i } else { i * nc + j };
+    let celda = |k: usize| {
+        if por_columnas {
+            (k % nf, k / nf)
+        } else {
+            (k / nc, k % nc)
+        }
+    };
+    let grupo = |i: usize, j: usize| if por_columnas { j } else { i };
+    let largo_grupo = if por_columnas { nf } else { nc };
+    let grupos = if por_columnas { nc } else { nf };
+    let relleno = |g: usize| {
+        if g.is_multiple_of(2) {
+            "fillCell"
+        } else {
+            "fillHeader"
+        }
+    };
+    let trazada = |i: usize, j: usize| traza.contains(&(i as i64, j as i64));
+    let marcada = |i: usize, j: usize| {
+        resaltadas.contains(&(i as i64, j as i64))
+            || filas_r.contains(&(i as i64))
+            || cols_r.contains(&(j as i64))
+    };
+    let valor = |i: usize, j: usize| -> &str {
+        filas
+            .get(i)
+            .and_then(|f| f.get(j))
+            .map(String::as_str)
+            .unwrap_or("")
+    };
+
+    let decl = if en_heap {
+        format!("{tipo} *{nombre} = malloc({nf} * {nc} * sizeof({tipo}))")
+    } else {
+        format!("{tipo} {nombre}[{nf}][{nc}]")
+    };
+    let top = encabezado(c, b, &decl);
+
+    let xl = 86.0_f64;
+    let cw = 52.0_f64;
+    let ch = 38.0_f64;
+    let yl = top + 30.0;
+    let lw = 46.0_f64;
+    let lh = 36.0_f64;
+    let yf = yl + nf as f64 * ch + 66.0;
+
+    // Vista lógica.
+    c.t(
+        0.0,
+        yl - 7.0,
+        "Vista lógica",
+        11.0,
+        600,
+        "textSub",
+        "start",
+        SANS,
+    );
+    for j in 0..nc {
+        c.t(
+            xl + j as f64 * cw + cw / 2.0,
+            yl - 7.0,
+            &format!("[{j}]"),
+            10.0,
+            700,
+            "textSub",
+            "middle",
+            MONO,
+        );
+    }
+    for i in 0..nf {
+        let y = yl + i as f64 * ch;
+        c.t(
+            xl - 8.0,
+            y + ch / 2.0 + 4.0,
+            &format!("[{i}]"),
+            10.0,
+            700,
+            "textSub",
+            "end",
+            MONO,
+        );
+        for j in 0..nc {
+            let x = xl + j as f64 * cw;
+            let fondo = if marcada(i, j) || trazada(i, j) {
+                "fillHighlight"
+            } else {
+                relleno(grupo(i, j))
+            };
+            c.r(x, y, cw, ch, fondo, 1.25, 0.0);
+            let v = valor(i, j);
+            if !v.is_empty() && !sin_valores {
+                c.t(
+                    x + cw / 2.0,
+                    y + ch / 2.0 + 5.0,
+                    v,
+                    13.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
+            } else {
+                c.vacio(x + 9.0, x + cw - 9.0, y + ch - 9.0);
+            }
+        }
+    }
+    c.add(format!(
+        r#"<rect x="{}" y="{yl:.1}" width="{}" height="{}" fill="none" stroke="{}" stroke-width="2.25"/>"#,
+        fmt_num_clean(xl),
+        fmt_num_clean(nc as f64 * cw),
+        fmt_num_clean(nf as f64 * ch),
+        c.pal.stroke_main
+    ));
+
+    // En memoria: el arreglo plano.
+    c.t(
+        0.0,
+        yf - 7.0,
+        "En memoria",
+        11.0,
+        600,
+        "textSub",
+        "start",
+        SANS,
+    );
+    let fila_coord = yf + lh + 13.0;
+    let fila_dir = yf + lh + if coordenadas { 26.0 } else { 13.0 };
+    for k in 0..n {
+        let (i, j) = celda(k);
+        let x = xl + k as f64 * lw;
+        c.t(
+            x + lw / 2.0,
+            yf - 7.0,
+            &format!("[{k}]"),
+            10.0,
+            700,
+            "textSub",
+            "middle",
+            MONO,
+        );
+        let fondo = if marcada(i, j) || (trazada(i, j) && !sin_mapeo) {
+            "fillHighlight"
+        } else {
+            relleno(grupo(i, j))
+        };
+        c.r(x, yf, lw, lh, fondo, 1.25, 0.0);
+        let v = valor(i, j);
+        if !v.is_empty() && !sin_valores && !sin_mapeo {
+            c.t(
+                x + lw / 2.0,
+                yf + lh / 2.0 + 5.0,
+                v,
+                13.0,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
+        } else {
+            c.vacio(x + 8.0, x + lw - 8.0, yf + lh - 9.0);
+        }
+        if coordenadas {
+            if sin_mapeo {
+                c.vacio(x + 9.0, x + lw - 9.0, fila_coord);
+            } else {
+                c.t(
+                    x + lw / 2.0,
+                    fila_coord,
+                    &format!("({i},{j})"),
+                    9.0,
+                    400,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
+            }
+        }
+        if direcciones {
+            let dir = if sin_dirs {
+                "0x____".to_string()
+            } else {
+                fmt_hex(base.saturating_add((k as i64).saturating_mul(paso)))
+            };
+            c.t(
+                x + lw / 2.0,
+                fila_dir,
+                &dir,
+                8.5,
+                400,
+                "textSub",
+                "middle",
+                MONO,
+            );
+        }
+    }
+    c.add(format!(
+        r#"<rect x="{}" y="{yf:.1}" width="{}" height="{}" fill="none" stroke="{}" stroke-width="2.25"/>"#,
+        fmt_num_clean(xl),
+        fmt_num_clean(n as f64 * lw),
+        fmt_num_clean(lh),
+        c.pal.stroke_main
+    ));
+    for g in 1..grupos {
+        let x = xl + (g * largo_grupo) as f64 * lw;
+        c.linea(x, yf - 3.0, x, yf + lh + 3.0, "strokeMain", 2.5, None, "");
+    }
+
+    // El tramo de cada fila (o columna) en el arreglo.
+    let yb =
+        yf + lh + 8.0 + if coordenadas { 13.0 } else { 0.0 } + if direcciones { 13.0 } else { 0.0 };
+    let nombre_grupo = if por_columnas { "columna" } else { "fila" };
+    let mut dos_renglones = false;
+    for g in 0..grupos {
+        let x1 = xl + (g * largo_grupo) as f64 * lw + 5.0;
+        let x2 = xl + ((g + 1) * largo_grupo) as f64 * lw - 5.0;
+        c.add(format!(
+            r#"<path d="M {x1:.1} {:.1} L {x1:.1} {yb:.1} L {x2:.1} {yb:.1} L {x2:.1} {:.1}" fill="none" stroke="{}" stroke-width="1.2"/>"#,
+            yb - 5.0,
+            yb - 5.0,
+            c.pal.stroke_sub
+        ));
+        let medio = (x1 + x2) / 2.0;
+        if sin_mapeo {
+            c.vacio(medio - 26.0, medio + 26.0, yb + 16.0);
+        } else {
+            let desde = g * largo_grupo;
+            let rango = format!("[{desde}..{}]", desde + largo_grupo - 1);
+            let rotulo = format!("{nombre_grupo} {g}: {rango}");
+            if c.ancho_texto(&rotulo, 10.0) + 6.0 <= x2 - x1 {
+                c.t(
+                    medio,
+                    yb + 15.0,
+                    &rotulo,
+                    10.0,
+                    600,
+                    "textSub",
+                    "middle",
+                    SANS,
+                );
+            } else {
+                c.t(
+                    medio,
+                    yb + 15.0,
+                    &format!("{nombre_grupo} {g}"),
+                    10.0,
+                    600,
+                    "textSub",
+                    "middle",
+                    SANS,
+                );
+                c.t(
+                    medio,
+                    yb + 28.0,
+                    &rango,
+                    9.5,
+                    400,
+                    "textSub",
+                    "middle",
+                    MONO,
+                );
+                dos_renglones = true;
+            }
+        }
+    }
+
+    // Las flechas de las celdas de `trace`, de la vista lógica al arreglo.
+    if !sin_mapeo {
+        for &(i, j) in &traza {
+            let (i, j) = (i as usize, j as usize);
+            // Sale del costado derecho de la celda, para no tapar los valores de abajo.
+            let x1 = xl + j as f64 * cw + cw - 9.0;
+            let y1 = yl + i as f64 * ch + ch - 8.0;
+            let y_bajo = yl + nf as f64 * ch;
+            let k = lineal(i, j);
+            let x2 = xl + k as f64 * lw + lw / 2.0;
+            let y2 = yf - 20.0;
+            c.punto(x1, y1, "accentPrimary", 3.0);
+            c.add(format!(
+                r#"<path d="M {x1:.1} {y1:.1} C {x1:.1} {:.1} {x2:.1} {:.1} {x2:.1} {y2:.1}" fill="none" stroke="{}" stroke-width="1.6" marker-end="url(#flecha-main-{})"/>"#,
+                y_bajo + 26.0,
+                y2 - 24.0,
+                c.pal.accent_primary,
+                c.sufijo
+            ));
+        }
+    }
+
+    // Las cuentas: la fórmula general y la de cada celda de `trace`.
+    let mut y = yb + if dos_renglones { 51.0 } else { 38.0 };
+    let mut ancho = (xl + n as f64 * lw).max(xl + nc as f64 * cw) + 6.0;
+    let mut renglon = |c: &mut Lienzo, texto: &str, peso: u16, color: &str, y: &mut f64| {
+        c.t(0.0, *y, texto, 10.5, peso, color, "start", MONO);
+        ancho = ancho.max(c.ancho_texto(texto, 10.5) + 6.0);
+        *y += 17.0;
+    };
+    if formula {
+        let mut f = if por_columnas {
+            format!("k = j * {nf} + i · i = k % {nf}, j = k / {nf}")
+        } else {
+            format!("k = i * {nc} + j · i = k / {nc}, j = k % {nc}")
+        };
+        if direcciones {
+            f.push_str(&format!(" · dirección = {} + k * {paso}", fmt_hex(base)));
+        }
+        renglon(c, &f, 400, "textMuted", &mut y);
+    }
+    for &(i, j) in &traza {
+        let (i, j) = (i as usize, j as usize);
+        let k = lineal(i, j);
+        let cuenta = if por_columnas {
+            format!("{j} * {nf} + {i}")
+        } else {
+            format!("{i} * {nc} + {j}")
+        };
+        let resultado = if sin_mapeo {
+            "____".to_string()
+        } else {
+            k.to_string()
+        };
+        let mut linea = if en_heap {
+            format!("{nombre}[{cuenta}] = {nombre}[{resultado}]")
+        } else {
+            format!("{nombre}[{i}][{j}] → k = {cuenta} = {resultado}")
+        };
+        if direcciones {
+            let dir = if sin_mapeo || sin_dirs {
+                "0x____".to_string()
+            } else {
+                fmt_hex(base.saturating_add((k as i64).saturating_mul(paso)))
+            };
+            linea.push_str(&format!(
+                " → {} + {resultado} * {paso} = {dir}",
+                fmt_hex(base)
+            ));
+        }
+        renglon(c, &linea, 600, "textMain", &mut y);
+    }
+
+    Ok((ancho, y - 6.0))
 }
 
 fn fmt_direccion_simbolica(valor: Option<&Value>, hexadecimal: i64, sin_dirs: bool) -> String {
@@ -3809,6 +4237,97 @@ mod tests {
             true,
         );
         assert_eq!(diez.matches(">9<").count(), 10);
+    }
+
+    #[test]
+    fn matrix_mapping_vista_logica_arreglo_plano_y_cuentas() {
+        let svg = render(
+            json!({
+                "type": "matrix",
+                "variant": "mapping",
+                "values": [[1, 2, 3], [4, 5, 6]],
+                "showAddresses": true,
+                "trace": "1,2"
+            }),
+            true,
+        );
+        let ts = textos_svg(&svg);
+        assert!(ts.contains(&"int m[2][3]".to_string()));
+        assert!(ts.contains(&"[5]".to_string()));
+        assert!(ts.contains(&"(1,2)".to_string()));
+        assert!(ts.contains(&"0x1014".to_string()));
+        assert!(ts.contains(&"fila 1: [3..5]".to_string()));
+        assert!(ts.iter().any(|t| t.starts_with("k = i * 3 + j")));
+        assert!(ts.contains(&"m[1][2] → k = 1 * 3 + 2 = 5 → 0x1000 + 5 * 4 = 0x1014".to_string()));
+        assert!(svg.contains("<path d=\"M ") && svg.contains(" C "));
+
+        // Por columnas, en el heap: k = j * F + i.
+        let col = render(
+            json!({
+                "type": "matrix",
+                "variant": "mapping",
+                "storage": "heap",
+                "order": "column",
+                "values": [[1, 2, 3], [4, 5, 6]],
+                "trace": [[1, 0]]
+            }),
+            true,
+        );
+        let tc = textos_svg(&col);
+        assert!(tc.iter().any(|t| t.starts_with("int *m = malloc(2 * 3")));
+        assert!(tc.contains(&"m[0 * 2 + 1] = m[1]".to_string()));
+        assert!(tc.contains(&"columna 2".to_string()));
+        // El arreglo plano por columnas: 1 4 2 5 3 6.
+        let valores: Vec<&String> = tc
+            .iter()
+            .filter(|t| t.len() == 1 && t.chars().all(|c| c.is_ascii_digit()))
+            .collect();
+        assert_eq!(
+            valores[6..].iter().map(|s| s.as_str()).collect::<String>(),
+            "142536"
+        );
+
+        // Para completar: sin flechas, sin (i, j), sin rótulos de tramo ni resultados.
+        let blank = render(
+            json!({
+                "type": "matrix",
+                "variant": "mapping",
+                "values": [[1, 2], [3, 4]],
+                "showAddresses": true,
+                "trace": [[1, 1]],
+                "blankMapping": true
+            }),
+            true,
+        );
+        let tb = textos_svg(&blank);
+        assert!(!tb.contains(&"(1,1)".to_string()));
+        assert!(!tb.iter().any(|t| t.starts_with("fila 0")));
+        assert!(tb.iter().any(|t| t.contains("k = 1 * 2 + 1 = ____")));
+        assert!(!blank.contains(" C "));
+    }
+
+    #[test]
+    fn matrix_mapping_errores() {
+        assert!(
+            render_err(json!({"type": "matrix", "variant": "mapping", "order": "column"}))
+                .contains("storage: heap")
+        );
+        assert!(
+            render_err(json!({"type": "matrix", "variant": "mapping", "order": "diagonal"}))
+                .contains("row o column")
+        );
+        assert!(
+            render_err(json!({"type": "matrix", "variant": "mapping", "storage": "pila"}))
+                .contains("static o heap")
+        );
+        assert!(render_err(
+            json!({"type": "matrix", "variant": "mapping", "rows": 2, "cols": 2, "trace": "2,0"})
+        )
+        .contains("fuera de la matriz"));
+        assert!(
+            render_err(json!({"type": "matrix", "variant": "mapping", "rows": 5, "cols": 5}))
+                .contains("hasta 24")
+        );
     }
 
     #[test]
