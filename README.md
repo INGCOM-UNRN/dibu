@@ -57,6 +57,32 @@ Como dibu ignora sin avisar un campo mal escrito, el validador es la forma de de
 junto con el manual, y `--verificar` comprueba que todos los ejemplos lo pasen sin avisos.
 [`llms.txt`](llms.txt) apunta a estos archivos.
 
+## Instalación
+
+Desde una copia del repositorio, con [Rust](https://rustup.rs) instalado:
+
+```bash
+cargo install --path crates/dibu-cli --locked   # deja `dibu` en ~/.cargo/bin
+dibu --version
+```
+
+Para actualizarla después de un `git pull`, se repite el mismo comando: Cargo recompila y
+reemplaza el binario. Sin clonar el repositorio:
+
+```bash
+cargo install --git https://github.com/INGCOM-UNRN/dibu dibu-cli --locked
+```
+
+También se puede bajar el binario precompilado o el wheel de Python de la página de
+[Releases](https://github.com/INGCOM-UNRN/dibu/releases) (ver
+[Releases e integración continua](#releases-e-integración-continua)).
+
+Conviene tener una sola instalación: si hay dos `dibu` en el `PATH` (por ejemplo, uno de Cargo y
+otro de `uv tool`), se ejecuta el primero, que puede ser una versión vieja sin los tipos nuevos;
+el síntoma es el aviso `bloque N ("tipo") no soportado; se saltea`. `which -a dibu` muestra
+cuáles hay. Con `uv tool install -e .`, el binario no se recompila solo al cambiar el código:
+hace falta `uv tool install --force --reinstall-package dibu -e .`.
+
 ## Uso rápido
 
 ```bash
@@ -70,7 +96,7 @@ Para compilar solo una familia:
 
 ```bash
 cargo build --release -p dibu-cli --no-default-features --features control
-# familias: cs, control, chem, comp, math (todas por defecto)
+# familias: cs, control, chem, comp, math, sheet (todas por defecto)
 ```
 
 ## Themes
