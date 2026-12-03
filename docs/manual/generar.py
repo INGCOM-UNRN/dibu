@@ -614,8 +614,8 @@ def guia_agentes(areas, tipos) -> str:
             catalogo.append("")
             catalogo += [f"- [`{t}`](referencia.md#{t}): {tipos[t]['nombre']}. {tipos[t]['para']}" for t in s["tipos"]]
             catalogo.append("")
-    comunes = "\n".join(f"| `{c}` | {'sí/no' if c == 'inkSaver' else 'texto u objeto' if c == 'theme' else 'texto'} | "
-                         f"{celda(re.sub(r' Ver \[Themes\].*', '', d))} |" for c, d in COMUNES.items())
+    comunes = "\n".join(f"| `{c}` | {'sí/no' if c == 'inkSaver' else 'texto u objeto' if c in ('theme', 'page') else 'texto'} | "
+                         f"{celda(re.sub(r' Ver \[[^\]]+\]\([^)]*\)\.$', '', d))} |" for c, d in COMUNES.items())
     return (plantilla.replace("{{TOTAL}}", str(total)).replace("{{CATALOGO}}", "\n".join(catalogo).rstrip())
             .replace("{{COMUNES}}", comunes))
 

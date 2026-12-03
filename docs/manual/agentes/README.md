@@ -74,7 +74,7 @@ Todos los tipos aceptan, además de los propios:
 | `id` | texto | Nombre del archivo al exportar (`dibu render` escribe `<id>.svg`). |
 | `inkSaver` | sí/no | `true` usa el theme `ink` y `false` el `color`, sea cual sea el theme global. |
 | `theme` | texto u objeto | Theme de este diagrama: un preset (`ink`, `color`, `high-contrast`, `dark`) o un objeto `{extends, colors, typography}`. |
-| `page` | texto | Dibuja el diagrama en una hoja de formato A (`A4`, o `{size, orientation, titleBlock, ...}`), con marco y cajetín. Sólo en la CLI. Ver [Página completa](../../pagina-completa.md). |
+| `page` | texto u objeto | Dibuja el diagrama en una hoja de formato A (`A4`, o `{size, orientation, titleBlock, ...}`), con marco y cajetín. Sólo en la CLI. |
 
 ## Catálogo de tipos
 
