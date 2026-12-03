@@ -1,0 +1,89 @@
+# Disposición automática de `process`, sin ninguna posición: todo lo ubica el algoritmo.
+# Validación: crates/dibu-cli/tests/disposicion.rs (y a ojo: `dibu render` de este archivo).
+
+- id: proceso_cadena
+  type: process
+  title: Cadena simple con instrumentos
+  equipment:
+    - {id: ENT, kind: offpage, label: DE CARGA}
+    - {id: V-101, kind: valve}
+    - {id: T-101, kind: tank, name: Pulmón, level: 0.5}
+    - {id: P-101, kind: pump, name: Bomba}
+    - {id: E-101, kind: exchanger, name: Enfriador}
+    - {id: SAL, kind: offpage, label: A PLANTA}
+  instruments:
+    - {tag: LT 101}
+    - {tag: LIC 101, location: dcs}
+    - {tag: PI 102}
+    - {tag: TI 103}
+  lines:
+    - {from: ENT, to: V-101.in}
+    - {from: V-101.out, to: T-101.inlet}
+    - {from: T-101.outlet, to: P-101.suction}
+    - {from: P-101.discharge, to: E-101.w}
+    - {from: E-101.e, to: SAL}
+    - {from: T-101.e@0.3, to: LT 101, kind: capillary, arrow: false}
+    - {from: LT 101, to: LIC 101, kind: electric}
+    - {from: P-101.discharge, to: PI 102, kind: minor, arrow: false}
+    - {from: E-101.e, to: TI 103, kind: capillary, arrow: false}
+
+- id: proceso_reciclo_y_servicios
+  type: process
+  title: Reactor con separador, reciclo y servicios
+  equipment:
+    - {id: P-201, kind: pump, name: Carga}
+    - {id: E-201, kind: heat_exchanger, name: Precalentador}
+    - {id: R-201, kind: reactor, jacket: true, name: Reactor}
+    - {id: V-202, kind: vessel, name: Separador}
+    - {id: P-202, kind: pump, name: Reciclo}
+    - {id: K-201, kind: compressor, name: Gas}
+    - {id: VAP, kind: offpage, label: VAPOR}
+    - {id: CW, kind: offpage, label: AGUA DE ENFRIAMIENTO}
+    - {id: PROD, kind: offpage, label: PRODUCTO}
+  instruments:
+    - {tag: TT 201}
+    - {tag: TIC 201, location: dcs}
+    - {tag: LT 202}
+  lines:
+    - {from: P-201.discharge, to: E-201.tube_in}
+    - {from: E-201.tube_out, to: R-201.inlet}
+    - {from: R-201.outlet, to: V-202.inlet}
+    - {from: V-202.outlet, to: P-202.suction}
+    - {from: P-202.discharge, to: P-201.suction, label: reciclo}
+    - {from: V-202.vent, to: K-201.suction}
+    - {from: K-201.discharge, to: PROD}
+    - {from: VAP, to: E-201.shell_in, kind: utility}
+    - {from: CW, to: R-201.jacket_in, kind: utility}
+    - {from: R-201.e@0.5, to: TT 201, kind: capillary, arrow: false}
+    - {from: TT 201, to: TIC 201, kind: electric}
+    - {from: V-202.e@0.6, to: LT 202, kind: capillary, arrow: false}
+
+- id: proceso_areas
+  type: process
+  title: Tres áreas por miembros
+  equipment:
+    - {id: TK-101, kind: tank, name: Carga}
+    - {id: P-101, kind: pump}
+    - {id: E-201, kind: exchanger, name: Calentador}
+    - {id: R-201, kind: reactor, name: Reactor}
+    - {id: P-201, kind: pump}
+    - {id: C-301, kind: column, name: Destilación}
+    - {id: SAL, kind: offpage, label: A TANQUES}
+  instruments:
+    - {tag: LT 101}
+    - {tag: TT 201}
+    - {tag: PT 301}
+  lines:
+    - {from: TK-101.outlet, to: P-101.suction}
+    - {from: P-101.discharge, to: E-201.w}
+    - {from: E-201.e, to: R-201.inlet}
+    - {from: R-201.outlet, to: P-201.suction}
+    - {from: P-201.discharge, to: C-301.feed}
+    - {from: C-301.bottoms, to: SAL}
+    - {from: TK-101.e@0.3, to: LT 101, kind: capillary, arrow: false}
+    - {from: R-201.e@0.4, to: TT 201, kind: capillary, arrow: false}
+    - {from: C-301.e@0.3, to: PT 301, kind: capillary, arrow: false}
+  areas:
+    - {label: Área 100, members: [TK-101, P-101, LT 101]}
+    - {label: Área 200, members: [E-201, R-201, P-201, TT 201]}
+    - {label: Área 300, members: [C-301, SAL, PT 301]}

@@ -223,14 +223,36 @@ fn posiciones(b: &Bloque, todas: bool) -> Result<Vec<Edicion>, String> {
             })
             .collect()
     };
+    // Las líneas que se ruteaban como automáticas siguen así con `route: auto`.
+    // Las líneas cuyo recorrido cambiaría con los `at` escritos fijan el que tienen: `route:
+    // auto` en `process` (rodeo y Z) y `route: vh` en `instrumentation` (la esquina).
+    let con_rutas = |mut v: Vec<Edicion>, lineas: Vec<usize>, ruta: &str| {
+        v.extend(lineas.into_iter().map(|i| Edicion {
+            lista: "lines",
+            indice: i,
+            id: format!("lines[{i}]"),
+            claves: vec![("route", ruta.to_string())],
+        }));
+        v
+    };
     match b.get("type").and_then(Value::as_str) {
-        Some("process") => dibu_sheet::proceso::disponer(b, todas)
-            .map(de_posiciones)
-            .map_err(|e| e.to_string()),
+        Some("process") => {
+            use dibu_sheet::proceso::{disponer, rutas_automaticas};
+            let e = |e: dibu_core::ErrorDiagrama| e.to_string();
+            let v = de_posiciones(disponer(b, todas).map_err(e)?);
+            Ok(con_rutas(
+                v,
+                rutas_automaticas(b, todas).map_err(e)?,
+                "auto",
+            ))
+        }
         #[cfg(feature = "control")]
-        Some("instrumentation") => dibu_control::industrial::disponer(b, todas)
-            .map(de_posiciones)
-            .map_err(|e| e.to_string()),
+        Some("instrumentation") => {
+            use dibu_control::industrial::{disponer, rutas_automaticas};
+            let e = |e: dibu_core::ErrorDiagrama| e.to_string();
+            let v = de_posiciones(disponer(b, todas).map_err(e)?);
+            Ok(con_rutas(v, rutas_automaticas(b, todas).map_err(e)?, "vh"))
+        }
         #[cfg(feature = "chem")]
         Some("molecule") => {
             use dibu_chem::general::structural::{disponer, Valor};
@@ -352,6 +374,7 @@ fn editar(texto: &str, item: &Nodo, p: &Edicion) -> Vec<(usize, usize, String, C
             "equipment" => &["kind", "tag", "id"],
             "atoms" => &["from", "el", "label", "id"],
             "rings" => &["size", "ids"],
+            "lines" => &["to", "from"],
             _ => &["tag", "id"],
         };
         let ancla = anclas

@@ -5538,7 +5538,7 @@
      "tipo": "lista",
      "valores": [],
      "defecto": null,
-     "descripcion": "Las líneas: `from` y `to` (un id, `id.puerto` o `[x, y]`), `kind` (`process`, `minor`, `utility`, `electric`, `pneumatic`, `data`, `software`, `capillary`, `signal`), `via` (puntos intermedios), `route` (`hv` o `vh`), `label` (número de línea), `stream` (número de corriente) y `arrow`."
+     "descripcion": "Las líneas: `from` y `to` (un id, `id.puerto` o `[x, y]`), `kind` (`process`, `minor`, `utility`, `electric`, `pneumatic`, `data`, `software`, `capillary`, `signal`), `via` (puntos intermedios), `route` (`hv`, `vh` o `auto`: el ruteo de las piezas ubicadas solas, con rodeo y Z), `label` (número de línea), `stream` (número de corriente) y `arrow`."
     },
     "lines[].puertos": {
      "tipo": "",

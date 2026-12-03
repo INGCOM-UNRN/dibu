@@ -46,7 +46,10 @@ Acepta archivos `.yaml`, `.yml`, `.json` y `.md` (los bloques ```` ```dibu ````)
 recorre. Sólo inserta o reemplaza `at: [x, y]` en cada elemento (después de `kind`, o de `tag` en
 un instrumento): los comentarios, el orden, las comillas y el estilo quedan como estaban. Las
 posiciones que ya están se respetan y lo nuevo se acomoda alrededor; así se pueden fijar algunos
-equipos a mano, borrar el `at` de los vecinos y volver a correrlo.
+equipos a mano, borrar el `at` de los vecinos y volver a correrlo. Para que el archivo escrito se
+dibuje igual, también fija el recorrido de las líneas que se ruteaban distinto por ser
+automáticas: `route: auto` en `process` (rodeo y Z) y `route: vh` en `instrumentation` (la
+esquina que cruza menos piezas).
 
 En un `molecule` escribe `from` y `angle` desde un vecino que esté antes en la lista (o `at`, si
 no hay), así al mover un átomo lo siguen los que cuelgan de él; en un `from` sin `angle`, sólo el

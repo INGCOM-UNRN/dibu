@@ -1306,6 +1306,42 @@ pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Ajuste>, ErrorDiagrama> {
     Ok(salida)
 }
 
+/// Un átomo ya ubicado, para validar la disposición: id, posición (en largos de enlace) y si
+/// la eligió la disposición automática.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AtomoUbicado {
+    pub id: String,
+    pub at: Punto,
+    pub automatico: bool,
+}
+
+/// Los enlaces de [`ubicar`], como índices en la lista de átomos.
+pub type Enlaces = Vec<(usize, usize)>;
+
+/// Los átomos con su posición final y los enlaces (índices en esa lista).
+pub fn ubicar(b: &Bloque) -> Result<(Vec<AtomoUbicado>, Enlaces), ErrorDiagrama> {
+    let m = Molecula::from_bloque(b, "molecule")?;
+    let anillo_auto: HashSet<usize> = m
+        .anillos
+        .iter()
+        .filter(|a| a.auto)
+        .flat_map(|a| a.ids.iter().copied())
+        .collect();
+    let atomos = m
+        .atomos
+        .iter()
+        .enumerate()
+        .map(|(i, a)| AtomoUbicado {
+            id: a.id.clone(),
+            at: (a.x, a.y),
+            automatico: a.origen != Origen::Dado
+                || a.relativo.is_some()
+                || (anillo_auto.contains(&i) && m.padre.get(i).copied().flatten().is_some()),
+        })
+        .collect();
+    Ok((atomos, m.enlaces.iter().map(|e| (e.a, e.b)).collect()))
+}
+
 fn render_molecule(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let top = encabezado_q(c, b);
     let mut sub = c.sub_lienzo();

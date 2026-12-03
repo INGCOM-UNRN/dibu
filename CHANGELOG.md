@@ -20,6 +20,8 @@ versiones según la política uniforme `<año-release.minor>` (`AAAA-L.M`).
 - **cli**: `dibu layout` escribe en el archivo de origen (`.yaml`, `.json` o los bloques de un `.md`) las posiciones que elige la disposición automática; sólo inserta o reemplaza `at`, sin tocar comentarios ni formato. `--write`, `--reset`, `--check` y `-` (stdin a stdout)
 - **molecule**: disposición automática (también en la web): un átomo sin `at` ni `from` se ubica según sus enlaces (cadenas en zigzag a 120°, lineales en un triple, sustituyentes en el hueco más libre), un `from` sin `angle` elige el ángulo, y un anillo sin `center` (salvo el primero) se arma como polígono regular al lado de lo que lo toca, o del otro lado del enlace que comparte con otro anillo (dos ids en común). Los ciclos que forman los `bonds` también se dibujan como polígonos. Lo que tiene posición se dibuja igual que antes
 - **molecule**: `rings[].clockwise`, los vértices en sentido horario
+- **process**: `route: auto`, el ruteo de las piezas ubicadas solas (rodeo y Z) en una línea con `at`; `dibu layout` lo escribe (y `route: vh` en `instrumentation`) en las líneas cuyo recorrido cambiaría al escribir los `at`, así el archivo escrito se dibuja igual
+- **fixtures/disposicion**: fixtures de la disposición automática, sin posiciones y con posiciones parciales, para `process`, `instrumentation` y `molecule`, validados por `crates/dibu-cli/tests/disposicion.rs` (sin superposiciones, lo dado se respeta, los enlaces miden 1, `dibu layout --write` no cambia el dibujo)
 - **cli**: `dibu layout` en `molecule`: escribe `from` y `angle` desde un vecino anterior (o `at`), el `angle` de los `from` sin ángulo y el `center` y `start` de los anillos
 
 ### Cambiado

@@ -573,6 +573,36 @@ fn marcas_linea(c: &mut Lienzo, puntos: &[Punto], tipo: &str) {
 }
 
 pub fn render_instrumentation(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    dibujar_instrumentacion(c, b, None)
+}
+
+/// Las líneas (índice en `lines`) a las que la disposición automática les eligió la esquina
+/// `vh` (la que cruza menos piezas): con los `at` escritos volverían a `hv`, así que
+/// `dibu layout` les escribe `route: vh`. Con `todas`, como si ninguna pieza tuviera `at`.
+pub fn rutas_automaticas(b: &Bloque, todas: bool) -> Result<Vec<usize>, ErrorDiagrama> {
+    let mut b = b.clone();
+    if todas {
+        for lista in ["equipment", "instruments"] {
+            if let Some(Value::Array(l)) = b.get_mut(lista) {
+                l.iter_mut()
+                    .filter_map(Value::as_object_mut)
+                    .for_each(|e| {
+                        e.remove("at");
+                    });
+            }
+        }
+    }
+    let mut marcas = Vec::new();
+    let mut c = Lienzo::new(dibu_core::Paleta::para(true), String::new());
+    dibujar_instrumentacion(&mut c, &b, Some(&mut marcas))?;
+    Ok(marcas)
+}
+
+fn dibujar_instrumentacion(
+    c: &mut Lienzo,
+    b: &Bloque,
+    mut marcas: Option<&mut Vec<usize>>,
+) -> Result<Punto, ErrorDiagrama> {
     // Sin `at`, la posición la elige la disposición automática.
     let completado = completar(b)?;
     let automatica = completado.is_some();
@@ -689,6 +719,9 @@ pub fn render_instrumentation(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Error
                             .count()
                     };
                     if cruces(vh) < cruces(hv) {
+                        if let Some(m) = marcas.as_deref_mut() {
+                            m.push(i);
+                        }
                         vh
                     } else {
                         hv

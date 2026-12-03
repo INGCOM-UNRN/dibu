@@ -1,0 +1,78 @@
+# Disposición automática de `process` con posiciones parciales: lo que tiene `at` (o los
+# extremos `[x, y]` de las líneas) queda fijo y el algoritmo acomoda el resto alrededor.
+
+- id: proceso_extremos_fijos
+  type: process
+  title: Los extremos fijos, el medio automático
+  equipment:
+    - {id: T-101, kind: tank, at: [2, 3], name: Pulmón}
+    - {id: P-101, kind: pump}
+    - {id: FV-101, kind: control_valve}
+    - {id: E-101, kind: exchanger}
+    - {id: T-102, kind: tank, at: [14, 3], name: Producto}
+  instruments:
+    - {tag: FT 101}
+    - {tag: FIC 101, location: dcs}
+  lines:
+    - {from: T-101.outlet, to: P-101.suction}
+    - {from: P-101.discharge, to: FV-101.in}
+    - {from: FV-101.out, to: E-101.w}
+    - {from: E-101.e, to: T-102.inlet}
+    - {from: P-101.discharge, to: FT 101, kind: capillary, arrow: false}
+    - {from: FT 101, to: FIC 101, kind: electric}
+    - {from: FIC 101, to: FV-101.actuator, kind: pneumatic}
+
+- id: proceso_equipos_fijos
+  type: process
+  title: Equipos a mano, instrumentos automáticos
+  equipment:
+    - {id: V-301, kind: vessel, at: [5, 3], name: Separador, level: 0.4}
+    - {id: CV-301, kind: control_valve, at: [1.5, 2.55]}
+    - {id: P-301, kind: pump, at: [8, 5.5]}
+  instruments:
+    - {tag: PT 301}
+    - {tag: PIC 301, location: dcs}
+    - {tag: LT 302}
+    - {tag: LIC 302, location: dcs}
+  lines:
+    - {from: [0, 2.55], to: CV-301.in}
+    - {from: CV-301.out, to: V-301.w@0.27}
+    - {from: V-301.outlet, to: P-301.suction}
+    - {from: P-301.discharge, to: [10, 5.1]}
+    - {from: V-301.n@0.7, to: PT 301, kind: capillary, arrow: false}
+    - {from: PT 301, to: PIC 301, kind: electric}
+    - {from: PIC 301, to: CV-301.actuator, kind: pneumatic}
+    - {from: V-301.e@0.6, to: LT 302, kind: capillary, arrow: false}
+    - {from: LT 302, to: LIC 302, kind: electric}
+
+- id: proceso_instrumentos_fijos
+  type: process
+  title: Instrumentos a mano, equipos automáticos
+  equipment:
+    - {id: T-401, kind: tank, level: 0.7}
+    - {id: P-401, kind: pump}
+    - {id: LV-401, kind: control_valve}
+    - {id: SAL, kind: offpage, label: A PLANTA}
+  instruments:
+    - {tag: LT 401, at: [4, 1]}
+    - {tag: LIC 401, at: [8, 1], location: dcs}
+  lines:
+    - {from: T-401.outlet, to: P-401.suction}
+    - {from: P-401.discharge, to: LV-401.in}
+    - {from: LV-401.out, to: SAL}
+    - {from: T-401.e@0.2, to: LT 401, kind: capillary, arrow: false}
+    - {from: LT 401, to: LIC 401, kind: electric}
+    - {from: LIC 401, to: LV-401.actuator, kind: pneumatic}
+
+- id: proceso_anclas
+  type: process
+  title: Anclado por los extremos de las líneas
+  equipment:
+    - {id: V-501, kind: valve}
+    - {id: F-501, kind: filter}
+    - {id: P-501, kind: pump}
+  lines:
+    - {from: [0, 4], to: V-501.in}
+    - {from: V-501.out, to: F-501.in}
+    - {from: F-501.out, to: P-501.suction}
+    - {from: P-501.discharge, to: [12, 3.6]}

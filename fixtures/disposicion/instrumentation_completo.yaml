@@ -1,0 +1,45 @@
+# Disposición automática de `instrumentation`, sin ninguna posición.
+
+- id: instrumentacion_nivel
+  type: instrumentation
+  title: Lazo de nivel
+  equipment:
+    - {id: TK, kind: tank, label: "TK-101", level: 0.6}
+    - {id: P1, kind: pump, label: "P-101"}
+    - {id: LV, kind: control_valve, label: "LV-101"}
+  instruments:
+    - {id: LT, tag: "LT 101"}
+    - {id: LIC, tag: "LIC 101", location: dcs}
+  lines:
+    - {from: TK, to: P1}
+    - {from: P1, to: LV}
+    - {from: TK, to: LT, kind: capillary}
+    - {from: LT, to: LIC, kind: electric}
+    - {from: LIC, to: LV, kind: pneumatic}
+
+- id: instrumentacion_reactor
+  type: instrumentation
+  title: Reactor con columna y dos lazos
+  equipment:
+    - {id: R, kind: reactor, label: "R-201"}
+    - {id: HX, kind: heat_exchanger, label: "E-201"}
+    - {id: C, kind: column, label: "C-201"}
+    - {id: P, kind: pump, label: "P-201"}
+    - {id: TV, kind: control_valve, label: "TV-201"}
+    - {id: V, kind: valve, label: "HV-202"}
+  instruments:
+    - {id: TT, tag: "TT 201"}
+    - {id: TIC, tag: "TIC 201", location: plc}
+    - {id: PT, tag: "PT 202"}
+    - {id: PI, tag: "PI 202", location: panel}
+  lines:
+    - {from: R, to: P}
+    - {from: P, to: HX}
+    - {from: HX, to: C}
+    - {from: C, to: V}
+    - {from: TV, to: HX}
+    - {from: R, to: TT, kind: capillary}
+    - {from: TT, to: TIC, kind: electric}
+    - {from: TIC, to: TV, kind: pneumatic}
+    - {from: C, to: PT, kind: capillary}
+    - {from: PT, to: PI, kind: data}

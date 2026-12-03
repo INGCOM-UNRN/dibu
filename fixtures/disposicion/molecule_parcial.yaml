@@ -1,0 +1,59 @@
+# Disposición automática de `molecule` con posiciones parciales: los `at`, los `from` con
+# `angle` y los anillos con `center` quedan fijos; lo demás se ubica alrededor.
+
+- id: molecula_aspirina_mixta
+  type: molecule
+  title: Aspirina, mitad a mano y mitad automática
+  skeletal: true
+  rings: [{size: 6, center: [0, 0], ids: [c1, c2, c3, c4, c5, c6], kekule: true}]
+  atoms:
+    - {id: c7, from: c1, angle: 90}
+    - {id: o1, el: O, from: c7, angle: 30, bond: 2}
+    - {id: o2, el: OH, from: c7}
+    - {id: o3, el: O, from: c2}
+    - {id: c8, from: o3}
+    - {id: o4, el: O, from: c8, bond: 2}
+    - {id: c9, from: c8}
+
+- id: molecula_naftaleno_con_sustituyentes
+  type: molecule
+  title: Naftaleno con el segundo anillo y los sustituyentes automáticos
+  skeletal: true
+  rings:
+    - {size: 6, center: [0, 0], start: 30, ids: [a1, a2, a3, a4, a5, a6], aromatic: true}
+    - {size: 6, ids: [a1, a6, b1, b2, b3, b4], aromatic: true}
+  atoms:
+    - {id: me, from: a3}
+    - {id: n, el: NH2, from: b2}
+
+- id: molecula_dos_fragmentos_con_at
+  type: molecule
+  title: Etanol y ácido acético, cada uno anclado con un at
+  skeletal: true
+  atoms:
+    - {id: e1, at: [0, 0]}
+    - {id: e2}
+    - {id: eo, el: OH}
+    - {id: a1, at: [4, 0]}
+    - {id: a2}
+    - {id: ao1, el: O}
+    - {id: ao2, el: OH}
+  bonds: [[e1, e2], [e2, eo], [a1, a2], [a2, ao1, 2], [a2, ao2]]
+
+- id: molecula_from_con_base_automatica
+  type: molecule
+  title: Un from con angle cuya base se ubica sola
+  atoms:
+    - {id: c1, el: C}
+    - {id: c2, el: C}
+    - {id: o, el: O, from: c2, angle: 90, bond: 2, lonePairs: 2}
+    - {id: n, el: NH2}
+  bonds: [[c1, c2], [c2, n]]
+
+- id: molecula_anillo_horario
+  type: molecule
+  title: Un anillo a mano con clockwise y otro automático fusionado
+  skeletal: true
+  rings:
+    - {size: 5, center: [0, 0], start: 90, clockwise: true, ids: [p1, p2, p3, p4, p5]}
+    - {size: 6, ids: [p1, p2, q1, q2, q3, q4]}

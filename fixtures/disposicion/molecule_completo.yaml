@@ -1,0 +1,72 @@
+# Disposición automática de `molecule`, sin posiciones: sólo átomos y enlaces (y anillos sin
+# `center` salvo el primero, que va en el origen).
+
+- id: molecula_acido_butanoico
+  type: molecule
+  title: Ácido butanoico
+  skeletal: true
+  atoms: [{id: c1}, {id: c2}, {id: c3}, {id: c4}, {id: o1, el: O}, {id: o2, el: OH}]
+  bonds: [[c1, c2], [c2, c3], [c3, c4], [c4, o1, 2], [c4, o2]]
+
+- id: molecula_ciclohexanol
+  type: molecule
+  title: Ciclohexanol (el anillo sale de los enlaces)
+  skeletal: true
+  atoms: [{id: a}, {id: b}, {id: c}, {id: d}, {id: e}, {id: f}, {id: oh, el: OH}]
+  bonds: [[a, b], [b, c], [c, d], [d, e], [e, f], [f, a], [a, oh]]
+
+- id: molecula_ibuprofeno
+  type: molecule
+  title: Ibuprofeno
+  skeletal: true
+  rings: [{size: 6, ids: [r1, r2, r3, r4, r5, r6], aromatic: true}]
+  atoms: [{id: c1}, {id: c2}, {id: c3}, {id: c4}, {id: c5}, {id: c6}, {id: c7},
+          {id: o1, el: O}, {id: o2, el: OH}]
+  bonds: [[r1, c1], [c1, c2], [c2, c3], [c2, c4], [r4, c5], [c5, c6], [c5, c7],
+          [c7, o1, 2], [c7, o2]]
+
+- id: molecula_antraceno
+  type: molecule
+  title: Antraceno (tres anillos fusionados por ids)
+  skeletal: true
+  rings:
+    - {size: 6, start: 30, ids: [a1, a2, a3, a4, a5, a6], kekule: true}
+    - {size: 6, ids: [a1, a6, b1, b2, b3, b4]}
+    - {size: 6, ids: [b2, b3, c1, c2, c3, c4]}
+
+- id: molecula_alquino_ciclopropilo
+  type: molecule
+  title: Triple lineal y ciclopropano
+  skeletal: true
+  atoms: [{id: a}, {id: b}, {id: c}, {id: d}, {id: e}, {id: f}]
+  bonds: [[a, b], [b, c, 3], [c, d], [d, e], [e, f], [f, d]]
+
+- id: molecula_neopentano
+  type: molecule
+  title: Carbono cuaternario (Lewis)
+  atoms:
+    - {id: c, el: C}
+    - {id: m1, el: CH3}
+    - {id: m2, el: CH3}
+    - {id: m3, el: CH3}
+    - {id: m4, el: CH3}
+  bonds: [[c, m1], [c, m2], [c, m3], [c, m4]]
+
+- id: molecula_acetato_de_sodio
+  type: molecule
+  title: Acetato de sodio (partes sueltas)
+  atoms:
+    - {id: c1, el: CH3}
+    - {id: c2, el: C}
+    - {id: o1, el: O, lonePairs: 2}
+    - {id: o2, el: O, charge: -1, lonePairs: 3}
+    - {id: na, el: Na, charge: 1}
+  bonds: [[c1, c2], [c2, o1, 2], [c2, o2]]
+
+- id: molecula_agua_lewis
+  type: molecule
+  title: Agua, con from sin angle
+  atoms:
+    - {id: o, el: O, lonePairs: 2}
+    - {id: h1, el: H, from: o}
+    - {id: h2, el: H, from: o}

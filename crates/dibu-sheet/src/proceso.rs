@@ -884,6 +884,27 @@ pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, ErrorDiagrama>
     Ok(salida)
 }
 
+/// Las líneas (índices en `lines`) que hay que marcar con `route: auto` al escribir las
+/// posiciones: las que se rutean distinto entre piezas ubicadas solas (rodeo o Z) y dejarían
+/// de hacerlo con los `at` escritos. Con `todas`, como si ninguna pieza tuviera `at`.
+pub fn rutas_automaticas(b: &Bloque, todas: bool) -> Result<Vec<usize>, ErrorDiagrama> {
+    let mut b = b.clone();
+    if todas {
+        for lista in ["equipment", "instruments"] {
+            if let Some(Value::Array(l)) = b.get_mut(lista) {
+                l.iter_mut().filter_map(Value::as_object_mut).for_each(|e| {
+                    e.remove("at");
+                });
+            }
+        }
+    }
+    b.remove("page");
+    let mut marcas = Vec::new();
+    let mut c = Lienzo::new(dibu_core::Paleta::para(true), String::new());
+    dibujar_proceso(&mut c, &b, Some(&mut marcas))?;
+    Ok(marcas)
+}
+
 // --------------------------------------------------------------------------- símbolos
 
 struct Pluma {
@@ -1735,13 +1756,13 @@ fn quitar_colineales(puntos: Vec<Punto>) -> Vec<Punto> {
 /// la línea termina de rodear la pieza: al costado de la caja, del lado de `hacia` (o del lado
 /// del puerto respecto del centro). Sin esto, la línea volvería atravesando el equipo, como en
 /// la salida de tubos de un intercambiador, que está del mismo lado que la entrada.
-fn rodeo(e: &Extremo, s: Punto, hacia: Punto, tramo: f64) -> Option<Punto> {
+fn rodeo(e: &Extremo, s: Punto, hacia: Punto, tramo: f64, auto: Auto) -> Option<Punto> {
     let (d, pieza) = (e.dir?, e.pieza.as_ref()?);
-    // Sólo en piezas ubicadas solas: en un dibujo con `at` el autor ya resolvió el recorrido
-    // (y una pieza con relleno tapa el tramo que la cruza). Un equipo de línea (válvula, placa
-    // orificio) está sobre la cañería: atravesarlo es lo esperable.
+    // Sólo en piezas ubicadas solas (o con `route: auto`): en un dibujo con `at` el autor ya
+    // resolvió el recorrido (y una pieza con relleno tapa el tramo que la cruza). Un equipo de
+    // línea (válvula, placa orificio) está sobre la cañería: atravesarlo es lo esperable.
     match pieza {
-        Pieza::Equipo(eq) if !es_de_linea(eq.kind) && !eq.fijo => {}
+        Pieza::Equipo(eq) if !es_de_linea(eq.kind) && auto.de(!eq.fijo) => {}
         _ => return None,
     }
     // Sólo si el destino queda detrás del puerto y volver cruzaría la caja: el puerto está
@@ -1790,8 +1811,42 @@ fn rodeo(e: &Extremo, s: Punto, hacia: Punto, tramo: f64) -> Option<Punto> {
     }
 }
 
+/// Qué piezas se rutean como ubicadas solas (con rodeo y Z).
+#[derive(Clone, Copy, PartialEq)]
+enum Auto {
+    /// Las que no tienen `at`.
+    Normal,
+    /// Todas: `route: auto`, que escribe `dibu layout` para que el dibujo no cambie.
+    Todas,
+    /// Ninguna: como quedaría con los `at` escritos y sin `route`.
+    Ninguna,
+}
+
+impl Auto {
+    fn de(self, automatica: bool) -> bool {
+        match self {
+            Auto::Normal => automatica,
+            Auto::Todas => true,
+            Auto::Ninguna => false,
+        }
+    }
+}
+
 /// El recorrido ortogonal entre dos extremos.
-fn rutear(a: &Extremo, z: &Extremo, via: &[Punto], ruta: Option<&str>, tramo: f64) -> Vec<Punto> {
+fn rutear(
+    a: &Extremo,
+    z: &Extremo,
+    via: &[Punto],
+    ruta: Option<&str>,
+    tramo: f64,
+    auto: Auto,
+) -> Vec<Punto> {
+    let auto = if ruta == Some("auto") {
+        Auto::Todas
+    } else {
+        auto
+    };
+    let ruta = ruta.filter(|r| *r != "auto");
     let sa = a
         .dir
         .map(|d| (a.punto.0 + d.0 * tramo, a.punto.1 + d.1 * tramo));
@@ -1822,19 +1877,19 @@ fn rutear(a: &Extremo, z: &Extremo, via: &[Punto], ruta: Option<&str>, tramo: f6
         let q = sz.unwrap_or(z.punto);
         // Un puerto que mira al revés rodea su pieza antes de seguir.
         if ruta.is_none() {
-            if let Some(r) = sa.and_then(|s| rodeo(a, s, q, tramo)) {
+            if let Some(r) = sa.and_then(|s| rodeo(a, s, q, tramo, auto)) {
                 puntos.push(r);
             }
         }
         let u = *puntos.last().unwrap();
         let rz = if ruta.is_none() {
-            sz.and_then(|s| rodeo(z, s, u, tramo))
+            sz.and_then(|s| rodeo(z, s, u, tramo, auto))
         } else {
             None
         };
         let q = rz.unwrap_or(q);
-        let ambos_auto = a.pieza.as_ref().is_some_and(|p| p.automatica())
-            && z.pieza.as_ref().is_some_and(|p| p.automatica());
+        let ambos_auto = a.pieza.as_ref().is_some_and(|p| auto.de(p.automatica()))
+            && z.pieza.as_ref().is_some_and(|p| auto.de(p.automatica()));
         let enfrentados = match (a.dir, z.dir) {
             (Some(da), Some(dz)) => {
                 da.0 * dz.0 + da.1 * dz.1 < -0.5 && (q.0 - u.0) * da.0 + (q.1 - u.1) * da.1 > 0.0
@@ -2351,6 +2406,14 @@ fn extension(
 }
 
 pub fn render_process(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    dibujar_proceso(c, b, None)
+}
+
+fn dibujar_proceso(
+    c: &mut Lienzo,
+    b: &Bloque,
+    mut marcas: Option<&mut Vec<usize>>,
+) -> Result<Punto, ErrorDiagrama> {
     for k in b.keys() {
         if !CLAVES.contains(&k.as_str()) {
             return Err(error_proceso(format!(
@@ -2691,13 +2754,21 @@ pub fn render_process(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         }
         let ruta = l.get("route").map(texto_plano);
         if let Some(r) = ruta.as_deref() {
-            if r != "hv" && r != "vh" {
+            if r != "hv" && r != "vh" && r != "auto" {
                 return Err(error_proceso(format!(
-                    "{donde}.route: {r:?} (valen hv o vh)"
+                    "{donde}.route: {r:?} (valen hv, vh o auto)"
                 )));
             }
         }
-        let puntos = rutear(&a, &z, &via, ruta.as_deref(), tramo);
+        let puntos = rutear(&a, &z, &via, ruta.as_deref(), tramo, Auto::Normal);
+        if let Some(m) = marcas.as_deref_mut() {
+            if via.is_empty()
+                && ruta.is_none()
+                && rutear(&a, &z, &via, None, tramo, Auto::Ninguna) != puntos
+            {
+                m.push(i);
+            }
+        }
         if puntos.len() < 2 {
             continue;
         }
@@ -3087,7 +3158,7 @@ mod tests {
             dir: None,
             pieza: None,
         };
-        let ps = rutear(&a, &z, &[], None, 20.0);
+        let ps = rutear(&a, &z, &[], None, 20.0, Auto::Normal);
         // Ningún tramo pasa por adentro de la caja (52..148 × 32..68).
         for w in ps.windows(2) {
             let (x0, x1) = (w[0].0.min(w[1].0), w[0].0.max(w[1].0));
@@ -3103,7 +3174,7 @@ mod tests {
             "{ps:?}"
         );
         // Con `route`, el autor manda: no rodea.
-        assert!(rutear(&a, &z, &[], Some("hv"), 20.0).len() < ps.len());
+        assert!(rutear(&a, &z, &[], Some("hv"), 20.0, Auto::Normal).len() < ps.len());
         // Un equipo de línea no rodea: la cañería lo atraviesa.
         e.kind = "valve";
         let a = Extremo {
@@ -3111,7 +3182,7 @@ mod tests {
             dir: Some(dir),
             pieza: Some(Pieza::Equipo(&e)),
         };
-        assert_eq!(rutear(&a, &z, &[], None, 20.0).len(), 2);
+        assert_eq!(rutear(&a, &z, &[], None, 20.0, Auto::Normal).len(), 2);
     }
 
     #[test]
@@ -3151,7 +3222,7 @@ mod tests {
             dir: Some((-1.0, 0.0)),
             pieza: None,
         };
-        let r = rutear(&a, &z, &[], None, 10.0);
+        let r = rutear(&a, &z, &[], None, 10.0, Auto::Normal);
         assert_eq!(r, vec![(0.0, 0.0), (0.0, -50.0), (100.0, -50.0)]);
     }
 
