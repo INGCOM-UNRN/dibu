@@ -1,6 +1,7 @@
 //! Diagramas industriales: `instrumentation` (P&ID ISA-5.1), `ladder` (PLC) y `grafcet`.
 
 use crate::math::numero;
+use dibu_core::disposicion::Posicion;
 use dibu_core::{
     ancho_texto, bool_opt, encabezado, esc, str_opt, valor_str, Bloque, ErrorDiagrama, Lienzo,
     Punto, MONO, SANS,
@@ -48,6 +49,203 @@ impl Pieza {
         let t = tx.min(ty);
         (self.x + dx * t, self.y + dy * t)
     }
+}
+
+// --- Disposición automática -------------------------------------------------------------------
+
+/// Tamaño en unidades de la grilla (ancho, alto) de un equipo, como lo dibuja `dibujar_equipo`.
+fn tam_equipo(e: &Bloque) -> Punto {
+    let tipo = str_opt(e, "kind").unwrap_or("");
+    let vertical = str_opt(e, "orientation") == Some("v");
+    let tam = |def: Punto| -> Punto {
+        e.get("size")
+            .and_then(Value::as_array)
+            .filter(|a| a.len() == 2)
+            .and_then(|a| Some((a[0].as_f64()?, a[1].as_f64()?)))
+            .unwrap_or(def)
+    };
+    match tipo {
+        "tank" => tam((2.0, 2.4)),
+        "vessel" => tam((1.4, 2.6)),
+        "reactor" => tam((1.8, 2.4)),
+        "column" => tam((1.0, 4.0)),
+        "pump" => (0.84, 0.84),
+        "control_valve" | "valve" if vertical => (0.43, 0.72),
+        "control_valve" | "valve" => (0.72, 0.43),
+        _ => (0.9, 0.9),
+    }
+}
+
+/// Las posiciones de los equipos e instrumentos de un bloque `instrumentation`: las que trae y
+/// las que elige la disposición automática (`dibu_core::disposicion`) para los que no tienen
+/// `at`. Con `todas`, se recalculan también las que trae.
+pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, ErrorDiagrama> {
+    use dibu_core::disposicion::{disponer as disponer_nodos, Arista, Clase, Nodo, Tipo};
+    /// Un extremo de línea: el nodo, el desplazamiento del puerto y su dirección.
+    type Extremo = (usize, Punto, Option<dibu_core::disposicion::Dir>);
+    let lista = |clave: &str| -> Vec<Bloque> {
+        b.get(clave)
+            .and_then(Value::as_array)
+            .map(|l| l.iter().filter_map(|v| v.as_object().cloned()).collect())
+            .unwrap_or_default()
+    };
+    let (equipos, instrumentos) = (lista("equipment"), lista("instruments"));
+    let fijo = |e: &Bloque, donde: String| -> Result<Option<Punto>, ErrorDiagrama> {
+        match e.get("at").filter(|v| !v.is_null()) {
+            Some(v) if !todas => Ok(Some(par_coords(v, 1.0, &donde)?)),
+            _ => Ok(None),
+        }
+    };
+    let mut nodos = Vec::new();
+    let mut ids: Vec<String> = Vec::new();
+    for (i, e) in equipos.iter().enumerate() {
+        let tam = tam_equipo(e);
+        let es_valvula = matches!(str_opt(e, "kind"), Some("control_valve" | "valve"));
+        nodos.push(Nodo {
+            tam,
+            fijo: fijo(e, format!("equipment[{i}].at"))?,
+            clase: Clase::Equipo,
+            rotulo: if str_opt(e, "label").is_some() && !es_valvula { 0.4 } else { 0.0 },
+            grupo: None,
+        });
+        ids.push(e.get("id").map(valor_str).unwrap_or_default());
+    }
+    for (i, e) in instrumentos.iter().enumerate() {
+        nodos.push(Nodo {
+            tam: (0.9, 0.9),
+            fijo: fijo(e, format!("instruments[{i}].at"))?,
+            clase: Clase::Instrumento,
+            rotulo: 0.0,
+            grupo: None,
+        });
+        ids.push(e.get("id").map(valor_str).unwrap_or_default());
+    }
+    let n_piezas = nodos.len();
+    let mut anclas: Vec<Punto> = Vec::new();
+    let mut aristas = Vec::new();
+    let lineas = lista("lines");
+    for l in &lineas {
+        let tipo = str_opt(l, "kind").unwrap_or("process");
+        // Un extremo: nodo, desplazamiento del puerto (unidades) y dirección.
+        let mut extremo = |clave: &str| -> Option<Extremo> {
+            let v = l.get(clave)?;
+            if v.is_array() {
+                let p = par_coords(v, 1.0, "").ok()?;
+                let k = anclas.iter().position(|q| *q == p).unwrap_or_else(|| {
+                    anclas.push(p);
+                    anclas.len() - 1
+                });
+                return Some((n_piezas + k, (0.0, 0.0), None));
+            }
+            let id = valor_str(v);
+            let k = ids.iter().position(|x| *x == id)?;
+            if k < equipos.len() {
+                let e = &equipos[k];
+                let kind = str_opt(e, "kind").unwrap_or("");
+                // Los mismos puntos que usa el dibujo (ver `lugar` en el render).
+                if clave == "from" && kind == "pump" {
+                    return Some((k, (0.55, -0.42), Some((1.0, 0.0))));
+                }
+                let actuador = matches!(kind, "control_valve" | "valve")
+                    && if clave == "to" {
+                        bool_opt(l, "toActuator", tipo != "process")
+                    } else {
+                        bool_opt(l, "fromActuator", false)
+                    };
+                if actuador {
+                    return Some(if str_opt(e, "orientation") == Some("v") {
+                        (k, (0.79, 0.0), Some((1.0, 0.0)))
+                    } else {
+                        (k, (0.0, -0.79), Some((0.0, -1.0)))
+                    });
+                }
+            }
+            Some((k, (0.0, 0.0), None))
+        };
+        let (Some((a, off_a, dir_a)), Some((z, off_b, dir_b))) = (extremo("from"), extremo("to"))
+        else {
+            continue;
+        };
+        aristas.push(Arista {
+            a,
+            b: z,
+            off_a,
+            dir_a,
+            off_b,
+            dir_b,
+            tipo: if tipo == "process" { Tipo::Proceso } else { Tipo::Senial },
+        });
+    }
+    nodos.extend(anclas.iter().map(|&p| Nodo {
+        tam: (0.0, 0.0),
+        fijo: Some(p),
+        clase: Clase::Punto,
+        rotulo: 0.0,
+        grupo: None,
+    }));
+    let mut pos = disponer_nodos(&nodos, &aristas);
+    // `instrumentation` dibuja en `at × grid` desde el origen: lo automático no puede quedar
+    // en coordenadas negativas (se cortaría). Se corre todo junto, con un margen.
+    let auto: Vec<usize> = (0..n_piezas).filter(|&k| nodos[k].fijo.is_none()).collect();
+    let borde = |f: fn(&Punto) -> f64, k: usize, t: f64| f(&pos[k]) - t / 2.0;
+    let min_x = auto.iter().map(|&k| borde(|p| p.0, k, nodos[k].tam.0)).fold(f64::INFINITY, f64::min);
+    let min_y = auto.iter().map(|&k| borde(|p| p.1, k, nodos[k].tam.1)).fold(f64::INFINITY, f64::min);
+    let (dx, dy) = ((0.3 - min_x).max(0.0), (0.3 - min_y).max(0.0));
+    if (dx > 0.0 || dy > 0.0) && min_x.is_finite() {
+        for &k in &auto {
+            pos[k] = (
+                ((pos[k].0 + dx) * 100.0).round() / 100.0,
+                ((pos[k].1 + dy) * 100.0).round() / 100.0,
+            );
+        }
+    }
+    let mut salida = Vec::with_capacity(n_piezas);
+    for k in 0..n_piezas {
+        let (lista, indice) = if k < equipos.len() {
+            ("equipment", k)
+        } else {
+            ("instruments", k - equipos.len())
+        };
+        salida.push(Posicion {
+            lista,
+            indice,
+            id: ids[k].clone(),
+            at: pos[k],
+            tam: nodos[k].tam,
+            automatica: nodos[k].fijo.is_none(),
+        });
+    }
+    Ok(salida)
+}
+
+/// Si el tramo ortogonal `a`–`b` pasa por adentro de la pieza.
+fn cruza(p: &Pieza, a: Punto, b: Punto) -> bool {
+    let (x0, x1) = (a.0.min(b.0), a.0.max(b.0));
+    let (y0, y1) = (a.1.min(b.1), a.1.max(b.1));
+    x0 < p.x + p.mw && x1 > p.x - p.mw && y0 < p.y + p.mh && y1 > p.y - p.mh
+}
+
+/// El bloque con los `at` que faltan completados, o `None` si los tiene todos.
+fn completar(b: &Bloque) -> Result<Option<Bloque>, ErrorDiagrama> {
+    let falta = ["equipment", "instruments"].iter().any(|clave| {
+        b.get(*clave).and_then(Value::as_array).is_some_and(|l| {
+            l.iter().any(|e| e.as_object().is_some_and(|o| o.get("at").is_none_or(Value::is_null)))
+        })
+    });
+    if !falta {
+        return Ok(None);
+    }
+    let mut nuevo = b.clone();
+    for p in disponer(b, false)? {
+        if let Some(e) = nuevo
+            .get_mut(p.lista)
+            .and_then(|l| l.get_mut(p.indice))
+            .and_then(Value::as_object_mut)
+        {
+            e.insert("at".into(), serde_json::json!([p.at.0, p.at.1]));
+        }
+    }
+    Ok(Some(nuevo))
 }
 
 fn par_coords(val: &Value, g: f64, donde: &str) -> Result<Punto, ErrorDiagrama> {
@@ -375,6 +573,10 @@ fn marcas_linea(c: &mut Lienzo, puntos: &[Punto], tipo: &str) {
 }
 
 pub fn render_instrumentation(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    // Sin `at`, la posición la elige la disposición automática.
+    let completado = completar(b)?;
+    let automatica = completado.is_some();
+    let b = completado.as_ref().unwrap_or(b);
     let g = match b.get("grid") {
         None | Some(Value::Null) => 50.0,
         Some(v) => numero(v, "instrumentation.grid")?,
@@ -468,11 +670,33 @@ pub fn render_instrumentation(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Error
             }
         }
         if intermedios.is_empty() && pa.0 != pz.0 && pa.1 != pz.1 {
-            if str_opt(linea, "route").unwrap_or("hv") == "hv" {
-                intermedios.push((pz.0, pa.1));
-            } else {
-                intermedios.push((pa.0, pz.1));
-            }
+            let hv = (pz.0, pa.1);
+            let vh = (pa.0, pz.1);
+            let esquina = match str_opt(linea, "route") {
+                Some("vh") => vh,
+                Some(_) => hv,
+                // Con la disposición automática, sin `route`: la esquina que hace cruzar
+                // menos piezas (sin contar los extremos).
+                None if automatica => {
+                    let cruces = |q: Punto| {
+                        piezas
+                            .values()
+                            .filter(|p| {
+                                !a.is_some_and(|x| std::ptr::eq(x, *p))
+                                    && !z.is_some_and(|x| std::ptr::eq(x, *p))
+                            })
+                            .filter(|p| cruza(p, pa, q) || cruza(p, q, pz))
+                            .count()
+                    };
+                    if cruces(vh) < cruces(hv) {
+                        vh
+                    } else {
+                        hv
+                    }
+                }
+                None => hv,
+            };
+            intermedios.push(esquina);
         }
         let mut puntos = Vec::with_capacity(intermedios.len() + 2);
         puntos.push(pa);

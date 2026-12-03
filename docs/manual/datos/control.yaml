@@ -148,12 +148,21 @@ instrumentation:
     Dibuja un diagrama de cañerías e instrumentos: equipos (tanques, bombas, válvulas,
     intercambiadores), instrumentos con su tag y su ubicación (campo, panel, DCS, PLC) y las
     líneas de proceso, eléctricas, neumáticas o de datos que los unen, sobre una grilla.
+
+    El `at` es opcional: lo que no lo tiene se ubica solo (por capas en la dirección de las
+    líneas de proceso, con los instrumentos al lado de lo que miden y los controladores
+    encima), como en el diagrama de proceso (`process`). `dibu layout --write` escribe esas
+    posiciones en el archivo para retocarlas.
+  calcula:
+    - La posición de los equipos e instrumentos sin `at` (disposición automática).
   campos:
-    equipment: 'Los equipos: `id`, `kind` (`tank`, `vessel`, `reactor`, `column`, `pump`, `control_valve`, `valve`, `heat_exchanger`), `at: [x, y]` en la grilla, `label`, `size`, `level`, `orientation: v`.'
-    instruments: 'Los instrumentos: `id`, `tag` (`"LIC 101"`), `at`, `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`) y `blank`.'
+    equipment: 'Los equipos: `id`, `kind` (`tank`, `vessel`, `reactor`, `column`, `pump`, `control_valve`, `valve`, `heat_exchanger`), `at: [x, y]` en la grilla (sin `at`, se ubica solo), `label`, `size`, `level`, `orientation: v`.'
+    instruments: 'Los instrumentos: `id`, `tag` (`"LIC 101"`), `at` (opcional, como en los equipos), `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`) y `blank`.'
     lines: 'Las líneas: `from` y `to` (un id o `[x, y]`), `kind` (`process`, `electric`, `pneumatic`, `data`, `capillary`), `via`, `route` (`hv` o `vh`), `label`, `arrow`.'
     grid: Píxeles por unidad de la grilla.
     legend: Agrega la leyenda de los tipos de línea.
+  notas:
+    - 'Con la disposición automática conviene no usar `via`: son coordenadas fijas y no siguen a las piezas. Los extremos `[x, y]` de las líneas sí sirven: lo que sólo se conecta con uno se ubica a su lado.'
 
 ladder:
   nombre: Diagrama escalera

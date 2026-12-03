@@ -23,6 +23,9 @@ pub type Dir = (f64, f64);
 pub enum Clase {
     Equipo,
     Instrumento,
+    /// Un punto fijo (un extremo `[x, y]` de una línea): no se dibuja ni se mueve, pero lo que
+    /// sólo se conecta con él se ubica a su lado.
+    Punto,
 }
 
 /// Una pieza del diagrama.
@@ -35,6 +38,9 @@ pub struct Nodo {
     pub clase: Clase,
     /// El alto del rótulo que va debajo (tag, nombre, especificaciones), en unidades.
     pub rotulo: f64,
+    /// El área a la que pertenece, si pertenece a alguna: los de una misma área quedan
+    /// contiguos en cada capa, para que el rectángulo del área no se mezcle con otros.
+    pub grupo: Option<usize>,
 }
 
 /// Una conexión entre dos piezas, con el puerto de cada extremo: su desplazamiento respecto
@@ -58,6 +64,23 @@ pub enum Tipo {
     Servicio,
     /// Una señal.
     Senial,
+}
+
+/// La posición de un equipo o instrumento de un diagrama, como la devuelven los tipos con
+/// disposición automática (`process`, `instrumentation`), para escribirla en el archivo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Posicion {
+    /// `equipment` o `instruments`.
+    pub lista: &'static str,
+    /// El índice en esa lista.
+    pub indice: usize,
+    pub id: String,
+    /// El centro, en unidades de la grilla.
+    pub at: Punto,
+    /// El ancho y el alto, en unidades (el de un instrumento es su diámetro).
+    pub tam: Punto,
+    /// Si la calculó la disposición automática (no tenía `at`).
+    pub automatica: bool,
 }
 
 /// Separación horizontal entre capas y vertical entre equipos de una misma capa.
@@ -125,6 +148,7 @@ fn medio(n: &Nodo) -> Punto {
     match n.clase {
         Clase::Equipo => (n.tam.0 / 2.0, n.tam.1 / 2.0),
         Clase::Instrumento => (RADIO_INSTR, RADIO_INSTR),
+        Clase::Punto => (0.0, 0.0),
     }
 }
 
@@ -155,8 +179,8 @@ fn disponer_equipos(nodos: &[Nodo], aristas: &[Arista], pos: &mut [Option<Punto>
                 && pos[i].is_none()
                 && !flujo.iter().any(|a| a.a == i || a.b == i)
                 && aristas.iter().any(|a| {
-                    (a.a == i && a.b != i && es_equipo(a.b))
-                        || (a.b == i && a.a != i && es_equipo(a.a))
+                    let ancla = |k: usize| nodos[k].clase != Clase::Instrumento;
+                    (a.a == i && a.b != i && ancla(a.b)) || (a.b == i && a.a != i && ancla(a.a))
                 })
         })
         .collect();
@@ -182,6 +206,14 @@ fn disponer_equipos(nodos: &[Nodo], aristas: &[Arista], pos: &mut [Option<Punto>
             off_otro: a.off_a,
             dir_otro: a.dir_a,
         });
+    }
+
+    // Con áreas (y sin nada fijo), cada área es un bloque que se acomoda solo, y los bloques
+    // se acomodan entre sí: así las áreas no se mezclan.
+    let hay_grupos = equipos.iter().any(|&i| nodos[i].grupo.is_some());
+    if hay_grupos && equipos.iter().all(|&i| pos[i].is_none()) {
+        por_bloques(nodos, &equipos, &flujo, &vecinos, pos);
+        return satelites;
     }
 
     // Componentes conexos (por las cañerías), en el orden del archivo.
@@ -263,6 +295,156 @@ fn disponer_equipos(nodos: &[Nodo], aristas: &[Arista], pos: &mut [Option<Punto>
         fondo = caja.3 + dy;
     }
     satelites
+}
+
+/// Separación entre bloques (áreas): deja lugar para el borde y el nombre de cada área y, en
+/// vertical, para los instrumentos que van encima de los equipos.
+const SEP_BLOQUES: f64 = 2.6;
+const SEP_BLOQUES_Y: f64 = 4.0;
+
+/// La disposición en dos niveles: cada bloque (un área, o un grupo de equipos sin área
+/// conectados entre sí) por capas, solo; después, los bloques por capas según las cañerías
+/// que los conectan, de izquierda a derecha, y apilados dentro de cada capa.
+fn por_bloques(
+    nodos: &[Nodo],
+    equipos: &[usize],
+    flujo: &[&Arista],
+    vecinos: &[Vec<Vecino>],
+    pos: &mut [Option<Punto>],
+) {
+    // Los bloques, en el orden del archivo.
+    let mut bloque_de: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut bloques: Vec<Vec<usize>> = Vec::new();
+    let mut de_grupo: BTreeMap<usize, usize> = BTreeMap::new();
+    for &i in equipos {
+        if let Some(g) = nodos[i].grupo {
+            let b = *de_grupo.entry(g).or_insert_with(|| {
+                bloques.push(Vec::new());
+                bloques.len() - 1
+            });
+            bloques[b].push(i);
+            bloque_de.insert(i, b);
+        }
+    }
+    for &i in equipos {
+        if bloque_de.contains_key(&i) {
+            continue;
+        }
+        // Los sin área conectados entre sí (sin pasar por equipos con área).
+        let b = bloques.len();
+        bloques.push(Vec::new());
+        let mut pila = vec![i];
+        bloque_de.insert(i, b);
+        while let Some(v) = pila.pop() {
+            bloques[b].push(v);
+            for w in &vecinos[v] {
+                if nodos[w.otro].grupo.is_none()
+                    && equipos.contains(&w.otro)
+                    && !bloque_de.contains_key(&w.otro)
+                {
+                    bloque_de.insert(w.otro, b);
+                    pila.push(w.otro);
+                }
+            }
+        }
+    }
+
+    // Cada bloque, solo.
+    let mut locales: Vec<Vec<(usize, Punto)>> = Vec::with_capacity(bloques.len());
+    let mut cajas: Vec<(f64, f64, f64, f64)> = Vec::with_capacity(bloques.len());
+    for (k, miembros) in bloques.iter().enumerate() {
+        let mut miembros = miembros.clone();
+        miembros.sort_unstable();
+        let aristas_b: Vec<&Arista> = flujo
+            .iter()
+            .copied()
+            .filter(|a| bloque_de.get(&a.a) == Some(&k) && bloque_de.get(&a.b) == Some(&k))
+            .collect();
+        let ubicados = capas(nodos, &miembros, &aristas_b, vecinos, pos);
+        let mut tmp: Vec<Option<Punto>> = vec![None; nodos.len()];
+        for (i, p) in &ubicados {
+            tmp[*i] = Some(*p);
+        }
+        cajas.push(caja_de(nodos, &miembros, &tmp));
+        locales.push(ubicados);
+    }
+
+    // Los bloques por capas: reciclos cortados (DFS en orden) y camino más largo.
+    let n = bloques.len();
+    let mut salientes: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for a in flujo {
+        let (Some(&x), Some(&y)) = (bloque_de.get(&a.a), bloque_de.get(&a.b)) else {
+            continue;
+        };
+        if x != y && !salientes[x].contains(&y) {
+            salientes[x].push(y);
+        }
+    }
+    let mut estado = vec![0u8; n];
+    let mut dag: Vec<(usize, usize)> = Vec::new();
+    let tiene_entrada: Vec<bool> = (0..n)
+        .map(|b| salientes.iter().any(|s| s.contains(&b)))
+        .collect();
+    let inicios: Vec<usize> = (0..n).filter(|&b| !tiene_entrada[b]).chain(0..n).collect();
+    for s0 in inicios {
+        if estado[s0] != 0 {
+            continue;
+        }
+        let mut pila = vec![(s0, 0usize)];
+        estado[s0] = 1;
+        while let Some((v, k)) = pila.pop() {
+            if k < salientes[v].len() {
+                pila.push((v, k + 1));
+                let w = salientes[v][k];
+                match estado[w] {
+                    1 => dag.push((w, v)),
+                    0 => {
+                        dag.push((v, w));
+                        estado[w] = 1;
+                        pila.push((w, 0));
+                    }
+                    _ => dag.push((v, w)),
+                }
+            } else {
+                estado[v] = 2;
+            }
+        }
+    }
+    let mut capa = vec![0usize; n];
+    // Camino más largo: como el DAG es chico, alcanza con relajar n veces.
+    for _ in 0..n {
+        let mut cambio = false;
+        for &(a, b) in &dag {
+            if capa[b] < capa[a] + 1 {
+                capa[b] = capa[a] + 1;
+                cambio = true;
+            }
+        }
+        if !cambio {
+            break;
+        }
+    }
+
+    // Ubicación: x por capa de bloques; dentro de la capa, uno debajo del otro.
+    let n_capas = capa.iter().max().map_or(0, |m| m + 1);
+    let mut x = 0.0;
+    for c in 0..n_capas {
+        let en_capa: Vec<usize> = (0..n).filter(|&b| capa[b] == c).collect();
+        let ancho = en_capa
+            .iter()
+            .map(|&b| cajas[b].2 - cajas[b].0)
+            .fold(0.0, f64::max);
+        let mut y = 0.0;
+        for b in en_capa {
+            let (x0, y0, _, y1) = cajas[b];
+            let (dx, dy) = (x - x0, y - y0);
+            for &(i, p) in &locales[b] {
+                pos[i] = Some((p.0 + dx, p.1 + dy));
+            }
+            y += y1 - y0 + SEP_BLOQUES_Y;
+        }
+        x += ancho + SEP_BLOQUES;
+    }
 }
 
 fn caja_de(nodos: &[Nodo], miembros: &[usize], pos: &[Option<Punto>]) -> (f64, f64, f64, f64) {
@@ -413,6 +595,7 @@ fn capas(
             por_capa[l] = claves.into_iter().map(|c| c.2).collect();
         }
     }
+    agrupar(nodos, &mut por_capa);
 
     // 4. x por capa; si hay fijos, las capas se corren para coincidir en promedio con ellos.
     let mut x_capa = Vec::with_capacity(n_capas);
@@ -513,6 +696,38 @@ fn capas(
     xy.into_iter().collect()
 }
 
+/// Deja contiguos, en cada capa, a los de una misma área. Las áreas se ordenan igual en todas
+/// las capas (por la posición media de sus miembros) y lo que no tiene área queda donde estaba.
+fn agrupar(nodos: &[Nodo], por_capa: &mut [Vec<usize>]) {
+    let mut suma: BTreeMap<usize, (f64, f64)> = BTreeMap::new();
+    for c in por_capa.iter() {
+        for (k, &v) in c.iter().enumerate() {
+            if let Some(g) = nodos[v].grupo {
+                let e = suma.entry(g).or_insert((0.0, 0.0));
+                e.0 += (k as f64 + 0.5) / c.len() as f64;
+                e.1 += 1.0;
+            }
+        }
+    }
+    if suma.is_empty() {
+        return;
+    }
+    let rango: BTreeMap<usize, f64> = suma.into_iter().map(|(g, (s, n))| (g, s / n)).collect();
+    for c in por_capa.iter_mut() {
+        let n = c.len() as f64;
+        let mut claves: Vec<(f64, usize, usize)> = c
+            .iter()
+            .enumerate()
+            .map(|(k, &v)| match nodos[v].grupo {
+                Some(g) => (rango[&g], k, v),
+                None => ((k as f64 + 0.5) / n, k, v),
+            })
+            .collect();
+        claves.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        *c = claves.into_iter().map(|t| t.2).collect();
+    }
+}
+
 /// Las alturas más cercanas (cuadrados mínimos con pesos) a las deseadas que respetan el orden
 /// y la separación mínima entre vecinos: regresión isotónica (pool adjacent violators) sobre
 /// las alturas menos la separación acumulada.
@@ -578,7 +793,7 @@ fn disponer_satelites(
         let mut x0 = f64::INFINITY;
         let mut y0 = f64::INFINITY;
         for (k, p) in pos.iter().enumerate() {
-            if let Some(p) = p {
+            if let Some(p) = p.filter(|_| nodos[k].clase != Clase::Punto) {
                 let (mw, mh) = medio(&nodos[k]);
                 x0 = x0.min(p.0 - mw);
                 y0 = y0.min(p.1 - mh);
@@ -589,10 +804,25 @@ fn disponer_satelites(
         } else {
             (0.0, 0.0)
         };
+        // Los de un área, encima de lo ya ubicado de esa área; los demás, en la fila.
         for i in pendientes {
             let (mw, mh) = medio(&nodos[i]);
-            pos[i] = Some(libre((x + mw, base - mh), i, nodos, pos));
-            x += 2.0 * mw + 0.5;
+            let del_grupo: Vec<usize> = (0..nodos.len())
+                .filter(|&k| {
+                    k != i
+                        && nodos[i].grupo.is_some()
+                        && nodos[k].grupo == nodos[i].grupo
+                        && nodos[k].clase != Clase::Punto
+                        && pos[k].is_some()
+                })
+                .collect();
+            if del_grupo.is_empty() {
+                pos[i] = Some(libre((x + mw, base - mh), i, nodos, pos));
+                x += 2.0 * mw + 0.5;
+            } else {
+                let c = caja_de(nodos, &del_grupo, pos);
+                pos[i] = Some(libre((c.0 + mw, c.1 - 1.0 - mh), i, nodos, pos));
+            }
         }
     }
 }
@@ -603,16 +833,16 @@ fn disponer_satelites(
 fn lugar(i: usize, nodos: &[Nodo], aristas: &[Arista], pos: &[Option<Punto>]) -> Option<Punto> {
     let (mw, mh) = medio(&nodos[i]);
     let hueco = match nodos[i].clase {
-        Clase::Equipo => HUECO_SATELITE,
         Clase::Instrumento => HUECO_INSTR,
+        _ => HUECO_SATELITE,
     };
     let mut a_equipos: Vec<Punto> = Vec::new();
     let mut a_instr: Vec<Punto> = Vec::new();
     for a in aristas {
-        let (otro, off, dir) = if a.a == i && a.b != i {
-            (a.b, a.off_b, a.dir_b)
+        let (otro, off, dir, off_propio, dir_propio) = if a.a == i && a.b != i {
+            (a.b, a.off_b, a.dir_b, a.off_a, a.dir_a)
         } else if a.b == i && a.a != i {
-            (a.a, a.off_a, a.dir_a)
+            (a.a, a.off_a, a.dir_a, a.off_b, a.dir_b)
         } else {
             continue;
         };
@@ -634,7 +864,16 @@ fn lugar(i: usize, nodos: &[Nodo], aristas: &[Arista], pos: &[Option<Punto>]) ->
                     }
                     Some(d) if con_cano => (puerto.0 + hueco + mw, puerto.1 + d.1 * 0.6),
                     Some(d) => (puerto.0 + d.0 * (hueco + mw), puerto.1 + d.1 * (hueco + mh)),
-                    None if off == (0.0, 0.0) => (p.0, p.1 - nodos[otro].tam.1 / 2.0 - hueco - mh),
+                    // Sin puerto: a la izquierda de un equipo grande y alto (arriba suelen
+                    // entrar las cañerías y a la derecha sigue el flujo), encima de uno chico.
+                    None if off == (0.0, 0.0) => {
+                        let (w, h) = nodos[otro].tam;
+                        if h >= w && w * h > 1.5 {
+                            (p.0 - w / 2.0 - hueco - mw, p.1 - h / 4.0)
+                        } else {
+                            (p.0, p.1 - h / 2.0 - hueco - mh)
+                        }
+                    }
                     None => {
                         // Un punto del borde: hacia afuera desde el centro.
                         let n = off.0.hypot(off.1);
@@ -648,6 +887,17 @@ fn lugar(i: usize, nodos: &[Nodo], aristas: &[Arista], pos: &[Option<Punto>]) ->
             }
             Clase::Instrumento if nodos[i].clase == Clase::Instrumento => a_instr.push(p),
             Clase::Instrumento => {}
+            Clase::Punto => {
+                // Con el puerto propio mirando al punto; sin puerto, encima del punto.
+                let lugar = match dir_propio {
+                    Some(d) => (
+                        p.0 - d.0 * (hueco + mw) - off_propio.0 * (1.0 - d.0.abs()),
+                        p.1 - d.1 * (hueco + mh) - off_propio.1 * (1.0 - d.1.abs()),
+                    ),
+                    None => (p.0, p.1 - hueco - mh),
+                };
+                a_equipos.push(lugar);
+            }
         }
     }
     let media = |v: &[Punto]| {
@@ -684,7 +934,7 @@ fn libre(p: Punto, i: usize, nodos: &[Nodo], pos: &[Option<Punto>]) -> Punto {
         let a = caja(i, q);
         pos.iter().enumerate().any(|(k, o)| {
             let Some(o) = o else { return false };
-            if k == i {
+            if k == i || nodos[k].clase == Clase::Punto {
                 return false;
             }
             let b = caja(k, *o);
@@ -730,6 +980,7 @@ mod tests {
             fijo: None,
             clase: Clase::Equipo,
             rotulo: 0.0,
+            grupo: None,
         }
     }
 
@@ -739,6 +990,7 @@ mod tests {
             fijo: None,
             clase: Clase::Instrumento,
             rotulo: 0.0,
+            grupo: None,
         }
     }
 
@@ -867,6 +1119,80 @@ mod tests {
             "el vapor, encima del intercambiador: {p:?}"
         );
         assert!((p[3].0 - p[1].0).abs() < 2.0, "{p:?}");
+    }
+
+    #[test]
+    fn lo_que_solo_se_conecta_con_un_punto_fijo_va_a_su_lado() {
+        let mut punto = equipo(0.0, 0.0);
+        punto.clase = Clase::Punto;
+        punto.fijo = Some((20.0, 5.0));
+        let nodos = vec![equipo(2.0, 2.0), equipo(1.0, 1.0), punto, instrumento()];
+        let aristas = vec![
+            cano(0, 1, (1.0, 0.0), (-0.5, 0.0)),
+            Arista {
+                a: 3,
+                b: 2,
+                off_a: (0.0, 0.45),
+                dir_a: Some((0.0, 1.0)),
+                off_b: (0.0, 0.0),
+                dir_b: None,
+                tipo: Tipo::Senial,
+            },
+        ];
+        let p = disponer(&nodos, &aristas);
+        assert_eq!(p[2], (20.0, 5.0));
+        // El instrumento sale por abajo hacia el punto: queda encima, alineado.
+        assert!((p[3].0 - 20.0).abs() < 0.01 && p[3].1 < 5.0 - 0.9, "{p:?}");
+        // Los equipos no se corren por el punto.
+        assert!(p[0].0 < 5.0, "{p:?}");
+    }
+
+    #[test]
+    fn los_de_una_misma_area_quedan_juntos() {
+        // Dos trenes que salen del mismo distribuidor, intercalados en el archivo.
+        let mut nodos = vec![equipo(1.0, 1.0)];
+        for k in 0..4 {
+            let mut n = equipo(1.0, 1.0);
+            n.grupo = Some(k % 2);
+            nodos.push(n);
+        }
+        let aristas: Vec<Arista> = (1..5)
+            .map(|k| cano(0, k, (0.5, 0.0), (-0.5, 0.0)))
+            .collect();
+        let p = disponer(&nodos, &aristas);
+        let (a, b): (Vec<f64>, Vec<f64>) = (vec![p[1].1, p[3].1], vec![p[2].1, p[4].1]);
+        let (a_max, a_min) = (a[0].max(a[1]), a[0].min(a[1]));
+        let (b_max, b_min) = (b[0].max(b[1]), b[0].min(b[1]));
+        assert!(a_max < b_min || b_max < a_min, "{p:?}");
+    }
+
+    #[test]
+    fn cada_area_ocupa_su_propio_bloque() {
+        // Dos áreas en serie (A → B), con los equipos intercalados en el archivo, y un
+        // equipo sin área al final.
+        let mut nodos = Vec::new();
+        for k in 0..6 {
+            let mut n = equipo(1.0, 1.0);
+            n.grupo = Some(k % 2);
+            nodos.push(n);
+        }
+        nodos.push(equipo(1.0, 1.0));
+        let aristas = vec![
+            cano(0, 2, (0.5, 0.0), (-0.5, 0.0)),
+            cano(2, 4, (0.5, 0.0), (-0.5, 0.0)),
+            cano(4, 1, (0.5, 0.0), (-0.5, 0.0)),
+            cano(1, 3, (0.5, 0.0), (-0.5, 0.0)),
+            cano(3, 5, (0.5, 0.0), (-0.5, 0.0)),
+            cano(5, 6, (0.5, 0.0), (-0.5, 0.0)),
+        ];
+        let p = disponer(&nodos, &aristas);
+        let max_a = [0, 2, 4].iter().map(|&i| p[i].0).fold(f64::MIN, f64::max);
+        let min_b = [1, 3, 5].iter().map(|&i| p[i].0).fold(f64::MAX, f64::min);
+        assert!(max_a + 1.0 + SEP_BLOQUES - 0.01 <= min_b, "{p:?}");
+        assert!(
+            p[6].0 > [1, 3, 5].iter().map(|&i| p[i].0).fold(f64::MIN, f64::max),
+            "{p:?}"
+        );
     }
 
     #[test]

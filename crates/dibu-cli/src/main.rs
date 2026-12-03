@@ -56,7 +56,7 @@ enum Cmd {
         theme: Option<String>,
     },
     /// Escribe en el archivo las posiciones (`at`) que elige la disposición automática para
-    /// los equipos e instrumentos que no las tienen (tipo `process`). Sin `--write`, sólo
+    /// los equipos e instrumentos que no las tienen (`process` e `instrumentation`). Sin `--write`, sólo
     /// muestra qué cambiaría.
     #[cfg(feature = "sheet")]
     Layout {

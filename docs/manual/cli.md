@@ -28,7 +28,8 @@ echo '{"id":"a","block":{"type":"array","values":[1,2,3]}}' | dibu batch
 
 ## `layout`
 
-En un diagrama `process`, los equipos e instrumentos sin `at` se ubican solos al dibujar.
+En un diagrama `process` o `instrumentation`, los equipos e instrumentos sin `at` se ubican
+solos al dibujar.
 `dibu layout` escribe esas posiciones en el archivo de origen, para tener una primera
 disposición y retocarla a mano:
 

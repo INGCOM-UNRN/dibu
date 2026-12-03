@@ -47,6 +47,31 @@
     - {from: TT 101, to: TIC 101, kind: electric}
     - {from: TIC 101, to: TV-101.actuator, kind: pneumatic}
 
+- id: ks_sheet_process_areas
+  type: process
+  title: Áreas por miembros
+  equipment:
+    - {id: TK-101, kind: tank, name: Carga}
+    - {id: P-101, kind: pump}
+    - {id: E-201, kind: exchanger, name: Calentador}
+    - {id: R-201, kind: reactor, name: Reactor}
+    - {id: P-201, kind: pump}
+    - {id: SAL, kind: offpage, label: A PLANTA}
+  instruments:
+    - {tag: LT 101}
+    - {tag: TT 201}
+  lines:
+    - {from: TK-101.outlet, to: P-101.suction}
+    - {from: P-101.discharge, to: E-201.w}
+    - {from: E-201.e, to: R-201.inlet}
+    - {from: R-201.outlet, to: P-201.suction}
+    - {from: P-201.discharge, to: SAL}
+    - {from: TK-101.e@0.3, to: LT 101, kind: capillary, arrow: false}
+    - {from: R-201.e@0.4, to: TT 201, kind: capillary, arrow: false}
+  areas:
+    - {label: Área 100 — Carga, members: [TK-101, P-101, LT 101]}
+    - {label: Área 200 — Reacción, members: [E-201, R-201, P-201, TT 201]}
+
 - id: ks_sheet_process_pfd
   type: process
   title: Reactor con precalentamiento (PFD)

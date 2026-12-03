@@ -6,13 +6,22 @@ Dibuja un diagrama de cañerías e instrumentos: equipos (tanques, bombas, válv
 intercambiadores), instrumentos con su tag y su ubicación (campo, panel, DCS, PLC) y las
 líneas de proceso, eléctricas, neumáticas o de datos que los unen, sobre una grilla.
 
+El `at` es opcional: lo que no lo tiene se ubica solo (por capas en la dirección de las
+líneas de proceso, con los instrumentos al lado de lo que miden y los controladores
+encima), como en el diagrama de proceso (`process`). `dibu layout --write` escribe esas
+posiciones en el archivo para retocarlas.
+
+## Qué calcula
+
+- La posición de los equipos e instrumentos sin `at` (disposición automática).
+
 ## Campos
 
 | Campo | Tipo | Valores y valor por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `instrumentation` | Obligatorio. |
-| `equipment` | lista |  | Los equipos: `id`, `kind` (`tank`, `vessel`, `reactor`, `column`, `pump`, `control_valve`, `valve`, `heat_exchanger`), `at: [x, y]` en la grilla, `label`, `size`, `level`, `orientation: v`. |
-| `instruments` | lista |  | Los instrumentos: `id`, `tag` (`"LIC 101"`), `at`, `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`) y `blank`. |
+| `equipment` | lista |  | Los equipos: `id`, `kind` (`tank`, `vessel`, `reactor`, `column`, `pump`, `control_valve`, `valve`, `heat_exchanger`), `at: [x, y]` en la grilla (sin `at`, se ubica solo), `label`, `size`, `level`, `orientation: v`. |
+| `instruments` | lista |  | Los instrumentos: `id`, `tag` (`"LIC 101"`), `at` (opcional, como en los equipos), `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`) y `blank`. |
 | `lines` | lista |  | Las líneas: `from` y `to` (un id o `[x, y]`), `kind` (`process`, `electric`, `pneumatic`, `data`, `capillary`), `via`, `route` (`hv` o `vh`), `label`, `arrow`. |
 | `grid` | número |  | Píxeles por unidad de la grilla. |
 | `legend` | sí/no |  | Agrega la leyenda de los tipos de línea. |
@@ -64,6 +73,38 @@ lines:
 [![Instrumento en blanco](img/ks_control_instrumentation_blank.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogaW5zdHJ1bWVudGF0aW9uCnRpdGxlOiBJbnN0cnVtZW50byBlbiBibGFuY28KZXF1aXBtZW50OgogIC0ge2lkOiBUSywga2luZDogdGFuaywgYXQ6IFsyLCAyXSwgbGFiZWw6ICJUSy0xIn0KaW5zdHJ1bWVudHM6CiAgLSB7aWQ6IExULCB0YWc6ICJMVCAxIiwgYXQ6IFs1LCAxXSwgYmxhbms6IHRydWV9CmxpbmVzOgogIC0ge2Zyb206IFRLLCB0bzogTFQsIGtpbmQ6IGNhcGlsbGFyeX0K)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogaW5zdHJ1bWVudGF0aW9uCnRpdGxlOiBJbnN0cnVtZW50byBlbiBibGFuY28KZXF1aXBtZW50OgogIC0ge2lkOiBUSywga2luZDogdGFuaywgYXQ6IFsyLCAyXSwgbGFiZWw6ICJUSy0xIn0KaW5zdHJ1bWVudHM6CiAgLSB7aWQ6IExULCB0YWc6ICJMVCAxIiwgYXQ6IFs1LCAxXSwgYmxhbms6IHRydWV9CmxpbmVzOgogIC0ge2Zyb206IFRLLCB0bzogTFQsIGtpbmQ6IGNhcGlsbGFyeX0K) para explorarlo y modificarlo.
+
+### Sin posiciones (disposición automática)
+
+```yaml
+type: instrumentation
+title: Sin posiciones (disposición automática)
+equipment:
+  - {id: TK, kind: tank, label: "TK-101", level: 0.6}
+  - {id: P1, kind: pump, label: "P-101"}
+  - {id: LV, kind: control_valve, label: "LV-101"}
+  - {id: HX, kind: heat_exchanger, label: "E-101"}
+instruments:
+  - {id: LT, tag: "LT 101"}
+  - {id: LIC, tag: "LIC 101", location: dcs}
+  - {id: TT, tag: "TT 101"}
+lines:
+  - {from: TK, to: P1}
+  - {from: P1, to: LV}
+  - {from: LV, to: HX}
+  - {from: TK, to: LT, kind: capillary}
+  - {from: LT, to: LIC, kind: electric}
+  - {from: LIC, to: LV, kind: electric}
+  - {from: HX, to: TT, kind: capillary}
+```
+
+[![Sin posiciones (disposición automática)](img/ks_control_instrumentation_auto.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogaW5zdHJ1bWVudGF0aW9uCnRpdGxlOiBTaW4gcG9zaWNpb25lcyAoZGlzcG9zaWNpw7NuIGF1dG9tw6F0aWNhKQplcXVpcG1lbnQ6CiAgLSB7aWQ6IFRLLCBraW5kOiB0YW5rLCBsYWJlbDogIlRLLTEwMSIsIGxldmVsOiAwLjZ9CiAgLSB7aWQ6IFAxLCBraW5kOiBwdW1wLCBsYWJlbDogIlAtMTAxIn0KICAtIHtpZDogTFYsIGtpbmQ6IGNvbnRyb2xfdmFsdmUsIGxhYmVsOiAiTFYtMTAxIn0KICAtIHtpZDogSFgsIGtpbmQ6IGhlYXRfZXhjaGFuZ2VyLCBsYWJlbDogIkUtMTAxIn0KaW5zdHJ1bWVudHM6CiAgLSB7aWQ6IExULCB0YWc6ICJMVCAxMDEifQogIC0ge2lkOiBMSUMsIHRhZzogIkxJQyAxMDEiLCBsb2NhdGlvbjogZGNzfQogIC0ge2lkOiBUVCwgdGFnOiAiVFQgMTAxIn0KbGluZXM6CiAgLSB7ZnJvbTogVEssIHRvOiBQMX0KICAtIHtmcm9tOiBQMSwgdG86IExWfQogIC0ge2Zyb206IExWLCB0bzogSFh9CiAgLSB7ZnJvbTogVEssIHRvOiBMVCwga2luZDogY2FwaWxsYXJ5fQogIC0ge2Zyb206IExULCB0bzogTElDLCBraW5kOiBlbGVjdHJpY30KICAtIHtmcm9tOiBMSUMsIHRvOiBMViwga2luZDogZWxlY3RyaWN9CiAgLSB7ZnJvbTogSFgsIHRvOiBUVCwga2luZDogY2FwaWxsYXJ5fQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogaW5zdHJ1bWVudGF0aW9uCnRpdGxlOiBTaW4gcG9zaWNpb25lcyAoZGlzcG9zaWNpw7NuIGF1dG9tw6F0aWNhKQplcXVpcG1lbnQ6CiAgLSB7aWQ6IFRLLCBraW5kOiB0YW5rLCBsYWJlbDogIlRLLTEwMSIsIGxldmVsOiAwLjZ9CiAgLSB7aWQ6IFAxLCBraW5kOiBwdW1wLCBsYWJlbDogIlAtMTAxIn0KICAtIHtpZDogTFYsIGtpbmQ6IGNvbnRyb2xfdmFsdmUsIGxhYmVsOiAiTFYtMTAxIn0KICAtIHtpZDogSFgsIGtpbmQ6IGhlYXRfZXhjaGFuZ2VyLCBsYWJlbDogIkUtMTAxIn0KaW5zdHJ1bWVudHM6CiAgLSB7aWQ6IExULCB0YWc6ICJMVCAxMDEifQogIC0ge2lkOiBMSUMsIHRhZzogIkxJQyAxMDEiLCBsb2NhdGlvbjogZGNzfQogIC0ge2lkOiBUVCwgdGFnOiAiVFQgMTAxIn0KbGluZXM6CiAgLSB7ZnJvbTogVEssIHRvOiBQMX0KICAtIHtmcm9tOiBQMSwgdG86IExWfQogIC0ge2Zyb206IExWLCB0bzogSFh9CiAgLSB7ZnJvbTogVEssIHRvOiBMVCwga2luZDogY2FwaWxsYXJ5fQogIC0ge2Zyb206IExULCB0bzogTElDLCBraW5kOiBlbGVjdHJpY30KICAtIHtmcm9tOiBMSUMsIHRvOiBMViwga2luZDogZWxlY3RyaWN9CiAgLSB7ZnJvbTogSFgsIHRvOiBUVCwga2luZDogY2FwaWxsYXJ5fQo) para explorarlo y modificarlo.
+
+## Notas
+
+- Con la disposición automática conviene no usar `via`: son coordenadas fijas y no siguen a las piezas. Los extremos `[x, y]` de las líneas sí sirven: lo que sólo se conecta con uno se ubica a su lado.
 
 ## Ver también
 

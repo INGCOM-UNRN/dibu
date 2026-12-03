@@ -13,6 +13,10 @@ versiones según la política uniforme `<año-release.minor>` (`AAAA-L.M`).
 - **fixtures/laminas**: láminas A4, A3, A4 vertical y un stress test A0 de 16 unidades (`generar_stress.py`)
 - **fixtures/laminas**: stress test A0 con layout complejo: un complejo químico de siete áreas con rack de servicios (`generar_complejo.py`)
 - **process**: disposición automática: el `at` de equipos e instrumentos es opcional; lo que no lo tiene se ubica por capas en la dirección del flujo, con las cañerías rectas, y los instrumentos al lado de lo que miden. Las posiciones dadas se respetan. `dibu_core::disposicion` tiene el algoritmo y `proceso::disponer` devuelve las posiciones (`fixtures/laminas/auto_control_nivel.yaml`)
+- **instrumentation**: disposición automática, como en `process`: el `at` de equipos e instrumentos es opcional (también en la web) y `dibu layout` lo escribe
+- **process**: `areas` con `members`: el rectángulo envuelve a esos equipos e instrumentos, y la disposición automática acomoda cada área como un bloque propio
+- **process**: ruteo entre piezas ubicadas solas: una línea cuyo puerto mira al revés (la salida de tubos de un `heat_exchanger`) rodea la pieza por debajo de su rótulo, y dos puertos enfrentados se unen con una Z. Lo que tiene `at` se dibuja igual que antes
+- **process**, **instrumentation**: en la disposición automática, los extremos `[x, y]` de las líneas anclan lo que sólo se conecta con ellos
 - **cli**: `dibu layout` escribe en el archivo de origen (`.yaml`, `.json` o los bloques de un `.md`) las posiciones que elige la disposición automática; sólo inserta o reemplaza `at`, sin tocar comentarios ni formato. `--write`, `--reset`, `--check` y `-` (stdin a stdout)
 
 ## [2027-A.0] - 2026-12-02

@@ -320,6 +320,21 @@ fn leer_instrumentos(b: &Bloque) -> Result<Vec<Instrumento>, ErrorDiagrama> {
 // --------------------------------------------------------------------------- puertos
 
 impl Equipo {
+    /// Lo que ocupa el rótulo debajo del símbolo (tag, nombre, especificaciones), en px; 0 si
+    /// el rótulo va en otro lado.
+    fn alto_rotulo_abajo(&self) -> f64 {
+        let lugar = self.datos.get("labelAt").map(texto_plano);
+        if es_de_linea(self.kind) || lugar.as_deref().is_some_and(|l| l != "below") {
+            return 0.0;
+        }
+        let extra = match self.kind {
+            "pump" => self.h * 0.3,
+            "air_cooler" => self.h * 0.9,
+            _ => 0.0,
+        };
+        4.0 + extra + 13.5 + 12.0 * self.nombre.len() as f64 + 11.0 * self.specs.len() as f64
+    }
+
     fn es_circular(&self) -> bool {
         matches!(
             self.kind,
@@ -567,6 +582,7 @@ fn completar_posiciones(
     equipos: &mut [Equipo],
     instrumentos: &mut [Instrumento],
     lineas: &[Bloque],
+    grupos: &HashMap<String, usize>,
 ) {
     use dibu_core::disposicion::{disponer, Arista, Clase, Nodo, Tipo};
     if equipos.iter().all(|e| e.fijo) && instrumentos.iter().all(|i| i.fijo) {
@@ -610,6 +626,7 @@ fn completar_posiciones(
             } else {
                 0.35 * (1 + e.nombre.len() + e.specs.len()) as f64 + 0.2
             },
+            grupo: grupos.get(&e.id).copied(),
         })
         .collect();
     nodos.extend(instrumentos.iter().map(|i| Nodo {
@@ -617,10 +634,40 @@ fn completar_posiciones(
         fijo: i.fijo.then_some(i.u),
         clase: Clase::Instrumento,
         rotulo: 0.0,
+        grupo: grupos.get(&i.id).copied(),
+    }));
+    // Los extremos `[x, y]`: puntos fijos, que anclan lo que sólo se conecta con ellos.
+    let mut anclas: Vec<Punto> = Vec::new();
+    for l in lineas {
+        for clave in ["from", "to"] {
+            if let Some(p) = l
+                .get(clave)
+                .filter(|v| v.is_array())
+                .and_then(|v| par_proceso(v, "").ok())
+            {
+                if !anclas.contains(&p) {
+                    anclas.push(p);
+                }
+            }
+        }
+    }
+    let n_piezas = nodos.len();
+    nodos.extend(anclas.iter().map(|&p| Nodo {
+        tam: (0.0, 0.0),
+        fijo: Some(p),
+        clase: Clase::Punto,
+        rotulo: 0.0,
+        grupo: None,
     }));
     // Un extremo: el nodo, el desplazamiento del puerto (en unidades) y su dirección.
     let extremo = |v: Option<&Value>| -> Option<(usize, Punto, Option<Dir>)> {
-        let txt = texto_plano(v.filter(|v| v.is_string() || v.is_number())?);
+        let v = v?;
+        if v.is_array() {
+            let p = par_proceso(v, "").ok()?;
+            let k = anclas.iter().position(|q| *q == p)?;
+            return Some((n_piezas + k, (0.0, 0.0), None));
+        }
+        let txt = texto_plano(Some(v).filter(|v| v.is_string() || v.is_number())?);
         let (id, puerto) = partir_ref(&txt, |id| indice.contains_key(id));
         let &k = indice.get(id)?;
         let Some(p) = puerto else {
@@ -666,20 +713,122 @@ fn completar_posiciones(
     }
 }
 
-/// La posición de un equipo o instrumento de un `process`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Posicion {
-    /// `equipment` o `instruments`.
-    pub lista: &'static str,
-    /// El índice en esa lista.
-    pub indice: usize,
-    pub id: String,
-    /// El centro, en unidades de la grilla.
-    pub at: Punto,
-    /// El ancho y el alto, en unidades (el de un instrumento es su diámetro).
-    pub tam: Punto,
-    /// Si la calculó la disposición automática (no tenía `at`).
-    pub automatica: bool,
+pub use dibu_core::disposicion::Posicion;
+
+/// Un área: un rectángulo dado (`from`, `to`) o el que envuelve a sus miembros (`members`).
+enum Area {
+    Caja(Punto, Punto),
+    Miembros(Vec<String>),
+}
+
+fn leer_areas(b: &Bloque) -> Result<Vec<(Area, String)>, ErrorDiagrama> {
+    let Some(v) = b.get("areas").filter(|v| !v.is_null()) else {
+        return Ok(Vec::new());
+    };
+    let Some(lista) = v.as_array() else {
+        return Err(error_proceso(
+            "areas tiene que ser una lista de {label, from, to} o {label, members}",
+        ));
+    };
+    let mut salida = Vec::with_capacity(lista.len());
+    for (i, a) in lista.iter().enumerate() {
+        let Some(m) = a.as_object() else {
+            return Err(error_proceso(format!(
+                "areas[{i}] tiene que ser {{label, from, to}} o {{label, members}}"
+            )));
+        };
+        let rotulo = m.get("label").map(valor_str).unwrap_or_default();
+        let area = match (m.get("from"), m.get("to"), m.get("members")) {
+            (Some(f), Some(t), None) => Area::Caja(
+                par_proceso(f, &format!("areas[{i}].from"))?,
+                par_proceso(t, &format!("areas[{i}].to"))?,
+            ),
+            (None, None, Some(Value::Array(ids))) if !ids.is_empty() => {
+                Area::Miembros(ids.iter().map(texto_plano).collect())
+            }
+            (None, None, Some(_)) => {
+                return Err(error_proceso(format!(
+                    "areas[{i}].members tiene que ser una lista de ids"
+                )))
+            }
+            (_, _, Some(_)) => {
+                return Err(error_proceso(format!(
+                    "areas[{i}]: from y to, o members (no los dos)"
+                )))
+            }
+            _ => {
+                return Err(error_proceso(format!(
+                    "areas[{i}]: faltan from y to (o members)"
+                )))
+            }
+        };
+        salida.push((area, rotulo));
+    }
+    Ok(salida)
+}
+
+/// El área de cada miembro (por id), para que la disposición los deje juntos.
+fn grupos_de(areas: &[(Area, String)]) -> HashMap<String, usize> {
+    let mut grupos = HashMap::new();
+    for (k, (a, _)) in areas.iter().enumerate() {
+        if let Area::Miembros(ids) = a {
+            for id in ids {
+                grupos.entry(id.clone()).or_insert(k);
+            }
+        }
+    }
+    grupos
+}
+
+/// Las cajas de las áreas, en unidades: las dadas, y las de `members` envolviendo a sus
+/// miembros (con su rótulo de abajo y lugar para el nombre del área arriba).
+fn cajas_de_areas(
+    areas: &[(Area, String)],
+    equipos: &[Equipo],
+    instrumentos: &[Instrumento],
+) -> Result<Vec<(Punto, Punto, String)>, ErrorDiagrama> {
+    let mut salida = Vec::with_capacity(areas.len());
+    for (k, (a, rotulo)) in areas.iter().enumerate() {
+        match a {
+            Area::Caja(f, t) => salida.push((*f, *t, rotulo.clone())),
+            Area::Miembros(ids) => {
+                let mut c = (
+                    f64::INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::NEG_INFINITY,
+                );
+                for id in ids {
+                    let (x0, y0, x1, y1) = if let Some(e) = equipos.iter().find(|e| &e.id == id) {
+                        let abajo = if es_de_linea(e.kind) {
+                            0.0
+                        } else {
+                            0.35 * (1 + e.nombre.len() + e.specs.len()) as f64 + 0.2
+                        };
+                        (
+                            e.u.0 - e.tam.0 / 2.0,
+                            e.u.1 - e.tam.1 / 2.0,
+                            e.u.0 + e.tam.0 / 2.0,
+                            e.u.1 + e.tam.1 / 2.0 + abajo,
+                        )
+                    } else if let Some(i) = instrumentos.iter().find(|i| &i.id == id) {
+                        (i.u.0 - 0.45, i.u.1 - 0.45, i.u.0 + 0.45, i.u.1 + 0.45)
+                    } else {
+                        return Err(error_proceso(format!(
+                            "areas[{k}].members: no hay un equipo ni un instrumento {id:?}"
+                        )));
+                    };
+                    c = (c.0.min(x0), c.1.min(y0), c.2.max(x1), c.3.max(y1));
+                }
+                salida.push((
+                    (c.0 - 0.5, c.1 - 0.9),
+                    (c.2 + 0.5, c.3 + 0.4),
+                    rotulo.clone(),
+                ));
+            }
+        }
+    }
+    Ok(salida)
 }
 
 fn lineas_de(b: &Bloque) -> Result<Vec<Bloque>, ErrorDiagrama> {
@@ -710,7 +859,8 @@ pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, ErrorDiagrama>
         equipos.iter_mut().for_each(|e| e.fijo = false);
         instrumentos.iter_mut().for_each(|i| i.fijo = false);
     }
-    completar_posiciones(&mut equipos, &mut instrumentos, &lineas_de(b)?);
+    let grupos = grupos_de(&leer_areas(b)?);
+    completar_posiciones(&mut equipos, &mut instrumentos, &lineas_de(b)?, &grupos);
     let mut salida: Vec<Posicion> = equipos
         .iter()
         .enumerate()
@@ -1506,6 +1656,27 @@ enum Pieza<'a> {
 }
 
 impl Pieza<'_> {
+    /// La caja (x0, y0, x1, y1) en px.
+    fn caja(&self) -> (f64, f64, f64, f64) {
+        match self {
+            Pieza::Equipo(e) => (
+                e.x - e.w / 2.0,
+                e.y - e.h / 2.0,
+                e.x + e.w / 2.0,
+                e.y + e.h / 2.0,
+            ),
+            Pieza::Instrumento(i) => (i.x - i.r, i.y - i.r, i.x + i.r, i.y + i.r),
+        }
+    }
+
+    /// Si la ubicó la disposición automática.
+    fn automatica(&self) -> bool {
+        match self {
+            Pieza::Equipo(e) => !e.fijo,
+            Pieza::Instrumento(i) => !i.fijo,
+        }
+    }
+
     fn borde(&self, hacia: Punto) -> Punto {
         match self {
             Pieza::Equipo(e) => e.borde(hacia),
@@ -1560,6 +1731,65 @@ fn quitar_colineales(puntos: Vec<Punto>) -> Vec<Punto> {
     v
 }
 
+/// Si el puerto de `e` (que sale a `s`) mira para el lado contrario a `hacia`, el punto donde
+/// la línea termina de rodear la pieza: al costado de la caja, del lado de `hacia` (o del lado
+/// del puerto respecto del centro). Sin esto, la línea volvería atravesando el equipo, como en
+/// la salida de tubos de un intercambiador, que está del mismo lado que la entrada.
+fn rodeo(e: &Extremo, s: Punto, hacia: Punto, tramo: f64) -> Option<Punto> {
+    let (d, pieza) = (e.dir?, e.pieza.as_ref()?);
+    // Sólo en piezas ubicadas solas: en un dibujo con `at` el autor ya resolvió el recorrido
+    // (y una pieza con relleno tapa el tramo que la cruza). Un equipo de línea (válvula, placa
+    // orificio) está sobre la cañería: atravesarlo es lo esperable.
+    match pieza {
+        Pieza::Equipo(eq) if !es_de_linea(eq.kind) && !eq.fijo => {}
+        _ => return None,
+    }
+    // Sólo si el destino queda detrás del puerto y volver cruzaría la caja: el puerto está
+    // dentro de ella en el eje perpendicular (no en una esquina ni en el borde).
+    let avance = (hacia.0 - e.punto.0) * d.0 + (hacia.1 - e.punto.1) * d.1;
+    if avance >= -1.0 {
+        return None;
+    }
+    let (x0, y0, x1, y1) = pieza.caja();
+    let adentro = if d.0 != 0.0 {
+        e.punto.1 > y0 + 2.0 && e.punto.1 < y1 - 2.0
+    } else {
+        e.punto.0 > x0 + 2.0 && e.punto.0 < x1 - 2.0
+    };
+    if !adentro {
+        return None;
+    }
+    if d.0 != 0.0 {
+        let centro = (y0 + y1) / 2.0;
+        let abajo = if (hacia.1 - e.punto.1).abs() > 1.0 {
+            hacia.1 > e.punto.1
+        } else {
+            e.punto.1 >= centro
+        };
+        // Por abajo, también por debajo del rótulo.
+        let rotulo = match pieza {
+            Pieza::Equipo(eq) => eq.alto_rotulo_abajo(),
+            Pieza::Instrumento(_) => 0.0,
+        };
+        Some((
+            s.0,
+            if abajo {
+                y1 + rotulo + tramo
+            } else {
+                y0 - tramo
+            },
+        ))
+    } else {
+        let centro = (x0 + x1) / 2.0;
+        let derecha = if (hacia.0 - e.punto.0).abs() > 1.0 {
+            hacia.0 > e.punto.0
+        } else {
+            e.punto.0 >= centro
+        };
+        Some((if derecha { x1 + tramo } else { x0 - tramo }, s.1))
+    }
+}
+
 /// El recorrido ortogonal entre dos extremos.
 fn rutear(a: &Extremo, z: &Extremo, via: &[Punto], ruta: Option<&str>, tramo: f64) -> Vec<Punto> {
     let sa = a
@@ -1589,9 +1819,48 @@ fn rutear(a: &Extremo, z: &Extremo, via: &[Punto], ruta: Option<&str>, tramo: f6
             puntos.push(q);
         }
     } else {
-        let u = *puntos.last().unwrap();
         let q = sz.unwrap_or(z.punto);
-        if (u.0 - q.0).abs() > 0.05 && (u.1 - q.1).abs() > 0.05 {
+        // Un puerto que mira al revés rodea su pieza antes de seguir.
+        if ruta.is_none() {
+            if let Some(r) = sa.and_then(|s| rodeo(a, s, q, tramo)) {
+                puntos.push(r);
+            }
+        }
+        let u = *puntos.last().unwrap();
+        let rz = if ruta.is_none() {
+            sz.and_then(|s| rodeo(z, s, u, tramo))
+        } else {
+            None
+        };
+        let q = rz.unwrap_or(q);
+        let ambos_auto = a.pieza.as_ref().is_some_and(|p| p.automatica())
+            && z.pieza.as_ref().is_some_and(|p| p.automatica());
+        let enfrentados = match (a.dir, z.dir) {
+            (Some(da), Some(dz)) => {
+                da.0 * dz.0 + da.1 * dz.1 < -0.5 && (q.0 - u.0) * da.0 + (q.1 - u.1) * da.1 > 0.0
+            }
+            _ => false,
+        };
+        if ruta.is_none()
+            && ambos_auto
+            && enfrentados
+            && rz.is_none()
+            && (u.0 - q.0).abs() > 0.05
+            && (u.1 - q.1).abs() > 0.05
+        {
+            // Dos puertos enfrentados, entre piezas ubicadas solas: una Z con el quiebre a
+            // mitad de camino.
+            let horizontal = a.dir.is_some_and(|d| d.0 != 0.0);
+            if horizontal {
+                let mx = (u.0 + q.0) / 2.0;
+                puntos.push((mx, u.1));
+                puntos.push((mx, q.1));
+            } else {
+                let my = (u.1 + q.1) / 2.0;
+                puntos.push((u.0, my));
+                puntos.push((q.0, my));
+            }
+        } else if (u.0 - q.0).abs() > 0.05 && (u.1 - q.1).abs() > 0.05 {
             // Por omisión, se sale en la dirección del puerto de salida.
             let primero_h = match ruta {
                 Some("hv") => true,
@@ -1606,8 +1875,11 @@ fn rutear(a: &Extremo, z: &Extremo, via: &[Punto], ruta: Option<&str>, tramo: f6
             };
             puntos.push(if primero_h { (q.0, u.1) } else { (u.0, q.1) });
         }
-        if sz.is_some() {
-            puntos.push(q);
+        if let Some(r) = rz {
+            puntos.push(r);
+        }
+        if let Some(s) = sz {
+            puntos.push(s);
         }
     }
     puntos.push(z.punto);
@@ -2105,7 +2377,8 @@ pub fn render_process(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         }
     }
     let lineas = lineas_de(b)?;
-    completar_posiciones(&mut equipos, &mut instrumentos, &lineas);
+    let grupos = grupos_de(&leer_areas(b)?);
+    completar_posiciones(&mut equipos, &mut instrumentos, &lineas, &grupos);
     let mut vias: Vec<Punto> = Vec::new();
     for (i, l) in lineas.iter().enumerate() {
         if let Some(v) = l.get("via").filter(|v| !v.is_null()) {
@@ -2124,29 +2397,7 @@ pub fn render_process(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
             }
         }
     }
-    let mut areas: Vec<(Punto, Punto, String)> = Vec::new();
-    if let Some(v) = b.get("areas").filter(|v| !v.is_null()) {
-        let Some(lista) = v.as_array() else {
-            return Err(error_proceso(
-                "areas tiene que ser una lista de {label, from, to}",
-            ));
-        };
-        for (i, a) in lista.iter().enumerate() {
-            let Some(m) = a.as_object() else {
-                return Err(error_proceso(format!(
-                    "areas[{i}] tiene que ser {{label, from, to}}"
-                )));
-            };
-            let (Some(f), Some(t)) = (m.get("from"), m.get("to")) else {
-                return Err(error_proceso(format!("areas[{i}]: faltan from y to")));
-            };
-            areas.push((
-                par_proceso(f, &format!("areas[{i}].from"))?,
-                par_proceso(t, &format!("areas[{i}].to"))?,
-                m.get("label").map(valor_str).unwrap_or_default(),
-            ));
-        }
-    }
+    let areas = cajas_de_areas(&leer_areas(b)?, &equipos, &instrumentos)?;
     let tabla = leer_tabla(b)?;
     let con_banda = bool_opt(b, "banner", false);
     let con_saltos = bool_opt(b, "hops", true);
@@ -2805,6 +3056,62 @@ mod tests {
         let mut sin = v;
         sin["hops"] = json!(false);
         assert!(!render(sin).unwrap().contains(" A 4.5 4.5"));
+    }
+
+    #[test]
+    fn una_salida_que_mira_al_reves_rodea_la_pieza() {
+        let mut e = Equipo {
+            id: "E-1".into(),
+            kind: "heat_exchanger",
+            tag: "E-1".into(),
+            nombre: vec!["Calentador".into()],
+            specs: vec![],
+            u: (0.0, 0.0),
+            fijo: false,
+            tam: (2.4, 0.9),
+            vertical: false,
+            datos: Bloque::new(),
+            x: 100.0,
+            y: 50.0,
+            w: 96.0,
+            h: 36.0,
+        };
+        let (punto, dir) = e.puerto("tube_out").unwrap();
+        let a = Extremo {
+            punto,
+            dir: Some(dir),
+            pieza: Some(Pieza::Equipo(&e)),
+        };
+        let z = Extremo {
+            punto: (300.0, punto.1),
+            dir: None,
+            pieza: None,
+        };
+        let ps = rutear(&a, &z, &[], None, 20.0);
+        // Ningún tramo pasa por adentro de la caja (52..148 × 32..68).
+        for w in ps.windows(2) {
+            let (x0, x1) = (w[0].0.min(w[1].0), w[0].0.max(w[1].0));
+            let (y0, y1) = (w[0].1.min(w[1].1), w[0].1.max(w[1].1));
+            assert!(
+                !(x0 < 147.0 && x1 > 53.0 && y0 < 67.0 && y1 > 33.0),
+                "{ps:?}"
+            );
+        }
+        // Por abajo, y por debajo del rótulo (tag y nombre).
+        assert!(
+            ps.iter().any(|p| p.1 > 68.0 + e.alto_rotulo_abajo()),
+            "{ps:?}"
+        );
+        // Con `route`, el autor manda: no rodea.
+        assert!(rutear(&a, &z, &[], Some("hv"), 20.0).len() < ps.len());
+        // Un equipo de línea no rodea: la cañería lo atraviesa.
+        e.kind = "valve";
+        let a = Extremo {
+            punto,
+            dir: Some(dir),
+            pieza: Some(Pieza::Equipo(&e)),
+        };
+        assert_eq!(rutear(&a, &z, &[], None, 20.0).len(), 2);
     }
 
     #[test]

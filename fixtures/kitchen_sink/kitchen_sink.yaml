@@ -157,6 +157,27 @@
   lines:
     - {from: TK, to: LT, kind: capillary}
 
+- id: ks_control_instrumentation_auto
+  type: instrumentation
+  title: Sin posiciones (disposición automática)
+  equipment:
+    - {id: TK, kind: tank, label: "TK-101", level: 0.6}
+    - {id: P1, kind: pump, label: "P-101"}
+    - {id: LV, kind: control_valve, label: "LV-101"}
+    - {id: HX, kind: heat_exchanger, label: "E-101"}
+  instruments:
+    - {id: LT, tag: "LT 101"}
+    - {id: LIC, tag: "LIC 101", location: dcs}
+    - {id: TT, tag: "TT 101"}
+  lines:
+    - {from: TK, to: P1}
+    - {from: P1, to: LV}
+    - {from: LV, to: HX}
+    - {from: TK, to: LT, kind: capillary}
+    - {from: LT, to: LIC, kind: electric}
+    - {from: LIC, to: LV, kind: electric}
+    - {from: HX, to: TT, kind: capillary}
+
 - id: ks_control_ladder_enclavamiento
   type: ladder
   title: Arranque y parada con enclavamiento

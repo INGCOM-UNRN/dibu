@@ -36,7 +36,7 @@ retocarlas a mano.
 | `instruments` | lista |  | Los instrumentos: `tag` (`"LIC 101"`; también es el id, salvo que se dé `id`), `at` (opcional, como en los equipos), `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`, `computer`, `interlock`) y `blank`. |
 | `lines` | lista |  | Las líneas: `from` y `to` (un id, `id.puerto` o `[x, y]`), `kind` (`process`, `minor`, `utility`, `electric`, `pneumatic`, `data`, `software`, `capillary`, `signal`), `via` (puntos intermedios), `route` (`hv` o `vh`), `label` (número de línea), `stream` (número de corriente) y `arrow`. |
 | `lines[].puertos` |  |  | Cualquier equipo tiene `n`, `s`, `e` y `w`, y `n@0.25` a una fracción del lado. Además: `pump` `suction` y `discharge`; `compressor` y `blower` `suction` y `discharge`; `heat_exchanger` `tube_in`, `tube_out`, `shell_in` y `shell_out`; `column` `overhead`, `bottoms`, `feed`, `reflux`, `reboil` y `side_draw`; `tank` y `silo` `inlet` y `outlet`; `vessel` y `reactor` `inlet`, `outlet` y `vent` (y `jacket_in`, `jacket_out` en el reactor); `furnace` `inlet`, `outlet`, `fuel` y `stack`; `cyclone` `inlet`, `gas_out` y `solids_out`; las válvulas `in` y `out` (y `actuator` en `control_valve`). Un instrumento tiene `n`, `s`, `e` y `w`. |
-| `areas` | lista |  | Áreas o límites de batería: `label`, `from: [x, y]` y `to: [x, y]`. |
+| `areas` | lista |  | Áreas o límites de batería: `label` y `from: [x, y]` y `to: [x, y]`, o `members` (los ids de los equipos e instrumentos del área: el rectángulo los envuelve, y la disposición automática acomoda cada área como un bloque propio, sin mezclarse con las otras). |
 | `banner` | sí/no |  | La banda de equipos de un PFD arriba del diagrama, con el tag, el nombre y los datos de cada equipo; junto al símbolo queda sólo el tag. |
 | `streamTable` | objeto |  | La tabla de corrientes abajo: `title`, `columns` y `rows` (una lista por corriente). |
 | `legend` | sí/no |  | La leyenda de los tipos de línea que aparecen (por omisión, sí, si hay más de uno). |
@@ -108,6 +108,38 @@ lines:
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogcHJvY2Vzcwp0aXRsZTogU2luIHBvc2ljaW9uZXMgKGRpc3Bvc2ljacOzbiBhdXRvbcOhdGljYSkKZXF1aXBtZW50OgogIC0ge2lkOiBFTlQsIGtpbmQ6IG9mZnBhZ2UsIGxhYmVsOiBERSBDQVJHQX0KICAtIHtpZDogVC0xMDEsIGtpbmQ6IHRhbmssIG5hbWU6IFRhbnF1ZSBwdWxtw7NuLCBsZXZlbDogMC42fQogIC0ge2lkOiBQLTEwMSwga2luZDogcHVtcCwgbmFtZTogQm9tYmF9CiAgLSB7aWQ6IEUtMTAxLCBraW5kOiBleGNoYW5nZXIsIG5hbWU6IENhbGVudGFkb3J9CiAgLSB7aWQ6IFRWLTEwMSwga2luZDogY29udHJvbF92YWx2ZSwgZmFpbDogY2xvc2VkfQogIC0ge2lkOiBWQVBPUiwga2luZDogb2ZmcGFnZSwgbGFiZWw6IFZBUE9SfQogIC0ge2lkOiBTQUwsIGtpbmQ6IG9mZnBhZ2UsIGxhYmVsOiBBIFBMQU5UQX0KaW5zdHJ1bWVudHM6CiAgLSB7dGFnOiBMVCAxMDF9CiAgLSB7dGFnOiBUVCAxMDF9CiAgLSB7dGFnOiBUSUMgMTAxLCBsb2NhdGlvbjogZGNzfQpsaW5lczoKICAtIHtmcm9tOiBFTlQsIHRvOiBULTEwMS5pbmxldCwgc3RyZWFtOiAxfQogIC0ge2Zyb206IFQtMTAxLm91dGxldCwgdG86IFAtMTAxLnN1Y3Rpb24sIHN0cmVhbTogMn0KICAtIHtmcm9tOiBQLTEwMS5kaXNjaGFyZ2UsIHRvOiBFLTEwMS53fQogIC0ge2Zyb206IEUtMTAxLmUsIHRvOiBTQUwsIHN0cmVhbTogM30KICAtIHtmcm9tOiBWQVBPUiwgdG86IFRWLTEwMS5pbiwga2luZDogdXRpbGl0eX0KICAtIHtmcm9tOiBUVi0xMDEub3V0LCB0bzogRS0xMDEubiwga2luZDogdXRpbGl0eX0KICAtIHtmcm9tOiBULTEwMS5lQDAuMywgdG86IExUIDEwMSwga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CiAgLSB7ZnJvbTogRS0xMDEuZSwgdG86IFRUIDEwMSwga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CiAgLSB7ZnJvbTogVFQgMTAxLCB0bzogVElDIDEwMSwga2luZDogZWxlY3RyaWN9CiAgLSB7ZnJvbTogVElDIDEwMSwgdG86IFRWLTEwMS5hY3R1YXRvciwga2luZDogcG5ldW1hdGljfQo) para explorarlo y modificarlo.
 
+### Áreas por miembros
+
+```yaml
+type: process
+title: Áreas por miembros
+equipment:
+  - {id: TK-101, kind: tank, name: Carga}
+  - {id: P-101, kind: pump}
+  - {id: E-201, kind: exchanger, name: Calentador}
+  - {id: R-201, kind: reactor, name: Reactor}
+  - {id: P-201, kind: pump}
+  - {id: SAL, kind: offpage, label: A PLANTA}
+instruments:
+  - {tag: LT 101}
+  - {tag: TT 201}
+lines:
+  - {from: TK-101.outlet, to: P-101.suction}
+  - {from: P-101.discharge, to: E-201.w}
+  - {from: E-201.e, to: R-201.inlet}
+  - {from: R-201.outlet, to: P-201.suction}
+  - {from: P-201.discharge, to: SAL}
+  - {from: TK-101.e@0.3, to: LT 101, kind: capillary, arrow: false}
+  - {from: R-201.e@0.4, to: TT 201, kind: capillary, arrow: false}
+areas:
+  - {label: Área 100 — Carga, members: [TK-101, P-101, LT 101]}
+  - {label: Área 200 — Reacción, members: [E-201, R-201, P-201, TT 201]}
+```
+
+[![Áreas por miembros](img/ks_sheet_process_areas.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogcHJvY2Vzcwp0aXRsZTogw4FyZWFzIHBvciBtaWVtYnJvcwplcXVpcG1lbnQ6CiAgLSB7aWQ6IFRLLTEwMSwga2luZDogdGFuaywgbmFtZTogQ2FyZ2F9CiAgLSB7aWQ6IFAtMTAxLCBraW5kOiBwdW1wfQogIC0ge2lkOiBFLTIwMSwga2luZDogZXhjaGFuZ2VyLCBuYW1lOiBDYWxlbnRhZG9yfQogIC0ge2lkOiBSLTIwMSwga2luZDogcmVhY3RvciwgbmFtZTogUmVhY3Rvcn0KICAtIHtpZDogUC0yMDEsIGtpbmQ6IHB1bXB9CiAgLSB7aWQ6IFNBTCwga2luZDogb2ZmcGFnZSwgbGFiZWw6IEEgUExBTlRBfQppbnN0cnVtZW50czoKICAtIHt0YWc6IExUIDEwMX0KICAtIHt0YWc6IFRUIDIwMX0KbGluZXM6CiAgLSB7ZnJvbTogVEstMTAxLm91dGxldCwgdG86IFAtMTAxLnN1Y3Rpb259CiAgLSB7ZnJvbTogUC0xMDEuZGlzY2hhcmdlLCB0bzogRS0yMDEud30KICAtIHtmcm9tOiBFLTIwMS5lLCB0bzogUi0yMDEuaW5sZXR9CiAgLSB7ZnJvbTogUi0yMDEub3V0bGV0LCB0bzogUC0yMDEuc3VjdGlvbn0KICAtIHtmcm9tOiBQLTIwMS5kaXNjaGFyZ2UsIHRvOiBTQUx9CiAgLSB7ZnJvbTogVEstMTAxLmVAMC4zLCB0bzogTFQgMTAxLCBraW5kOiBjYXBpbGxhcnksIGFycm93OiBmYWxzZX0KICAtIHtmcm9tOiBSLTIwMS5lQDAuNCwgdG86IFRUIDIwMSwga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CmFyZWFzOgogIC0ge2xhYmVsOiDDgXJlYSAxMDAg4oCUIENhcmdhLCBtZW1iZXJzOiBbVEstMTAxLCBQLTEwMSwgTFQgMTAxXX0KICAtIHtsYWJlbDogw4FyZWEgMjAwIOKAlCBSZWFjY2nDs24sIG1lbWJlcnM6IFtFLTIwMSwgUi0yMDEsIFAtMjAxLCBUVCAyMDFdfQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogcHJvY2Vzcwp0aXRsZTogw4FyZWFzIHBvciBtaWVtYnJvcwplcXVpcG1lbnQ6CiAgLSB7aWQ6IFRLLTEwMSwga2luZDogdGFuaywgbmFtZTogQ2FyZ2F9CiAgLSB7aWQ6IFAtMTAxLCBraW5kOiBwdW1wfQogIC0ge2lkOiBFLTIwMSwga2luZDogZXhjaGFuZ2VyLCBuYW1lOiBDYWxlbnRhZG9yfQogIC0ge2lkOiBSLTIwMSwga2luZDogcmVhY3RvciwgbmFtZTogUmVhY3Rvcn0KICAtIHtpZDogUC0yMDEsIGtpbmQ6IHB1bXB9CiAgLSB7aWQ6IFNBTCwga2luZDogb2ZmcGFnZSwgbGFiZWw6IEEgUExBTlRBfQppbnN0cnVtZW50czoKICAtIHt0YWc6IExUIDEwMX0KICAtIHt0YWc6IFRUIDIwMX0KbGluZXM6CiAgLSB7ZnJvbTogVEstMTAxLm91dGxldCwgdG86IFAtMTAxLnN1Y3Rpb259CiAgLSB7ZnJvbTogUC0xMDEuZGlzY2hhcmdlLCB0bzogRS0yMDEud30KICAtIHtmcm9tOiBFLTIwMS5lLCB0bzogUi0yMDEuaW5sZXR9CiAgLSB7ZnJvbTogUi0yMDEub3V0bGV0LCB0bzogUC0yMDEuc3VjdGlvbn0KICAtIHtmcm9tOiBQLTIwMS5kaXNjaGFyZ2UsIHRvOiBTQUx9CiAgLSB7ZnJvbTogVEstMTAxLmVAMC4zLCB0bzogTFQgMTAxLCBraW5kOiBjYXBpbGxhcnksIGFycm93OiBmYWxzZX0KICAtIHtmcm9tOiBSLTIwMS5lQDAuNCwgdG86IFRUIDIwMSwga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CmFyZWFzOgogIC0ge2xhYmVsOiDDgXJlYSAxMDAg4oCUIENhcmdhLCBtZW1iZXJzOiBbVEstMTAxLCBQLTEwMSwgTFQgMTAxXX0KICAtIHtsYWJlbDogw4FyZWEgMjAwIOKAlCBSZWFjY2nDs24sIG1lbWJlcnM6IFtFLTIwMSwgUi0yMDEsIFAtMjAxLCBUVCAyMDFdfQo) para explorarlo y modificarlo.
+
 ### Reactor con precalentamiento (PFD)
 
 ```yaml
@@ -178,6 +210,7 @@ lines:
 
 - Las cañerías (`process`, `minor`, `utility`) llevan flecha al llegar y saltan al cruzar otra cañería; las señales se cruzan sin salto.
 - Un extremo sin puerto (`from: T-101`) se apoya en el borde del equipo, hacia el tramo vecino.
-- La disposición automática no mueve los extremos `[x, y]` de las líneas ni las `areas`, que son coordenadas fijas: sin `at`, conviene usar `offpage` para las entradas y salidas de la planta. En plantas grandes (como la A0 de `generar_complejo.py`) da un punto de partida, no un dibujo terminado.
+- Con la disposición automática, los extremos `[x, y]` de las líneas son puntos fijos: lo que sólo se conecta con uno se ubica a su lado. Para las entradas y salidas de la planta conviene `offpage`, que se ubica solo. Las `areas` con `from`/`to` son fijas; con `members` siguen a sus equipos. En plantas grandes (como la A0 de `generar_complejo.py`) da un punto de partida, no un dibujo terminado.
+- Entre piezas ubicadas solas, el ruteo es un poco más cuidadoso: una línea cuyo puerto mira al revés (como la salida de tubos de un `heat_exchanger`, del mismo lado que la entrada) rodea la pieza por debajo de su rótulo en lugar de atravesarla, y dos puertos enfrentados se unen con una Z quebrada a mitad de camino. Con `at`, el recorrido es el de siempre (y se ajusta con `via` y `route`).
 - El tipo y el modo de página completa están en el crate `dibu-sheet`, que entra en la CLI y no en `dibu-wasm`.
 - Para una planta entera en A0, ver `fixtures/laminas/` y sus generadores `generar_stress.py` (unidades iguales en grilla) y `generar_complejo.py` (siete áreas distintas con rack de servicios).

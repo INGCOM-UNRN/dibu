@@ -150,3 +150,83 @@ fn con_todas_las_posiciones_no_cambia_nada() {
         }
     }
 }
+
+/// Los rectángulos de las áreas del SVG (x0, y0, x1, y1): los de trazo y punto.
+fn rectangulos_de_areas(svg: &str) -> Vec<(f64, f64, f64, f64)> {
+    let mut salida = Vec::new();
+    for trozo in svg.split("<rect").skip(1) {
+        let attrs = &trozo[..trozo.find('>').unwrap()];
+        if !attrs.contains(r#"stroke-dasharray="12 4 3 4""#) {
+            continue;
+        }
+        let num = |n: &str| -> f64 {
+            let i = attrs.find(&format!(" {n}=\"")).unwrap() + n.len() + 3;
+            attrs[i..i + attrs[i..].find('"').unwrap()].parse().unwrap()
+        };
+        let (x, y) = (num("x"), num("y"));
+        salida.push((x, y, x + num("width"), y + num("height")));
+    }
+    salida
+}
+
+const AREAS: &str = r#"
+type: process
+equipment:
+  - {id: T-1, kind: tank}
+  - {id: T-2, kind: tank}
+  - {id: P-1, kind: pump}
+  - {id: P-2, kind: pump}
+  - {id: E-1, kind: exchanger}
+  - {id: E-2, kind: exchanger}
+instruments:
+  - {tag: LT 1}
+lines:
+  - {from: T-1.outlet, to: P-1.suction}
+  - {from: P-1.discharge, to: E-1.w}
+  - {from: E-1.e, to: T-2.inlet}
+  - {from: T-2.outlet, to: P-2.suction}
+  - {from: P-2.discharge, to: E-2.w}
+  - {from: T-1.e@0.3, to: LT 1, kind: capillary}
+areas:
+  - {label: Área 100, members: [T-1, P-2, P-1, LT 1]}
+  - {label: Área 200, members: [T-2, E-1, E-2]}
+"#;
+
+#[test]
+fn las_areas_por_miembros_no_se_mezclan_y_los_envuelven() {
+    let b = bloque(AREAS);
+    let ps = disponer(&b, false).unwrap();
+    let svg = registro().renderizar(&b, true).unwrap();
+    let r = rectangulos_de_areas(&svg);
+    assert_eq!(r.len(), 2, "{svg}");
+    let (a, c) = (r[0], r[1]);
+    let separadas = a.2 <= c.0 || c.2 <= a.0 || a.3 <= c.1 || c.3 <= a.1;
+    assert!(separadas, "{r:?}");
+    // P-2 está en el área 100 aunque la cañería lo deje entre los de la 200: el área 100
+    // (T-1, P-1, P-2) queda en un bloque y la 200 en otro.
+    let en = |id: &str| ps.iter().find(|p| p.id == id).unwrap().at;
+    let x_100 = [en("T-1").0, en("P-1").0, en("P-2").0];
+    let x_200 = [en("T-2").0, en("E-1").0, en("E-2").0];
+    let max_100 = x_100.iter().cloned().fold(f64::MIN, f64::max);
+    let min_200 = x_200.iter().cloned().fold(f64::MAX, f64::min);
+    let max_200 = x_200.iter().cloned().fold(f64::MIN, f64::max);
+    let min_100 = x_100.iter().cloned().fold(f64::MAX, f64::min);
+    assert!(max_100 < min_200 || max_200 < min_100, "{ps:?}");
+}
+
+#[test]
+fn areas_con_errores() {
+    let reg = registro();
+    let con = |areas: &str| {
+        let texto = format!(
+            "type: process\nequipment:\n  - {{id: T-1, kind: tank, at: [1, 1]}}\nareas:\n  - {areas}\n"
+        );
+        reg.renderizar(&bloque(&texto), true)
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(con("{label: A, members: [X-9]}").contains("X-9"));
+    assert!(con("{label: A, members: [T-1], from: [0, 0], to: [2, 2]}").contains("no los dos"));
+    assert!(con("{label: A, members: []}").contains("lista de ids"));
+    assert!(con("{label: A}").contains("faltan from y to"));
+}

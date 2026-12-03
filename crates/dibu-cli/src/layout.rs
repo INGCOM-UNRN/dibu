@@ -1,11 +1,13 @@
 //! `dibu layout`: escribe en el archivo de origen las posiciones que elige la disposición
-//! automática (`dibu_sheet::proceso::disponer`) para los equipos e instrumentos sin `at`.
+//! automática (`proceso::disponer` de `process`, `industrial::disponer` de `instrumentation`)
+//! para los equipos e instrumentos sin `at`.
 //!
 //! La reescritura es quirúrgica: un parser YAML que da la posición de cada nodo en el texto
 //! (`saphyr-parser`) ubica cada elemento y se inserta o se reemplaza sólo `at: [x, y]`. Los
 //! comentarios, el orden de las claves, las comillas y el estilo (`{...}` en una línea o un
 //! diccionario en bloque) quedan como estaban.
 
+use dibu_core::disposicion::Posicion;
 use dibu_core::{leer_bloques, Bloque};
 use regex::Regex;
 use saphyr_parser::{Event, Parser, Span};
@@ -174,9 +176,13 @@ fn par(p: (f64, f64)) -> String {
 }
 
 /// Las posiciones de un bloque, si es de un tipo con disposición automática.
-fn posiciones(b: &Bloque, todas: bool) -> Result<Vec<dibu_sheet::proceso::Posicion>, String> {
+fn posiciones(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, String> {
     match b.get("type").and_then(Value::as_str) {
         Some("process") => dibu_sheet::proceso::disponer(b, todas).map_err(|e| e.to_string()),
+        #[cfg(feature = "control")]
+        Some("instrumentation") => {
+            dibu_control::industrial::disponer(b, todas).map_err(|e| e.to_string())
+        }
         _ => Ok(Vec::new()),
     }
 }
@@ -483,6 +489,27 @@ equipment:
         assert!(nuevo.contains("  - {id: X, kind: tank}\n```"));
         assert!(nuevo.contains("{id: T-101, kind: tank, at: ["), "{nuevo}");
         assert!(disponer_markdown(&nuevo, false).unwrap().1.is_empty());
+    }
+
+    #[cfg(feature = "control")]
+    #[test]
+    fn instrumentation_tambien() {
+        let texto = "\
+type: instrumentation
+equipment:
+  - {id: TK, kind: tank, label: TK-1}
+  - {id: P1, kind: pump}
+instruments:
+  - {id: LT, tag: LT 1}
+lines:
+  - {from: TK, to: P1}
+  - {from: TK, to: LT, kind: capillary}
+";
+        let (nuevo, cambios) = disponer_yaml(texto, false).unwrap();
+        assert_eq!(cambios.len(), 3, "{cambios:?}");
+        assert!(nuevo.contains("{id: TK, kind: tank, at: ["), "{nuevo}");
+        assert!(nuevo.contains("{id: LT, tag: LT 1, at: ["), "{nuevo}");
+        assert!(disponer_yaml(&nuevo, false).unwrap().1.is_empty());
     }
 
     #[test]

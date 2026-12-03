@@ -2957,10 +2957,17 @@ Dibuja un diagrama de cañerías e instrumentos: equipos (tanques, bombas, válv
 intercambiadores), instrumentos con su tag y su ubicación (campo, panel, DCS, PLC) y las
 líneas de proceso, eléctricas, neumáticas o de datos que los unen, sobre una grilla.
 
+El `at` es opcional: lo que no lo tiene se ubica solo (por capas en la dirección de las
+líneas de proceso, con los instrumentos al lado de lo que miden y los controladores
+encima), como en el diagrama de proceso (`process`). `dibu layout --write` escribe esas
+posiciones en el archivo para retocarlas.
+
+**Calcula:** La posición de los equipos e instrumentos sin `at` (disposición automática).
+
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
-| `equipment` | lista |  | Los equipos: `id`, `kind` (`tank`, `vessel`, `reactor`, `column`, `pump`, `control_valve`, `valve`, `heat_exchanger`), `at: [x, y]` en la grilla, `label`, `size`, `level`, `orientation: v`. |
-| `instruments` | lista |  | Los instrumentos: `id`, `tag` (`"LIC 101"`), `at`, `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`) y `blank`. |
+| `equipment` | lista |  | Los equipos: `id`, `kind` (`tank`, `vessel`, `reactor`, `column`, `pump`, `control_valve`, `valve`, `heat_exchanger`), `at: [x, y]` en la grilla (sin `at`, se ubica solo), `label`, `size`, `level`, `orientation: v`. |
+| `instruments` | lista |  | Los instrumentos: `id`, `tag` (`"LIC 101"`), `at` (opcional, como en los equipos), `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`) y `blank`. |
 | `lines` | lista |  | Las líneas: `from` y `to` (un id o `[x, y]`), `kind` (`process`, `electric`, `pneumatic`, `data`, `capillary`), `via`, `route` (`hv` o `vh`), `label`, `arrow`. |
 | `grid` | número |  | Píxeles por unidad de la grilla. |
 | `legend` | sí/no |  | Agrega la leyenda de los tipos de línea. |
@@ -3000,6 +3007,32 @@ instruments:
 lines:
   - {from: TK, to: LT, kind: capillary}
 ```
+
+Ejemplo: Sin posiciones (disposición automática)
+
+```yaml
+type: instrumentation
+title: Sin posiciones (disposición automática)
+equipment:
+  - {id: TK, kind: tank, label: "TK-101", level: 0.6}
+  - {id: P1, kind: pump, label: "P-101"}
+  - {id: LV, kind: control_valve, label: "LV-101"}
+  - {id: HX, kind: heat_exchanger, label: "E-101"}
+instruments:
+  - {id: LT, tag: "LT 101"}
+  - {id: LIC, tag: "LIC 101", location: dcs}
+  - {id: TT, tag: "TT 101"}
+lines:
+  - {from: TK, to: P1}
+  - {from: P1, to: LV}
+  - {from: LV, to: HX}
+  - {from: TK, to: LT, kind: capillary}
+  - {from: LT, to: LIC, kind: electric}
+  - {from: LIC, to: LV, kind: electric}
+  - {from: HX, to: TT, kind: capillary}
+```
+
+- Con la disposición automática conviene no usar `via`: son coordenadas fijas y no siguen a las piezas. Los extremos `[x, y]` de las líneas sí sirven: lo que sólo se conecta con uno se ubica a su lado.
 
 <a id="ladder"></a>
 
@@ -4610,7 +4643,7 @@ retocarlas a mano.
 | `instruments` | lista |  | Los instrumentos: `tag` (`"LIC 101"`; también es el id, salvo que se dé `id`), `at` (opcional, como en los equipos), `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`, `computer`, `interlock`) y `blank`. |
 | `lines` | lista |  | Las líneas: `from` y `to` (un id, `id.puerto` o `[x, y]`), `kind` (`process`, `minor`, `utility`, `electric`, `pneumatic`, `data`, `software`, `capillary`, `signal`), `via` (puntos intermedios), `route` (`hv` o `vh`), `label` (número de línea), `stream` (número de corriente) y `arrow`. |
 | `lines[].puertos` |  |  | Cualquier equipo tiene `n`, `s`, `e` y `w`, y `n@0.25` a una fracción del lado. Además: `pump` `suction` y `discharge`; `compressor` y `blower` `suction` y `discharge`; `heat_exchanger` `tube_in`, `tube_out`, `shell_in` y `shell_out`; `column` `overhead`, `bottoms`, `feed`, `reflux`, `reboil` y `side_draw`; `tank` y `silo` `inlet` y `outlet`; `vessel` y `reactor` `inlet`, `outlet` y `vent` (y `jacket_in`, `jacket_out` en el reactor); `furnace` `inlet`, `outlet`, `fuel` y `stack`; `cyclone` `inlet`, `gas_out` y `solids_out`; las válvulas `in` y `out` (y `actuator` en `control_valve`). Un instrumento tiene `n`, `s`, `e` y `w`. |
-| `areas` | lista |  | Áreas o límites de batería: `label`, `from: [x, y]` y `to: [x, y]`. |
+| `areas` | lista |  | Áreas o límites de batería: `label` y `from: [x, y]` y `to: [x, y]`, o `members` (los ids de los equipos e instrumentos del área: el rectángulo los envuelve, y la disposición automática acomoda cada área como un bloque propio, sin mezclarse con las otras). |
 | `banner` | sí/no |  | La banda de equipos de un PFD arriba del diagrama, con el tag, el nombre y los datos de cada equipo; junto al símbolo queda sólo el tag. |
 | `streamTable` | objeto |  | La tabla de corrientes abajo: `title`, `columns` y `rows` (una lista por corriente). |
 | `legend` | sí/no |  | La leyenda de los tipos de línea que aparecen (por omisión, sí, si hay más de uno). |
@@ -4668,6 +4701,34 @@ lines:
   - {from: E-101.e, to: TT 101, kind: capillary, arrow: false}
   - {from: TT 101, to: TIC 101, kind: electric}
   - {from: TIC 101, to: TV-101.actuator, kind: pneumatic}
+```
+
+Ejemplo: Áreas por miembros
+
+```yaml
+type: process
+title: Áreas por miembros
+equipment:
+  - {id: TK-101, kind: tank, name: Carga}
+  - {id: P-101, kind: pump}
+  - {id: E-201, kind: exchanger, name: Calentador}
+  - {id: R-201, kind: reactor, name: Reactor}
+  - {id: P-201, kind: pump}
+  - {id: SAL, kind: offpage, label: A PLANTA}
+instruments:
+  - {tag: LT 101}
+  - {tag: TT 201}
+lines:
+  - {from: TK-101.outlet, to: P-101.suction}
+  - {from: P-101.discharge, to: E-201.w}
+  - {from: E-201.e, to: R-201.inlet}
+  - {from: R-201.outlet, to: P-201.suction}
+  - {from: P-201.discharge, to: SAL}
+  - {from: TK-101.e@0.3, to: LT 101, kind: capillary, arrow: false}
+  - {from: R-201.e@0.4, to: TT 201, kind: capillary, arrow: false}
+areas:
+  - {label: Área 100 — Carga, members: [TK-101, P-101, LT 101]}
+  - {label: Área 200 — Reacción, members: [E-201, R-201, P-201, TT 201]}
 ```
 
 Ejemplo: Reactor con precalentamiento (PFD)
@@ -4730,7 +4791,8 @@ lines:
 
 - Las cañerías (`process`, `minor`, `utility`) llevan flecha al llegar y saltan al cruzar otra cañería; las señales se cruzan sin salto.
 - Un extremo sin puerto (`from: T-101`) se apoya en el borde del equipo, hacia el tramo vecino.
-- La disposición automática no mueve los extremos `[x, y]` de las líneas ni las `areas`, que son coordenadas fijas: sin `at`, conviene usar `offpage` para las entradas y salidas de la planta. En plantas grandes (como la A0 de `generar_complejo.py`) da un punto de partida, no un dibujo terminado.
+- Con la disposición automática, los extremos `[x, y]` de las líneas son puntos fijos: lo que sólo se conecta con uno se ubica a su lado. Para las entradas y salidas de la planta conviene `offpage`, que se ubica solo. Las `areas` con `from`/`to` son fijas; con `members` siguen a sus equipos. En plantas grandes (como la A0 de `generar_complejo.py`) da un punto de partida, no un dibujo terminado.
+- Entre piezas ubicadas solas, el ruteo es un poco más cuidadoso: una línea cuyo puerto mira al revés (como la salida de tubos de un `heat_exchanger`, del mismo lado que la entrada) rodea la pieza por debajo de su rótulo en lugar de atravesarla, y dos puertos enfrentados se unen con una Z quebrada a mitad de camino. Con `at`, el recorrido es el de siempre (y se ajusta con `via` y `route`).
 - El tipo y el modo de página completa están en el crate `dibu-sheet`, que entra en la CLI y no en `dibu-wasm`.
 - Para una planta entera en A0, ver `fixtures/laminas/` y sus generadores `generar_stress.py` (unidades iguales en grilla) y `generar_complejo.py` (siete áreas distintas con rack de servicios).
 
