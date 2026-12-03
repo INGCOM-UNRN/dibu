@@ -164,6 +164,8 @@ struct Equipo {
     specs: Vec<String>,
     /// Centro en unidades de la grilla.
     u: Punto,
+    /// Si el autor dio `at`; si no, la posición es automática.
+    fijo: bool,
     /// Tamaño en unidades.
     tam: Punto,
     vertical: bool,
@@ -181,6 +183,7 @@ struct Instrumento {
     tag: String,
     ubicacion: &'static str,
     u: Punto,
+    fijo: bool,
     en_blanco: bool,
     x: f64,
     y: f64,
@@ -199,7 +202,7 @@ fn leer_equipos(b: &Bloque) -> Result<Vec<Equipo>, ErrorDiagrama> {
         let donde = format!("equipment[{i}]");
         let Some(m) = e.as_object() else {
             return Err(error_proceso(format!(
-                "{donde}: necesita id, kind y at: [x, y]"
+                "{donde}: necesita id y kind (y at: [x, y])"
             )));
         };
         let Some(id) = m.get("id").map(texto_plano) else {
@@ -212,10 +215,12 @@ fn leer_equipos(b: &Bloque) -> Result<Vec<Equipo>, ErrorDiagrama> {
                 EQUIPOS.iter().map(|e| e.0).collect::<Vec<_>>().join(", ")
             )));
         };
-        let Some(at) = m.get("at") else {
-            return Err(error_proceso(format!("{donde}: falta at: [x, y]")));
+        // Sin `at`, la posición la elige la disposición automática.
+        let at = m.get("at").filter(|v| !v.is_null());
+        let u = match at {
+            Some(at) => par_proceso(at, &format!("{donde}.at"))?,
+            None => (0.0, 0.0),
         };
-        let u = par_proceso(at, &format!("{donde}.at"))?;
         let vertical = match m.get("orientation").map(texto_plano).as_deref() {
             None => false,
             Some("v") | Some("vertical") => true,
@@ -248,6 +253,7 @@ fn leer_equipos(b: &Bloque) -> Result<Vec<Equipo>, ErrorDiagrama> {
             nombre: renglones(m.get("name")),
             specs: renglones(m.get("specs")),
             u,
+            fijo: at.is_some(),
             tam,
             vertical,
             datos: m.clone(),
@@ -271,7 +277,9 @@ fn leer_instrumentos(b: &Bloque) -> Result<Vec<Instrumento>, ErrorDiagrama> {
     for (i, e) in lista.iter().enumerate() {
         let donde = format!("instruments[{i}]");
         let Some(m) = e.as_object() else {
-            return Err(error_proceso(format!("{donde}: necesita tag y at: [x, y]")));
+            return Err(error_proceso(format!(
+                "{donde}: necesita tag (y at: [x, y])"
+            )));
         };
         let Some(tag) = m.get("tag").map(valor_str) else {
             return Err(error_proceso(format!("{donde}: falta tag (\"LIC 101\")")));
@@ -290,14 +298,16 @@ fn leer_instrumentos(b: &Bloque) -> Result<Vec<Instrumento>, ErrorDiagrama> {
                 UBICACIONES.join(", ")
             )));
         };
-        let Some(at) = m.get("at") else {
-            return Err(error_proceso(format!("{donde}: falta at: [x, y]")));
-        };
+        let at = m.get("at").filter(|v| !v.is_null());
         salida.push(Instrumento {
             id,
             tag,
             ubicacion,
-            u: par_proceso(at, &format!("{donde}.at"))?,
+            u: match at {
+                Some(at) => par_proceso(at, &format!("{donde}.at"))?,
+                None => (0.0, 0.0),
+            },
+            fijo: at.is_some(),
             en_blanco: bool_opt(m, "blank", false),
             x: 0.0,
             y: 0.0,
@@ -542,6 +552,186 @@ impl Instrumento {
             )),
         }
     }
+}
+
+// --------------------------------------------------------------------------- disposición
+
+/// Escala con que se miden los puertos para la disposición: algunos se corren unos px fijos
+/// del borde, que con esta escala quedan en una fracción chica de unidad.
+const G_DISPOSICION: f64 = 40.0;
+
+/// Completa las posiciones de los equipos e instrumentos sin `at` (ver
+/// `dibu_core::disposicion`). Las referencias o puertos inválidos se ignoran acá: el error lo
+/// da el dibujo de las líneas.
+fn completar_posiciones(
+    equipos: &mut [Equipo],
+    instrumentos: &mut [Instrumento],
+    lineas: &[Bloque],
+) {
+    use dibu_core::disposicion::{disponer, Arista, Clase, Nodo, Tipo};
+    if equipos.iter().all(|e| e.fijo) && instrumentos.iter().all(|i| i.fijo) {
+        return;
+    }
+    let g = G_DISPOSICION;
+    let medidos: Vec<Equipo> = equipos
+        .iter()
+        .map(|e| {
+            let mut m = e.clone();
+            (m.x, m.y, m.w, m.h) = (0.0, 0.0, e.tam.0 * g, e.tam.1 * g);
+            m
+        })
+        .collect();
+    let medidos_i: Vec<Instrumento> = instrumentos
+        .iter()
+        .map(|i| {
+            let mut m = i.clone();
+            (m.x, m.y, m.r) = (0.0, 0.0, 0.45 * g);
+            m
+        })
+        .collect();
+    let n_e = equipos.len();
+    let indice: HashMap<&str, usize> = equipos
+        .iter()
+        .map(|e| e.id.as_str())
+        .chain(instrumentos.iter().map(|i| i.id.as_str()))
+        .enumerate()
+        .map(|(k, id)| (id, k))
+        .collect();
+    let mut nodos: Vec<Nodo> = equipos
+        .iter()
+        .map(|e| Nodo {
+            tam: e.tam,
+            fijo: e.fijo.then_some(e.u),
+            clase: Clase::Equipo,
+            // El tag, el nombre y las especificaciones van debajo, salvo en los equipos de
+            // línea (con la grilla típica, unos 14 px por renglón).
+            rotulo: if es_de_linea(e.kind) {
+                0.0
+            } else {
+                0.35 * (1 + e.nombre.len() + e.specs.len()) as f64 + 0.2
+            },
+        })
+        .collect();
+    nodos.extend(instrumentos.iter().map(|i| Nodo {
+        tam: (0.9, 0.9),
+        fijo: i.fijo.then_some(i.u),
+        clase: Clase::Instrumento,
+        rotulo: 0.0,
+    }));
+    // Un extremo: el nodo, el desplazamiento del puerto (en unidades) y su dirección.
+    let extremo = |v: Option<&Value>| -> Option<(usize, Punto, Option<Dir>)> {
+        let txt = texto_plano(v.filter(|v| v.is_string() || v.is_number())?);
+        let (id, puerto) = partir_ref(&txt, |id| indice.contains_key(id));
+        let &k = indice.get(id)?;
+        let Some(p) = puerto else {
+            return Some((k, (0.0, 0.0), None));
+        };
+        let (punto, dir) = if k < n_e {
+            medidos[k].puerto(p).ok()?
+        } else {
+            medidos_i[k - n_e].puerto(p).ok()?
+        };
+        Some((k, (punto.0 / g, punto.1 / g), Some(dir)))
+    };
+    let aristas: Vec<Arista> = lineas
+        .iter()
+        .filter_map(|l| {
+            let (a, off_a, dir_a) = extremo(l.get("from"))?;
+            let (b, off_b, dir_b) = extremo(l.get("to"))?;
+            let tipo = l
+                .get("kind")
+                .map(texto_plano)
+                .unwrap_or_else(|| "process".into());
+            Some(Arista {
+                a,
+                b,
+                off_a,
+                dir_a,
+                off_b,
+                dir_b,
+                tipo: match tipo.as_str() {
+                    "process" | "minor" => Tipo::Proceso,
+                    "utility" => Tipo::Servicio,
+                    _ => Tipo::Senial,
+                },
+            })
+        })
+        .collect();
+    let pos = disponer(&nodos, &aristas);
+    for (e, p) in equipos.iter_mut().zip(&pos) {
+        e.u = *p;
+    }
+    for (i, p) in instrumentos.iter_mut().zip(&pos[n_e..]) {
+        i.u = *p;
+    }
+}
+
+/// La posición de un equipo o instrumento de un `process`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Posicion {
+    /// `equipment` o `instruments`.
+    pub lista: &'static str,
+    /// El índice en esa lista.
+    pub indice: usize,
+    pub id: String,
+    /// El centro, en unidades de la grilla.
+    pub at: Punto,
+    /// El ancho y el alto, en unidades (el de un instrumento es su diámetro).
+    pub tam: Punto,
+    /// Si la calculó la disposición automática (no tenía `at`).
+    pub automatica: bool,
+}
+
+fn lineas_de(b: &Bloque) -> Result<Vec<Bloque>, ErrorDiagrama> {
+    match b.get("lines") {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Array(l)) => l
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                v.as_object().cloned().ok_or_else(|| {
+                    error_proceso(format!(
+                        "lines[{i}] tiene que ser un diccionario {{from, to}}"
+                    ))
+                })
+            })
+            .collect(),
+        Some(_) => Err(error_proceso("lines tiene que ser una lista")),
+    }
+}
+
+/// Las posiciones de todos los equipos e instrumentos de un bloque `process`: las que trae y
+/// las que elige la disposición automática para los que no tienen `at`. Con `todas`, se
+/// recalculan también las que trae.
+pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, ErrorDiagrama> {
+    let mut equipos = leer_equipos(b)?;
+    let mut instrumentos = leer_instrumentos(b)?;
+    if todas {
+        equipos.iter_mut().for_each(|e| e.fijo = false);
+        instrumentos.iter_mut().for_each(|i| i.fijo = false);
+    }
+    completar_posiciones(&mut equipos, &mut instrumentos, &lineas_de(b)?);
+    let mut salida: Vec<Posicion> = equipos
+        .iter()
+        .enumerate()
+        .map(|(k, e)| Posicion {
+            lista: "equipment",
+            indice: k,
+            id: e.id.clone(),
+            at: e.u,
+            tam: e.tam,
+            automatica: !e.fijo,
+        })
+        .collect();
+    salida.extend(instrumentos.iter().enumerate().map(|(k, i)| Posicion {
+        lista: "instruments",
+        indice: k,
+        id: i.id.clone(),
+        at: i.u,
+        tam: (0.9, 0.9),
+        automatica: !i.fijo,
+    }));
+    Ok(salida)
 }
 
 // --------------------------------------------------------------------------- símbolos
@@ -1330,6 +1520,23 @@ struct Extremo<'a> {
     pieza: Option<Pieza<'a>>,
 }
 
+/// `"P-101.discharge"` en id y puerto. El id termina en el primer punto que deja un id
+/// conocido (un puerto puede llevar decimales, como `n@0.25`, y un id puede tener puntos).
+fn partir_ref(ref_txt: &str, conocido: impl Fn(&str) -> bool) -> (&str, Option<&str>) {
+    if conocido(ref_txt) {
+        return (ref_txt, None);
+    }
+    let corte = ref_txt
+        .match_indices('.')
+        .map(|(k, _)| k)
+        .find(|k| conocido(&ref_txt[..*k]))
+        .or_else(|| ref_txt.find('.'));
+    match corte {
+        Some(k) => (&ref_txt[..k], Some(&ref_txt[k + 1..])),
+        None => (ref_txt, None),
+    }
+}
+
 fn quitar_colineales(puntos: Vec<Punto>) -> Vec<Punto> {
     let mut v: Vec<Punto> = Vec::with_capacity(puntos.len());
     for p in puntos {
@@ -1897,21 +2104,8 @@ pub fn render_process(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
             }
         }
     }
-    let lineas: Vec<Bloque> = match b.get("lines") {
-        None | Some(Value::Null) => Vec::new(),
-        Some(Value::Array(l)) => l
-            .iter()
-            .enumerate()
-            .map(|(i, v)| {
-                v.as_object().cloned().ok_or_else(|| {
-                    error_proceso(format!(
-                        "lines[{i}] tiene que ser un diccionario {{from, to}}"
-                    ))
-                })
-            })
-            .collect::<Result<_, _>>()?,
-        Some(_) => return Err(error_proceso("lines tiene que ser una lista")),
-    };
+    let lineas = lineas_de(b)?;
+    completar_posiciones(&mut equipos, &mut instrumentos, &lineas);
     let mut vias: Vec<Punto> = Vec::new();
     for (i, l) in lineas.iter().enumerate() {
         if let Some(v) = l.get("via").filter(|v| !v.is_null()) {
@@ -2190,26 +2384,9 @@ pub fn render_process(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
                 });
             }
             let ref_txt = texto_plano(v);
-            let (id, puerto) = if por_id_e.contains_key(ref_txt.as_str())
-                || por_id_i.contains_key(ref_txt.as_str())
-            {
-                (ref_txt.as_str(), None)
-            } else {
-                // El id termina en el primer punto que deja un id conocido (un puerto puede
-                // llevar decimales, como `n@0.25`, y un id puede tener puntos).
-                let corte = ref_txt
-                    .match_indices('.')
-                    .map(|(k, _)| k)
-                    .find(|k| {
-                        por_id_e.contains_key(&ref_txt[..*k])
-                            || por_id_i.contains_key(&ref_txt[..*k])
-                    })
-                    .or_else(|| ref_txt.find('.'));
-                match corte {
-                    Some(k) => (&ref_txt[..k], Some(&ref_txt[k + 1..])),
-                    None => (ref_txt.as_str(), None),
-                }
-            };
+            let (id, puerto) = partir_ref(&ref_txt, |id| {
+                por_id_e.contains_key(id) || por_id_i.contains_key(id)
+            });
             if let Some(e) = por_id_e.get(id) {
                 return match puerto {
                     Some(p) => {
@@ -2641,6 +2818,7 @@ mod tests {
             nombre: vec![],
             specs: vec![],
             u: (0.0, 0.0),
+            fijo: true,
             tam: (2.4, 0.9),
             vertical: false,
             datos: Bloque::new(),

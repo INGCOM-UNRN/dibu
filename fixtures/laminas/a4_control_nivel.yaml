@@ -17,7 +17,7 @@ page:
     - {rev: B, date: "2026-12-02", description: Se agrega el lazo de caudal, by: MRV}
   notes:
     - Las cañerías sin indicación son de acero al carbono, 2".
-    - FV-101 falla cerrada: ante una falla de aire se corta la salida.
+    - "FV-101 falla cerrada: ante una falla de aire se corta la salida."
 equipment:
   - {id: T-101, kind: tank, at: [4, 4], size: [2.6, 3.2], name: Tanque pulmón, specs: "20 m³ · AC", level: 0.55}
   - {id: P-101, kind: pump, at: [8, 7], name: Bomba de salida, specs: "15 m³/h · 3 bar"}

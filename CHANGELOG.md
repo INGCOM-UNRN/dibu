@@ -12,6 +12,7 @@ versiones según la política uniforme `<año-release.minor>` (`AAAA-L.M`).
 - **process**: diagrama de proceso industrial (P&ID / PFD) para la hoja entera: 27 equipos de ISO 10628, instrumentos de ISA-5.1, puertos con nombre, ruteo ortogonal, saltos en los cruces de cañerías, números de línea y de corriente, áreas, banda de equipos, tabla de corrientes y leyenda. Con `page`, la grilla llena el área de dibujo
 - **fixtures/laminas**: láminas A4, A3, A4 vertical y un stress test A0 de 16 unidades (`generar_stress.py`)
 - **fixtures/laminas**: stress test A0 con layout complejo: un complejo químico de siete áreas con rack de servicios (`generar_complejo.py`)
+- **process**: disposición automática: el `at` de equipos e instrumentos es opcional; lo que no lo tiene se ubica por capas en la dirección del flujo, con las cañerías rectas, y los instrumentos al lado de lo que miden. Las posiciones dadas se respetan. `dibu_core::disposicion` tiene el algoritmo y `proceso::disponer` devuelve las posiciones (`fixtures/laminas/auto_control_nivel.yaml`)
 
 ## [2027-A.0] - 2026-12-02
 

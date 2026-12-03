@@ -10,20 +10,28 @@ ir la banda de equipos de un PFD (`banner`) y abajo, la tabla de corrientes y la
 Con `page`, la grilla se elige para que el diagrama llene el área de dibujo de la hoja; las
 letras y los trazos conservan su tamaño. Sin `page`, es un diagrama común.
 
+El `at` de equipos e instrumentos es opcional: lo que no lo tiene se ubica solo, para tener
+una primera disposición y después retocarla. Los equipos van por capas en la dirección del
+flujo de las cañerías de proceso, a la altura que deja rectas sus cañerías; un equipo que
+sólo se conecta por servicios o señales (un conector de vapor) va al lado del puerto al que
+se conecta; los instrumentos, al lado de lo que miden, y los controladores, encima de sus
+transmisores. Las posiciones que se dan se respetan y lo demás se acomoda alrededor.
+
 ## Qué calcula
 
 - La grilla que llena el área de dibujo de la hoja (con `page`).
 - El recorrido ortogonal de cada línea desde y hacia los puertos, y los saltos en los cruces.
 - La ubicación de los ítems de la banda de equipos, sin superponerse.
+- La posición de los equipos e instrumentos sin `at` (disposición automática).
 
 ## Campos
 
 | Campo | Tipo | Valores y valor por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `process` | Obligatorio. |
-| `equipment` | lista |  | Los equipos: `id`, `kind`, `at: [x, y]` (el centro, en unidades de la grilla), `tag` (por omisión el id), `name` y `specs` (texto o lista), `size: [ancho, alto]`, `orientation` (`h` o `v`), `labelAt` (`below`, `above`, `left`, `right`) y `blank`. Según el tipo: `level` (0 a 1) en `tank`, `vessel` y `silo`; `open` en `tank`; `jacket` y `agitator` en `reactor`; `trays` y `packed` en `column`; `fail` (`open`, `closed`, `last`) en `control_valve`; `label` y `direction: left` en `offpage`. |
+| `equipment` | lista |  | Los equipos: `id`, `kind`, `at: [x, y]` (el centro, en unidades de la grilla; sin `at`, se ubica solo), `tag` (por omisión el id), `name` y `specs` (texto o lista), `size: [ancho, alto]`, `orientation` (`h` o `v`), `labelAt` (`below`, `above`, `left`, `right`) y `blank`. Según el tipo: `level` (0 a 1) en `tank`, `vessel` y `silo`; `open` en `tank`; `jacket` y `agitator` en `reactor`; `trays` y `packed` en `column`; `fail` (`open`, `closed`, `last`) en `control_valve`; `label` y `direction: left` en `offpage`. |
 | `equipment[].kind` |  |  | `tank`, `vessel`, `reactor`, `column`, `pump`, `compressor`, `blower`, `heat_exchanger` (de tubos y coraza), `exchanger`, `air_cooler`, `furnace`, `filter`, `cyclone`, `mixer`, `silo`, `conveyor`, `motor`, válvulas (`valve`, `globe_valve`, `ball_valve`, `butterfly_valve`, `check_valve`, `control_valve`, `safety_valve`), `orifice`, `offpage` (conector a otra hoja) y `node` (una unión). |
-| `instruments` | lista |  | Los instrumentos: `tag` (`"LIC 101"`; también es el id, salvo que se dé `id`), `at`, `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`, `computer`, `interlock`) y `blank`. |
+| `instruments` | lista |  | Los instrumentos: `tag` (`"LIC 101"`; también es el id, salvo que se dé `id`), `at` (opcional, como en los equipos), `location` (`field`, `panel`, `panel_back`, `dcs`, `plc`, `computer`, `interlock`) y `blank`. |
 | `lines` | lista |  | Las líneas: `from` y `to` (un id, `id.puerto` o `[x, y]`), `kind` (`process`, `minor`, `utility`, `electric`, `pneumatic`, `data`, `software`, `capillary`, `signal`), `via` (puntos intermedios), `route` (`hv` o `vh`), `label` (número de línea), `stream` (número de corriente) y `arrow`. |
 | `lines[].puertos` |  |  | Cualquier equipo tiene `n`, `s`, `e` y `w`, y `n@0.25` a una fracción del lado. Además: `pump` `suction` y `discharge`; `compressor` y `blower` `suction` y `discharge`; `heat_exchanger` `tube_in`, `tube_out`, `shell_in` y `shell_out`; `column` `overhead`, `bottoms`, `feed`, `reflux`, `reboil` y `side_draw`; `tank` y `silo` `inlet` y `outlet`; `vessel` y `reactor` `inlet`, `outlet` y `vent` (y `jacket_in`, `jacket_out` en el reactor); `furnace` `inlet`, `outlet`, `fuel` y `stack`; `cyclone` `inlet`, `gas_out` y `solids_out`; las válvulas `in` y `out` (y `actuator` en `control_valve`). Un instrumento tiene `n`, `s`, `e` y `w`. |
 | `areas` | lista |  | Áreas o límites de batería: `label`, `from: [x, y]` y `to: [x, y]`. |
@@ -63,6 +71,40 @@ lines:
 [![Lazo de nivel de un tanque](img/ks_sheet_process_lazo.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogcHJvY2Vzcwp0aXRsZTogTGF6byBkZSBuaXZlbCBkZSB1biB0YW5xdWUKZXF1aXBtZW50OgogIC0ge2lkOiBULTEwMSwga2luZDogdGFuaywgYXQ6IFsyLCAyXSwgbmFtZTogVGFucXVlIHB1bG3Ds24sIGxldmVsOiAwLjZ9CiAgLSB7aWQ6IFAtMTAxLCBraW5kOiBwdW1wLCBhdDogWzYsIDRdLCBuYW1lOiBCb21iYX0KICAtIHtpZDogTFYtMTAxLCBraW5kOiBjb250cm9sX3ZhbHZlLCBhdDogWzksIDMuNTVdLCBmYWlsOiBjbG9zZWR9CiAgLSB7aWQ6IFNBTCwga2luZDogb2ZmcGFnZSwgYXQ6IFsxMi41LCAzLjU1XSwgbGFiZWw6IEEgUExBTlRBfQppbnN0cnVtZW50czoKICAtIHt0YWc6IExUIDEwMSwgYXQ6IFs0LjUsIDAuNl19CiAgLSB7dGFnOiBMSUMgMTAxLCBhdDogWzksIDAuNl0sIGxvY2F0aW9uOiBkY3N9CmxpbmVzOgogIC0ge2Zyb206IFQtMTAxLm91dGxldCwgdG86IFAtMTAxLnN1Y3Rpb24sIGxhYmVsOiAzIi1QLTEwMSwgc3RyZWFtOiAxfQogIC0ge2Zyb206IFAtMTAxLmRpc2NoYXJnZSwgdG86IExWLTEwMS5pbn0KICAtIHtmcm9tOiBMVi0xMDEub3V0LCB0bzogU0FMLCBzdHJlYW06IDJ9CiAgLSB7ZnJvbTogVC0xMDEubkAwLjgsIHRvOiBMVCAxMDEudywga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CiAgLSB7ZnJvbTogTFQgMTAxLCB0bzogTElDIDEwMSwga2luZDogZWxlY3RyaWN9CiAgLSB7ZnJvbTogTElDIDEwMSwgdG86IExWLTEwMS5hY3R1YXRvciwga2luZDogcG5ldW1hdGljfQo)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogcHJvY2Vzcwp0aXRsZTogTGF6byBkZSBuaXZlbCBkZSB1biB0YW5xdWUKZXF1aXBtZW50OgogIC0ge2lkOiBULTEwMSwga2luZDogdGFuaywgYXQ6IFsyLCAyXSwgbmFtZTogVGFucXVlIHB1bG3Ds24sIGxldmVsOiAwLjZ9CiAgLSB7aWQ6IFAtMTAxLCBraW5kOiBwdW1wLCBhdDogWzYsIDRdLCBuYW1lOiBCb21iYX0KICAtIHtpZDogTFYtMTAxLCBraW5kOiBjb250cm9sX3ZhbHZlLCBhdDogWzksIDMuNTVdLCBmYWlsOiBjbG9zZWR9CiAgLSB7aWQ6IFNBTCwga2luZDogb2ZmcGFnZSwgYXQ6IFsxMi41LCAzLjU1XSwgbGFiZWw6IEEgUExBTlRBfQppbnN0cnVtZW50czoKICAtIHt0YWc6IExUIDEwMSwgYXQ6IFs0LjUsIDAuNl19CiAgLSB7dGFnOiBMSUMgMTAxLCBhdDogWzksIDAuNl0sIGxvY2F0aW9uOiBkY3N9CmxpbmVzOgogIC0ge2Zyb206IFQtMTAxLm91dGxldCwgdG86IFAtMTAxLnN1Y3Rpb24sIGxhYmVsOiAzIi1QLTEwMSwgc3RyZWFtOiAxfQogIC0ge2Zyb206IFAtMTAxLmRpc2NoYXJnZSwgdG86IExWLTEwMS5pbn0KICAtIHtmcm9tOiBMVi0xMDEub3V0LCB0bzogU0FMLCBzdHJlYW06IDJ9CiAgLSB7ZnJvbTogVC0xMDEubkAwLjgsIHRvOiBMVCAxMDEudywga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CiAgLSB7ZnJvbTogTFQgMTAxLCB0bzogTElDIDEwMSwga2luZDogZWxlY3RyaWN9CiAgLSB7ZnJvbTogTElDIDEwMSwgdG86IExWLTEwMS5hY3R1YXRvciwga2luZDogcG5ldW1hdGljfQo) para explorarlo y modificarlo.
+
+### Sin posiciones (disposición automática)
+
+```yaml
+type: process
+title: Sin posiciones (disposición automática)
+equipment:
+  - {id: ENT, kind: offpage, label: DE CARGA}
+  - {id: T-101, kind: tank, name: Tanque pulmón, level: 0.6}
+  - {id: P-101, kind: pump, name: Bomba}
+  - {id: E-101, kind: exchanger, name: Calentador}
+  - {id: TV-101, kind: control_valve, fail: closed}
+  - {id: VAPOR, kind: offpage, label: VAPOR}
+  - {id: SAL, kind: offpage, label: A PLANTA}
+instruments:
+  - {tag: LT 101}
+  - {tag: TT 101}
+  - {tag: TIC 101, location: dcs}
+lines:
+  - {from: ENT, to: T-101.inlet, stream: 1}
+  - {from: T-101.outlet, to: P-101.suction, stream: 2}
+  - {from: P-101.discharge, to: E-101.w}
+  - {from: E-101.e, to: SAL, stream: 3}
+  - {from: VAPOR, to: TV-101.in, kind: utility}
+  - {from: TV-101.out, to: E-101.n, kind: utility}
+  - {from: T-101.e@0.3, to: LT 101, kind: capillary, arrow: false}
+  - {from: E-101.e, to: TT 101, kind: capillary, arrow: false}
+  - {from: TT 101, to: TIC 101, kind: electric}
+  - {from: TIC 101, to: TV-101.actuator, kind: pneumatic}
+```
+
+[![Sin posiciones (disposición automática)](img/ks_sheet_process_auto.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogcHJvY2Vzcwp0aXRsZTogU2luIHBvc2ljaW9uZXMgKGRpc3Bvc2ljacOzbiBhdXRvbcOhdGljYSkKZXF1aXBtZW50OgogIC0ge2lkOiBFTlQsIGtpbmQ6IG9mZnBhZ2UsIGxhYmVsOiBERSBDQVJHQX0KICAtIHtpZDogVC0xMDEsIGtpbmQ6IHRhbmssIG5hbWU6IFRhbnF1ZSBwdWxtw7NuLCBsZXZlbDogMC42fQogIC0ge2lkOiBQLTEwMSwga2luZDogcHVtcCwgbmFtZTogQm9tYmF9CiAgLSB7aWQ6IEUtMTAxLCBraW5kOiBleGNoYW5nZXIsIG5hbWU6IENhbGVudGFkb3J9CiAgLSB7aWQ6IFRWLTEwMSwga2luZDogY29udHJvbF92YWx2ZSwgZmFpbDogY2xvc2VkfQogIC0ge2lkOiBWQVBPUiwga2luZDogb2ZmcGFnZSwgbGFiZWw6IFZBUE9SfQogIC0ge2lkOiBTQUwsIGtpbmQ6IG9mZnBhZ2UsIGxhYmVsOiBBIFBMQU5UQX0KaW5zdHJ1bWVudHM6CiAgLSB7dGFnOiBMVCAxMDF9CiAgLSB7dGFnOiBUVCAxMDF9CiAgLSB7dGFnOiBUSUMgMTAxLCBsb2NhdGlvbjogZGNzfQpsaW5lczoKICAtIHtmcm9tOiBFTlQsIHRvOiBULTEwMS5pbmxldCwgc3RyZWFtOiAxfQogIC0ge2Zyb206IFQtMTAxLm91dGxldCwgdG86IFAtMTAxLnN1Y3Rpb24sIHN0cmVhbTogMn0KICAtIHtmcm9tOiBQLTEwMS5kaXNjaGFyZ2UsIHRvOiBFLTEwMS53fQogIC0ge2Zyb206IEUtMTAxLmUsIHRvOiBTQUwsIHN0cmVhbTogM30KICAtIHtmcm9tOiBWQVBPUiwgdG86IFRWLTEwMS5pbiwga2luZDogdXRpbGl0eX0KICAtIHtmcm9tOiBUVi0xMDEub3V0LCB0bzogRS0xMDEubiwga2luZDogdXRpbGl0eX0KICAtIHtmcm9tOiBULTEwMS5lQDAuMywgdG86IExUIDEwMSwga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CiAgLSB7ZnJvbTogRS0xMDEuZSwgdG86IFRUIDEwMSwga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CiAgLSB7ZnJvbTogVFQgMTAxLCB0bzogVElDIDEwMSwga2luZDogZWxlY3RyaWN9CiAgLSB7ZnJvbTogVElDIDEwMSwgdG86IFRWLTEwMS5hY3R1YXRvciwga2luZDogcG5ldW1hdGljfQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogcHJvY2Vzcwp0aXRsZTogU2luIHBvc2ljaW9uZXMgKGRpc3Bvc2ljacOzbiBhdXRvbcOhdGljYSkKZXF1aXBtZW50OgogIC0ge2lkOiBFTlQsIGtpbmQ6IG9mZnBhZ2UsIGxhYmVsOiBERSBDQVJHQX0KICAtIHtpZDogVC0xMDEsIGtpbmQ6IHRhbmssIG5hbWU6IFRhbnF1ZSBwdWxtw7NuLCBsZXZlbDogMC42fQogIC0ge2lkOiBQLTEwMSwga2luZDogcHVtcCwgbmFtZTogQm9tYmF9CiAgLSB7aWQ6IEUtMTAxLCBraW5kOiBleGNoYW5nZXIsIG5hbWU6IENhbGVudGFkb3J9CiAgLSB7aWQ6IFRWLTEwMSwga2luZDogY29udHJvbF92YWx2ZSwgZmFpbDogY2xvc2VkfQogIC0ge2lkOiBWQVBPUiwga2luZDogb2ZmcGFnZSwgbGFiZWw6IFZBUE9SfQogIC0ge2lkOiBTQUwsIGtpbmQ6IG9mZnBhZ2UsIGxhYmVsOiBBIFBMQU5UQX0KaW5zdHJ1bWVudHM6CiAgLSB7dGFnOiBMVCAxMDF9CiAgLSB7dGFnOiBUVCAxMDF9CiAgLSB7dGFnOiBUSUMgMTAxLCBsb2NhdGlvbjogZGNzfQpsaW5lczoKICAtIHtmcm9tOiBFTlQsIHRvOiBULTEwMS5pbmxldCwgc3RyZWFtOiAxfQogIC0ge2Zyb206IFQtMTAxLm91dGxldCwgdG86IFAtMTAxLnN1Y3Rpb24sIHN0cmVhbTogMn0KICAtIHtmcm9tOiBQLTEwMS5kaXNjaGFyZ2UsIHRvOiBFLTEwMS53fQogIC0ge2Zyb206IEUtMTAxLmUsIHRvOiBTQUwsIHN0cmVhbTogM30KICAtIHtmcm9tOiBWQVBPUiwgdG86IFRWLTEwMS5pbiwga2luZDogdXRpbGl0eX0KICAtIHtmcm9tOiBUVi0xMDEub3V0LCB0bzogRS0xMDEubiwga2luZDogdXRpbGl0eX0KICAtIHtmcm9tOiBULTEwMS5lQDAuMywgdG86IExUIDEwMSwga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CiAgLSB7ZnJvbTogRS0xMDEuZSwgdG86IFRUIDEwMSwga2luZDogY2FwaWxsYXJ5LCBhcnJvdzogZmFsc2V9CiAgLSB7ZnJvbTogVFQgMTAxLCB0bzogVElDIDEwMSwga2luZDogZWxlY3RyaWN9CiAgLSB7ZnJvbTogVElDIDEwMSwgdG86IFRWLTEwMS5hY3R1YXRvciwga2luZDogcG5ldW1hdGljfQo) para explorarlo y modificarlo.
 
 ### Reactor con precalentamiento (PFD)
 
@@ -134,5 +176,6 @@ lines:
 
 - Las cañerías (`process`, `minor`, `utility`) llevan flecha al llegar y saltan al cruzar otra cañería; las señales se cruzan sin salto.
 - Un extremo sin puerto (`from: T-101`) se apoya en el borde del equipo, hacia el tramo vecino.
+- La disposición automática no mueve los extremos `[x, y]` de las líneas ni las `areas`, que son coordenadas fijas: sin `at`, conviene usar `offpage` para las entradas y salidas de la planta. En plantas grandes (como la A0 de `generar_complejo.py`) da un punto de partida, no un dibujo terminado.
 - El tipo y el modo de página completa están en el crate `dibu-sheet`, que entra en la CLI y no en `dibu-wasm`.
 - Para una planta entera en A0, ver `fixtures/laminas/` y sus generadores `generar_stress.py` (unidades iguales en grilla) y `generar_complejo.py` (siete áreas distintas con rack de servicios).

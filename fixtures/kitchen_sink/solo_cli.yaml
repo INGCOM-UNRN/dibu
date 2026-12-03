@@ -20,6 +20,33 @@
     - {from: LT 101, to: LIC 101, kind: electric}
     - {from: LIC 101, to: LV-101.actuator, kind: pneumatic}
 
+- id: ks_sheet_process_auto
+  type: process
+  title: Sin posiciones (disposición automática)
+  equipment:
+    - {id: ENT, kind: offpage, label: DE CARGA}
+    - {id: T-101, kind: tank, name: Tanque pulmón, level: 0.6}
+    - {id: P-101, kind: pump, name: Bomba}
+    - {id: E-101, kind: exchanger, name: Calentador}
+    - {id: TV-101, kind: control_valve, fail: closed}
+    - {id: VAPOR, kind: offpage, label: VAPOR}
+    - {id: SAL, kind: offpage, label: A PLANTA}
+  instruments:
+    - {tag: LT 101}
+    - {tag: TT 101}
+    - {tag: TIC 101, location: dcs}
+  lines:
+    - {from: ENT, to: T-101.inlet, stream: 1}
+    - {from: T-101.outlet, to: P-101.suction, stream: 2}
+    - {from: P-101.discharge, to: E-101.w}
+    - {from: E-101.e, to: SAL, stream: 3}
+    - {from: VAPOR, to: TV-101.in, kind: utility}
+    - {from: TV-101.out, to: E-101.n, kind: utility}
+    - {from: T-101.e@0.3, to: LT 101, kind: capillary, arrow: false}
+    - {from: E-101.e, to: TT 101, kind: capillary, arrow: false}
+    - {from: TT 101, to: TIC 101, kind: electric}
+    - {from: TIC 101, to: TV-101.actuator, kind: pneumatic}
+
 - id: ks_sheet_process_pfd
   type: process
   title: Reactor con precalentamiento (PFD)

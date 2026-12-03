@@ -37,6 +37,11 @@ const LAMINAS: &[(&str, &str, &str)] = &[
         include_str!("../../../fixtures/laminas/a0_complejo.yaml"),
         "1189mm",
     ),
+    (
+        "auto_control_nivel",
+        include_str!("../../../fixtures/laminas/auto_control_nivel.yaml"),
+        "297mm",
+    ),
 ];
 
 #[test]
@@ -90,7 +95,10 @@ fn stress_a0_layout_complejo() {
     let bloques = leer_bloques(LAMINAS[4].1).unwrap();
     let b = &bloques[0];
     let equipos = b["equipment"].as_array().unwrap();
-    let mut tipos: Vec<&str> = equipos.iter().map(|e| e["kind"].as_str().unwrap()).collect();
+    let mut tipos: Vec<&str> = equipos
+        .iter()
+        .map(|e| e["kind"].as_str().unwrap())
+        .collect();
     tipos.sort_unstable();
     tipos.dedup();
     // Siete áreas distintas, con casi todos los tipos de equipo.
@@ -105,7 +113,9 @@ fn stress_a0_layout_complejo() {
     // El rack de servicios y los reciclos entre áreas cruzan casi todo.
     let saltos = svg.matches(" A 4.5 4.5 0 0 ").count();
     assert!(saltos >= 100, "{saltos} saltos");
-    for id in ["C-401", "C-403", "K-301", "H-201", "SI-501", "TK-603", "V-701"] {
+    for id in [
+        "C-401", "C-403", "K-301", "H-201", "SI-501", "TK-603", "V-701",
+    ] {
         assert!(svg.contains(&format!(">{id}<")), "falta {id}");
     }
 }
