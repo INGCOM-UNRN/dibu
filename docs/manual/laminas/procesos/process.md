@@ -16,6 +16,8 @@ flujo de las cañerías de proceso, a la altura que deja rectas sus cañerías; 
 sólo se conecta por servicios o señales (un conector de vapor) va al lado del puerto al que
 se conecta; los instrumentos, al lado de lo que miden, y los controladores, encima de sus
 transmisores. Las posiciones que se dan se respetan y lo demás se acomoda alrededor.
+`dibu layout --write archivo.yaml` escribe las posiciones elegidas en el archivo, para
+retocarlas a mano.
 
 ## Qué calcula
 

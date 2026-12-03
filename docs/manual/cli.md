@@ -11,6 +11,8 @@ dibu render examen.yaml --theme dark    # o --theme mi-tema.yaml
 dibu sync-md apuntes/                   # los bloques ```dibu/```estructura de los .md como SVG versionados
 dibu sync-md --verificar apuntes/       # falla si hay SVG faltantes, desactualizados o sobrantes
 dibu batch < pedidos.jsonl              # un proceso para muchos diagramas
+dibu layout planta.yaml                 # muestra las posiciones que elegiría para los `at` que faltan
+dibu layout --write planta.yaml apuntes/  # las escribe en el archivo (también en los .md)
 ```
 
 ## `batch`
@@ -23,6 +25,26 @@ con un solo proceso.
 ```bash
 echo '{"id":"a","block":{"type":"array","values":[1,2,3]}}' | dibu batch
 ```
+
+## `layout`
+
+En un diagrama `process`, los equipos e instrumentos sin `at` se ubican solos al dibujar.
+`dibu layout` escribe esas posiciones en el archivo de origen, para tener una primera
+disposición y retocarla a mano:
+
+```bash
+dibu layout planta.yaml            # muestra qué `at` escribiría (archivo:línea: id at: [x, y])
+dibu layout --write planta.yaml    # los escribe
+dibu layout --reset --write planta.yaml   # recalcula también los que ya están
+dibu layout --check apuntes/       # termina con 1 si falta escribir alguno (para CI)
+dibu layout - < planta.yaml        # lee de stdin y escribe el resultado en stdout
+```
+
+Acepta archivos `.yaml`, `.yml`, `.json` y `.md` (los bloques ```` ```dibu ````), y carpetas, que
+recorre. Sólo inserta o reemplaza `at: [x, y]` en cada elemento (después de `kind`, o de `tag` en
+un instrumento): los comentarios, el orden, las comillas y el estilo quedan como estaban. Las
+posiciones que ya están se respetan y lo nuevo se acomoda alrededor; así se pueden fijar algunos
+equipos a mano, borrar el `at` de los vecinos y volver a correrlo.
 
 ## Familias
 

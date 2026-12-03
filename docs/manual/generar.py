@@ -471,7 +471,7 @@ def indice(areas, tipos) -> str:
          "- [Modo ejercicio](ejercicios.md): `blank` y los campos `blank*`.",
          "- [Themes](themes.md): presets, themes propios y tipografía.",
          "- [Página completa](pagina-completa.md): `page`, hojas A0 a A6 con marco y cajetín (sólo en la CLI).",
-         "- [Línea de comandos](cli.md): `render`, `batch`, `sync-md`, `list-types` y `list-themes`.",
+         "- [Línea de comandos](cli.md): `render`, `batch`, `sync-md`, `layout`, `list-types` y `list-themes`.",
          f"- [Editor web]({EDITOR}): el playground, para escribir bloques con vista previa en vivo. Cada "
          "ejemplo del manual tiene un enlace que lo abre ahí, para ver cómo está construido y modificarlo.",
          "- [Guía para agentes de IA](agentes/README.md): reglas, referencia compacta de todos los tipos, "

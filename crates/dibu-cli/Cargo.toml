@@ -16,7 +16,7 @@ chem = ["dep:dibu-chem"]
 comp = ["dep:dibu-comp"]
 math = ["dep:dibu-math"]
 # Página completa (`page`) y diagramas de proceso (`process`): sólo en la CLI, no en la web.
-sheet = ["dep:dibu-sheet"]
+sheet = ["dep:dibu-sheet", "dep:saphyr-parser"]
 
 [dependencies]
 dibu-core.workspace = true
@@ -30,3 +30,4 @@ clap.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+saphyr-parser = { version = "0.4", optional = true }

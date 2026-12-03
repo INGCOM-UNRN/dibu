@@ -10,6 +10,9 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+#[cfg(feature = "sheet")]
+mod layout;
+
 #[derive(Parser)]
 #[command(name = "dibu", version, about = "Generador rápido de diagramas SVG educativos")]
 struct Cli {
@@ -51,6 +54,25 @@ enum Cmd {
         /// Preset de theme (ink, color, high-contrast, dark) o ruta a archivo YAML/JSON.
         #[arg(long)]
         theme: Option<String>,
+    },
+    /// Escribe en el archivo las posiciones (`at`) que elige la disposición automática para
+    /// los equipos e instrumentos que no las tienen (tipo `process`). Sin `--write`, sólo
+    /// muestra qué cambiaría.
+    #[cfg(feature = "sheet")]
+    Layout {
+        /// Archivos `.yaml`, `.yml`, `.json` o `.md` (los bloques ```dibu), carpetas (se
+        /// recorren), o `-` para leer de stdin y escribir el resultado en stdout.
+        #[arg(required = true)]
+        rutas: Vec<PathBuf>,
+        /// Escribe los cambios en los archivos.
+        #[arg(long, short)]
+        write: bool,
+        /// Recalcula también las posiciones que ya están escritas.
+        #[arg(long)]
+        reset: bool,
+        /// Termina con código 1 si algún archivo tiene posiciones por escribir.
+        #[arg(long)]
+        check: bool,
     },
 }
 
@@ -245,11 +267,154 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
     (cambios, errores)
 }
 
+/// Los archivos de `rutas`: los dados y los `.yaml`, `.yml`, `.json` y `.md` de las carpetas.
+#[cfg(feature = "sheet")]
+fn archivos_layout(rutas: &[PathBuf]) -> Vec<PathBuf> {
+    fn recorrer(dir: &Path, salida: &mut Vec<PathBuf>) {
+        let mut hijos: Vec<PathBuf> = fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        hijos.sort();
+        for h in hijos {
+            let oculto = h
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with('.'));
+            if oculto {
+                continue;
+            }
+            if h.is_dir() {
+                recorrer(&h, salida);
+            } else if h
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| ["yaml", "yml", "json", "md"].contains(&e.to_ascii_lowercase().as_str()))
+            {
+                salida.push(h);
+            }
+        }
+    }
+    let mut salida = Vec::new();
+    for r in rutas {
+        if r.is_dir() {
+            recorrer(r, &mut salida);
+        } else {
+            salida.push(r.clone());
+        }
+    }
+    salida
+}
+
+#[cfg(feature = "sheet")]
+fn comando_layout(rutas: &[PathBuf], escribir: bool, todas: bool, verificar: bool) -> ExitCode {
+    let es_md = |r: &Path| {
+        r.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("md"))
+    };
+    let mostrar = |ruta: &str, cambios: &[layout::Cambio]| {
+        for c in cambios {
+            match &c.antes {
+                Some(a) => eprintln!(
+                    "{ruta}:{}: {} at: {} (antes {})",
+                    c.linea,
+                    c.id,
+                    c.ahora,
+                    a.split_whitespace().collect::<Vec<_>>().join(" ")
+                ),
+                None => eprintln!("{ruta}:{}: {} at: {}", c.linea, c.id, c.ahora),
+            }
+        }
+    };
+    if rutas.len() == 1 && rutas[0].as_os_str() == "-" {
+        let mut texto = String::new();
+        if let Err(e) = io::Read::read_to_string(&mut io::stdin(), &mut texto) {
+            eprintln!("Error leyendo stdin: {e}");
+            return ExitCode::from(2);
+        }
+        return match layout::disponer_yaml(&texto, todas) {
+            Ok((nuevo, cambios)) => {
+                mostrar("-", &cambios);
+                print!("{nuevo}");
+                if verificar && !cambios.is_empty() {
+                    ExitCode::from(1)
+                } else {
+                    ExitCode::SUCCESS
+                }
+            }
+            Err(e) => {
+                eprintln!("Error: {e}");
+                ExitCode::from(2)
+            }
+        };
+    }
+    let mut errores = 0usize;
+    let mut pendientes = 0usize;
+    for ruta in archivos_layout(rutas) {
+        let texto = match fs::read_to_string(&ruta) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("Error leyendo {}: {e}", ruta.display());
+                errores += 1;
+                continue;
+            }
+        };
+        let resultado = if es_md(&ruta) {
+            layout::disponer_markdown(&texto, todas)
+        } else {
+            layout::disponer_yaml(&texto, todas)
+        };
+        let (nuevo, cambios) = match resultado {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("Error: {}: {e}", ruta.display());
+                errores += 1;
+                continue;
+            }
+        };
+        if cambios.is_empty() {
+            continue;
+        }
+        mostrar(&ruta.display().to_string(), &cambios);
+        if escribir {
+            match fs::write(&ruta, nuevo) {
+                Ok(()) => println!("✓ Escrito: {} ({} posiciones)", ruta.display(), cambios.len()),
+                Err(e) => {
+                    eprintln!("Error escribiendo {}: {e}", ruta.display());
+                    errores += 1;
+                }
+            }
+        } else {
+            pendientes += 1;
+        }
+    }
+    if errores > 0 {
+        ExitCode::from(2)
+    } else if verificar && pendientes > 0 {
+        ExitCode::from(1)
+    } else {
+        if !escribir && pendientes > 0 {
+            eprintln!("({pendientes} archivo(s) con posiciones por escribir: --write las escribe)");
+        }
+        ExitCode::SUCCESS
+    }
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let reg = construir_registro();
 
     match cli.cmd {
+        #[cfg(feature = "sheet")]
+        Cmd::Layout {
+            rutas,
+            write,
+            reset,
+            check,
+        } => comando_layout(&rutas, write, reset, check),
         Cmd::ListTypes => {
             for t in reg.tipos() {
                 println!("{t}");

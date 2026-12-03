@@ -4598,6 +4598,8 @@ flujo de las cañerías de proceso, a la altura que deja rectas sus cañerías; 
 sólo se conecta por servicios o señales (un conector de vapor) va al lado del puerto al que
 se conecta; los instrumentos, al lado de lo que miden, y los controladores, encima de sus
 transmisores. Las posiciones que se dan se respetan y lo demás se acomoda alrededor.
+`dibu layout --write archivo.yaml` escribe las posiciones elegidas en el archivo, para
+retocarlas a mano.
 
 **Calcula:** La grilla que llena el área de dibujo de la hoja (con `page`). El recorrido ortogonal de cada línea desde y hacia los puertos, y los saltos en los cruces. La ubicación de los ítems de la banda de equipos, sin superponerse. La posición de los equipos e instrumentos sin `at` (disposición automática).
 
