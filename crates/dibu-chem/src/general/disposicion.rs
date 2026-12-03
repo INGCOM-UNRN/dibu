@@ -147,6 +147,8 @@ pub(crate) fn disponer(e: &Entrada) -> Salida {
         plantillas: vec![None; e.anillos.len()],
         cola: (0..n).filter(|&i| e.pos[i].is_some()).collect(),
     };
+    // Una cadena entre dos átomos ya ubicados va de uno al otro, antes que nada.
+    while s.tender_puente() {}
     loop {
         while let Some(p) = s.cola.pop_front() {
             s.expandir(p);
@@ -282,6 +284,82 @@ fn camino_sin(vecinos: &[Vec<(usize, f64)>], u: usize, v: usize) -> Option<Vec<u
 }
 
 impl Estado<'_> {
+    /// Ubica la cadena más corta de átomos sin ubicar (fuera de los ciclos) que une dos átomos
+    /// ubicados no enlazados: en zigzag con enlaces de largo 1 si alcanza, y si no, derecha.
+    /// Devuelve si ubicó alguna.
+    fn tender_puente(&mut self) -> bool {
+        let n = self.pos.len();
+        let en_ciclo: Vec<bool> = (0..n)
+            .map(|i| self.ciclos.iter().any(|(ids, _)| ids.contains(&i)))
+            .collect();
+        let libre =
+            |i: usize| self.pos[i].is_none() && !en_ciclo[i] && self.e.relativos[i].is_none();
+        for a in 0..n {
+            if self.pos[a].is_none() {
+                continue;
+            }
+            // Recorrido a lo ancho por átomos libres, desde `a`.
+            let mut previo = vec![usize::MAX; n];
+            previo[a] = a;
+            let mut cola = VecDeque::from([a]);
+            let mut destino = None;
+            'buscar: while let Some(x) = cola.pop_front() {
+                for &(y, _) in &self.vecinos[x] {
+                    if previo[y] != usize::MAX {
+                        continue;
+                    }
+                    if self.pos[y].is_some() {
+                        if x != a {
+                            previo[y] = x;
+                            destino = Some(y);
+                            break 'buscar;
+                        }
+                        continue;
+                    }
+                    if libre(y) {
+                        previo[y] = x;
+                        cola.push_back(y);
+                    }
+                }
+            }
+            let Some(b) = destino else { continue };
+            let mut camino = vec![b];
+            let mut x = b;
+            while x != a {
+                x = previo[x];
+                camino.push(x);
+            }
+            camino.reverse();
+            let (pa, pb) = (self.pos[a].unwrap(), self.pos[b].unwrap());
+            let m = (camino.len() - 1) as f64;
+            let d = dist(pa, pb);
+            let base = ang(pa, pb);
+            // Zigzag: los átomos alternan entre el eje y un costado a distancia h, con paso s a
+            // lo largo; con una cantidad impar de enlaces el eje queda girado para que el
+            // último caiga del costado.
+            let impar = (camino.len() - 1) % 2 == 1;
+            let (s_paso, h, giro) = if d >= m {
+                (d / m, 0.0, 0.0)
+            } else if impar {
+                let s2 = ((d * d - 1.0) / (m * m - 1.0)).max(0.0);
+                let (sp, h) = (s2.sqrt(), (1.0 - s2).max(0.0).sqrt());
+                (sp, h, -(h).atan2(m * sp))
+            } else {
+                let sp = d / m;
+                (sp, (1.0 - sp * sp).max(0.0).sqrt(), 0.0)
+            };
+            let eje = base + giro;
+            let lado = eje + PI / 2.0;
+            for (k, &v) in camino.iter().enumerate().skip(1).take(camino.len() - 2) {
+                let afuera = if k % 2 == 1 { h } else { 0.0 };
+                let p = polar(polar(pa, s_paso * k as f64, eje), afuera, lado);
+                self.poner(v, p, Some(camino[k - 1]));
+            }
+            return true;
+        }
+        false
+    }
+
     fn poner(&mut self, i: usize, p: (f64, f64), padre: Option<usize>) {
         self.pos[i] = Some(p);
         self.padre[i] = padre;
@@ -715,6 +793,27 @@ mod tests {
         let a = grados(ang(s.pos[0], s.pos[3]));
         assert!((a - 330.0).abs() < 1e-6, "{a}");
         assert!((dist(s.pos[0], s.pos[3]) - 1.2).abs() < 1e-9);
+    }
+
+    #[test]
+    fn una_cadena_entre_dos_fijos_los_une_con_enlaces_de_largo_1() {
+        for (n_medio, d) in [(3, 3.2), (4, 3.6), (2, 1.5), (3, 6.0)] {
+            let n = n_medio + 2;
+            let mut e = entrada(n, &[]);
+            e.pos[1] = Some((d, 0.0));
+            e.enlaces.push((0, 2, 1.0));
+            for k in 2..n - 1 {
+                e.enlaces.push((k, k + 1, 1.0));
+            }
+            e.enlaces.push((n - 1, 1, 1.0));
+            let s = disponer(&e);
+            let camino: Vec<usize> = std::iter::once(0).chain(2..n).chain([1]).collect();
+            for t in camino.windows(2) {
+                let l = dist(s.pos[t[0]], s.pos[t[1]]);
+                let esperado = (d / (n_medio + 1) as f64).max(1.0);
+                assert!((l - esperado).abs() < 1e-9, "{n_medio} en {d}: {l}");
+            }
+        }
     }
 
     #[test]

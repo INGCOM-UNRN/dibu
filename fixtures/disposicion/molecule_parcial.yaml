@@ -40,6 +40,20 @@
     - {id: ao2, el: OH}
   bonds: [[e1, e2], [e2, eo], [a1, a2], [a2, ao1, 2], [a2, ao2]]
 
+- id: molecula_cadena_entre_dos_at
+  type: molecule
+  title: Una cadena entre dos átomos con at, en zigzag
+  skeletal: true
+  atoms:
+    - {id: i, el: Cl, at: [0, 0]}
+    - {id: f, el: Br, at: [3.6, 0]}
+    - {id: c1}
+    - {id: c2}
+    - {id: c3}
+    - {id: c4}
+    - {id: me}
+  bonds: [[i, c1], [c1, c2], [c2, c3], [c3, c4], [c4, f], [c2, me]]
+
 - id: molecula_from_con_base_automatica
   type: molecule
   title: Un from con angle cuya base se ubica sola

@@ -168,9 +168,18 @@ struct Vecino {
 /// Ubica los equipos por capas y devuelve los satélites (sin ubicar).
 fn disponer_equipos(nodos: &[Nodo], aristas: &[Arista], pos: &mut [Option<Punto>]) -> Vec<usize> {
     let es_equipo = |i: usize| nodos[i].clase == Clase::Equipo;
+    // Un extremo `[x, y]` de una cañería es un nodo fijo de su cadena: la ancla, como un
+    // equipo con `at`.
+    let en_cadena = |i: usize| es_equipo(i) || nodos[i].clase == Clase::Punto;
     let flujo: Vec<&Arista> = aristas
         .iter()
-        .filter(|a| a.tipo == Tipo::Proceso && a.a != a.b && es_equipo(a.a) && es_equipo(a.b))
+        .filter(|a| {
+            a.tipo == Tipo::Proceso
+                && a.a != a.b
+                && en_cadena(a.a)
+                && en_cadena(a.b)
+                && (es_equipo(a.a) || es_equipo(a.b))
+        })
         .collect();
     // Satélites: sin cañerías de proceso, pero conectados con algún equipo.
     let satelites: Vec<usize> = (0..nodos.len())
@@ -212,6 +221,15 @@ fn disponer_equipos(nodos: &[Nodo], aristas: &[Arista], pos: &mut [Option<Punto>
     // se acomodan entre sí: así las áreas no se mezclan.
     let hay_grupos = equipos.iter().any(|&i| nodos[i].grupo.is_some());
     if hay_grupos && equipos.iter().all(|&i| pos[i].is_none()) {
+        // Los bloques son de equipos: sin las anclas (que van al lado, como satélites).
+        let flujo: Vec<&Arista> = flujo
+            .into_iter()
+            .filter(|a| es_equipo(a.a) && es_equipo(a.b))
+            .collect();
+        let mut vecinos = vecinos;
+        for v in &mut vecinos {
+            v.retain(|w| es_equipo(w.otro));
+        }
         por_bloques(nodos, &equipos, &flujo, &vecinos, pos);
         return satelites;
     }
@@ -268,8 +286,14 @@ fn disponer_equipos(nodos: &[Nodo], aristas: &[Arista], pos: &mut [Option<Punto>
         .copied()
         .filter(|&i| !libres.iter().any(|m| m.contains(&i)))
         .collect();
+    // Debajo también de los instrumentos fijos, que no se pueden pisar (sin correrse hacia
+    // ellos: la izquierda la marcan los equipos).
+    let instr_fijos: Vec<usize> = (0..nodos.len())
+        .filter(|&i| nodos[i].clase == Clase::Instrumento && pos[i].is_some())
+        .collect();
     let mut fondo = ya
         .iter()
+        .chain(&instr_fijos)
         .map(|&i| pos[i].unwrap().1 + nodos[i].tam.1 / 2.0)
         .fold(f64::NEG_INFINITY, f64::max);
     let izquierda = ya

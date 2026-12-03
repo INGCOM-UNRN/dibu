@@ -38,7 +38,7 @@
     - {from: [0, 2.55], to: CV-301.in}
     - {from: CV-301.out, to: V-301.w@0.27}
     - {from: V-301.outlet, to: P-301.suction}
-    - {from: P-301.discharge, to: [10, 5.1]}
+    - {from: P-301.discharge, to: [10, 5.05]}
     - {from: V-301.n@0.7, to: PT 301, kind: capillary, arrow: false}
     - {from: PT 301, to: PIC 301, kind: electric}
     - {from: PIC 301, to: CV-301.actuator, kind: pneumatic}

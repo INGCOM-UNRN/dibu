@@ -575,6 +575,22 @@ impl Instrumento {
 /// del borde, que con esta escala quedan en una fracción chica de unidad.
 const G_DISPOSICION: f64 = 40.0;
 
+/// El tamaño de un equipo para la disposición: un conector se estira para que entre su texto
+/// (como al dibujarlo, con la grilla por omisión).
+fn tam_disposicion(e: &Equipo) -> Punto {
+    if e.kind != "offpage" {
+        return e.tam;
+    }
+    let g = G_DISPOSICION;
+    let t = e
+        .datos
+        .get("label")
+        .map(valor_str)
+        .unwrap_or_else(|| e.tag.clone());
+    let ancho = ancho_texto(&dibu_core::sin_marcas(&t), 9.0) + e.tam.1 * g * 0.6 + 14.0;
+    (e.tam.0.max(ancho / g), e.tam.1)
+}
+
 /// Completa las posiciones de los equipos e instrumentos sin `at` (ver
 /// `dibu_core::disposicion`). Las referencias o puertos inválidos se ignoran acá: el error lo
 /// da el dibujo de las líneas.
@@ -616,7 +632,7 @@ fn completar_posiciones(
     let mut nodos: Vec<Nodo> = equipos
         .iter()
         .map(|e| Nodo {
-            tam: e.tam,
+            tam: tam_disposicion(e),
             fijo: e.fijo.then_some(e.u),
             clase: Clase::Equipo,
             // El tag, el nombre y las especificaciones van debajo, salvo en los equipos de
@@ -869,7 +885,7 @@ pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, ErrorDiagrama>
             indice: k,
             id: e.id.clone(),
             at: e.u,
-            tam: e.tam,
+            tam: tam_disposicion(e),
             automatica: !e.fijo,
         })
         .collect();
@@ -1678,6 +1694,13 @@ enum Pieza<'a> {
 
 impl Pieza<'_> {
     /// La caja (x0, y0, x1, y1) en px.
+    fn id(&self) -> &str {
+        match self {
+            Pieza::Equipo(e) => &e.id,
+            Pieza::Instrumento(i) => &i.id,
+        }
+    }
+
     fn caja(&self) -> (f64, f64, f64, f64) {
         match self {
             Pieza::Equipo(e) => (
@@ -1832,7 +1855,25 @@ impl Auto {
     }
 }
 
-/// El recorrido ortogonal entre dos extremos.
+/// Una caja en px: x0, y0, x1, y1.
+type Caja = (f64, f64, f64, f64);
+
+/// Cuántas cajas atraviesa el recorrido (tramos ortogonales).
+fn cruces(puntos: &[Punto], cajas: &[Caja]) -> usize {
+    cajas
+        .iter()
+        .filter(|c| {
+            let (x0, y0, x1, y1) = (c.0 + 3.0, c.1 + 3.0, c.2 - 3.0, c.3 - 3.0);
+            puntos.windows(2).any(|t| {
+                let (a, b) = (t[0], t[1]);
+                a.0.min(b.0) < x1 && a.0.max(b.0) > x0 && a.1.min(b.1) < y1 && a.1.max(b.1) > y0
+            })
+        })
+        .count()
+}
+
+/// El recorrido ortogonal entre dos extremos. Entre piezas ubicadas solas, si el recorrido de
+/// siempre atraviesa otra pieza (`otras`), prueba la otra L y una U por debajo o por encima.
 fn rutear(
     a: &Extremo,
     z: &Extremo,
@@ -1840,6 +1881,7 @@ fn rutear(
     ruta: Option<&str>,
     tramo: f64,
     auto: Auto,
+    otras: &[Caja],
 ) -> Vec<Punto> {
     let auto = if ruta == Some("auto") {
         Auto::Todas
@@ -1915,7 +1957,8 @@ fn rutear(
                 puntos.push((u.0, my));
                 puntos.push((q.0, my));
             }
-        } else if (u.0 - q.0).abs() > 0.05 && (u.1 - q.1).abs() > 0.05 {
+        } else {
+            let alineados = (u.0 - q.0).abs() <= 0.05 || (u.1 - q.1).abs() <= 0.05;
             // Por omisión, se sale en la dirección del puerto de salida.
             let primero_h = match ruta {
                 Some("hv") => true,
@@ -1928,7 +1971,55 @@ fn rutear(
                     },
                 },
             };
-            puntos.push(if primero_h { (q.0, u.1) } else { (u.0, q.1) });
+            let (hv, vh) = ((q.0, u.1), (u.0, q.1));
+            let mut opciones: Vec<Vec<Punto>> = vec![if alineados {
+                Vec::new()
+            } else if primero_h {
+                vec![hv]
+            } else {
+                vec![vh]
+            }];
+            let tramo_de = |m: &[Punto]| {
+                let mut v = vec![u];
+                v.extend_from_slice(m);
+                v.push(q);
+                v
+            };
+            if ruta.is_none() && ambos_auto && cruces(&tramo_de(&opciones[0]), otras) > 0 {
+                if !alineados {
+                    opciones.push(vec![if primero_h { vh } else { hv }]);
+                }
+                // Una U por debajo (o por encima) de lo que queda entre los dos extremos.
+                let (xa, xb) = (u.0.min(q.0), u.0.max(q.0));
+                // Las puntas no cuentan como cruce, pero la U pasa también fuera de ellas y de
+                // sus rótulos.
+                let propias: Vec<Caja> = [a.pieza.as_ref(), z.pieza.as_ref()]
+                    .into_iter()
+                    .flatten()
+                    .map(|p| {
+                        let c = p.caja();
+                        let rotulo = match p {
+                            Pieza::Equipo(e) => e.alto_rotulo_abajo(),
+                            Pieza::Instrumento(_) => 0.0,
+                        };
+                        (c.0, c.1, c.2, c.3 + rotulo)
+                    })
+                    .collect();
+                let entre: Vec<&Caja> = otras
+                    .iter()
+                    .chain(&propias)
+                    .filter(|c| c.0 < xb && c.2 > xa)
+                    .collect();
+                let abajo = entre.iter().map(|c| c.3).fold(u.1.max(q.1), f64::max) + tramo;
+                let arriba = entre.iter().map(|c| c.1).fold(u.1.min(q.1), f64::min) - tramo;
+                opciones.push(vec![(u.0, abajo), (q.0, abajo)]);
+                opciones.push(vec![(u.0, arriba), (q.0, arriba)]);
+                let mejor = (0..opciones.len())
+                    .min_by_key(|&k| (cruces(&tramo_de(&opciones[k]), otras), k))
+                    .unwrap_or(0);
+                opciones.swap(0, mejor);
+            }
+            puntos.extend(opciones.swap_remove(0));
         }
         if let Some(r) = rz {
             puntos.push(r);
@@ -2669,10 +2760,32 @@ fn dibujar_proceso(
     let por_id_i: HashMap<&str, &Instrumento> =
         instrumentos.iter().map(|i| (i.id.as_str(), i)).collect();
     let tramo = (0.5 * g).clamp(10.0, 30.0);
+    let obstaculos: Vec<(&str, Caja)> = equipos
+        .iter()
+        .filter(|e| e.kind != "node")
+        .map(|e| {
+            (
+                e.id.as_str(),
+                (
+                    e.x - e.w / 2.0,
+                    e.y - e.h / 2.0,
+                    e.x + e.w / 2.0,
+                    e.y + e.h / 2.0 + e.alto_rotulo_abajo(),
+                ),
+            )
+        })
+        .chain(
+            instrumentos
+                .iter()
+                .map(|i| (i.id.as_str(), (i.x - i.r, i.y - i.r, i.x + i.r, i.y + i.r))),
+        )
+        .collect();
     let mut previos: Vec<Tramo> = Vec::new();
     let mut rotulos: Vec<(f64, f64, String, bool)> = Vec::new();
     let mut rombos: Vec<(f64, f64, String)> = Vec::new();
     let mut ancho = ancho_dibujo;
+    // Lo más bajo de las líneas: una U por debajo de los rótulos puede salir de la extensión.
+    let mut fondo_lineas = f64::NEG_INFINITY;
     for (i, l) in lineas.iter().enumerate() {
         let donde = format!("lines[{i}]");
         let tipo_txt = l
@@ -2760,11 +2873,18 @@ fn dibujar_proceso(
                 )));
             }
         }
-        let puntos = rutear(&a, &z, &via, ruta.as_deref(), tramo, Auto::Normal);
+        // Las otras piezas (con su rótulo), para no atravesarlas.
+        let propias = [a.pieza.as_ref(), z.pieza.as_ref()];
+        let otras: Vec<Caja> = obstaculos
+            .iter()
+            .filter(|(id, _)| !propias.iter().flatten().any(|p| p.id() == *id))
+            .map(|(_, c)| *c)
+            .collect();
+        let puntos = rutear(&a, &z, &via, ruta.as_deref(), tramo, Auto::Normal, &otras);
         if let Some(m) = marcas.as_deref_mut() {
             if via.is_empty()
                 && ruta.is_none()
-                && rutear(&a, &z, &via, None, tramo, Auto::Ninguna) != puntos
+                && rutear(&a, &z, &via, None, tramo, Auto::Ninguna, &otras) != puntos
             {
                 m.push(i);
             }
@@ -2827,6 +2947,7 @@ fn dibujar_proceso(
         }
         for p in &puntos {
             ancho = ancho.max(p.0 + 10.0);
+            fondo_lineas = fondo_lineas.max(p.1);
         }
     }
 
@@ -2992,7 +3113,7 @@ fn dibujar_proceso(
         );
     }
 
-    let mut y = y_dibujo + alto_dibujo + alto_rotulos;
+    let mut y = (y_dibujo + alto_dibujo + alto_rotulos).max(fondo_lineas + 24.0);
     if con_leyenda && leyenda_al_lado {
         let x0 = ancho_tabla + 40.0;
         c.t(x0, y + 10.0, "Líneas", 10.0, 700, "textMain", "start", SANS);
@@ -3158,7 +3279,7 @@ mod tests {
             dir: None,
             pieza: None,
         };
-        let ps = rutear(&a, &z, &[], None, 20.0, Auto::Normal);
+        let ps = rutear(&a, &z, &[], None, 20.0, Auto::Normal, &[]);
         // Ningún tramo pasa por adentro de la caja (52..148 × 32..68).
         for w in ps.windows(2) {
             let (x0, x1) = (w[0].0.min(w[1].0), w[0].0.max(w[1].0));
@@ -3174,7 +3295,7 @@ mod tests {
             "{ps:?}"
         );
         // Con `route`, el autor manda: no rodea.
-        assert!(rutear(&a, &z, &[], Some("hv"), 20.0, Auto::Normal).len() < ps.len());
+        assert!(rutear(&a, &z, &[], Some("hv"), 20.0, Auto::Normal, &[]).len() < ps.len());
         // Un equipo de línea no rodea: la cañería lo atraviesa.
         e.kind = "valve";
         let a = Extremo {
@@ -3182,7 +3303,7 @@ mod tests {
             dir: Some(dir),
             pieza: Some(Pieza::Equipo(&e)),
         };
-        assert_eq!(rutear(&a, &z, &[], None, 20.0, Auto::Normal).len(), 2);
+        assert_eq!(rutear(&a, &z, &[], None, 20.0, Auto::Normal, &[]).len(), 2);
     }
 
     #[test]
@@ -3222,7 +3343,7 @@ mod tests {
             dir: Some((-1.0, 0.0)),
             pieza: None,
         };
-        let r = rutear(&a, &z, &[], None, 10.0, Auto::Normal);
+        let r = rutear(&a, &z, &[], None, 10.0, Auto::Normal, &[]);
         assert_eq!(r, vec![(0.0, 0.0), (0.0, -50.0), (100.0, -50.0)]);
     }
 
