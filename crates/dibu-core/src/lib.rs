@@ -75,6 +75,13 @@ impl Drop for GuardiaArea {
     }
 }
 
+/// Ejecuta `f` como si se estuviera dibujando en una hoja con esa área de dibujo (para
+/// calcular, fuera del render, lo mismo que calcularía el tipo dentro de la hoja).
+pub fn con_area_pagina<R>(area: Option<Punto>, f: impl FnOnce() -> R) -> R {
+    let _area = GuardiaArea::activar(area);
+    f()
+}
+
 /// ¿El bloque pide el modo de página completa?
 pub fn pide_pagina(bloque: &Bloque) -> bool {
     !matches!(bloque.get("page"), None | Some(Value::Null) | Some(Value::Bool(false)))

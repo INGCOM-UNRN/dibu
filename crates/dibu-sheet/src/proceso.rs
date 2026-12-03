@@ -914,10 +914,21 @@ pub fn rutas_automaticas(b: &Bloque, todas: bool) -> Result<Vec<usize>, ErrorDia
             }
         }
     }
-    b.remove("page");
+    // Con `page`, en el área de la hoja (como al dibujar): la grilla cambia los recorridos.
+    let area = if dibu_core::pide_pagina(&b) {
+        let p = crate::pagina::medir(&b)?;
+        Some((p.area.2, p.area.3))
+    } else {
+        None
+    };
+    for clave in ["title", "subtitle", "page"] {
+        if area.is_some() {
+            b.remove(clave);
+        }
+    }
     let mut marcas = Vec::new();
     let mut c = Lienzo::new(dibu_core::Paleta::para(true), String::new());
-    dibujar_proceso(&mut c, &b, Some(&mut marcas))?;
+    dibu_core::con_area_pagina(area, || dibujar_proceso(&mut c, &b, Some(&mut marcas)))?;
     Ok(marcas)
 }
 
@@ -1858,12 +1869,58 @@ impl Auto {
 /// Una caja en px: x0, y0, x1, y1.
 type Caja = (f64, f64, f64, f64);
 
-/// Cuántas cajas atraviesa el recorrido (tramos ortogonales).
+/// Margen alrededor de una pieza que una línea automática no toca.
+const HOLGURA_LINEA: f64 = 2.0;
+
+/// Lo que una línea automática evita: las otras piezas (con su rótulo) y las líneas ya
+/// dibujadas.
+#[derive(Clone, Copy, Default)]
+struct Entorno<'a> {
+    piezas: &'a [Caja],
+    lineas: &'a [(Punto, Punto)],
+}
+
+impl Entorno<'_> {
+    /// Lo malo de un recorrido: cada pieza atravesada pesa más que cada tramo encimado sobre
+    /// otra línea.
+    fn costo(&self, puntos: &[Punto]) -> usize {
+        10 * cruces(puntos, self.piezas) + encimados(puntos, self.lineas)
+    }
+}
+
+/// Cuántos tramos del recorrido van encima de una línea ya dibujada (paralelos, a menos de
+/// 2 px, compartiendo más de 4 px).
+fn encimados(puntos: &[Punto], lineas: &[(Punto, Punto)]) -> usize {
+    puntos
+        .windows(2)
+        .filter(|t| {
+            let (a, b) = (t[0], t[1]);
+            lineas.iter().any(|&(c, d)| {
+                let horiz = |p: Punto, q: Punto| (p.1 - q.1).abs() < 0.5;
+                let vert = |p: Punto, q: Punto| (p.0 - q.0).abs() < 0.5;
+                let solape = |a0: f64, a1: f64, b0: f64, b1: f64| {
+                    a0.max(a1).min(b0.max(b1)) - a0.min(a1).max(b0.min(b1)) > 4.0
+                };
+                (horiz(a, b)
+                    && horiz(c, d)
+                    && (a.1 - c.1).abs() < 2.0
+                    && solape(a.0, b.0, c.0, d.0))
+                    || (vert(a, b)
+                        && vert(c, d)
+                        && (a.0 - c.0).abs() < 2.0
+                        && solape(a.1, b.1, c.1, d.1))
+            })
+        })
+        .count()
+}
+
+/// Cuántas cajas atraviesa (o roza) el recorrido (tramos ortogonales).
 fn cruces(puntos: &[Punto], cajas: &[Caja]) -> usize {
+    let m = HOLGURA_LINEA;
     cajas
         .iter()
         .filter(|c| {
-            let (x0, y0, x1, y1) = (c.0 + 3.0, c.1 + 3.0, c.2 - 3.0, c.3 - 3.0);
+            let (x0, y0, x1, y1) = (c.0 - m, c.1 - m, c.2 + m, c.3 + m);
             puntos.windows(2).any(|t| {
                 let (a, b) = (t[0], t[1]);
                 a.0.min(b.0) < x1 && a.0.max(b.0) > x0 && a.1.min(b.1) < y1 && a.1.max(b.1) > y0
@@ -1881,8 +1938,9 @@ fn rutear(
     ruta: Option<&str>,
     tramo: f64,
     auto: Auto,
-    otras: &[Caja],
+    entorno: Entorno,
 ) -> Vec<Punto> {
+    let otras = entorno.piezas;
     let auto = if ruta == Some("auto") {
         Auto::Todas
     } else {
@@ -1985,7 +2043,9 @@ fn rutear(
                 v.push(q);
                 v
             };
-            if ruta.is_none() && ambos_auto && cruces(&tramo_de(&opciones[0]), otras) > 0 {
+            let alguna_auto = a.pieza.as_ref().is_some_and(|p| auto.de(p.automatica()))
+                || z.pieza.as_ref().is_some_and(|p| auto.de(p.automatica()));
+            if ruta.is_none() && alguna_auto && entorno.costo(&tramo_de(&opciones[0])) > 0 {
                 if !alineados {
                     opciones.push(vec![if primero_h { vh } else { hv }]);
                 }
@@ -2012,10 +2072,41 @@ fn rutear(
                     .collect();
                 let abajo = entre.iter().map(|c| c.3).fold(u.1.max(q.1), f64::max) + tramo;
                 let arriba = entre.iter().map(|c| c.1).fold(u.1.min(q.1), f64::min) - tramo;
-                opciones.push(vec![(u.0, abajo), (q.0, abajo)]);
-                opciones.push(vec![(u.0, arriba), (q.0, arriba)]);
+                // Cada pata de la U, corrida hacia afuera (en la dirección de su puerto) si
+                // choca con algo.
+                let pata = |x: f64, y0: f64, y1: f64, dir: Option<Dir>| -> f64 {
+                    let Some(d) = dir.filter(|d| d.0 != 0.0) else {
+                        return x;
+                    };
+                    let tocadas: Vec<&Caja> = otras
+                        .iter()
+                        .filter(|c| cruces(&[(x, y0), (x, y1)], std::slice::from_ref(*c)) > 0)
+                        .collect();
+                    if tocadas.is_empty() {
+                        return x;
+                    }
+                    let m = HOLGURA_LINEA + tramo / 2.0;
+                    if d.0 > 0.0 {
+                        tocadas.iter().map(|c| c.2 + m).fold(x, f64::max)
+                    } else {
+                        tocadas.iter().map(|c| c.0 - m).fold(x, f64::min)
+                    }
+                };
+                for nivel in [abajo, arriba] {
+                    let xa = pata(u.0, u.1, nivel, a.dir);
+                    let xz = pata(q.0, nivel, q.1, z.dir);
+                    let mut u_ruta = Vec::new();
+                    if xa != u.0 {
+                        u_ruta.push((xa, u.1));
+                    }
+                    u_ruta.extend([(xa, nivel), (xz, nivel)]);
+                    if xz != q.0 {
+                        u_ruta.push((xz, q.1));
+                    }
+                    opciones.push(u_ruta);
+                }
                 let mejor = (0..opciones.len())
-                    .min_by_key(|&k| (cruces(&tramo_de(&opciones[k]), otras), k))
+                    .min_by_key(|&k| (entorno.costo(&tramo_de(&opciones[k])), k))
                     .unwrap_or(0);
                 opciones.swap(0, mejor);
             }
@@ -2781,6 +2872,8 @@ fn dibujar_proceso(
         )
         .collect();
     let mut previos: Vec<Tramo> = Vec::new();
+    // Todas las líneas ya dibujadas (también las señales), para no encimarse con ellas.
+    let mut dibujadas: Vec<(Punto, Punto)> = Vec::new();
     let mut rotulos: Vec<(f64, f64, String, bool)> = Vec::new();
     let mut rombos: Vec<(f64, f64, String)> = Vec::new();
     let mut ancho = ancho_dibujo;
@@ -2880,11 +2973,15 @@ fn dibujar_proceso(
             .filter(|(id, _)| !propias.iter().flatten().any(|p| p.id() == *id))
             .map(|(_, c)| *c)
             .collect();
-        let puntos = rutear(&a, &z, &via, ruta.as_deref(), tramo, Auto::Normal, &otras);
+        let entorno = Entorno {
+            piezas: &otras,
+            lineas: &dibujadas,
+        };
+        let puntos = rutear(&a, &z, &via, ruta.as_deref(), tramo, Auto::Normal, entorno);
         if let Some(m) = marcas.as_deref_mut() {
             if via.is_empty()
                 && ruta.is_none()
-                && rutear(&a, &z, &via, None, tramo, Auto::Ninguna, &otras) != puntos
+                && rutear(&a, &z, &via, None, tramo, Auto::Ninguna, entorno) != puntos
             {
                 m.push(i);
             }
@@ -2914,6 +3011,7 @@ fn dibujar_proceso(
                 previos.push(Tramo { a: w[0], b: w[1] });
             }
         }
+        dibujadas.extend(puntos.windows(2).map(|w| (w[0], w[1])));
         // El tramo más largo lleva el número de línea (a un tercio) y el de corriente (a dos).
         let largo = |w: &[Punto]| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
         let seg = puntos
@@ -3279,7 +3377,7 @@ mod tests {
             dir: None,
             pieza: None,
         };
-        let ps = rutear(&a, &z, &[], None, 20.0, Auto::Normal, &[]);
+        let ps = rutear(&a, &z, &[], None, 20.0, Auto::Normal, Entorno::default());
         // Ningún tramo pasa por adentro de la caja (52..148 × 32..68).
         for w in ps.windows(2) {
             let (x0, x1) = (w[0].0.min(w[1].0), w[0].0.max(w[1].0));
@@ -3295,7 +3393,19 @@ mod tests {
             "{ps:?}"
         );
         // Con `route`, el autor manda: no rodea.
-        assert!(rutear(&a, &z, &[], Some("hv"), 20.0, Auto::Normal, &[]).len() < ps.len());
+        assert!(
+            rutear(
+                &a,
+                &z,
+                &[],
+                Some("hv"),
+                20.0,
+                Auto::Normal,
+                Entorno::default()
+            )
+            .len()
+                < ps.len()
+        );
         // Un equipo de línea no rodea: la cañería lo atraviesa.
         e.kind = "valve";
         let a = Extremo {
@@ -3303,7 +3413,10 @@ mod tests {
             dir: Some(dir),
             pieza: Some(Pieza::Equipo(&e)),
         };
-        assert_eq!(rutear(&a, &z, &[], None, 20.0, Auto::Normal, &[]).len(), 2);
+        assert_eq!(
+            rutear(&a, &z, &[], None, 20.0, Auto::Normal, Entorno::default()).len(),
+            2
+        );
     }
 
     #[test]
@@ -3343,7 +3456,7 @@ mod tests {
             dir: Some((-1.0, 0.0)),
             pieza: None,
         };
-        let r = rutear(&a, &z, &[], None, 10.0, Auto::Normal, &[]);
+        let r = rutear(&a, &z, &[], None, 10.0, Auto::Normal, Entorno::default());
         assert_eq!(r, vec![(0.0, 0.0), (0.0, -50.0), (100.0, -50.0)]);
     }
 

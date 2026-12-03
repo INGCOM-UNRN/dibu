@@ -717,7 +717,73 @@ fn capas(
             }
         }
     }
+    enderezar(nodos, &por_capa, &capa, vecinos, pos, &mut xy);
     xy.into_iter().collect()
+}
+
+/// Escalón que se endereza: una cañería que queda torcida por menos que esto entre dos
+/// equipos de capas vecinas se vuelve recta.
+const ESCALON: f64 = 0.35;
+
+/// Endereza los escalones chicos que deja el promedio de las alturas (por ejemplo, entre dos
+/// anclas a distinta altura): de izquierda a derecha, un equipo automático se alinea con su
+/// vecino de la capa anterior si le falta poco y no se pisa con los de su capa. Así el
+/// desnivel se junta en un solo escalón, contra lo fijo.
+fn enderezar(
+    nodos: &[Nodo],
+    por_capa: &[Vec<usize>],
+    capa: &BTreeMap<usize, usize>,
+    vecinos: &[Vec<Vecino>],
+    pos: &[Option<Punto>],
+    xy: &mut BTreeMap<usize, Punto>,
+) {
+    let salida = |d: Dir, rotulo: f64| d.1 * SALIDA + if d.1 > 0.0 { rotulo } else { 0.0 };
+    for (l, c) in por_capa.iter().enumerate().skip(1) {
+        for (k, &v) in c.iter().enumerate() {
+            if pos[v].is_some() {
+                continue;
+            }
+            // Un solo vecino en la capa anterior: con varios, el promedio es lo esperable.
+            let previos: Vec<&Vecino> = vecinos[v]
+                .iter()
+                .filter(|w| capa.get(&w.otro) == Some(&(l - 1)))
+                .collect();
+            let [w] = previos.as_slice() else { continue };
+            let yo = xy[&w.otro].1;
+            let puerto_otro = yo
+                + w.off_otro.1
+                + w.dir_otro
+                    .map(|d| salida(d, nodos[w.otro].rotulo))
+                    .unwrap_or(0.0);
+            let deseado = puerto_otro
+                - w.dir_propio
+                    .map(|d| salida(d, nodos[v].rotulo))
+                    .unwrap_or(0.0)
+                - w.off_propio.1;
+            let actual = xy[&v].1;
+            let dy = deseado - actual;
+            if dy.abs() < 1e-6 || dy.abs() >= ESCALON {
+                continue;
+            }
+            // Sin pisarse con los de al lado en la capa.
+            let cabe = |j: usize| {
+                let u = c[j];
+                let sep = (nodos[u].tam.1 + nodos[v].tam.1) / 2.0 + SEP_Y;
+                let (arriba, abajo) = if j < k { (u, v) } else { (v, u) };
+                let y_u = xy[&u].1;
+                let (ya, yb) = if arriba == v {
+                    (deseado, y_u)
+                } else {
+                    (y_u, deseado)
+                };
+                yb - ya >= sep + nodos[arriba].rotulo - 1e-9 || abajo == arriba
+            };
+            if (k > 0 && !cabe(k - 1)) || (k + 1 < c.len() && !cabe(k + 1)) {
+                continue;
+            }
+            xy.get_mut(&v).unwrap().1 = deseado;
+        }
+    }
 }
 
 /// Deja contiguos, en cada capa, a los de una misma área. Las áreas se ordenan igual en todas
@@ -1143,6 +1209,46 @@ mod tests {
             "el vapor, encima del intercambiador: {p:?}"
         );
         assert!((p[3].0 - p[1].0).abs() < 2.0, "{p:?}");
+    }
+
+    #[test]
+    fn entre_dos_anclas_a_distinta_altura_queda_un_solo_escalon() {
+        let ancla = |x: f64, y: f64| {
+            let mut p = equipo(0.0, 0.0);
+            p.clase = Clase::Punto;
+            p.fijo = Some((x, y));
+            p
+        };
+        let nodos = vec![
+            ancla(0.0, 4.0),
+            equipo(0.6, 0.4),
+            equipo(1.0, 1.2),
+            equipo(1.0, 1.0),
+            ancla(12.0, 3.8),
+        ];
+        let este = Some((1.0, 0.0));
+        let oeste = Some((-1.0, 0.0));
+        let cano = |a: usize, b: usize, oa: Punto, ob: Punto| Arista {
+            a,
+            b,
+            off_a: oa,
+            dir_a: if a == 0 { None } else { este },
+            off_b: ob,
+            dir_b: if b == 4 { None } else { oeste },
+            tipo: Tipo::Proceso,
+        };
+        let aristas = vec![
+            cano(0, 1, (0.0, 0.0), (-0.3, 0.0)),
+            cano(1, 2, (0.3, 0.0), (-0.5, 0.0)),
+            cano(2, 3, (0.5, 0.0), (-0.5, 0.0)),
+            cano(3, 4, (0.5, 0.0), (0.0, 0.0)),
+        ];
+        let p = disponer(&nodos, &aristas);
+        // Los tres equipos en fila: el desnivel de 0,2 queda en la última cañería.
+        assert!(
+            (p[1].1 - p[2].1).abs() < 1e-9 && (p[2].1 - p[3].1).abs() < 1e-9,
+            "{p:?}"
+        );
     }
 
     #[test]

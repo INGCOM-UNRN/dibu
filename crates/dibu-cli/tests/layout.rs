@@ -62,8 +62,9 @@ fn write_escribe_las_posiciones_y_el_dibujo_no_cambia() {
     assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
     let escrito = fs::read_to_string(d.join("lamina.yaml")).unwrap();
     assert_eq!(escrito.matches(" at: [").count(), 13);
-    // Lo demás queda igual: mismos renglones, salvo el `at` agregado.
-    let quitar_at = regex::Regex::new(r", at: \[[^\]]*\]").unwrap();
+    // Lo demás queda igual: mismos renglones, salvo el `at` agregado (y el `route: auto` de
+    // las líneas que se ruteaban como automáticas).
+    let quitar_at = regex::Regex::new(r", at: \[[^\]]*\]|, route: auto").unwrap();
     assert_eq!(quitar_at.replace_all(&escrito, ""), LAMINA);
     assert_eq!(
         dibu(d, &["layout", "--check", "lamina.yaml"]).status.code(),
