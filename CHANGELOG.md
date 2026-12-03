@@ -11,6 +11,7 @@ versiones según la política uniforme `<año-release.minor>` (`AAAA-L.M`).
 - **page**: modo de página completa para cualquier tipo: hojas A0 a A6 (A4 por omisión), apaisadas o verticales, con marco, zonas de referencia, marcas de centrado, cajetín (ISO 7200), tabla de revisiones y notas. El SVG tiene el tamaño físico de la hoja. Sólo en la CLI: no se compila para `dibu-wasm`
 - **process**: diagrama de proceso industrial (P&ID / PFD) para la hoja entera: 27 equipos de ISO 10628, instrumentos de ISA-5.1, puertos con nombre, ruteo ortogonal, saltos en los cruces de cañerías, números de línea y de corriente, áreas, banda de equipos, tabla de corrientes y leyenda. Con `page`, la grilla llena el área de dibujo
 - **fixtures/laminas**: láminas A4, A3, A4 vertical y un stress test A0 de 16 unidades (`generar_stress.py`)
+- **fixtures/laminas**: stress test A0 con layout complejo: un complejo químico de siete áreas con rack de servicios (`generar_complejo.py`)
 
 ## [2027-A.0] - 2026-12-02
 

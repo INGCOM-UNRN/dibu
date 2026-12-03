@@ -58,8 +58,11 @@ trazos mantienen su tamaño, que es lo que se espera de un plano.
 ## Ejemplos
 
 En `fixtures/laminas/` hay una lámina A4 (lazo de nivel), una A3 (columna de destilación con
-banda de equipos y tabla de corrientes), una A4 vertical con un GRAFCET y el stress test: una
-planta de 16 unidades en A0, generada por `generar_stress.py`.
+banda de equipos y tabla de corrientes), una A4 vertical con un GRAFCET y dos stress tests en
+A0: una planta de 16 unidades iguales en grilla (`generar_stress.py`) y un complejo químico con
+un layout irregular (`generar_complejo.py`): siete áreas distintas (parque de tanques, horno,
+reacción con compresor de reciclo, tren de tres columnas, sólidos, almacenaje y servicios), un
+rack de servicios que cruza toda la hoja, reciclos entre áreas y alivios a antorcha.
 
 ```sh
 dibu render fixtures/laminas/a3_destilacion.yaml -o planos/

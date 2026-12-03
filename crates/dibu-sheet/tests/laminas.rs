@@ -32,6 +32,11 @@ const LAMINAS: &[(&str, &str, &str)] = &[
         include_str!("../../../fixtures/laminas/a0_stress.yaml"),
         "1189mm",
     ),
+    (
+        "a0_complejo",
+        include_str!("../../../fixtures/laminas/a0_complejo.yaml"),
+        "1189mm",
+    ),
 ];
 
 #[test]
@@ -77,6 +82,31 @@ fn stress_a0_de_las_fixtures() {
             "falta R-{}",
             k * 100 + 1
         );
+    }
+}
+
+#[test]
+fn stress_a0_layout_complejo() {
+    let bloques = leer_bloques(LAMINAS[4].1).unwrap();
+    let b = &bloques[0];
+    let equipos = b["equipment"].as_array().unwrap();
+    let mut tipos: Vec<&str> = equipos.iter().map(|e| e["kind"].as_str().unwrap()).collect();
+    tipos.sort_unstable();
+    tipos.dedup();
+    // Siete áreas distintas, con casi todos los tipos de equipo.
+    assert!(tipos.len() >= 20, "{} tipos: {tipos:?}", tipos.len());
+    assert_eq!(b["areas"].as_array().unwrap().len(), 7);
+    assert!(b["lines"].as_array().unwrap().len() >= 300);
+    let reg = registro();
+    let t = Instant::now();
+    let svg = reg.renderizar(b, true).unwrap();
+    let dt = t.elapsed();
+    assert!(dt.as_secs_f64() < 5.0, "tardó {dt:?}");
+    // El rack de servicios y los reciclos entre áreas cruzan casi todo.
+    let saltos = svg.matches(" A 4.5 4.5 0 0 ").count();
+    assert!(saltos >= 100, "{saltos} saltos");
+    for id in ["C-401", "C-403", "K-301", "H-201", "SI-501", "TK-603", "V-701"] {
+        assert!(svg.contains(&format!(">{id}<")), "falta {id}");
     }
 }
 

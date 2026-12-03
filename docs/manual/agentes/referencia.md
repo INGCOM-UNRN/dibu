@@ -4692,7 +4692,7 @@ lines:
 - Las cañerías (`process`, `minor`, `utility`) llevan flecha al llegar y saltan al cruzar otra cañería; las señales se cruzan sin salto.
 - Un extremo sin puerto (`from: T-101`) se apoya en el borde del equipo, hacia el tramo vecino.
 - El tipo y el modo de página completa están en el crate `dibu-sheet`, que entra en la CLI y no en `dibu-wasm`.
-- Para una planta entera en A0, ver `fixtures/laminas/` y su generador `generar_stress.py`.
+- Para una planta entera en A0, ver `fixtures/laminas/` y sus generadores `generar_stress.py` (unidades iguales en grilla) y `generar_complejo.py` (siete áreas distintas con rack de servicios).
 
 ---
 
