@@ -2,6 +2,7 @@
 //! `molecule`, `reaction`, `vsepr`, `orbitals`, `energy_profile`, `galvanic_cell`, `unit_cell`.
 
 use crate::chem;
+use crate::general::disposicion::{self, grados, AnilloDado, Entrada, Plantilla, Relativo};
 use crate::common::{
     ancho_formula, booleano, caja_vacia, cajas, carga_sup, coma, encabezado_q, entero,
     envolver_error, es_bool_true, flecha_doble, geometria, incrustar, num, opt_lista, opt_num,
@@ -66,6 +67,21 @@ struct Atomo {
     mostrar: bool,
     nota: String,
     vecinos: Vec<usize>,
+    /// Cómo se ubica: dado, o por la disposición automática.
+    origen: Origen,
+    /// `from` cuya posición falta calcular (la base sin ubicar, o sin `angle`).
+    relativo: Option<Relativo>,
+}
+
+/// Cómo se ubica un átomo. El índice es el de `atoms`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Origen {
+    /// `at`, `from` con `angle`, el primero (en el origen) o un vértice de un anillo.
+    Dado,
+    /// Sin `at` ni `from`.
+    Libre(usize),
+    /// `from` sin `angle`.
+    Desde(usize),
 }
 
 impl Atomo {
@@ -82,6 +98,8 @@ impl Atomo {
             mostrar: false,
             nota: String::new(),
             vecinos: Vec::new(),
+            origen: Origen::Dado,
+            relativo: None,
         }
     }
 }
@@ -101,6 +119,11 @@ struct Anillo {
     cy: f64,
     n: usize,
     aromatico: bool,
+    /// Sin `center`: lo ubica la disposición automática.
+    auto: bool,
+    /// Si tenía `clockwise` (para reescribirlo).
+    tenia_horario: bool,
+    plantilla: Option<Plantilla>,
 }
 
 fn carga_texto(carga: &Option<Value>) -> String {
@@ -157,10 +180,18 @@ struct Molecula {
     alias: HashMap<String, String>,
     enlaces: Vec<Enlace>,
     anillos: Vec<Anillo>,
+    /// Recalcular también los `angle` de los `from` y los `center` de los anillos.
+    todas: bool,
+    /// Desde qué átomo ubicó cada uno la disposición automática.
+    padre: Vec<Option<usize>>,
 }
 
 impl Molecula {
     fn from_bloque(b: &Bloque, donde: &str) -> Result<Self, ErrorDiagrama> {
+        Self::leer(b, donde, false)
+    }
+
+    fn leer(b: &Bloque, donde: &str, todas: bool) -> Result<Self, ErrorDiagrama> {
         let mut m = Self {
             donde: donde.to_string(),
             atomos: Vec::new(),
@@ -168,6 +199,8 @@ impl Molecula {
             alias: HashMap::new(),
             enlaces: Vec::new(),
             anillos: Vec::new(),
+            todas,
+            padre: Vec::new(),
         };
         if let Some(rings) = opt_lista(b, "rings", &format!("{donde}.rings"))? {
             if rings.len() > MAX_ANILLOS_MOL {
@@ -216,7 +249,62 @@ impl Molecula {
             m.atomos[e.a].vecinos.push(e.b);
             m.atomos[e.b].vecinos.push(e.a);
         }
+        if m.atomos.iter().any(|a| a.x.is_nan()) || m.anillos.iter().any(|a| a.auto) {
+            m.disponer();
+        }
         Ok(m)
+    }
+
+    /// Ubica los átomos y los anillos que no tienen posición.
+    fn disponer(&mut self) {
+        let entrada = Entrada {
+            pos: self
+                .atomos
+                .iter()
+                .map(|a| (!a.x.is_nan()).then_some((a.x, a.y)))
+                .collect(),
+            enlaces: self.enlaces.iter().map(|e| (e.a, e.b, e.orden)).collect(),
+            anillos: self
+                .anillos
+                .iter()
+                .map(|a| AnilloDado {
+                    ids: a.ids.clone(),
+                    auto: a.auto,
+                })
+                .collect(),
+            relativos: self
+                .atomos
+                .iter()
+                .map(|a| if a.x.is_nan() { a.relativo } else { None })
+                .collect(),
+        };
+        let s = disposicion::disponer(&entrada);
+        for (a, p) in self.atomos.iter_mut().zip(&s.pos) {
+            if a.x.is_nan() {
+                (a.x, a.y) = *p;
+            }
+        }
+        for (an, pl) in self.anillos.iter_mut().zip(s.anillos) {
+            if an.auto {
+                if let Some(pl) = pl {
+                    (an.cx, an.cy) = pl.centro;
+                }
+                an.plantilla = pl;
+            }
+        }
+        self.padre = s.padre;
+    }
+
+    /// Un átomo sin posición (o el que ya tiene ese id).
+    fn nuevo_libre(&mut self, id: &str) -> usize {
+        let clave = self.alias.get(id).map_or(id, String::as_str);
+        if let Some(&idx) = self.indices.get(clave) {
+            return idx;
+        }
+        let idx = self.atomos.len();
+        self.atomos.push(Atomo::new(id.to_string(), f64::NAN, f64::NAN));
+        self.indices.insert(id.to_string(), idx);
+        idx
     }
 
     fn atomo_idx(&self, id: &str) -> Result<usize, ErrorDiagrama> {
@@ -228,6 +316,16 @@ impl Molecula {
     }
 
     fn nuevo(&mut self, id: &str, x: f64, y: f64) -> usize {
+        // El id de un átomo todavía sin posición (de un anillo sin `center`): se la da.
+        if let Some(&idx) = self.indices.get(id) {
+            if self.atomos[idx].x.is_nan() {
+                self.atomos[idx].x = x;
+                self.atomos[idx].y = y;
+                self.atomos[idx].origen = Origen::Dado;
+                self.atomos[idx].relativo = None;
+                return idx;
+            }
+        }
         for (idx, a) in self.atomos.iter().enumerate() {
             if (a.x - x).hypot(a.y - y) < 0.05 {
                 self.alias.insert(id.to_string(), a.id.clone());
@@ -255,12 +353,22 @@ impl Molecula {
             )));
         }
         let n = n_i64 as usize;
+        // Sin `center`, el primero va en el origen y los demás los ubica la disposición
+        // automática.
+        let sin_centro = matches!(map.get("center"), None | Some(Value::Null));
+        let auto = i > 0 && (sin_centro || self.todas);
         let (cx, cy) = match map.get("center") {
+            _ if auto => (f64::NAN, f64::NAN),
             None | Some(Value::Null) => (0.0, 0.0),
             Some(v) => par_coords(v, &format!("{}.rings[{i}].center", self.donde))?,
         };
         let inicio = opt_num(map, "start", &format!("{}.rings[{i}].start", self.donde))?
             .unwrap_or(90.0);
+        let sentido = if booleano(map, "clockwise", false) {
+            -1.0
+        } else {
+            1.0
+        };
         let ids: Vec<String> = match map.get("ids") {
             None | Some(Value::Null) => (0..n).map(|k| format!("r{i}_{k}")).collect(),
             Some(Value::Array(arr)) if arr.is_empty() => {
@@ -294,16 +402,20 @@ impl Molecula {
         let mut reales_idx = Vec::with_capacity(n);
         let mut reales_id = Vec::with_capacity(n);
         for (k, id) in ids.iter().enumerate() {
-            let ang = (inicio + 360.0 * k as f64 / n as f64).to_radians();
-            let vx = cx + radio * ang.cos();
-            let vy = cy + radio * ang.sin();
-            if !vx.is_finite() || !vy.is_finite() {
-                return Err(ErrorDiagrama::new(format!(
-                    "{}.rings[{i}]: coordenadas fuera de rango",
-                    self.donde
-                )));
-            }
-            let idx = self.nuevo(id, vx, vy);
+            let idx = if auto {
+                self.nuevo_libre(id)
+            } else {
+                let ang = (inicio + sentido * 360.0 * k as f64 / n as f64).to_radians();
+                let vx = cx + radio * ang.cos();
+                let vy = cy + radio * ang.sin();
+                if !vx.is_finite() || !vy.is_finite() {
+                    return Err(ErrorDiagrama::new(format!(
+                        "{}.rings[{i}]: coordenadas fuera de rango",
+                        self.donde
+                    )));
+                }
+                self.nuevo(id, vx, vy)
+            };
             if let Some(el_arr) = elementos {
                 if let Some(el_val) = el_arr.get(k) {
                     if es_truthy_val(el_val) {
@@ -335,6 +447,9 @@ impl Molecula {
             cy,
             n,
             aromatico,
+            auto,
+            tenia_horario: map.contains_key("clockwise"),
+            plantilla: None,
         });
         Ok(())
     }
@@ -377,20 +492,43 @@ impl Molecula {
             let base_x = self.atomos[base_idx].x;
             let base_y = self.atomos[base_idx].y;
             let base_id = self.atomos[base_idx].id.clone();
-            let ang = opt_num(map, "angle", &format!("{}.atoms[{i}].angle", self.donde))?
-                .unwrap_or(0.0)
-                .to_radians();
+            let angulo = opt_num(map, "angle", &format!("{}.atoms[{i}].angle", self.donde))?;
             let largo = opt_num(map, "length", &format!("{}.atoms[{i}].length", self.donde))?
                 .unwrap_or(1.0);
-            let new_x = base_x + largo * ang.cos();
-            let new_y = base_y + largo * ang.sin();
-            if !new_x.is_finite() || !new_y.is_finite() {
-                return Err(ErrorDiagrama::new(format!(
-                    "{}.atoms[{i}]: coordenadas fuera de rango",
-                    self.donde
-                )));
-            }
-            let new_idx = self.nuevo(&id, new_x, new_y);
+            let angulo = angulo.filter(|_| !self.todas);
+            let new_idx = match angulo {
+                // Sin `angle`, o con la base todavía sin ubicar: la disposición automática.
+                Some(a) if !base_x.is_nan() => {
+                    let ang = a.to_radians();
+                    let new_x = base_x + largo * ang.cos();
+                    let new_y = base_y + largo * ang.sin();
+                    if !new_x.is_finite() || !new_y.is_finite() {
+                        return Err(ErrorDiagrama::new(format!(
+                            "{}.atoms[{i}]: coordenadas fuera de rango",
+                            self.donde
+                        )));
+                    }
+                    self.nuevo(&id, new_x, new_y)
+                }
+                _ => {
+                    if !largo.is_finite() || largo.abs() > MAX_COORD_MOL {
+                        return Err(ErrorDiagrama::new(format!(
+                            "{}.atoms[{i}]: coordenadas fuera de rango",
+                            self.donde
+                        )));
+                    }
+                    let idx = self.nuevo_libre(&id);
+                    self.atomos[idx].relativo = Some(Relativo {
+                        base: base_idx,
+                        angulo,
+                        largo,
+                    });
+                    if angulo.is_none() {
+                        self.atomos[idx].origen = Origen::Desde(i);
+                    }
+                    idx
+                }
+            };
             let new_id = self.atomos[new_idx].id.clone();
 
             let crear_enlace = match map.get("bond") {
@@ -420,10 +558,10 @@ impl Molecula {
         } else if self.atomos.is_empty() {
             self.nuevo(&id, 0.0, 0.0)
         } else {
-            return Err(ErrorDiagrama::new(format!(
-                "{}.atoms[{i}]: falta at: [x, y] o from: <id> (con angle)",
-                self.donde
-            )));
+            // Sin posición: la disposición automática, según los enlaces.
+            let idx = self.nuevo_libre(&id);
+            self.atomos[idx].origen = Origen::Libre(i);
+            idx
         };
 
         if let Some(el_val) = map.get("el").or_else(|| map.get("label")) {
@@ -1071,6 +1209,101 @@ fn dibujar_molecula(c: &mut Lienzo, b: &Bloque, donde: &str) -> Result<Punto, Er
     }
     incrustar(c, &sub, -x0, -y0);
     Ok((w, h))
+}
+
+/// Un valor que escribe `dibu layout`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Valor {
+    Num(f64),
+    Par(f64, f64),
+    Texto(String),
+    Bool(bool),
+}
+
+/// Lo que hay que escribir en un elemento de `atoms` o de `rings` para fijar la posición que
+/// eligió la disposición automática.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ajuste {
+    /// `atoms` o `rings`.
+    pub lista: &'static str,
+    /// El índice en esa lista.
+    pub indice: usize,
+    /// El id del átomo, o `rings[i]`.
+    pub id: String,
+    pub claves: Vec<(&'static str, Valor)>,
+}
+
+/// Las posiciones de los átomos sin `at` ni `from` (como `from` y `angle` desde un vecino
+/// anterior, o `at` si no hay), el `angle` de los `from` sin ángulo y el `center` y `start`
+/// de los anillos sin centro. Con `todas`, también recalcula los `angle` de los `from` y los
+/// centros de los anillos (salvo el primero); los `at` quedan.
+pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Ajuste>, ErrorDiagrama> {
+    let m = Molecula::leer(b, "molecule", todas)?;
+    let mut salida = Vec::new();
+    for (i, an) in m.anillos.iter().enumerate() {
+        let Some(pl) = an.plantilla.filter(|_| an.auto) else {
+            continue;
+        };
+        let mut claves = vec![
+            ("center", Valor::Par(pl.centro.0, pl.centro.1)),
+            ("start", Valor::Num(pl.inicio)),
+        ];
+        if pl.horario || an.tenia_horario {
+            claves.push(("clockwise", Valor::Bool(pl.horario)));
+        }
+        salida.push(Ajuste {
+            lista: "rings",
+            indice: i,
+            id: format!("rings[{i}]"),
+            claves,
+        });
+    }
+    let angulo = |de: usize, a: usize| {
+        let (p, q) = (&m.atomos[de], &m.atomos[a]);
+        grados((q.y - p.y).atan2(q.x - p.x))
+    };
+    for (idx, a) in m.atomos.iter().enumerate() {
+        let claves = match a.origen {
+            Origen::Dado => continue,
+            Origen::Desde(item) => {
+                let base = a.relativo.map_or(idx, |r| r.base);
+                (item, vec![("angle", Valor::Num(angulo(base, idx)))])
+            }
+            Origen::Libre(item) => {
+                // Desde un vecino que ya existe al leer este átomo: el que lo ubicó o el más
+                // cercano a un enlace de largo 1.
+                let largo = |j: usize| (m.atomos[j].x - a.x).hypot(m.atomos[j].y - a.y);
+                let padre = m.padre.get(idx).copied().flatten().filter(|&p| p < idx);
+                let base = padre.or_else(|| {
+                    a.vecinos
+                        .iter()
+                        .copied()
+                        .filter(|&j| j < idx)
+                        .min_by(|&x, &y| (largo(x) - 1.0).abs().total_cmp(&(largo(y) - 1.0).abs()))
+                });
+                match base {
+                    Some(q) => {
+                        let mut c = vec![
+                            ("from", Valor::Texto(m.atomos[q].id.clone())),
+                            ("angle", Valor::Num(angulo(q, idx))),
+                        ];
+                        if (largo(q) - 1.0).abs() > 0.005 {
+                            c.push(("length", Valor::Num(largo(q))));
+                        }
+                        (item, c)
+                    }
+                    None => (item, vec![("at", Valor::Par(a.x, a.y))]),
+                }
+            }
+        };
+        salida.push(Ajuste {
+            lista: "atoms",
+            indice: claves.0,
+            id: a.id.clone(),
+            claves: claves.1,
+        });
+    }
+    Ok(salida)
 }
 
 fn render_molecule(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
@@ -3090,13 +3323,14 @@ arrows:
         .unwrap_err()
         .0
         .contains("tienen que ser 6"));
-        assert!(render_yaml(
-            "type: molecule\natoms:\n  - {id: a, el: C}\n  - {id: b, el: O}",
-            true
-        )
-        .unwrap_err()
-        .0
-        .contains("falta at"));
+        // Sin `at` ni `from`, un átomo suelto va a la derecha de lo anterior.
+        assert_svg_valido(
+            &render_yaml(
+                "type: molecule\natoms:\n  - {id: a, el: C}\n  - {id: b, el: O}",
+                true,
+            )
+            .unwrap(),
+        );
         assert!(render_yaml(
             "type: molecule\natoms:\n  - {id: a, el: C}\narrows:\n  - {from: a}",
             true
@@ -3111,6 +3345,104 @@ arrows:
     }
 
     // --- 1. molecule ---
+
+    fn molecula(yaml: &str) -> Molecula {
+        let b = dibu_core::leer_bloques(yaml).unwrap().remove(0);
+        Molecula::from_bloque(&b, "molecule").unwrap()
+    }
+
+    fn sin_superposiciones(m: &Molecula) {
+        for (i, a) in m.atomos.iter().enumerate() {
+            for z in &m.atomos[i + 1..] {
+                let d = (a.x - z.x).hypot(a.y - z.y);
+                assert!(d > 0.5, "{} y {} se pisan ({d})", a.id, z.id);
+            }
+        }
+    }
+
+    #[test]
+    fn molecule_sin_posiciones_se_ubica_sola() {
+        // Ibuprofeno: anillo dado, cadenas sólo con enlaces.
+        let m = molecula(
+            "type: molecule
+rings: [{size: 6, ids: [r1, r2, r3, r4, r5, r6], aromatic: true}]
+atoms: [i1, i2, i3, i4, p1, p2, p3, {id: o1, el: O}, {id: o2, el: OH}]
+bonds: [[r1, a0], [a0, a1], [a1, a2], [a1, a3], [r4, a4], [a4, a5], [a4, a6],
+        [a6, o1, 2], [a6, o2]]",
+        );
+        sin_superposiciones(&m);
+        for e in &m.enlaces {
+            let (a, z) = (&m.atomos[e.a], &m.atomos[e.b]);
+            assert!(((a.x - z.x).hypot(a.y - z.y) - 1.0).abs() < 1e-9, "{} {}", a.id, z.id);
+        }
+        // Un anillo sin `center` fusionado por dos ids, del otro lado del enlace compartido.
+        let m = molecula(
+            "type: molecule
+rings:
+  - {size: 6, ids: [a, b, c, d, e, f]}
+  - {size: 6, ids: [a, f, g, h, i, j]}",
+        );
+        assert_eq!(m.atomos.len(), 10);
+        sin_superposiciones(&m);
+        let an = &m.anillos[1];
+        assert!(an.auto);
+        assert!((an.cx.hypot(an.cy) - 3f64.sqrt()).abs() < 1e-9);
+        // La plantilla escrita (center, start, clockwise) vuelve a dar lo mismo.
+        let pl = an.plantilla.unwrap();
+        let escrito = format!(
+            "type: molecule
+rings:
+  - {{size: 6, ids: [a, b, c, d, e, f]}}
+  - {{size: 6, center: [{}, {}], start: {}, clockwise: {}, ids: [a, f, g, h, i, j]}}",
+            pl.centro.0, pl.centro.1, pl.inicio, pl.horario
+        );
+        let otra = molecula(&escrito);
+        assert_eq!(otra.atomos.len(), 10);
+        for (a, z) in m.atomos.iter().zip(&otra.atomos) {
+            assert!((a.x - z.x).hypot(a.y - z.y) < 1e-6, "{}", a.id);
+        }
+        // Un `from` sin `angle` va al hueco libre; con `angle`, como antes.
+        let m = molecula(
+            "type: molecule
+atoms:
+  - {id: c, at: [0, 0]}
+  - {id: o, el: O, from: c, angle: 90, bond: 2}
+  - {id: h, el: H, from: c}
+  - {id: n, el: N, from: c}",
+        );
+        assert!(m.atomos[1].x.abs() < 1e-9 && (m.atomos[1].y - 1.0).abs() < 1e-9);
+        sin_superposiciones(&m);
+        assert!(m.atomos[2].y < 0.0 && m.atomos[3].y < 0.0);
+    }
+
+    #[test]
+    fn molecule_disponer_escribe_lo_que_falta() {
+        let b = dibu_core::leer_bloques(
+            "type: molecule
+atoms:
+  - {id: c1, el: CH3}
+  - {id: c2, el: C}
+  - {id: o, el: O, from: c2}
+  - {id: na, el: Na, charge: 1}
+bonds: [[c1, c2], [c2, o, 2]]",
+        )
+        .unwrap()
+        .remove(0);
+        let ajustes = disponer(&b, false).unwrap();
+        let ids: Vec<&str> = ajustes.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, ["c2", "o", "na"]);
+        assert_eq!(ajustes[0].claves[0], ("from", Valor::Texto("c1".into())));
+        assert_eq!(ajustes[1].claves.len(), 1, "sólo angle: el from ya estaba");
+        assert_eq!(ajustes[2].claves[0].0, "at", "suelto: no tiene de dónde salir");
+        // Con todo ubicado no hay nada que escribir.
+        let b = dibu_core::leer_bloques(
+            "type: molecule\natoms:\n  - {id: c, at: [0, 0]}\n  - {id: o, from: c, angle: 0}",
+        )
+        .unwrap()
+        .remove(0);
+        assert!(disponer(&b, false).unwrap().is_empty());
+        assert_eq!(disponer(&b, true).unwrap().len(), 1, "con todas, recalcula el angle");
+    }
 
     #[test]
     fn molecule_lewis_agua_nitrato_naftaleno_estereo_y_flechas() {

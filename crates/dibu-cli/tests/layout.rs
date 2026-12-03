@@ -126,3 +126,65 @@ fn un_error_de_yaml_termina_con_codigo_2() {
     fs::write(t.0.join("mal.yaml"), "type: process\nequipment: [\n").unwrap();
     assert_eq!(dibu(&t.0, &["layout", "mal.yaml"]).status.code(), Some(2));
 }
+
+/// Los números del SVG (sin el sufijo de los ids), para comparar con tolerancia.
+fn numeros(svg: &str) -> Vec<f64> {
+    let re = regex::Regex::new(r"-?\d+(\.\d+)?").unwrap();
+    re.find_iter(&sin_sufijo(svg))
+        .map(|m| m.as_str().parse().unwrap())
+        .collect()
+}
+
+#[cfg(feature = "chem")]
+#[test]
+fn molecule_escribe_from_y_angle_y_se_dibuja_igual() {
+    const MOLECULA: &str = "\
+type: molecule
+skeletal: true
+rings:
+  - {size: 6, ids: [a1, a2, a3, a4, a5, a6], kekule: true}
+  - {size: 6, ids: [a1, a6, b1, b2, b3, b4]}
+atoms:
+  - {id: c1}
+  - {id: c2}
+  - {id: o1, el: O}
+  - {id: o2, el: OH, from: c2}
+bonds:
+  - [a3, c1]
+  - [c1, c2]
+  - [c2, o1, 2]
+";
+    let t = TempDir::new("molecula");
+    let d = &t.0;
+    fs::write(d.join("m.yaml"), MOLECULA).unwrap();
+    assert!(dibu(d, &["render", "m.yaml", "-o", "antes"])
+        .status
+        .success());
+    let r = dibu(d, &["layout", "--write", "m.yaml"]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let escrito = fs::read_to_string(d.join("m.yaml")).unwrap();
+    assert!(escrito.contains("{size: 6, center: ["), "{escrito}");
+    assert!(escrito.contains("{id: c1, from: a3, angle: "), "{escrito}");
+    assert!(escrito.contains("{id: c2, from: c1, angle: "), "{escrito}");
+    assert!(
+        escrito.contains("{id: o2, el: OH, from: c2, angle: "),
+        "{escrito}"
+    );
+    assert_eq!(
+        dibu(d, &["layout", "--check", "m.yaml"]).status.code(),
+        Some(0)
+    );
+    assert!(dibu(d, &["render", "m.yaml", "-o", "despues"])
+        .status
+        .success());
+    // Igual salvo el redondeo de lo escrito (milésimas de largo de enlace, centésimas de
+    // grado): a lo sumo un píxel, y el orden en que se dibujan los enlaces.
+    let svg = |dir: &str| fs::read_to_string(d.join(dir).join("m_1.svg")).unwrap();
+    let (mut a, mut b) = (numeros(&svg("antes")), numeros(&svg("despues")));
+    a.sort_by(f64::total_cmp);
+    b.sort_by(f64::total_cmp);
+    assert_eq!(a.len(), b.len());
+    for (x, y) in a.iter().zip(&b) {
+        assert!((x - y).abs() <= 1.0, "{x} y {y}");
+    }
+}

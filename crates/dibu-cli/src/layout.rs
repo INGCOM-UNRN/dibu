@@ -1,9 +1,10 @@
 //! `dibu layout`: escribe en el archivo de origen las posiciones que elige la disposición
-//! automática (`proceso::disponer` de `process`, `industrial::disponer` de `instrumentation`)
-//! para los equipos e instrumentos sin `at`.
+//! automática: el `at` de los equipos e instrumentos de `process` (`proceso::disponer`) y de
+//! `instrumentation` (`industrial::disponer`), y en `molecule` el `from`/`angle` (o `at`) de
+//! los átomos y el `center`/`start` de los anillos (`structural::disponer`).
 //!
 //! La reescritura es quirúrgica: un parser YAML que da la posición de cada nodo en el texto
-//! (`saphyr-parser`) ubica cada elemento y se inserta o se reemplaza sólo `at: [x, y]`. Los
+//! (`saphyr-parser`) ubica cada elemento y se insertan o se reemplazan sólo esas claves. Los
 //! comentarios, el orden de las claves, las comillas y el estilo (`{...}` en una línea o un
 //! diccionario en bloque) quedan como estaban.
 
@@ -13,15 +14,25 @@ use regex::Regex;
 use saphyr_parser::{Event, Parser, Span};
 use serde_json::Value;
 
-/// Un `at` escrito o cambiado.
+/// Un elemento con posiciones escritas o cambiadas.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cambio {
     /// La línea (desde 1) del elemento en el archivo.
     pub linea: usize,
     pub id: String,
-    /// El valor que tenía, si tenía.
+    /// Las claves que tenía y se reemplazan (`at: [1, 2]`), si tenía.
     pub antes: Option<String>,
+    /// Las claves escritas: `at: [3, 4]`, `from: c1, angle: 30`.
     pub ahora: String,
+}
+
+/// Lo que hay que escribir en un elemento de una lista del bloque.
+struct Edicion {
+    lista: &'static str,
+    indice: usize,
+    id: String,
+    /// Clave y valor ya escrito como YAML.
+    claves: Vec<(&'static str, String)>,
 }
 
 // --------------------------------------------------------------------------- árbol con posiciones
@@ -165,9 +176,15 @@ fn nodos_bloque(raiz: &Nodo) -> Vec<&Nodo> {
 
 /// Un número como se escribe a mano: `4`, `3.5`, `3.96`.
 fn numero(v: f64) -> String {
-    let r = (v * 100.0).round() / 100.0;
+    numero_con(v, 2)
+}
+
+/// Con hasta `decimales` decimales, sin ceros de más.
+fn numero_con(v: f64, decimales: i32) -> String {
+    let escala = 10f64.powi(decimales);
+    let r = (v * escala).round() / escala;
     let r = if r == 0.0 { 0.0 } else { r };
-    let t = format!("{r:.2}");
+    let t = format!("{r:.*}", decimales as usize);
     t.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
@@ -175,13 +192,73 @@ fn par(p: (f64, f64)) -> String {
     format!("[{}, {}]", numero(p.0), numero(p.1))
 }
 
-/// Las posiciones de un bloque, si es de un tipo con disposición automática.
-fn posiciones(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, String> {
+/// Un id como valor YAML: tal cual si es simple, si no entre comillas.
+fn texto_yaml(t: &str) -> String {
+    let simple = !t.is_empty()
+        && t.chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '\''))
+        && !t.starts_with(['-', '.', '\''])
+        && t.parse::<f64>().is_err()
+        && !matches!(
+            t.to_ascii_lowercase().as_str(),
+            "true" | "false" | "null" | "yes" | "no" | "on" | "off" | "y" | "n"
+        );
+    if simple {
+        t.to_string()
+    } else {
+        serde_json::to_string(t).unwrap_or_default()
+    }
+}
+
+/// Lo que hay que escribir en un bloque, si es de un tipo con disposición automática.
+fn posiciones(b: &Bloque, todas: bool) -> Result<Vec<Edicion>, String> {
+    let de_posiciones = |ps: Vec<Posicion>| {
+        ps.into_iter()
+            .filter(|p| p.automatica)
+            .map(|p| Edicion {
+                lista: p.lista,
+                indice: p.indice,
+                id: p.id,
+                claves: vec![("at", par(p.at))],
+            })
+            .collect()
+    };
     match b.get("type").and_then(Value::as_str) {
-        Some("process") => dibu_sheet::proceso::disponer(b, todas).map_err(|e| e.to_string()),
+        Some("process") => dibu_sheet::proceso::disponer(b, todas)
+            .map(de_posiciones)
+            .map_err(|e| e.to_string()),
         #[cfg(feature = "control")]
-        Some("instrumentation") => {
-            dibu_control::industrial::disponer(b, todas).map_err(|e| e.to_string())
+        Some("instrumentation") => dibu_control::industrial::disponer(b, todas)
+            .map(de_posiciones)
+            .map_err(|e| e.to_string()),
+        #[cfg(feature = "chem")]
+        Some("molecule") => {
+            use dibu_chem::general::structural::{disponer, Valor};
+            let ajustes = disponer(b, todas).map_err(|e| e.to_string())?;
+            Ok(ajustes
+                .into_iter()
+                .map(|a| Edicion {
+                    lista: a.lista,
+                    indice: a.indice,
+                    id: a.id,
+                    claves: a
+                        .claves
+                        .into_iter()
+                        .map(|(k, v)| {
+                            let v = match v {
+                                Valor::Num(x) => numero(x),
+                                // En unidades de enlace: con un decimal más (`1.732`).
+                                Valor::Par(x, y) => {
+                                    format!("[{}, {}]", numero_con(x, 3), numero_con(y, 3))
+                                }
+                                Valor::Texto(t) => texto_yaml(&t),
+                                Valor::Bool(b) => b.to_string(),
+                            };
+                            (k, v)
+                        })
+                        .collect(),
+                })
+                .collect())
         }
         _ => Ok(Vec::new()),
     }
@@ -207,16 +284,13 @@ fn ediciones(
         }
         for (b, n) in bloques.iter().zip(nodos) {
             for p in posiciones(b, todas)? {
-                if !p.automatica {
-                    continue;
-                }
                 let Some(Forma::Lista(items)) = n.valor(p.lista).map(|v| &v.forma) else {
                     continue;
                 };
                 let Some(item) = items.get(p.indice) else {
                     continue;
                 };
-                if let Some(e) = editar_at(texto, item, par(p.at), &p.id, p.lista) {
+                for e in editar(texto, item, &p) {
                     salida.push((e.0 + base, e.1 + base, e.2, e.3));
                 }
             }
@@ -225,70 +299,122 @@ fn ediciones(
     Ok(salida)
 }
 
-/// La edición que deja `at: <nuevo>` en el elemento, o nada si ya lo tiene.
-fn editar_at(
-    texto: &str,
-    item: &Nodo,
-    nuevo: String,
-    id: &str,
-    lista: &str,
-) -> Option<(usize, usize, String, Cambio)> {
-    let Forma::Mapa(entradas) = &item.forma else {
-        return None;
-    };
+/// Las ediciones que dejan las claves de `p` en el elemento (ninguna si ya las tiene). La
+/// primera lleva el cambio; las demás, un cambio vacío que `aplicar` descarta.
+fn editar(texto: &str, item: &Nodo, p: &Edicion) -> Vec<(usize, usize, String, Cambio)> {
+    let ahora = p
+        .claves
+        .iter()
+        .map(|(k, v)| format!("{k}: {v}"))
+        .collect::<Vec<_>>()
+        .join(", ");
     let cambio = |antes: Option<String>| Cambio {
         linea: 0,
-        id: id.to_string(),
+        id: p.id.clone(),
         antes,
-        ahora: nuevo.clone(),
+        ahora: ahora.clone(),
     };
-    if let Some((k, v)) = item.entrada("at") {
-        let antes = texto[v.ini..v.fin].trim().to_string();
-        if antes == nuevo {
-            return None;
+    let entradas = match &item.forma {
+        Forma::Mapa(e) => e,
+        // Un átomo escrito como `- C`: pasa a `{el: C, ...}`.
+        Forma::Escalar(_) if p.lista == "atoms" => {
+            let crudo = texto[item.ini..item.fin].trim();
+            return vec![(
+                item.ini,
+                item.fin,
+                format!("{{el: {crudo}, {ahora}}}"),
+                cambio(None),
+            )];
         }
-        // Desde el fin de la clave: también reemplaza un `at:` en bloque (una lista con
-        // guiones en varias líneas) por la forma `[x, y]`.
-        return Some((k.fin, v.fin, format!(": {nuevo}"), cambio(Some(antes))));
+        _ => return Vec::new(),
+    };
+    let mut salida = Vec::new();
+    let mut antes = Vec::new();
+    let mut faltan = Vec::new();
+    for (clave, valor) in &p.claves {
+        match item.entrada(clave) {
+            Some((k, v)) => {
+                let viejo = texto[v.ini..v.fin].trim().to_string();
+                if &viejo != valor {
+                    antes.push(format!("{clave}: {viejo}"));
+                    // Desde el fin de la clave: también reemplaza un valor en bloque (una lista
+                    // con guiones en varias líneas) por la forma `[x, y]`.
+                    salida.push((k.fin, v.fin, format!(": {valor}")));
+                }
+            }
+            None => faltan.push((clave, valor)),
+        }
     }
-    // Sin `at`: va después de `kind` (o de `tag` en un instrumento, o del id), como en los
-    // ejemplos; si no, al final.
-    let ancla = ["kind", "tag", "id"]
-        .iter()
-        .filter(|c| lista == "equipment" || **c != "kind")
-        .find_map(|c| item.entrada(c))
-        .or_else(|| entradas.last());
-    if item.flujo {
-        let (pos, texto_nuevo) = match ancla {
-            Some((_, v)) => (v.fin, format!(", at: {nuevo}")),
-            // `{}`: antes de la llave que cierra.
-            None => (item.fin - 1, format!("at: {nuevo}")),
+    if !faltan.is_empty() {
+        // Las que faltan van después de `kind` (o de `tag` en un instrumento, `from` o `el`
+        // en un átomo, `size` en un anillo, o del id), como en los ejemplos; si no, al final.
+        let anclas: &[&str] = match p.lista {
+            "equipment" => &["kind", "tag", "id"],
+            "atoms" => &["from", "el", "label", "id"],
+            "rings" => &["size", "ids"],
+            _ => &["tag", "id"],
         };
-        return Some((pos, pos, texto_nuevo, cambio(None)));
+        let ancla = anclas
+            .iter()
+            .find_map(|c| item.entrada(c))
+            .or_else(|| entradas.last());
+        if item.flujo {
+            let texto_nuevo = faltan
+                .iter()
+                .map(|(k, v)| format!("{k}: {v}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            match ancla {
+                Some((_, v)) => salida.push((v.fin, v.fin, format!(", {texto_nuevo}"))),
+                // `{}`: antes de la llave que cierra.
+                None => salida.push((item.fin - 1, item.fin - 1, texto_nuevo)),
+            }
+        } else if let Some((k, v)) = ancla {
+            // En bloque: renglones nuevos debajo del de la ancla (después de su comentario, si
+            // tiene), con la misma sangría.
+            let fin_renglon = texto[v.fin..]
+                .find('\n')
+                .map(|i| v.fin + i)
+                .unwrap_or(texto.len());
+            let fin_renglon = if texto[..fin_renglon].ends_with('\r') {
+                fin_renglon - 1
+            } else {
+                fin_renglon
+            };
+            let salto = if texto[fin_renglon..].starts_with("\r\n") {
+                "\r\n"
+            } else {
+                "\n"
+            };
+            let sangria = " ".repeat(k.col);
+            let texto_nuevo: String = faltan
+                .iter()
+                .map(|(c, v)| format!("{salto}{sangria}{c}: {v}"))
+                .collect();
+            salida.push((fin_renglon, fin_renglon, texto_nuevo));
+        }
     }
-    let (k, v) = ancla?;
-    // En bloque: un renglón nuevo debajo del de la ancla (después de su comentario, si tiene),
-    // con la misma sangría.
-    let fin_renglon = texto[v.fin..]
-        .find('\n')
-        .map(|i| v.fin + i)
-        .unwrap_or(texto.len());
-    let fin_renglon = if texto[..fin_renglon].ends_with('\r') {
-        fin_renglon - 1
-    } else {
-        fin_renglon
-    };
-    let salto = if texto[fin_renglon..].starts_with("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
-    Some((
-        fin_renglon,
-        fin_renglon,
-        format!("{salto}{}at: {nuevo}", " ".repeat(k.col)),
-        cambio(None),
-    ))
+    if salida.is_empty() {
+        return Vec::new();
+    }
+    let antes = (!antes.is_empty()).then(|| antes.join(", "));
+    salida
+        .into_iter()
+        .enumerate()
+        .map(|(i, (ini, fin, t))| {
+            let c = if i == 0 {
+                cambio(antes.clone())
+            } else {
+                Cambio {
+                    linea: 0,
+                    id: String::new(),
+                    antes: None,
+                    ahora: String::new(),
+                }
+            };
+            (ini, fin, t, c)
+        })
+        .collect()
 }
 
 /// Aplica las ediciones y completa la línea de cada cambio.
@@ -310,7 +436,9 @@ fn aplicar(
     for (ini, fin, t, mut c) in eds.into_iter().rev() {
         c.linea = texto[..ini].matches('\n').count() + 1;
         nuevo.replace_range(ini..fin, &t);
-        cambios.push(c);
+        if !c.ahora.is_empty() {
+            cambios.push(c);
+        }
     }
     cambios.reverse();
     Ok((nuevo, cambios))
@@ -441,7 +569,7 @@ lines:
 ";
         let (nuevo, cambios) = disponer_yaml(texto, true).unwrap();
         assert_eq!(cambios.len(), 2, "{cambios:?}");
-        assert_eq!(cambios[0].antes.as_deref(), Some("- 40\n      - 40"));
+        assert_eq!(cambios[0].antes.as_deref(), Some("at: - 40\n      - 40"));
         assert!(!nuevo.contains("- 40"), "{nuevo}");
         assert!(Regex::new(r"(?m)^    at: \[[-0-9.]+, [-0-9.]+\]$")
             .unwrap()
@@ -512,6 +640,65 @@ lines:
         assert!(disponer_yaml(&nuevo, false).unwrap().1.is_empty());
     }
 
+    #[cfg(feature = "chem")]
+    #[test]
+    fn molecule_escribe_from_angle_y_centros() {
+        let texto = "\
+type: molecule
+rings:
+  - {size: 6, ids: [x1, x2, x3, x4, x5, x6]}
+  - {size: 6, ids: [x1, x6, y1, y2, y3, y4]}
+atoms:
+  - {id: c1, from: x3}
+  - {id: c2}
+  - O
+  - id: c3
+    el: N
+bonds:
+  - [c1, c2]
+  - [c2, x2]
+  - [x2, c3]
+";
+        let (nuevo, cambios) = disponer_yaml(texto, false).unwrap();
+        assert_eq!(cambios.len(), 5, "{cambios:?}");
+        assert!(
+            Regex::new(r"\{size: 6, center: \[[-0-9.]+, [-0-9.]+\], start: [0-9.]+, ids: \[x1, x6")
+                .unwrap()
+                .is_match(&nuevo),
+            "{nuevo}"
+        );
+        assert!(
+            Regex::new(r"\{id: c1, from: x3, angle: [0-9.]+\}")
+                .unwrap()
+                .is_match(&nuevo),
+            "{nuevo}"
+        );
+        assert!(
+            Regex::new(r"\{id: c2, from: (c1|x2), angle: [0-9.]+\}")
+                .unwrap()
+                .is_match(&nuevo),
+            "{nuevo}"
+        );
+        // Un átomo escrito como texto pasa a diccionario; uno suelto va con `at`.
+        assert!(
+            Regex::new(r"  - \{el: O, at: \[[-0-9.]+, [-0-9.]+\]\}\n")
+                .unwrap()
+                .is_match(&nuevo),
+            "{nuevo}"
+        );
+        assert!(
+            Regex::new(r"    el: N\n    from: x2\n    angle: [0-9.]+\n")
+                .unwrap()
+                .is_match(&nuevo),
+            "{nuevo}"
+        );
+        // Ya está todo ubicado: una segunda pasada no cambia nada.
+        assert!(
+            disponer_yaml(&nuevo, false).unwrap().1.is_empty(),
+            "{nuevo}"
+        );
+    }
+
     #[test]
     fn numeros_como_a_mano() {
         assert_eq!(numero(4.0), "4");
@@ -519,6 +706,7 @@ lines:
         assert_eq!(numero(3.956), "3.96");
         assert_eq!(numero(-0.001), "0");
         assert_eq!(par((1.25, -2.0)), "[1.25, -2]");
+        assert_eq!(numero_con(1.7320508, 3), "1.732");
     }
 
     #[test]

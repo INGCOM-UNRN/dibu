@@ -3130,12 +3130,17 @@ inkSaver: false
 Dibuja una molécula a partir de sus átomos y enlaces: en fórmula de Lewis (con pares libres,
 cargas y radicales) o esqueletal (sin carbonos ni hidrógenos explícitos). Los átomos se ubican
 por coordenadas o encadenados por ángulo desde otro; los anillos se arman solos y dos que
-comparten vértices se fusionan. Las flechas curvas muestran un mecanismo.
+comparten vértices se fusionan. Las posiciones son opcionales: un átomo sin `at` ni `from`
+se ubica según sus enlaces (cadenas en zigzag, sustituyentes en el hueco más libre), un
+`from` sin `angle` elige el ángulo y un anillo sin `center` (salvo el primero) se arma al
+lado de lo que lo toca, o del otro lado del enlace que comparte con otro anillo.
+`dibu layout --write` escribe esas posiciones en el archivo, para retocarlas. Las flechas
+curvas muestran un mecanismo.
 
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
-| `atoms` | lista |  | Los átomos: `id`, `el` (el símbolo, también grupos como `OH`), `at: [x, y]` en largos de enlace, o `from` y `angle` (con `length` y `bond`, el orden del enlace con ese átomo); `charge`, `lonePairs`, `radical`, `note` (como δ+), `show`, `blank`. |
-| `rings` | lista |  | Anillos: `size`, `center`, `start`, `ids` (los ids de sus vértices), `aromatic` (con círculo) o `kekule` (dobles alternados). |
+| `atoms` | lista |  | Los átomos: `id`, `el` (el símbolo, también grupos como `OH`), `at: [x, y]` en largos de enlace, o `from` y `angle` (con `length` y `bond`, el orden del enlace con ese átomo); `charge`, `lonePairs`, `radical`, `note` (como δ+), `show`, `blank`. Sin `at` ni `from` (o sin `angle`), la posición la elige la disposición automática. |
+| `rings` | lista |  | Anillos: `size`, `center` (sin él, el primero va en el origen y los demás se ubican solos), `start` (el ángulo del primer vértice), `clockwise` (los vértices en sentido horario), `ids` (los ids de sus vértices; dos anillos que comparten dos ids quedan fusionados), `aromatic` (con círculo) o `kekule` (dobles alternados). |
 | `bonds` | lista |  | Enlaces extra: `[a, b, orden]` o `{from, to, order, stereo, dashed, blank}`. El orden es 1, 2, 3, 1.5 o 0.5; `stereo` es `wedge` (cuña) o `hash` (rayas). |
 | `arrows` | lista |  | Flechas curvas de mecanismo: `from` y `to` (un átomo o un enlace `[a, b]`), `bend` (la curvatura) y `half` (un solo electrón). |
 | `skeletal` | sí/no |  | Fórmula esqueletal. |
@@ -3184,6 +3189,36 @@ atoms:
 arrows:
   - {from: oh, to: c, bend: 1}
   - {from: [c, br], to: br, bend: -1}
+```
+
+Ejemplo: Ibuprofeno sin posiciones (disposición automática)
+
+```yaml
+type: molecule
+title: Ibuprofeno sin posiciones (disposición automática)
+skeletal: true
+rings:
+  - {size: 6, ids: [r1, r2, r3, r4, r5, r6], aromatic: true}
+atoms:
+  - {id: c1}
+  - {id: c2}
+  - {id: c3}
+  - {id: c4}
+  - {id: c5}
+  - {id: c6}
+  - {id: c7}
+  - {id: o1, el: O}
+  - {id: o2, el: OH}
+bonds:
+  - [r1, c1]
+  - [c1, c2]
+  - [c2, c3]
+  - [c2, c4]
+  - [r4, c5]
+  - [c5, c6]
+  - [c5, c7]
+  - [c7, o1, 2]
+  - [c7, o2]
 ```
 
 <a id="vsepr"></a>

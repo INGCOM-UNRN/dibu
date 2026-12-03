@@ -90,7 +90,7 @@ cargo build --release
 ./target/release/dibu list-types
 ./target/release/dibu render fixtures/diagramas_control.yaml -o /tmp/out
 ./target/release/dibu batch < pedidos.jsonl
-./target/release/dibu layout --write planta.yaml   # escribe los `at` que faltan en un `process`
+./target/release/dibu layout --write planta.yaml   # escribe las posiciones que faltan (process, instrumentation, molecule)
 ```
 
 Para compilar solo una familia:

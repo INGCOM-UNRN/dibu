@@ -319,13 +319,13 @@ fn comando_layout(rutas: &[PathBuf], escribir: bool, todas: bool, verificar: boo
         for c in cambios {
             match &c.antes {
                 Some(a) => eprintln!(
-                    "{ruta}:{}: {} at: {} (antes {})",
+                    "{ruta}:{}: {} {} (antes {})",
                     c.linea,
                     c.id,
                     c.ahora,
                     a.split_whitespace().collect::<Vec<_>>().join(" ")
                 ),
-                None => eprintln!("{ruta}:{}: {} at: {}", c.linea, c.id, c.ahora),
+                None => eprintln!("{ruta}:{}: {} {}", c.linea, c.id, c.ahora),
             }
         }
     };

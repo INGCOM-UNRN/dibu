@@ -18,6 +18,13 @@ versiones según la política uniforme `<año-release.minor>` (`AAAA-L.M`).
 - **process**: ruteo entre piezas ubicadas solas: una línea cuyo puerto mira al revés (la salida de tubos de un `heat_exchanger`) rodea la pieza por debajo de su rótulo, y dos puertos enfrentados se unen con una Z. Lo que tiene `at` se dibuja igual que antes
 - **process**, **instrumentation**: en la disposición automática, los extremos `[x, y]` de las líneas anclan lo que sólo se conecta con ellos
 - **cli**: `dibu layout` escribe en el archivo de origen (`.yaml`, `.json` o los bloques de un `.md`) las posiciones que elige la disposición automática; sólo inserta o reemplaza `at`, sin tocar comentarios ni formato. `--write`, `--reset`, `--check` y `-` (stdin a stdout)
+- **molecule**: disposición automática (también en la web): un átomo sin `at` ni `from` se ubica según sus enlaces (cadenas en zigzag a 120°, lineales en un triple, sustituyentes en el hueco más libre), un `from` sin `angle` elige el ángulo, y un anillo sin `center` (salvo el primero) se arma como polígono regular al lado de lo que lo toca, o del otro lado del enlace que comparte con otro anillo (dos ids en común). Los ciclos que forman los `bonds` también se dibujan como polígonos. Lo que tiene posición se dibuja igual que antes
+- **molecule**: `rings[].clockwise`, los vértices en sentido horario
+- **cli**: `dibu layout` en `molecule`: escribe `from` y `angle` desde un vecino anterior (o `at`), el `angle` de los `from` sin ángulo y el `center` y `start` de los anillos
+
+### Cambiado
+
+- **molecule**: un átomo sin `at` ni `from` (salvo el primero) ya no es un error, y un `from` sin `angle` ya no va a 0°: los ubica la disposición automática
 
 ## [2027-A.0] - 2026-12-02
 

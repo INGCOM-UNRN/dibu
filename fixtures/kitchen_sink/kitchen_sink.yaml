@@ -263,6 +263,33 @@
     - {from: oh, to: c, bend: 1}
     - {from: [c, br], to: br, bend: -1}
 
+- id: ks_chem_molecule_auto
+  type: molecule
+  title: Ibuprofeno sin posiciones (disposición automática)
+  skeletal: true
+  rings:
+    - {size: 6, ids: [r1, r2, r3, r4, r5, r6], aromatic: true}
+  atoms:
+    - {id: c1}
+    - {id: c2}
+    - {id: c3}
+    - {id: c4}
+    - {id: c5}
+    - {id: c6}
+    - {id: c7}
+    - {id: o1, el: O}
+    - {id: o2, el: OH}
+  bonds:
+    - [r1, c1]
+    - [c1, c2]
+    - [c2, c3]
+    - [c2, c4]
+    - [r4, c5]
+    - [c5, c6]
+    - [c5, c7]
+    - [c7, o1, 2]
+    - [c7, o2]
+
 - id: ks_chem_reaction_esterificacion
   type: reaction
   title: Esterificación de Fischer

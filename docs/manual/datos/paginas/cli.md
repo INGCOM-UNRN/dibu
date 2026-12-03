@@ -29,7 +29,8 @@ echo '{"id":"a","block":{"type":"array","values":[1,2,3]}}' | dibu batch
 ## `layout`
 
 En un diagrama `process` o `instrumentation`, los equipos e instrumentos sin `at` se ubican
-solos al dibujar.
+solos al dibujar; en un `molecule`, los átomos sin `at` ni `from` (o sin `angle`) y los anillos
+sin `center`.
 `dibu layout` escribe esas posiciones en el archivo de origen, para tener una primera
 disposición y retocarla a mano:
 
@@ -46,6 +47,11 @@ recorre. Sólo inserta o reemplaza `at: [x, y]` en cada elemento (después de `k
 un instrumento): los comentarios, el orden, las comillas y el estilo quedan como estaban. Las
 posiciones que ya están se respetan y lo nuevo se acomoda alrededor; así se pueden fijar algunos
 equipos a mano, borrar el `at` de los vecinos y volver a correrlo.
+
+En un `molecule` escribe `from` y `angle` desde un vecino que esté antes en la lista (o `at`, si
+no hay), así al mover un átomo lo siguen los que cuelgan de él; en un `from` sin `angle`, sólo el
+`angle`; y en un anillo sin `center`, `center` y `start` (y `clockwise`, si hace falta). Con
+`--reset` recalcula también los `angle` y los centros que ya están; los `at` quedan.
 
 ## Familias
 

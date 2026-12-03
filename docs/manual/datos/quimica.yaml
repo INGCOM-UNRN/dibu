@@ -8,10 +8,15 @@ molecule:
     Dibuja una molécula a partir de sus átomos y enlaces: en fórmula de Lewis (con pares libres,
     cargas y radicales) o esqueletal (sin carbonos ni hidrógenos explícitos). Los átomos se ubican
     por coordenadas o encadenados por ángulo desde otro; los anillos se arman solos y dos que
-    comparten vértices se fusionan. Las flechas curvas muestran un mecanismo.
+    comparten vértices se fusionan. Las posiciones son opcionales: un átomo sin `at` ni `from`
+    se ubica según sus enlaces (cadenas en zigzag, sustituyentes en el hueco más libre), un
+    `from` sin `angle` elige el ángulo y un anillo sin `center` (salvo el primero) se arma al
+    lado de lo que lo toca, o del otro lado del enlace que comparte con otro anillo.
+    `dibu layout --write` escribe esas posiciones en el archivo, para retocarlas. Las flechas
+    curvas muestran un mecanismo.
   campos:
-    atoms: 'Los átomos: `id`, `el` (el símbolo, también grupos como `OH`), `at: [x, y]` en largos de enlace, o `from` y `angle` (con `length` y `bond`, el orden del enlace con ese átomo); `charge`, `lonePairs`, `radical`, `note` (como δ+), `show`, `blank`.'
-    rings: 'Anillos: `size`, `center`, `start`, `ids` (los ids de sus vértices), `aromatic` (con círculo) o `kekule` (dobles alternados).'
+    atoms: 'Los átomos: `id`, `el` (el símbolo, también grupos como `OH`), `at: [x, y]` en largos de enlace, o `from` y `angle` (con `length` y `bond`, el orden del enlace con ese átomo); `charge`, `lonePairs`, `radical`, `note` (como δ+), `show`, `blank`. Sin `at` ni `from` (o sin `angle`), la posición la elige la disposición automática.'
+    rings: 'Anillos: `size`, `center` (sin él, el primero va en el origen y los demás se ubican solos), `start` (el ángulo del primer vértice), `clockwise` (los vértices en sentido horario), `ids` (los ids de sus vértices; dos anillos que comparten dos ids quedan fusionados), `aromatic` (con círculo) o `kekule` (dobles alternados).'
     bonds: 'Enlaces extra: `[a, b, orden]` o `{from, to, order, stereo, dashed, blank}`. El orden es 1, 2, 3, 1.5 o 0.5; `stereo` es `wedge` (cuña) o `hash` (rayas).'
     arrows: 'Flechas curvas de mecanismo: `from` y `to` (un átomo o un enlace `[a, b]`), `bend` (la curvatura) y `half` (un solo electrón).'
     skeletal: Fórmula esqueletal.

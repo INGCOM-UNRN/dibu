@@ -1,5 +1,6 @@
 //! Renderizadores de química general (estructurales + gráficos).
 
+pub(crate) mod disposicion;
 pub mod plots;
 pub mod structural;
 
