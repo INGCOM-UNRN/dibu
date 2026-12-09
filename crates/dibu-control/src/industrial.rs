@@ -17,6 +17,12 @@ const EQUIPOS: &[&str] = &[
     "reactor",
     "column",
     "pump",
+    "compressor",
+    "air_cooler",
+    "safety_valve",
+    "filter",
+    "orifice",
+    "offpage",
     "control_valve",
     "valve",
     "heat_exchanger",
@@ -70,6 +76,12 @@ fn tam_equipo(e: &Bloque) -> Punto {
         "reactor" => tam((1.8, 2.4)),
         "column" => tam((1.0, 4.0)),
         "pump" => (0.84, 0.84),
+        "compressor" => (1.0, 1.0),
+        "air_cooler" => (1.8, 0.7),
+        "safety_valve" => (0.6, 0.6),
+        "filter" => (0.8, 1.2),
+        "orifice" => (0.3, 0.5),
+        "offpage" => (1.6, 0.5),
         "control_valve" | "valve" if vertical => (0.43, 0.72),
         "control_valve" | "valve" => (0.72, 0.43),
         _ => (0.9, 0.9),
@@ -444,6 +456,80 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
                 descarga: None,
                 actuador: Some(actuador),
             })
+        }
+        "compressor" => {
+            let r = 0.5 * g;
+            c.add(format!(r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##));
+            c.add(format!(
+                r#"<path d="M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}" fill="none" {trazo}/>"#,
+                x - r * 0.7, y - r * 0.7, x + r * 0.7, y - r * 0.35,
+                x - r * 0.7, y + r * 0.7, x + r * 0.7, y + r * 0.35
+            ));
+            if !etiqueta.is_empty() {
+                c.t(x, y + r + 14.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+            }
+            Ok(Pieza { x, y, mw: r, mh: r, circular: true, descarga: None, actuador: None })
+        }
+        "air_cooler" => {
+            let (w, h) = (1.8 * g, 0.7 * g);
+            c.add(format!(
+                r##"<rect x="{:.1}" y="{:.1}" width="{w:.1}" height="{h:.1}" fill="{bg}" {trazo}/>"##,
+                x - w / 2.0, y - h / 2.0
+            ));
+            let r = h * 0.38;
+            let yf = y + h / 2.0 + r + 2.0;
+            c.add(format!(r##"<circle cx="{x:.1}" cy="{yf:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##));
+            if !etiqueta.is_empty() {
+                c.t(x, yf + r + 12.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+            }
+            Ok(Pieza { x, y, mw: w / 2.0, mh: h / 2.0, circular: false, descarga: None, actuador: None })
+        }
+        "safety_valve" => {
+            let s = 0.32 * g;
+            c.add(format!(
+                r##"<path d="M {:.1} {:.1} L {:.1} {:.1} L {x:.1} {y:.1} Z M {:.1} {:.1} L {:.1} {:.1} L {x:.1} {y:.1} Z" fill="{bg}" {trazo}/>"##,
+                x - s * 0.55, y + s, x + s * 0.55, y + s,
+                x + s, y - s * 0.55, x + s, y + s * 0.55
+            ));
+            c.linea(x, y, x, y - s * 1.2, "strokeMain", 1.4, None, "");
+            if !etiqueta.is_empty() {
+                c.t(x, y - s * 1.3 - 4.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+            }
+            Ok(Pieza { x, y, mw: s, mh: s, circular: false, descarga: None, actuador: None })
+        }
+        "filter" => {
+            let (w, h) = (0.8 * g, 1.2 * g);
+            c.add(format!(
+                r##"<rect x="{:.1}" y="{:.1}" width="{w:.1}" height="{h:.1}" fill="{bg}" {trazo}/>"##,
+                x - w / 2.0, y - h / 2.0
+            ));
+            c.linea(x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0, "strokeMain", 1.2, None, "5 3");
+            if !etiqueta.is_empty() {
+                c.t(x, y + h / 2.0 + 14.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+            }
+            Ok(Pieza { x, y, mw: w / 2.0, mh: h / 2.0, circular: false, descarga: None, actuador: None })
+        }
+        "orifice" => {
+            let h = 0.5 * g;
+            c.linea(x - 2.5, y - h / 2.0, x - 2.5, y + h / 2.0, "strokeMain", 1.8, None, "");
+            c.linea(x + 2.5, y - h / 2.0, x + 2.5, y + h / 2.0, "strokeMain", 1.8, None, "");
+            if !etiqueta.is_empty() {
+                c.t(x, y - h / 2.0 - 5.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+            }
+            Ok(Pieza { x, y, mw: 4.0, mh: h / 2.0, circular: false, descarga: None, actuador: None })
+        }
+        "offpage" => {
+            let (w, h) = (1.6 * g, 0.5 * g);
+            let punta = h * 0.6;
+            let (izq, der, arr, aba) = (x - w / 2.0, x + w / 2.0, y - h / 2.0, y + h / 2.0);
+            c.add(format!(
+                r##"<path d="M {izq:.1} {arr:.1} L {:.1} {arr:.1} L {der:.1} {y:.1} L {:.1} {aba:.1} L {izq:.1} {aba:.1} Z" fill="{bg}" {trazo}/>"##,
+                der - punta, der - punta
+            ));
+            if !etiqueta.is_empty() {
+                c.t(x - punta / 4.0, y + 3.5, etiqueta, 9.0, 700, "textMain", "middle", SANS);
+            }
+            Ok(Pieza { x, y, mw: w / 2.0, mh: h / 2.0, circular: false, descarga: None, actuador: None })
         }
         _ => {
             // heat_exchanger
