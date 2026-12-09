@@ -5,22 +5,10 @@ use crate::common::{
     lista_o_vacia, panel, str_o, tabla, texto, Bloque, ErrorDiagrama, Lienzo, Punto, TablaOpts,
     MONO, SANS,
 };
+use dibu_core::lectura::envolver_tipo;
 use dibu_core::Registro;
 use serde_json::Value;
 use std::collections::BTreeMap;
-
-fn envolver_tipo(tipo: &str, res: Result<Punto, ErrorDiagrama>) -> Result<Punto, ErrorDiagrama> {
-    res.map_err(|e| {
-        if e.0
-            .strip_prefix(tipo)
-            .is_some_and(|rest| rest.starts_with(": "))
-        {
-            e
-        } else {
-            ErrorDiagrama::new(format!("{tipo}: {}", e.0))
-        }
-    })
-}
 
 /// Registra los 6 renderizadores de structs, TADs y algoritmos en el registro global.
 pub fn registrar(reg: &mut Registro) {

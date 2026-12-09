@@ -3,6 +3,7 @@
 //! probabilidad) y resaltado visual.
 
 use crate::math::numero;
+use dibu_core::lectura::texto_opt;
 use dibu_core::{
     ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
@@ -10,13 +11,6 @@ use serde_json::Value;
 
 fn err(msg: impl Into<String>) -> ErrorDiagrama {
     ErrorDiagrama::new(format!("attack_tree: {}", msg.into()))
-}
-
-fn texto_opt(m: &serde_json::Map<String, Value>, k: &str) -> String {
-    m.get(k)
-        .filter(|v| !v.is_null())
-        .map(valor_str)
-        .unwrap_or_default()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -5,6 +5,7 @@ use crate::common::{
     fmt_num_clean, hex, hex_b, strings_set, sub_lienzo, texto, valores, Bloque, ErrorDiagrama,
     Lienzo, Punto, MONO, SANS,
 };
+use dibu_core::lectura::envolver_tipo;
 use dibu_core::Registro;
 use serde_json::Value;
 use std::cmp::Ordering;
@@ -14,19 +15,6 @@ const MAX_MARCOS: usize = 10;
 const MAX_PASOS: usize = 8;
 const MAX_LLAMADAS: usize = 40;
 const MAX_NODOS_ARBOL: usize = 512;
-
-fn envolver_tipo(tipo: &str, res: Result<Punto, ErrorDiagrama>) -> Result<Punto, ErrorDiagrama> {
-    res.map_err(|e| {
-        if e.0
-            .strip_prefix(tipo)
-            .is_some_and(|rest| rest.starts_with(": "))
-        {
-            e
-        } else {
-            ErrorDiagrama::new(format!("{tipo}: {}", e.0))
-        }
-    })
-}
 
 pub fn registrar(reg: &mut Registro) {
     reg.registrar("call_stack", |c, b| {

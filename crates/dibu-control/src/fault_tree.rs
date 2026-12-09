@@ -3,6 +3,7 @@
 //! y barreras secuenciales).
 
 use crate::math::numero;
+use dibu_core::lectura::texto_opt;
 use dibu_core::{
     ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
@@ -11,13 +12,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 fn err(msg: impl Into<String>) -> ErrorDiagrama {
     ErrorDiagrama::new(format!("fault_tree: {}", msg.into()))
-}
-
-fn texto_opt(m: &serde_json::Map<String, Value>, k: &str) -> String {
-    m.get(k)
-        .filter(|v| !v.is_null())
-        .map(valor_str)
-        .unwrap_or_default()
 }
 
 fn fmt_prob(p: f64) -> String {

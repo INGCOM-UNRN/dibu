@@ -6,6 +6,7 @@ use crate::common::{
     nombres_de_zonas, punteros, str_o, sub_lienzo, texto, texto_opt, valores, zona, Bloque,
     ErrorDiagrama, Lienzo, Punto, ALTO_ZONA, FILA_CABECERA, MONO, SANS,
 };
+use dibu_core::lectura::envolver_tipo;
 use dibu_core::Registro;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -27,16 +28,6 @@ pub fn registrar(reg: &mut Registro) {
 #[inline]
 fn flag_f(b: &Bloque, clave: &str) -> bool {
     b.get(clave).is_some_and(es_truthy)
-}
-
-fn envolver_tipo(tipo: &str, res: Result<Punto, ErrorDiagrama>) -> Result<Punto, ErrorDiagrama> {
-    res.map_err(|e| {
-        if e.0.strip_prefix(tipo).is_some_and(|r| r.starts_with(": ")) {
-            e
-        } else {
-            ErrorDiagrama::new(format!("{tipo}: {}", e.0))
-        }
-    })
 }
 
 #[inline]

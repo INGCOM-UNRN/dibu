@@ -2,6 +2,7 @@
 //! columnas por ubicación física (campo, caja de empalme, marshalling, DCS), dispositivos,
 //! borneras y cableado eléctrico/neumático.
 
+use dibu_core::lectura::texto_opt;
 use dibu_core::{
     ancho_texto, encabezado, str_opt, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
@@ -31,13 +32,6 @@ struct Cable {
 
 fn err(msg: impl Into<String>) -> ErrorDiagrama {
     ErrorDiagrama::new(format!("loop_diagram: {}", msg.into()))
-}
-
-fn texto_opt(m: &serde_json::Map<String, Value>, k: &str) -> String {
-    m.get(k)
-        .filter(|v| !v.is_null())
-        .map(valor_str)
-        .unwrap_or_default()
 }
 
 fn nombre_zona_defecto(id: &str) -> String {

@@ -2,6 +2,7 @@
 //! bandas por nivel (Nivel 5 Enterprise hasta Nivel 0 Proceso, incluyendo Nivel 3.5 DMZ),
 //! zonas con SL-T y activos, conductos con firewalls y auditoría automática de aislamiento.
 
+use dibu_core::lectura::texto_opt;
 use dibu_core::{
     ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
@@ -10,13 +11,6 @@ use std::collections::HashMap;
 
 fn err(msg: impl Into<String>) -> ErrorDiagrama {
     ErrorDiagrama::new(format!("ics_zone: {}", msg.into()))
-}
-
-fn texto_opt(m: &serde_json::Map<String, Value>, k: &str) -> String {
-    m.get(k)
-        .filter(|v| !v.is_null())
-        .map(valor_str)
-        .unwrap_or_default()
 }
 
 /// Niveles Purdue ordenados de arriba hacia abajo (índice 0..=6).

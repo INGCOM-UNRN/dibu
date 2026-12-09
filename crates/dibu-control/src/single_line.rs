@@ -2,7 +2,8 @@
 //! barras, transformadores, interruptores, motores, UPS, generadores, relés y cargas.
 
 use crate::math::numero;
-use dibu_core::{encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS};
+use dibu_core::lectura::texto_opt;
+use dibu_core::{encabezado, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -40,13 +41,6 @@ struct Conex {
 
 fn err(msg: impl Into<String>) -> ErrorDiagrama {
     ErrorDiagrama::new(format!("single_line: {}", msg.into()))
-}
-
-fn texto_opt(m: &serde_json::Map<String, Value>, k: &str) -> String {
-    m.get(k)
-        .filter(|v| !v.is_null())
-        .map(valor_str)
-        .unwrap_or_default()
 }
 
 pub fn render_single_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
