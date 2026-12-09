@@ -6,7 +6,7 @@ Motor en Rust para generar diagramas educativos SVG a partir de bloques YAML/JSO
 
 - `dibu-core`: lienzo SVG, paletas (`tinta` / `color`), escape XML, parseo de bloques YAML/JSON, apilado de SVGs y hash SHA-1.
 - `dibu-plot`: ejes cartesianos (lineal/log), grillas, curvas, guiones y leyendas.
-- `dibu-control`: motor matemático de control de procesos y 9 tipos de diagramas (`block_diagram`, `time_response`, `bode`, `nyquist`, `pole_zero`, `root_locus`, `instrumentation`, `ladder`, `grafcet`).
+- `dibu-control`: motor matemático de control de procesos y 12 tipos de diagramas (`block_diagram`, `time_response`, `bode`, `nyquist`, `pole_zero`, `root_locus`, `instrumentation`, `ladder`, `grafcet`, `cause_effect`, `loop_diagram`, `single_line`).
 - `dibu-chem`: motor de cálculos químicos y 21 tipos (química general, orgánica e inorgánica).
 - `dibu-cs`: 17 tipos de estructuras de datos y algoritmos.
 - `dibu-comp`: 18 tipos de ingeniería en computación: sistemas digitales, arquitectura, sistemas operativos, redes, bases de datos y estructuras de datos y algoritmos.
@@ -15,6 +15,8 @@ Motor en Rust para generar diagramas educativos SVG a partir de bloques YAML/JSO
 - `dibu-cli`: binario unificado `dibu` (`render`, `batch`, `sync-md`, `list-types`) con `--features` por familia (`cs`, `control`, `chem`, `comp`, `math`, `sheet`).
 - `dibu-wasm`: el motor para WebAssembly, con todas las familias salvo `dibu-sheet` (la web no tiene el modo de página completa). Tiene una API pura (texto → JSON)
   y, con la feature `abi-c`, el módulo `dibu.wasm` sin imports que usan las integraciones.
+
+Ver la [documentación arquitectónica y de diseño](docs/arquitectura/README.md) para el detalle interno de `dibu-core`, temas, `!blank`, página completa, disposición automática, ruteo ortogonal, protocolo WASM y guía para agregar nuevos tipos.
 
 ## Integraciones
 
