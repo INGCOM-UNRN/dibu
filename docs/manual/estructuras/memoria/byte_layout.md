@@ -29,7 +29,7 @@ de relleno de cada fila, el offset en el archivo y a qué fila visual correspond
 | `fields` | lista |  | Los campos, en orden: `{name, size, value, endian}` (de 1 a 8 bytes; `value` en decimal o `"0x1234"`, negativo en complemento a dos), `{name, bytes}` (los octetos tal cual) o `{padding: n}`. `offset` ubica un campo más adelante, con relleno en el medio; `blank: true` deja sus bytes en blanco. Hasta 12 campos y 32 bytes. |
 | `endian` |  |  | `little` (por omisión) o `big` (orden de red), para todos los campos; cada campo puede llevar el suyo. |
 | `length` | número |  | Los bytes que llegaron, si son menos que los de los campos; el resto se dibuja como truncado. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `fields`, `bmp_rows` | Variante, ver arriba. |
 | `width` | número |  | En `bmp_rows`, el ancho en píxeles (de 1 a 8). |
 | `height` | número |  | En `bmp_rows`, el alto en píxeles (de 1 a 6). |
 | `bitsPerPixel` | número |  | En `bmp_rows`, 24 (por omisión) u 8 (indexado, con paleta). |

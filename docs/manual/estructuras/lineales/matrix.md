@@ -36,7 +36,7 @@ ocupa cada fila y la cuenta de cada celda elegida; la de Java, un arreglo de arr
 | `values` | lista |  | Lista de filas (o lista plana junto con `cols`). En la dinámica, `null` es una fila que es NULL; en la de Java, una referencia `null`, y `[]` una fila de largo cero. |
 | `rows` | número |  | Cantidad de filas, si no salen de `values` (de 1 a 10). |
 | `cols` | número |  | Cantidad de columnas (de 1 a 10). |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `static`, `dynamic`, `jagged`, `flat`, `mapping`, `row_pointers`, `java` | Variante, ver arriba. |
 | `name` | texto |  | Nombre de la variable (por omisión `m`). |
 | `elementType` | texto |  | Tipo de los elementos, para la declaración (por omisión `int`). |
 | `typeSize` | número |  | Tamaño de cada elemento en bytes. |

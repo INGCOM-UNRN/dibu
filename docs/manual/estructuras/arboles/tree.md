@@ -24,7 +24,7 @@ cada nodo y el arreglo debajo.
 | `values` | lista |  | Los nodos por niveles; `""` es una posición sin nodo. |
 | `insert` | lista |  | Inserciones en un árbol de búsqueda, en orden; con `avl`, rebalancea. |
 | `root` | objeto |  | Un árbol anidado: `value`, `left`, `right`. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `binary`, `bst`, `avl`, `heap` | Variante, ver arriba. |
 | `nodeStyle` | texto |  | `struct` dibuja cada nodo como un struct con `*izq` y `*der`. |
 | `nullLeaves` | sí/no |  | Dibuja los punteros a NULL de las hojas. |
 | `highlight` | lista |  | Nodos resaltados, por su valor. |

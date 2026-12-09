@@ -20,7 +20,7 @@ clases de complejidad.
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `complexity` | Obligatorio. |
 | `curves` | lista |  | Las curvas: `1`, `log n`, `sqrt n`, `n`, `n log n`, `n^2`, `n^3`, `2^n`, `n!` (también como `O(n²)`), o `{label, points}` para mediciones. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `growth`, `classes` | Variante, ver arriba. |
 | `maxN` | número |  | El n máximo del eje horizontal. |
 | `maxY` | número |  | El máximo del eje vertical; las curvas que se salen se cortan. |
 | `xLabel` | texto |  | Rótulo del eje horizontal. |

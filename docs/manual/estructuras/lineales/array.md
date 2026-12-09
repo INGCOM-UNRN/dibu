@@ -40,7 +40,7 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `typeSize` | número |  | Tamaño de cada elemento en bytes (por omisión 4, un `int`). |
 | `blankValues` | sí/no |  | Deja los valores en blanco, para completar. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco, para calcularlas. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `c_string`, `python_sequence` | Variante, ver arriba. |
 | `text` |  |  | En `c_string`, la cadena (ASCII); se le agrega el terminador si entra en `capacity`. |
 | `bytes` | lista |  | En `c_string`, los bytes uno por uno: un carácter (`'a'`), `'\0'` o `0` (el terminador), `'\n'`, un número de 0 a 255, o `null` (una posición sin dato declarado). |
 | `blank` | lista |  | En `c_string`, los índices de las celdas que se dejan en blanco, para completar. |

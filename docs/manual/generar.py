@@ -80,124 +80,19 @@ COMUNES = OrderedDict([
 
 
 # ---------------------------------------------------------------------------
-# Esquema desde el código (port de dibu-web/scripts/esquema.mjs)
+# Esquema desde el binario de dibu (`dibu schema --introspect`)
 # ---------------------------------------------------------------------------
-
-VAR_BLOQUE = r"(?:b|bloque|blk|item|it)"
-RE_CLAVE = re.compile(r"\(\s*&?" + VAR_BLOQUE + r'\s*,\s*"([A-Za-z][A-Za-z0-9_]*)"')
-RE_GET = re.compile(VAR_BLOQUE + r'\.get\(\s*"([A-Za-z][A-Za-z0-9_]*)"')
-RE_LLAMADA = re.compile(r"\b([a-z_][a-z0-9_]*)\s*\(\s*(?:&?\s*(?:mut\s+)?c\s*,\s*)?&?" + VAR_BLOQUE + r"\b")
-# Tipo de valor según la función con que el código lee la clave.
-LECTORES = {
-    "sí/no": ("bool_opt", "booleano", "flag_f", "flag_t", "es_bool_true"),
-    "número": ("entero_b", "opt_num", "num_b", "num_req", "hex_b", "dimension", "chem_pos_o_def"),
-    "texto": ("str_o", "opt_texto", "str_b", "opcion", "str_opt", "texto_opt", "texto_seq"),
-    "lista": ("opt_lista", "lista", "lista_o_vacia", "lista_de", "enteros_set", "valores_num", "lista_num",
-              "strings_set", "lista_str", "indices", "secuencia"),
-}
-RE_LECTOR = re.compile(r"\b([a-z_]+)\(\s*&?" + VAR_BLOQUE + r'\s*,\s*"([A-Za-z][A-Za-z0-9_]*)"')
-RE_OPCION = re.compile(r"opcion\(\s*&?" + VAR_BLOQUE + r'\s*,\s*"([A-Za-z0-9_]+)"\s*,\s*&\[([^\]]*)\]\s*,\s*"([^"]*)"')
-
-
-def _cuerpo_desde(src: str, i: int) -> str:
-    ini = src.find("{", i)
-    if ini < 0:
-        return ""
-    prof, j = 0, ini
-    while j < len(src):
-        ch = src[j]
-        if ch == '"':
-            j += 1
-            while j < len(src) and src[j] != '"':
-                j += 2 if src[j] == "\\" else 1
-        elif ch == "{":
-            prof += 1
-        elif ch == "}":
-            prof -= 1
-            if prof == 0:
-                return src[ini:j + 1]
-        j += 1
-    return src[ini:]
 
 
 def esquema_codigo() -> dict:
-    """{tipo: {"claves": [...], "enums": {clave: [...]}, "defs": {clave: valor}}}"""
-    fns: dict[str, str] = {}
-    registros: list[tuple[str, str]] = []
-    for f in sorted(CRATES.rglob("*.rs")):
-        if "/tests/" in str(f) or "dibu-cli" in str(f):
-            continue
-        src = f.read_text(encoding="utf-8")
-        corte = src.find("#[cfg(test)]")
-        if corte >= 0:
-            src = src[:corte]
-        for m in re.finditer(r"\bfn\s+([a-z_][a-z0-9_]*)\s*(?:<[^>]*>)?\s*\(", src):
-            fns.setdefault(m.group(1), _cuerpo_desde(src, m.start()))
-        for m in re.finditer(r'registrar\(\s*"([a-z_0-9]+)"\s*,\s*((?:[a-z_][a-z0-9_]*::)*[a-z_][a-z0-9_]*)\s*\)', src):
-            registros.append((m.group(1), m.group(2).split("::")[-1]))
-        for inv in re.finditer(r"registrar_tipos!\(\s*reg\s*,(.*?)\);", src, re.S):
-            for m in re.finditer(r'"([a-z_0-9]+)"\s*=>\s*((?:[a-z_][a-z0-9_]*::)*[a-z_][a-z0-9_]*)', inv.group(1)):
-                registros.append((m.group(1), m.group(2).split("::")[-1]))
-        for m in re.finditer(r'registrar\(\s*"([a-z_0-9]+)"\s*,\s*\|', src):
-            fin = src.find("reg.registrar", m.start() + 10)
-            nombre = f"__closure_{m.group(1)}"
-            fns[nombre] = src[m.start(): fin if fin >= 0 else src.find("\n}", m.start())]
-            registros.append((m.group(1), nombre))
-
-    tipos = {}
-    for tipo, fn in registros:
-        clases: dict[str, str] = {}
-        claves: list[str] = []
-        enums: dict[str, list[str]] = {}
-        defs: dict[str, str] = {}
-        vistos: set[str] = set()
-
-        def visitar(nombre: str, prof: int) -> None:
-            if nombre in vistos or prof > 3 or nombre not in fns:
-                return
-            vistos.add(nombre)
-            cuerpo = fns[nombre]
-            for m in RE_LECTOR.finditer(cuerpo):
-                for nombre_clase, lectores in LECTORES.items():
-                    if m.group(1) in lectores:
-                        clases.setdefault(m.group(2), nombre_clase)
-            for rx in (RE_CLAVE, RE_GET):
-                for m in rx.finditer(cuerpo):
-                    if m.group(1) not in claves:
-                        claves.append(m.group(1))
-            patron = re.compile(r"let\s+(?:mut\s+)?([a-z_][a-z0-9_]*)\s*(?::[^=]+)?=\s*([^;]*?\(\s*&?" + VAR_BLOQUE
-                                + r'\s*,\s*"([A-Za-z0-9_]+)"[^;]*);')
-            for m in patron.finditer(cuerpo):
-                var, expr, clave = m.groups()
-                d = re.search(r'unwrap_or\(\s*"([^"]*)"\s*\)', expr)
-                if d:
-                    defs[clave] = d.group(1)
-                resto = cuerpo[m.start(): m.start() + 4000]
-                valores: list[str] = []
-                mm = re.search(r"matches!\(\s*" + re.escape(var) + r'\s*,\s*((?:"[^"]*"\s*\|?\s*)+)', resto)
-                if mm:
-                    valores += re.findall(r'"([^"]*)"', mm.group(1))
-                mt = re.search(r"match\s+" + re.escape(var) + r"\s*\{", resto)
-                if mt:
-                    bloque = _cuerpo_desde(resto, mt.start())
-                    for x in re.finditer(r'(?:^|[\n{,])\s*((?:"[^"]*"\s*\|?\s*)+)=>', bloque):
-                        valores += re.findall(r'"([^"]*)"', x.group(1))
-                if d:
-                    valores.append(d.group(1))
-                unicos = list(dict.fromkeys(valores))
-                if len(unicos) > 1:
-                    enums[clave] = unicos
-            for m in RE_OPCION.finditer(cuerpo):
-                if m.group(1) not in claves:
-                    claves.append(m.group(1))
-                enums[m.group(1)] = re.findall(r'"([^"]*)"', m.group(2))
-                defs[m.group(1)] = m.group(3)
-            for m in RE_LLAMADA.finditer(cuerpo):
-                visitar(m.group(1), prof + 1)
-
-        visitar(fn, 0)
-        tipos[tipo] = {"claves": [c for c in claves if c != "type"], "enums": enums, "defs": defs, "clases": clases}
-    return tipos
+    """{tipo: {"claves": [...], "enums": {clave: [...]}, "defs": {clave: valor}, "clases": {...}}}"""
+    res = subprocess.run(
+        [binario_dibu(), "schema", "--introspect"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(res.stdout)
 
 
 # ---------------------------------------------------------------------------

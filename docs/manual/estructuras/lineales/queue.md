@@ -26,7 +26,7 @@ orden lógico; dibu ubica cada valor en su celda física, con la vuelta del índ
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `queue` | Obligatorio. |
 | `values` | lista |  | Los valores en la cola, del frente al final. En `circular`, en orden físico; en `ring` y `deque`, en orden lógico (el primero va en `frontIndex`). |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `linear`, `circular`, `ring`, `deque` | Variante, ver arriba. |
 | `capacity` | número |  | Cantidad de lugares. |
 | `frontIndex` | número |  | Índice del frente. |
 | `rearIndex` | número |  | Índice del final. |

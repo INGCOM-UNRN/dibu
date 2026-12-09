@@ -21,7 +21,7 @@ la cabeza o una estructura cabecera en el stack y los nodos en el heap.
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `linked_list` | Obligatorio. |
 | `values` | lista |  | Los valores de los nodos, en orden (hasta 7). `[]` es la lista vacía. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `singly`, `doubly`, `circular`, `circular_doubly` | Variante, ver arriba. |
 | `addresses` | lista |  | La dirección de cada nodo (hexadecimal o simbólica, como `"@N1"`). |
 | `headLabel` | texto |  | El rótulo de la cabeza (por omisión `HEAD`). |
 | `pointers` | texto |  | Cursores sobre la lista, como `"ant:0, actual:1"`. |

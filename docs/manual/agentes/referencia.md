@@ -47,7 +47,7 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `typeSize` | número |  | Tamaño de cada elemento en bytes (por omisión 4, un `int`). |
 | `blankValues` | sí/no |  | Deja los valores en blanco, para completar. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco, para calcularlas. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `c_string`, `python_sequence` | Variante, ver arriba. |
 | `text` |  |  | En `c_string`, la cadena (ASCII); se le agrega el terminador si entra en `capacity`. |
 | `bytes` | lista |  | En `c_string`, los bytes uno por uno: un carácter (`'a'`), `'\0'` o `0` (el terminador), `'\n'`, un número de 0 a 255, o `null` (una posición sin dato declarado). |
 | `blank` | lista |  | En `c_string`, los índices de las celdas que se dejan en blanco, para completar. |
@@ -187,7 +187,7 @@ ocupa cada fila y la cuenta de cada celda elegida; la de Java, un arreglo de arr
 | `values` | lista |  | Lista de filas (o lista plana junto con `cols`). En la dinámica, `null` es una fila que es NULL; en la de Java, una referencia `null`, y `[]` una fila de largo cero. |
 | `rows` | número |  | Cantidad de filas, si no salen de `values` (de 1 a 10). |
 | `cols` | número |  | Cantidad de columnas (de 1 a 10). |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `static`, `dynamic`, `jagged`, `flat`, `mapping`, `row_pointers`, `java` | Variante, ver arriba. |
 | `name` | texto |  | Nombre de la variable (por omisión `m`). |
 | `elementType` | texto |  | Tipo de los elementos, para la declaración (por omisión `int`). |
 | `typeSize` | número |  | Tamaño de cada elemento en bytes. |
@@ -371,7 +371,7 @@ la cabeza o una estructura cabecera en el stack y los nodos en el heap.
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `values` | lista |  | Los valores de los nodos, en orden (hasta 7). `[]` es la lista vacía. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `singly`, `doubly`, `circular`, `circular_doubly` | Variante, ver arriba. |
 | `addresses` | lista |  | La dirección de cada nodo (hexadecimal o simbólica, como `"@N1"`). |
 | `headLabel` | texto |  | El rótulo de la cabeza (por omisión `HEAD`). |
 | `pointers` | texto |  | Cursores sobre la lista, como `"ant:0, actual:1"`. |
@@ -475,7 +475,7 @@ orden lógico; dibu ubica cada valor en su celda física, con la vuelta del índ
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `values` | lista |  | Los valores en la cola, del frente al final. En `circular`, en orden físico; en `ring` y `deque`, en orden lógico (el primero va en `frontIndex`). |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `linear`, `circular`, `ring`, `deque` | Variante, ver arriba. |
 | `capacity` | número |  | Cantidad de lugares. |
 | `frontIndex` | número |  | Índice del frente. |
 | `rearIndex` | número |  | Índice del final. |
@@ -719,7 +719,7 @@ error que daría el compilador o el intérprete.
 | `vars` | lista |  | Los nombres de un ámbito (hasta 12): un mapa `{x: 1}` (se ordena alfabéticamente), o una lista de nombres sueltos o de `{name, type, value}`, en el orden dado. Además: `unbound: true` (o `indeterminate: true`) para uno declarado y todavía sin valor, `declare: global` o `declare: nonlocal` en Python (sin valor propio: el valor está en el otro ámbito), `blank: true`, `note` (una nota corta al costado, como «oculta dentro del for») y `state`: `shadowed` (atenuado y tachado, aunque dibu no lo calcule oculto) o `active` (resaltado). |
 | `current` |  |  | El ámbito actual, por su nombre (por omisión el último de la lista). |
 | `lookup` | lista |  | Los nombres a resolver desde el ámbito actual (hasta 12), como lista o separados por comas. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `python`, `c`, `java` | Variante, ver arriba. |
 | `blankValues` | sí/no |  | Deja los valores en blanco. |
 | `blankVisibility` | sí/no |  | Oculta la visibilidad: sin cadena de búsqueda, sin «oculta por» ni las notas y los `state`, sin rótulos local o envolvente, y los ámbitos van del último de la lista al primero. |
 | `blankLookup` | sí/no |  | Deja en blanco dónde se resuelve cada nombre de `lookup` y su valor. |
@@ -911,7 +911,7 @@ puntero y el `.c` con los campos. Con `union`, los miembros superpuestos desde e
 | `fields` | lista |  | Los campos: `"char nombre[8]"`, `"int edad = 30"` o `{name, type, value, size, align, blank}` (hasta 16). `size` y `align` sirven para un tipo que dibu no conoce, como un struct anidado. |
 | `name` | texto |  | Nombre del struct (`struct persona`). |
 | `typedef` | texto |  | Nombre del `typedef`. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `layout`, `opaque`, `union` | Variante, ver arriba. |
 | `packed` | sí/no |  | Sin relleno, como `__attribute__((packed))`. |
 | `showAddresses` | sí/no |  | Muestra la dirección de cada campo. |
 | `baseAddr` | número |  | Dirección del comienzo del struct. |
@@ -1022,7 +1022,7 @@ de relleno de cada fila, el offset en el archivo y a qué fila visual correspond
 | `fields` | lista |  | Los campos, en orden: `{name, size, value, endian}` (de 1 a 8 bytes; `value` en decimal o `"0x1234"`, negativo en complemento a dos), `{name, bytes}` (los octetos tal cual) o `{padding: n}`. `offset` ubica un campo más adelante, con relleno en el medio; `blank: true` deja sus bytes en blanco. Hasta 12 campos y 32 bytes. |
 | `endian` |  |  | `little` (por omisión) o `big` (orden de red), para todos los campos; cada campo puede llevar el suyo. |
 | `length` | número |  | Los bytes que llegaron, si son menos que los de los campos; el resto se dibuja como truncado. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `fields`, `bmp_rows` | Variante, ver arriba. |
 | `width` | número |  | En `bmp_rows`, el ancho en píxeles (de 1 a 8). |
 | `height` | número |  | En `bmp_rows`, el alto en píxeles (de 1 a 6). |
 | `bitsPerPixel` | número |  | En `bmp_rows`, 24 (por omisión) u 8 (indexado, con paleta). |
@@ -1442,7 +1442,7 @@ cada nodo y el arreglo debajo.
 | `values` | lista |  | Los nodos por niveles; `""` es una posición sin nodo. |
 | `insert` | lista |  | Inserciones en un árbol de búsqueda, en orden; con `avl`, rebalancea. |
 | `root` | objeto |  | Un árbol anidado: `value`, `left`, `right`. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `binary`, `bst`, `avl`, `heap` | Variante, ver arriba. |
 | `nodeStyle` | texto |  | `struct` dibuja cada nodo como un struct con `*izq` y `*der`. |
 | `nullLeaves` | sí/no |  | Dibuja los punteros a NULL de las hojas. |
 | `highlight` | lista |  | Nodos resaltados, por su valor. |
@@ -1654,7 +1654,7 @@ clases de complejidad.
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `curves` | lista |  | Las curvas: `1`, `log n`, `sqrt n`, `n`, `n log n`, `n^2`, `n^3`, `2^n`, `n!` (también como `O(n²)`), o `{label, points}` para mediciones. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `growth`, `classes` | Variante, ver arriba. |
 | `maxN` | número |  | El n máximo del eje horizontal. |
 | `maxY` | número |  | El máximo del eje vertical; las curvas que se salen se cortan. |
 | `xLabel` | texto |  | Rótulo del eje horizontal. |
@@ -1877,7 +1877,7 @@ traza de statics, con una secuencia de operaciones sobre una estructura de capac
 | `pointerHeader` | texto |  | En la traza de statics, el encabezado de la columna del puntero. |
 | `pointerLabel` | texto |  | En la traza de statics, el nombre del puntero. |
 | `showIndexHeader` | sí/no |  | En la traza de statics, muestra los índices `[0]`, `[1]`, … en el encabezado (por omisión `true`). |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `stack`, `program` | Variante, ver arriba. |
 | `blankValues` | sí/no |  | Deja los valores en blanco (en `program`, también la condición y la salida). |
 | `condition` | texto |  | En `program`, el encabezado de la columna de la condición (por ejemplo `x != 0`). |
 | `stepHeader` | texto |  | En `program`, el encabezado de la columna de pasos (por omisión `Paso`). |

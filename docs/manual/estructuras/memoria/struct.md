@@ -27,7 +27,7 @@ puntero y el `.c` con los campos. Con `union`, los miembros superpuestos desde e
 | `fields` | lista |  | Los campos: `"char nombre[8]"`, `"int edad = 30"` o `{name, type, value, size, align, blank}` (hasta 16). `size` y `align` sirven para un tipo que dibu no conoce, como un struct anidado. |
 | `name` | texto |  | Nombre del struct (`struct persona`). |
 | `typedef` | texto |  | Nombre del `typedef`. |
-| `variant` | texto |  | Variante, ver arriba. |
+| `variant` | texto | `layout`, `opaque`, `union` | Variante, ver arriba. |
 | `packed` | sí/no |  | Sin relleno, como `__attribute__((packed))`. |
 | `showAddresses` | sí/no |  | Muestra la dirección de cada campo. |
 | `baseAddr` | número |  | Dirección del comienzo del struct. |
