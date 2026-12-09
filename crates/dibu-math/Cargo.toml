@@ -13,7 +13,6 @@ dibu-plot.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-serde_yaml.workspace = true
 dibu-comp.workspace = true
 dibu-cs.workspace = true
 dibu-control.workspace = true

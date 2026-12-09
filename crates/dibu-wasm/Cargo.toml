@@ -25,4 +25,3 @@ dibu-chem.workspace = true
 dibu-comp.workspace = true
 dibu-math.workspace = true
 serde_json.workspace = true
-serde_yaml.workspace = true

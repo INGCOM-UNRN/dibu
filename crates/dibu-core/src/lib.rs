@@ -6,15 +6,18 @@ use serde_json::Value;
 use sha1::{Digest, Sha1};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use thiserror::Error;
 
 pub mod disposicion;
 pub mod lectura;
 pub mod tabla;
 pub mod theme;
+pub mod yaml;
 pub use theme::{
     Paleta, Theme, Tipografia, PALETA_COLOR, PALETA_DARK, PALETA_HIGH_CONTRAST, PALETA_TINTA,
     PRESETS,
+};
+pub use yaml::{
+    leer_bloques_con_span, parsear_yaml_a_json, yaml_a_json_ordenado, BloqueConSpan, Ubicacion,
 };
 
 pub const MONO: &str = "DejaVu Sans Mono, Menlo, Consolas, Courier New, monospace";
@@ -154,11 +157,7 @@ pub fn plano(v: &Value) -> std::borrow::Cow<'_, Value> {
     match (cs.next(), s.chars().last()) {
         (Some(BLANCO_ESCALAR), Some(BLANCO_FIN)) => {
             let adentro = sin_marcas(s);
-            let val = serde_yaml::from_str::<serde_yaml::Value>(&adentro)
-                .ok()
-                .and_then(|y| serde_json::to_value(y).ok())
-                .filter(|j| j.is_number() || j.is_boolean())
-                .unwrap_or(Value::String(adentro));
+            let val = yaml::parsear_escalar_blanco(&adentro);
             std::borrow::Cow::Owned(val)
         }
         (Some(BLANCO_TEXTO), Some(BLANCO_FIN)) => {
@@ -300,11 +299,7 @@ pub fn normalizar_blancos(v: Value) -> Value {
                 && !s.chars().any(es_marca) =>
         {
             let adentro = &s[..s.len() - SUFIJO_BLANCO.len()];
-            let val = serde_yaml::from_str::<serde_yaml::Value>(adentro)
-                .ok()
-                .and_then(|y| serde_json::to_value(y).ok())
-                .filter(|j| j.is_number() || j.is_boolean())
-                .unwrap_or_else(|| Value::String(adentro.to_string()));
+            let val = yaml::parsear_escalar_blanco(adentro);
             marcar_json(&val)
         }
         Value::Array(l) => Value::Array(l.into_iter().map(normalizar_blancos).collect()),
@@ -365,38 +360,40 @@ fn ruta_legible(puntero: &str) -> String {
     salida
 }
 
-/// YAML → JSON, con `!blank X` como un valor en blanco. Otras etiquetas quedan como antes.
-fn yaml_a_json(y: serde_yaml::Value) -> Result<Value, ErrorDiagrama> {
-    use serde_yaml::Value as Y;
-    Ok(match y {
-        Y::Tagged(t) if t.tag == "blank" => marcar_json(&yaml_a_json(t.value)?),
-        Y::Sequence(l) => Value::Array(l.into_iter().map(yaml_a_json).collect::<Result<_, _>>()?),
-        Y::Mapping(m) => {
-            let mut salida = serde_json::Map::new();
-            for (k, x) in m {
-                let k = match serde_json::to_value(k).map_err(|e| {
-                    ErrorDiagrama::new(format!("el bloque no se pudo normalizar a JSON: {e}"))
-                })? {
-                    Value::String(s) => s,
-                    otra => otra.to_string(),
-                };
-                salida.insert(k, yaml_a_json(x)?);
-            }
-            Value::Object(salida)
+#[derive(Debug, Clone)]
+pub struct ErrorDiagrama(pub String, pub Option<Ubicacion>);
+
+impl std::fmt::Display for ErrorDiagrama {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.1 {
+            Some(u) => write!(f, "{}:{}: {}", u.linea, u.columna, self.0),
+            None => f.write_str(&self.0),
         }
-        otro => serde_json::to_value(otro).map_err(|e| {
-            ErrorDiagrama::new(format!("el bloque no se pudo normalizar a JSON: {e}"))
-        })?,
-    })
+    }
 }
 
-#[derive(Debug, Error)]
-#[error("{0}")]
-pub struct ErrorDiagrama(pub String);
+impl std::error::Error for ErrorDiagrama {}
 
 impl ErrorDiagrama {
     pub fn new(msg: impl Into<String>) -> Self {
-        Self(msg.into())
+        Self(msg.into(), None)
+    }
+
+    pub fn con_ubicacion(mut self, ubicacion: Ubicacion) -> Self {
+        self.1 = Some(ubicacion);
+        self
+    }
+
+    pub fn ubicacion(&self) -> Option<Ubicacion> {
+        self.1
+    }
+
+    pub fn linea(&self) -> Option<usize> {
+        self.1.map(|u| u.linea)
+    }
+
+    pub fn columna(&self) -> Option<usize> {
+        self.1.map(|u| u.columna)
     }
 }
 
@@ -803,30 +800,10 @@ pub fn encabezado(c: &mut Lienzo, bloque: &Bloque, extra: &str) -> f64 {
 
 /// Parsea YAML o JSON en una lista de bloques (admite bloque único, lista o `{blocks: [...]}`).
 pub fn leer_bloques(texto: &str) -> Result<Vec<Bloque>, ErrorDiagrama> {
-    let texto = texto.strip_prefix('\u{feff}').unwrap_or(texto);
-    let yaml_val: serde_yaml::Value = serde_yaml::from_str(texto)
-        .map_err(|e| ErrorDiagrama::new(format!("el bloque no es YAML/JSON válido: {e}")))?;
-    let json_val = normalizar_blancos(yaml_a_json(yaml_val)?);
-    let raiz = match json_val {
-        Value::Object(mut obj) if obj.contains_key("blocks") => obj.remove("blocks").unwrap(),
-        otro => otro,
-    };
-    let lista = match raiz {
-        Value::Array(arr) => arr,
-        otro => vec![otro],
-    };
-    let mut salida = Vec::with_capacity(lista.len());
-    for item in lista {
-        match item {
-            Value::Object(map) => salida.push(map),
-            _ => {
-                return Err(ErrorDiagrama::new(
-                    "cada bloque tiene que ser un diccionario con 'type'",
-                ))
-            }
-        }
-    }
-    Ok(salida)
+    Ok(leer_bloques_con_span(texto)?
+        .into_iter()
+        .map(|b| b.bloque)
+        .collect())
 }
 
 type EntradaDisposicion = (DisponerFn, Option<(RutasAutoFn, &'static str)>);
@@ -952,7 +929,9 @@ impl Registro {
                         )));
                     }
                 }
-                return Err(ErrorDiagrama::new(sin_marcas(&e.0)));
+                let mut err = ErrorDiagrama::new(sin_marcas(&e.0));
+                err.1 = e.1;
+                return Err(err);
             }
         };
         // Lo que deja un valor en blanco en el SVG: un renglón para completar o `____`.
@@ -1172,10 +1151,13 @@ impl Registro {
         cuerpo: &str,
         tema_base: &Theme,
     ) -> Result<String, ErrorDiagrama> {
-        let bloques = leer_bloques(cuerpo)?;
+        let bloques = leer_bloques_con_span(cuerpo)?;
         let mut svgs = Vec::with_capacity(bloques.len());
-        for b in &bloques {
-            svgs.push(self.renderizar_con_tema(b, tema_base)?);
+        for item in &bloques {
+            let svg = self
+                .renderizar_con_tema(&item.bloque, tema_base)
+                .map_err(|e| item.ubicar_error(e))?;
+            svgs.push(svg);
         }
         apilar_svgs(&svgs)
     }

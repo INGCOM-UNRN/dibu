@@ -17,12 +17,11 @@ pub fn envolver_tipo(
     tipo: &str,
     res: Result<Punto, ErrorDiagrama>,
 ) -> Result<Punto, ErrorDiagrama> {
-    res.map_err(|e| {
-        if e.0.starts_with(&format!("{tipo}: ")) {
-            e
-        } else {
-            ErrorDiagrama::new(format!("{tipo}: {}", e.0))
+    res.map_err(|mut e| {
+        if !e.0.starts_with(&format!("{tipo}: ")) {
+            e.0 = format!("{tipo}: {}", e.0);
         }
+        e
     })
 }
 

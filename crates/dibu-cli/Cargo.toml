@@ -33,4 +33,4 @@ clap.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-saphyr-parser = { version = "0.4", optional = true }
+saphyr-parser = { workspace = true, optional = true }

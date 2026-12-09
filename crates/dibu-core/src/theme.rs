@@ -276,8 +276,9 @@ impl Theme {
     }
 
     pub fn from_yaml_or_json_str(texto: &str) -> Result<Self, ErrorDiagrama> {
-        let texto = texto.strip_prefix('\u{feff}').unwrap_or(texto);
-        let patch: ThemePatch = serde_yaml::from_str(texto)
+        let val = crate::parsear_yaml_a_json(texto)
+            .map_err(|e| ErrorDiagrama::new(format!("archivo de theme inválido: {e}")))?;
+        let patch: ThemePatch = serde_json::from_value(val)
             .map_err(|e| ErrorDiagrama::new(format!("archivo de theme inválido: {e}")))?;
         let base = Self::para_tinta(true);
         Self::aplicar_patch(patch, &base)

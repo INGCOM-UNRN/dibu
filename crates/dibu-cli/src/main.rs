@@ -1,7 +1,9 @@
 #![warn(clippy::missing_safety_doc)]
 
 use clap::{Parser, Subcommand};
-use dibu_core::{leer_bloques, nombre_svg, Bloque, ErrorDiagrama, Registro, Theme, PRESETS};
+use dibu_core::{
+    leer_bloques_con_span, nombre_svg, Bloque, ErrorDiagrama, Registro, Theme, PRESETS,
+};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -472,10 +474,10 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
             };
-            let bloques = match leer_bloques(&texto) {
+            let bloques = match leer_bloques_con_span(&texto) {
                 Ok(b) => b,
                 Err(e) => {
-                    eprintln!("{}: {e}", archivo.display());
+                    eprintln!("{}:{e}", archivo.display());
                     return ExitCode::from(2);
                 }
             };
@@ -489,8 +491,9 @@ fn main() -> ExitCode {
                 .unwrap_or("bloque");
             let mut escritos = 0usize;
             let mut error_seguridad = false;
-            for (idx, bloque) in bloques.iter().enumerate() {
+            for (idx, item) in bloques.iter().enumerate() {
                 let n = idx + 1;
+                let bloque = &item.bloque;
                 let tipo = bloque.get("type").and_then(|v| v.as_str()).unwrap_or("");
                 if !reg.contiene(tipo) {
                     eprintln!("Aviso: bloque {n} ({tipo:?}) no soportado; se saltea.");
@@ -503,9 +506,10 @@ fn main() -> ExitCode {
                 {
                     Some(raw_id) => {
                         if !id_archivo_seguro(raw_id) {
-                            eprintln!(
-                                "Error: bloque {n}: id inválido {raw_id:?} (no puede contener rutas ni '..')"
-                            );
+                            let e = item.ubicar_error(ErrorDiagrama::new(format!(
+                                "id inválido {raw_id:?} (no puede contener rutas ni '..')"
+                            )));
+                            eprintln!("Error: {}:{e} (bloque {n})", archivo.display());
                             error_seguridad = true;
                             continue;
                         }
@@ -523,7 +527,10 @@ fn main() -> ExitCode {
                         println!("✓ {}", destino.display());
                         escritos += 1;
                     }
-                    Err(e) => eprintln!("Error: bloque {n}: {e}"),
+                    Err(e) => {
+                        let e = item.ubicar_error(e);
+                        eprintln!("Error: {}:{e} (bloque {n})", archivo.display());
+                    }
                 }
             }
             if escritos > 0 && !error_seguridad {

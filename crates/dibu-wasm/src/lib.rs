@@ -15,7 +15,10 @@
 #![warn(clippy::missing_safety_doc)]
 
 pub use dibu_core::Theme;
-use dibu_core::{apilar_svgs, leer_bloques, nombre_svg, Registro};
+use dibu_core::{
+    apilar_svgs, leer_bloques, leer_bloques_con_span, nombre_svg, yaml_a_json_ordenado,
+    ErrorDiagrama, Registro,
+};
 use serde_json::{json, Value};
 use std::sync::OnceLock;
 
@@ -63,24 +66,45 @@ pub fn leer_sobre(crudo: &str) -> Result<(String, Theme), String> {
     Ok((texto, leer_tema(v.get("theme"))?))
 }
 
+fn json_error(e: &ErrorDiagrama) -> Value {
+    let mut obj = serde_json::Map::new();
+    obj.insert("error".into(), json!(e.to_string()));
+    if let Some(u) = e.ubicacion() {
+        obj.insert("line".into(), json!(u.linea));
+        obj.insert("column".into(), json!(u.columna));
+    }
+    Value::Object(obj)
+}
+
 /// Renderiza un texto YAML/JSON con uno o varios bloques, cada uno por separado.
-/// Respuesta: `{"blocks":[{"type","id","title","svg"}|{"type","id","title","error"}]}` o `{"error"}`.
+/// Respuesta: `{"blocks":[{"type","id","title","svg"}|{"type","id","title","error","line"?,"column"?}]}` o `{"error","line"?,"column"?}`.
 pub fn render(texto: &str, tema: &Theme) -> Value {
-    let bloques = match leer_bloques(texto) {
+    let bloques = match leer_bloques_con_span(texto) {
         Ok(b) => b,
-        Err(e) => return json!({ "error": e.to_string() }),
+        Err(e) => return json_error(&e),
     };
     let reg = registro();
     let salida: Vec<Value> = bloques
         .iter()
-        .map(|b| {
+        .map(|item| {
+            let b = &item.bloque;
             let tipo = b.get("type").and_then(Value::as_str).unwrap_or("");
             let id = b.get("id").and_then(Value::as_str).unwrap_or("");
             let titulo = b.get("title").and_then(Value::as_str).unwrap_or("");
             match reg.renderizar_con_tema(b, tema) {
                 Ok(svg) => json!({ "type": tipo, "id": id, "title": titulo, "svg": svg }),
                 Err(e) => {
-                    json!({ "type": tipo, "id": id, "title": titulo, "error": e.to_string() })
+                    let e = item.ubicar_error(e);
+                    let mut obj = serde_json::Map::new();
+                    obj.insert("type".into(), json!(tipo));
+                    obj.insert("id".into(), json!(id));
+                    obj.insert("title".into(), json!(titulo));
+                    obj.insert("error".into(), json!(e.to_string()));
+                    if let Some(u) = e.ubicacion() {
+                        obj.insert("line".into(), json!(u.linea));
+                        obj.insert("column".into(), json!(u.columna));
+                    }
+                    Value::Object(obj)
                 }
             }
         })
@@ -90,7 +114,7 @@ pub fn render(texto: &str, tema: &Theme) -> Value {
 
 /// Renderiza el cuerpo de un fence ```estructura``` tal como lo hace `dibu sync-md`
 /// (bloques apilados) y devuelve además el nombre de archivo `estructura-<hash>.svg`.
-/// Respuesta: `{"name","types","titles","svg"}` o `{"name","types","titles","error"}`.
+/// Respuesta: `{"name","types","titles","svg"}` o `{"name","types","titles","error","line"?,"column"?}`.
 pub fn render_md(cuerpo: &str, tema: &Theme) -> Value {
     let nombre = nombre_svg(cuerpo);
     let bloques = leer_bloques(cuerpo).unwrap_or_default();
@@ -104,7 +128,16 @@ pub fn render_md(cuerpo: &str, tema: &Theme) -> Value {
     match registro().renderizar_bloque_markdown_con_tema(cuerpo, tema) {
         Ok(svg) => json!({ "name": nombre, "types": tipos, "titles": titulos, "svg": svg }),
         Err(e) => {
-            json!({ "name": nombre, "types": tipos, "titles": titulos, "error": e.to_string() })
+            let mut obj = serde_json::Map::new();
+            obj.insert("name".into(), json!(nombre));
+            obj.insert("types".into(), json!(tipos));
+            obj.insert("titles".into(), json!(titulos));
+            obj.insert("error".into(), json!(e.to_string()));
+            if let Some(u) = e.ubicacion() {
+                obj.insert("line".into(), json!(u.linea));
+                obj.insert("column".into(), json!(u.columna));
+            }
+            Value::Object(obj)
         }
     }
 }
@@ -122,119 +155,11 @@ pub fn stack(lista_json: &str) -> Value {
 }
 
 /// Parsea YAML/JSON y devuelve la raíz tal cual, `{"root": …}`, con el orden de claves
-/// original (el editor visual lo necesita), o `{"error": …}`.
+/// original (el editor visual lo necesita), o `{"error": …, "line"?: …, "column"?: …}`.
 pub fn parse(texto: &str) -> String {
-    let texto = texto.strip_prefix('\u{feff}').unwrap_or(texto);
-    match serde_yaml::from_str::<serde_yaml::Value>(texto) {
-        Ok(v) => {
-            let mut s = String::from("{\"root\":");
-            yaml_a_json(&v, &mut s);
-            s.push('}');
-            s
-        }
-        Err(e) => json!({ "error": format!("el bloque no es YAML/JSON válido: {e}") }).to_string(),
-    }
-}
-
-/// Escribe un `serde_yaml::Value` como JSON conservando el orden de las claves
-/// (serde_json::Map de dibu las ordena alfabéticamente; el editor visual necesita el original).
-fn yaml_a_json(v: &serde_yaml::Value, out: &mut String) {
-    use serde_yaml::Value as Y;
-    match v {
-        Y::Null => out.push_str("null"),
-        Y::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Y::Number(n) => {
-            if let Some(i) = n.as_i64() {
-                out.push_str(&i.to_string());
-            } else if let Some(u) = n.as_u64() {
-                out.push_str(&u.to_string());
-            } else {
-                match n.as_f64() {
-                    Some(f) if f.is_finite() => {
-                        out.push_str(&serde_json::to_string(&f).unwrap_or_else(|_| "null".into()))
-                    }
-                    _ => out.push_str("null"),
-                }
-            }
-        }
-        Y::String(s) => out.push_str(&serde_json::to_string(s).unwrap_or_default()),
-        Y::Sequence(seq) => {
-            out.push('[');
-            for (i, x) in seq.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                yaml_a_json(x, out);
-            }
-            out.push(']');
-        }
-        Y::Mapping(m) => {
-            out.push('{');
-            for (i, (k, x)) in m.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                let clave = match k {
-                    Y::String(s) => s.clone(),
-                    otro => serde_yaml::to_string(otro)
-                        .unwrap_or_default()
-                        .trim()
-                        .to_string(),
-                };
-                out.push_str(&serde_json::to_string(&clave).unwrap_or_default());
-                out.push(':');
-                yaml_a_json(x, out);
-            }
-            out.push('}');
-        }
-        // `!blank X` llega al editor como el texto `"X.blank"`, que dibu lee igual y el editor
-        // puede volver a escribir sin perder el blanco.
-        Y::Tagged(t) if t.tag == "blank" => en_blanco_como_sufijo(&t.value, out),
-        Y::Tagged(t) => yaml_a_json(&t.value, out),
-    }
-}
-
-fn en_blanco_como_sufijo(v: &serde_yaml::Value, out: &mut String) {
-    use serde_yaml::Value as Y;
-    match v {
-        Y::Sequence(seq) => {
-            out.push('[');
-            for (i, x) in seq.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                en_blanco_como_sufijo(x, out);
-            }
-            out.push(']');
-        }
-        Y::Mapping(_) | Y::Tagged(_) => {
-            // Un objeto en blanco: cada valor de adentro, con el sufijo.
-            let mut tmp = String::new();
-            yaml_a_json(v, &mut tmp);
-            let val: Value = serde_json::from_str(&tmp).unwrap_or(Value::Null);
-            out.push_str(&serde_json::to_string(&sufijar(val)).unwrap_or_default());
-        }
-        Y::Null => out.push_str("null"),
-        escalar => {
-            let mut tmp = String::new();
-            yaml_a_json(escalar, &mut tmp);
-            let texto = match serde_json::from_str::<Value>(&tmp) {
-                Ok(Value::String(s)) => s,
-                Ok(otro) => otro.to_string(),
-                Err(_) => tmp,
-            };
-            out.push_str(&serde_json::to_string(&format!("{texto}.blank")).unwrap_or_default());
-        }
-    }
-}
-
-fn sufijar(v: Value) -> Value {
-    match v {
-        Value::Object(m) => Value::Object(m.into_iter().map(|(k, x)| (k, sufijar(x))).collect()),
-        Value::Array(l) => Value::Array(l.into_iter().map(sufijar).collect()),
-        Value::Null => Value::Null,
-        Value::String(s) => Value::String(format!("{s}.blank")),
-        otro => Value::String(format!("{otro}.blank")),
+    match yaml_a_json_ordenado(texto) {
+        Ok(raiz) => format!("{{\"root\":{raiz}}}"),
+        Err(e) => json_error(&e).to_string(),
     }
 }
 
@@ -369,6 +294,18 @@ mod tests {
         assert!(v["blocks"][0]["svg"].as_str().unwrap().starts_with("<svg"));
         let v = render("type: no_existe\n", &tema);
         assert!(v["blocks"][0]["error"].is_string());
+        assert_eq!(v["blocks"][0]["line"], 1);
+        assert_eq!(v["blocks"][0]["column"], 1);
+        let v = render("type: array\ntitle: Mal\nvalues: 123\n", &tema);
+        assert!(v["blocks"][0]["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("3:1: "));
+        assert_eq!(v["blocks"][0]["line"], 3);
+        assert_eq!(v["blocks"][0]["column"], 1);
+        let v = render("type: array\nvalues: [1, 2\n", &tema);
+        assert!(v["error"].is_string());
+        assert!(v["line"].as_u64().unwrap() >= 2);
         let v = render_md("type: stack\nvalues: [1]\n", &tema);
         assert!(v["name"].as_str().unwrap().starts_with("estructura-"));
     }
