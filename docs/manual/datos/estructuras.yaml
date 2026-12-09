@@ -587,6 +587,7 @@ trace_table:
     capacity: En la traza de statics, la capacidad de la estructura.
     pointerHeader: En la traza de statics, el encabezado de la columna del puntero.
     pointerLabel: En la traza de statics, el nombre del puntero.
+    showIndexHeader: 'En la traza de statics, muestra los índices `[0]`, `[1]`, … en el encabezado (por omisión `true`).'
     variant: Variante, ver arriba.
     blankValues: Deja los valores en blanco (en `program`, también la condición y la salida).
     condition: En `program`, el encabezado de la columna de la condición (por ejemplo `x != 0`).

@@ -1876,6 +1876,7 @@ traza de statics, con una secuencia de operaciones sobre una estructura de capac
 | `capacity` | número |  | En la traza de statics, la capacidad de la estructura. |
 | `pointerHeader` | texto |  | En la traza de statics, el encabezado de la columna del puntero. |
 | `pointerLabel` | texto |  | En la traza de statics, el nombre del puntero. |
+| `showIndexHeader` | sí/no |  | En la traza de statics, muestra los índices `[0]`, `[1]`, … en el encabezado (por omisión `true`). |
 | `variant` | texto |  | Variante, ver arriba. |
 | `blankValues` | sí/no |  | Deja los valores en blanco (en `program`, también la condición y la salida). |
 | `condition` | texto |  | En `program`, el encabezado de la columna de la condición (por ejemplo `x != 0`). |

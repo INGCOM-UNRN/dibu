@@ -1912,6 +1912,12 @@
      "defecto": null,
      "descripcion": "En la traza de statics, el nombre del puntero."
     },
+    "showIndexHeader": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En la traza de statics, muestra los índices `[0]`, `[1]`, … en el encabezado (por omisión `true`)."
+    },
     "variant": {
      "tipo": "texto",
      "valores": [
