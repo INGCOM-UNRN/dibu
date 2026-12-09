@@ -1672,15 +1672,42 @@ fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
         _ => {}
     }
     let (letras, num) = partir_tag(&i.tag);
+    let tam_num = |s: &str| -> f64 {
+        let n = s.chars().count();
+        if n >= 7 {
+            5.8
+        } else if n >= 5 {
+            6.5
+        } else {
+            8.0
+        }
+    };
     if i.en_blanco {
         c.vacio(x - r * 0.6, x + r * 0.6, y - 3.0);
         c.vacio(x - r * 0.6, x + r * 0.6, y + r * 0.62);
     } else if i.ubicacion == "interlock" {
-        c.t(x, y + 3.5, &letras, 9.0, 700, "textMain", "middle", SANS);
+        if num.is_empty() {
+            let tam = if letras.chars().count() >= 4 { 7.5 } else { 9.0 };
+            c.t(x, y + 3.0, &letras, tam, 700, "textMain", "middle", SANS);
+        } else {
+            let tam_l = if letras.chars().count() >= 4 { 7.2 } else { 8.5 };
+            let tam_n = (tam_num(&num) - 0.5).max(5.5);
+            c.t(x, y - 1.8, &letras, tam_l, 700, "textMain", "middle", SANS);
+            c.t(x, y + r * 0.58, &num, tam_n, 400, "textMain", "middle", SANS);
+        }
     } else {
         let tam = if letras.chars().count() > 3 { 7.5 } else { 9.0 };
         c.t(x, y - 2.5, &letras, tam, 700, "textMain", "middle", SANS);
-        c.t(x, y + r * 0.62, &num, 8.0, 400, "textMain", "middle", SANS);
+        c.t(
+            x,
+            y + r * 0.62,
+            &num,
+            tam_num(&num),
+            400,
+            "textMain",
+            "middle",
+            SANS,
+        );
     }
 }
 

@@ -511,8 +511,14 @@ fn dibujar_instrumento(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Resul
         c.vacio(x - r * 0.6, x + r * 0.6, y - 4.0);
         c.vacio(x - r * 0.6, x + r * 0.6, y + r * 0.6);
     } else {
-        c.t(x, y - 4.0, letras, 10.0, 700, "textMain", "middle", SANS);
-        c.t(x, y + r * 0.55, num, 9.0, 400, "textMain", "middle", SANS);
+        let tam_l = if letras.chars().count() > 3 { 8.0 } else { 10.0 };
+        let tam_n = match num.chars().count() {
+            0..=4 => 9.0,
+            5..=6 => 7.0,
+            _ => 6.0,
+        };
+        c.t(x, y - 4.0, letras, tam_l, 700, "textMain", "middle", SANS);
+        c.t(x, y + r * 0.55, num, tam_n, 400, "textMain", "middle", SANS);
     }
     Ok(Pieza {
         x,

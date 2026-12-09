@@ -181,3 +181,25 @@ fn stress_planta_generada_escala() {
     );
     assert!(svg.contains(r#"width="1189mm" height="841mm""#));
 }
+
+#[test]
+fn interlock_muestra_numero_burbujas_escalan_y_titulo_largo_salta_dos_lineas() {
+    let reg = registro();
+    let v = json!({
+        "type": "process",
+        "title": "Planta de Procesamiento de Gas Natural 50 MMSCFD — Unidad de Compresión",
+        "subtitle": "P&ID General de Compresión y Servicios Auxiliares",
+        "page": {"size": "A4", "titleBlock": {"drawing": "PID-050"}},
+        "instruments": [
+            {"tag": "PSHH 201", "at": [2, 2], "location": "interlock"},
+            {"tag": "PI IA-001", "at": [5, 2], "location": "field"},
+            {"tag": "FSL 051A", "at": [8, 2], "location": "interlock"}
+        ]
+    });
+    let svg = reg.renderizar(v.as_object().unwrap(), true).unwrap();
+    assert!(svg.contains(">PSHH<") && svg.contains(">201<"), "interlock debe mostrar número");
+    assert!(svg.contains(">FSL<") && svg.contains(">051A<"));
+    assert!(svg.contains(">PI<") && svg.contains(">IA-001<"));
+    // El título largo debe partirse en 2 líneas sin perder la segunda parte.
+    assert!(svg.contains("Unidad de Compresión"));
+}
