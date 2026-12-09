@@ -8,6 +8,7 @@ pub mod arquitectura;
 pub mod bd;
 pub mod comun;
 pub mod digital;
+mod esquemas;
 pub mod estructuras;
 pub mod logica;
 pub mod redes;
@@ -43,4 +44,5 @@ pub fn registrar(reg: &mut Registro) {
         "dijkstra" => algoritmos::render_dijkstra,
         "turing" => algoritmos::render_turing,
     );
+    reg.registrar_esquemas(esquemas::ESQUEMAS);
 }

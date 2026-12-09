@@ -4,6 +4,7 @@
 //!
 //! Este crate entra en la CLI y no en `dibu-wasm`: el editor web no tiene ni el modo ni el tipo.
 
+mod esquemas;
 pub mod pagina;
 pub mod proceso;
 
@@ -17,4 +18,5 @@ pub fn registrar(reg: &mut Registro) {
         proceso::disponer,
         Some((proceso::rutas_automaticas, "auto")),
     );
+    reg.registrar_esquemas(esquemas::ESQUEMAS);
 }

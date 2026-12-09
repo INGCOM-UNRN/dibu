@@ -5,6 +5,7 @@
 pub mod alcances;
 pub mod algos;
 pub mod common;
+mod esquemas;
 pub mod lineal;
 pub mod objetos;
 pub mod octetos;
@@ -19,4 +20,5 @@ pub fn registrar(reg: &mut Registro) {
     objetos::registrar(reg);
     alcances::registrar(reg);
     octetos::registrar(reg);
+    reg.registrar_esquemas(esquemas::ESQUEMAS);
 }

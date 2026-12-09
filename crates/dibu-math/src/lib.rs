@@ -3,6 +3,7 @@
 #![warn(clippy::missing_safety_doc)]
 
 pub mod circuitos;
+mod esquemas;
 pub mod expr;
 pub mod probabilidad;
 pub mod senales;
@@ -27,4 +28,5 @@ pub fn registrar(reg: &mut Registro) {
         "circuit" => circuitos::render_circuit,
         "phasor" => circuitos::render_phasor,
     );
+    reg.registrar_esquemas(esquemas::ESQUEMAS);
 }

@@ -4,6 +4,7 @@
 
 pub mod chem;
 pub mod common;
+mod esquemas;
 pub mod general;
 pub mod inorganica;
 pub mod organica;
@@ -12,4 +13,5 @@ pub fn registrar(reg: &mut dibu_core::Registro) {
     general::registrar(reg);
     organica::registrar(reg);
     inorganica::registrar(reg);
+    reg.registrar_esquemas(esquemas::ESQUEMAS);
 }

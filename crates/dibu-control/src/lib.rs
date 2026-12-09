@@ -5,6 +5,7 @@
 pub mod attack_tree;
 pub mod blocks;
 pub mod cause_effect;
+mod esquemas;
 pub mod fault_tree;
 pub mod ics_zone;
 pub mod industrial;
@@ -36,6 +37,7 @@ pub fn registrar(reg: &mut Registro) {
     reg.registrar("fault_tree", fault_tree::render_fault_tree);
     reg.registrar("attack_tree", attack_tree::render_attack_tree);
     reg.registrar("ics_zone", ics_zone::render_ics_zone);
+    reg.registrar_esquemas(esquemas::ESQUEMAS);
 }
 
 #[cfg(test)]
