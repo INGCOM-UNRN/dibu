@@ -203,3 +203,56 @@ fn interlock_muestra_numero_burbujas_escalan_y_titulo_largo_salta_dos_lineas() {
     // El título largo debe partirse en 2 líneas sin perder la segunda parte.
     assert!(svg.contains("Unidad de Compresión"));
 }
+
+#[test]
+fn nuevos_equipos_valvulas_y_opciones_industriales() {
+    let reg = registro();
+    let v = json!({
+        "type": "process",
+        "page": "A3",
+        "equipment": [
+            {"id": "IN", "kind": "offpage_in", "at": [1, 4], "label": "Gas Crudo"},
+            {"id": "V1", "kind": "separator_3phase", "at": [4, 4], "name": "Separador 3F", "note": "Operación normal"},
+            {"id": "C1", "kind": "compressor", "at": [8, 3], "subtype": "reciprocating"},
+            {"id": "D1", "kind": "dryer", "at": [11, 3]},
+            {"id": "E1", "kind": "heat_exchanger", "at": [14, 3], "tubeSide": "right"},
+            {"id": "R1", "kind": "reboiler", "at": [14, 6], "style": "kettle"},
+            {"id": "CT1", "kind": "cooling_tower", "at": [18, 4]},
+            {"id": "FL1", "kind": "flare", "at": [21, 3]},
+            {"id": "XV1", "kind": "motor_valve", "at": [6, 3], "normal": "nc"},
+            {"id": "SDV1", "kind": "solenoid_valve", "at": [6, 5], "fail": "closed"},
+            {"id": "TV1", "kind": "three_way_valve", "at": [9, 6], "actuator": "piston"},
+            {"id": "PSV1", "kind": "safety_valve", "at": [11, 1], "direction": "left"},
+            {"id": "FE1", "kind": "flow_meter", "at": [2.5, 4], "style": "coriolis"},
+            {"id": "AT1", "kind": "analyzer", "at": [9.5, 3]},
+            {"id": "ST1", "kind": "steam_trap", "at": [14, 8]},
+            {"id": "RD1", "kind": "rupture_disk", "at": [19.5, 3]},
+            {"id": "RED1", "kind": "reducer", "at": [16, 4]},
+            {"id": "SB1", "kind": "spectacle_blind", "at": [17, 4], "closed": true},
+            {"id": "OUT", "kind": "offpage_out", "at": [22, 6], "label": "A Ventas"}
+        ],
+        "instruments": [
+            {"tag": "PT 051", "at": [4, 2], "location": "dcs", "sil": 2, "voting": "2oo3"}
+        ],
+        "lines": [
+            {"from": "IN.out", "to": "FE1.in", "stream": 1},
+            {"from": "FE1.out", "to": "V1.inlet", "size": "8\"", "service": "PG", "number": "055", "spec": "600#", "insulation": "HT", "labelAt": 0.4, "labelOffset": [0, -6], "note": "Trazado"},
+            {"from": "V1.gas_out", "to": "XV1.in"},
+            {"from": "XV1.out", "to": "C1.suction"},
+            {"from": "C1.discharge", "to": "AT1.in"},
+            {"from": "AT1.out", "to": "D1.inlet"},
+            {"from": "V1.oil_out", "to": "SDV1.in"},
+            {"from": "SDV1.out", "to": "TV1.in"},
+            {"from": "D1.outlet", "to": "E1.tube_in"},
+            {"from": "PSV1.out", "to": "FL1.inlet"},
+            {"from": "CT1.outlet", "to": "OUT.in", "stream": 2}
+        ]
+    });
+    let svg = reg.renderizar(v.as_object().unwrap(), true).unwrap();
+    assert!(svg.contains("SIL 2 2oo3"));
+    assert!(svg.contains("8&quot;-PG-055-600#-HT"));
+    assert!(svg.contains("NC"));
+    assert!(svg.contains("FC"));
+    assert!(svg.contains("Operación normal"));
+    assert!(svg.contains("Trazado"));
+}

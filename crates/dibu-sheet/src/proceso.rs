@@ -20,12 +20,18 @@ use std::collections::{BTreeSet, HashMap};
 const EQUIPOS: &[(&str, f64, f64)] = &[
     ("tank", 2.0, 2.4),
     ("vessel", 1.4, 2.6),
+    ("separator_3phase", 2.8, 1.4),
     ("reactor", 1.8, 2.4),
     ("column", 1.0, 5.0),
+    ("cooling_tower", 2.0, 2.8),
+    ("dryer", 1.2, 3.0),
+    ("adsorber", 1.2, 3.0),
+    ("flare", 0.9, 3.2),
     ("pump", 0.9, 0.9),
     ("compressor", 1.1, 1.1),
     ("blower", 1.0, 1.0),
     ("heat_exchanger", 2.4, 0.9),
+    ("reboiler", 2.6, 1.2),
     ("exchanger", 0.9, 0.9),
     ("air_cooler", 2.0, 0.7),
     ("furnace", 1.8, 2.4),
@@ -41,9 +47,20 @@ const EQUIPOS: &[(&str, f64, f64)] = &[
     ("butterfly_valve", 0.6, 0.36),
     ("check_valve", 0.6, 0.36),
     ("control_valve", 0.6, 0.36),
+    ("motor_valve", 0.6, 0.36),
+    ("solenoid_valve", 0.6, 0.36),
+    ("three_way_valve", 0.6, 0.6),
     ("safety_valve", 0.6, 0.6),
     ("orifice", 0.3, 0.5),
+    ("flow_meter", 0.7, 0.7),
+    ("analyzer", 0.8, 0.8),
+    ("steam_trap", 0.55, 0.55),
+    ("rupture_disk", 0.4, 0.6),
+    ("reducer", 0.55, 0.45),
+    ("spectacle_blind", 0.35, 0.75),
     ("offpage", 1.6, 0.5),
+    ("offpage_in", 1.6, 0.5),
+    ("offpage_out", 1.6, 0.5),
     ("node", 0.0, 0.0),
 ];
 
@@ -54,12 +71,30 @@ const VALVULAS: &[&str] = &[
     "butterfly_valve",
     "check_valve",
     "control_valve",
+    "motor_valve",
+    "solenoid_valve",
+    "three_way_valve",
     "safety_valve",
 ];
 
 /// Los equipos chicos o de línea: su tag va al lado y no entran en la banda de equipos.
 fn es_de_linea(kind: &str) -> bool {
-    VALVULAS.contains(&kind) || matches!(kind, "orifice" | "node" | "offpage" | "motor")
+    VALVULAS.contains(&kind)
+        || matches!(
+            kind,
+            "orifice"
+                | "flow_meter"
+                | "analyzer"
+                | "steam_trap"
+                | "rupture_disk"
+                | "reducer"
+                | "spectacle_blind"
+                | "node"
+                | "offpage"
+                | "offpage_in"
+                | "offpage_out"
+                | "motor"
+        )
 }
 
 const UBICACIONES: &[&str] = &[
@@ -182,6 +217,8 @@ struct Instrumento {
     id: String,
     tag: String,
     ubicacion: &'static str,
+    sil: Option<u8>,
+    voting: Option<String>,
     u: Punto,
     fijo: bool,
     en_blanco: bool,
@@ -299,10 +336,29 @@ fn leer_instrumentos(b: &Bloque) -> Result<Vec<Instrumento>, ErrorDiagrama> {
             )));
         };
         let at = m.get("at").filter(|v| !v.is_null());
+        let sil = match m.get("sil").filter(|v| !v.is_null()) {
+            None => None,
+            Some(v) => {
+                let s = num_proceso(v, &format!("{donde}.sil"))? as i64;
+                if !(1..=3).contains(&s) {
+                    return Err(error_proceso(format!(
+                        "{donde}.sil: tiene que ser 1, 2 o 3 (no {s})"
+                    )));
+                }
+                Some(s as u8)
+            }
+        };
+        let voting = m
+            .get("voting")
+            .filter(|v| !v.is_null())
+            .map(valor_str)
+            .filter(|s| !s.is_empty());
         salida.push(Instrumento {
             id,
             tag,
             ubicacion,
+            sil,
+            voting,
             u: match at {
                 Some(at) => par_proceso(at, &format!("{donde}.at"))?,
                 None => (0.0, 0.0),
@@ -338,7 +394,7 @@ impl Equipo {
     fn es_circular(&self) -> bool {
         matches!(
             self.kind,
-            "pump" | "compressor" | "blower" | "exchanger" | "motor"
+            "pump" | "compressor" | "blower" | "exchanger" | "motor" | "steam_trap"
         )
     }
 
@@ -393,10 +449,45 @@ impl Equipo {
                 con("discharge", lado('e', 0.5));
             }
             "heat_exchanger" => {
-                con("tube_in", lado('w', 0.25));
-                con("tube_out", lado('w', 0.75));
-                con("shell_in", lado('n', 0.75));
-                con("shell_out", lado('s', 0.35));
+                if self.datos.get("tubeSide").map(texto_plano).as_deref() == Some("right") {
+                    con("tube_in", lado('e', 0.25));
+                    con("tube_out", lado('e', 0.75));
+                    con("shell_in", lado('n', 0.25));
+                    con("shell_out", lado('s', 0.65));
+                } else {
+                    con("tube_in", lado('w', 0.25));
+                    con("tube_out", lado('w', 0.75));
+                    con("shell_in", lado('n', 0.75));
+                    con("shell_out", lado('s', 0.35));
+                }
+            }
+            "reboiler" => {
+                con("inlet", lado('w', 0.65));
+                con("vapor_out", lado('n', 0.55));
+                con("bottoms", lado('s', 0.85));
+                con("utility_in", lado('w', 0.25));
+                con("utility_out", lado('w', 0.45));
+            }
+            "cooling_tower" => {
+                con("inlet", lado('w', 0.25));
+                con("outlet", lado('s', 0.5));
+                con("makeup", lado('e', 0.8));
+                con("blowdown", lado('w', 0.85));
+            }
+            "flare" => {
+                con("inlet", lado('s', 0.5));
+            }
+            "dryer" | "adsorber" => {
+                con("inlet", lado('n', 0.5));
+                con("outlet", lado('s', 0.5));
+                con("regen_in", lado('e', 0.8));
+                con("regen_out", lado('e', 0.2));
+            }
+            "separator_3phase" => {
+                con("inlet", lado('w', 0.5));
+                con("gas_out", lado('n', 0.75));
+                con("oil_out", lado('e', 0.65));
+                con("water_out", ((x + w * 0.28, y + h / 2.0 + h * 0.35), (0.0, 1.0)));
             }
             "column" => {
                 con("overhead", lado('n', 0.5));
@@ -421,6 +512,11 @@ impl Equipo {
                 con("inlet", lado('n', 0.3));
                 con("outlet", lado('s', 0.5));
                 con("vent", lado('n', 0.7));
+                if self.kind == "vessel" && bool_opt(&self.datos, "boot", false) {
+                    con("gas_out", lado('n', 0.75));
+                    con("oil_out", lado('e', 0.65));
+                    con("water_out", ((x + w * 0.28, y + h / 2.0 + h * 0.35), (0.0, 1.0)));
+                }
                 if self.kind == "reactor" {
                     con("jacket_in", ((x + w / 2.0 + 6.0, y + h * 0.3), (1.0, 0.0)));
                     con(
@@ -440,13 +536,30 @@ impl Equipo {
                 con("gas_out", ((x, y - h / 2.0 - h * 0.12), (0.0, -1.0)));
                 con("solids_out", lado('s', 0.5));
             }
-            "air_cooler" | "mixer" | "filter" | "conveyor" | "orifice" => {
+            "air_cooler" | "mixer" | "filter" | "conveyor" | "orifice" | "steam_trap"
+            | "rupture_disk" | "reducer" | "spectacle_blind" => {
                 con("in", lado('w', 0.5));
                 con("out", lado('e', 0.5));
             }
+            "flow_meter" | "analyzer" => {
+                con("in", lado('w', 0.5));
+                con("out", lado('e', 0.5));
+                con("sample", lado('n', 0.5));
+            }
             "safety_valve" => {
                 con("in", lado('s', 0.5));
-                con("out", lado('e', 0.5));
+                if self.datos.get("direction").map(texto_plano).as_deref() == Some("left") {
+                    con("out", lado('w', 0.5));
+                } else {
+                    con("out", lado('e', 0.5));
+                }
+            }
+            "three_way_valve" => {
+                con("in", lado('w', 0.5));
+                con("out1", lado('e', 0.5));
+                con("out2", lado('s', 0.5));
+                let a = self.w.max(self.h) / 2.0;
+                con("actuator", ((x, y - a * 2.2), (0.0, -1.0)));
             }
             k if VALVULAS.contains(&k) => {
                 if self.vertical {
@@ -456,7 +569,9 @@ impl Equipo {
                     con("in", lado('w', 0.5));
                     con("out", lado('e', 0.5));
                 }
-                if k == "control_valve" {
+                if matches!(k, "control_valve" | "motor_valve" | "solenoid_valve")
+                    || self.datos.get("actuator").is_some()
+                {
                     let a = self.w.max(self.h) / 2.0;
                     if self.vertical {
                         con("actuator", ((x + a * 2.4, y), (1.0, 0.0)));
@@ -465,7 +580,7 @@ impl Equipo {
                     }
                 }
             }
-            "offpage" => {
+            "offpage" | "offpage_in" | "offpage_out" => {
                 con("in", lado('w', 0.5));
                 con("out", lado('e', 0.5));
             }
@@ -983,13 +1098,145 @@ fn monio(c: &mut Lienzo, x: f64, y: f64, a: f64, b: f64, p: &Pluma) {
     );
 }
 
+fn dibujar_actuador(c: &mut Lienzo, e: &Equipo, a: f64, p: &Pluma) {
+    let (x, y) = (e.x, e.y);
+    let act = e
+        .datos
+        .get("actuator")
+        .map(texto_plano)
+        .unwrap_or_else(|| match e.kind {
+            "motor_valve" => "motor".into(),
+            "solenoid_valve" => "solenoid".into(),
+            "control_valve" => "diaphragm".into(),
+            _ => String::new(),
+        });
+    if act.is_empty() {
+        return;
+    }
+    let (ax, ay, bx, by) = if e.vertical {
+        (x, y, x + a * 1.6, y)
+    } else {
+        (x, y, x, y - a * 1.6)
+    };
+    camino(
+        c,
+        &format!("M {ax:.1} {ay:.1} L {bx:.1} {by:.1}"),
+        "none",
+        p,
+    );
+    match act.as_str() {
+        "motor" => {
+            let r = a * 0.65;
+            let (cx, cy) = if e.vertical {
+                (bx + r, by)
+            } else {
+                (bx, by - r)
+            };
+            circulo(c, cx, cy, r, p);
+            c.t(cx, cy + r * 0.4, "M", r * 1.15, 700, "textMain", "middle", SANS);
+        }
+        "solenoid" => {
+            let s = a * 1.1;
+            let (rx, ry) = if e.vertical {
+                (bx, by - s / 2.0)
+            } else {
+                (bx - s / 2.0, by - s)
+            };
+            c.add(format!(
+                r#"<rect x="{rx:.1}" y="{ry:.1}" width="{s:.1}" height="{s:.1}" fill="{}" {}/>"#,
+                p.fondo, p.trazo
+            ));
+            c.t(
+                rx + s / 2.0,
+                ry + s * 0.72,
+                "S",
+                s * 0.62,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+            );
+        }
+        "piston" => {
+            let w_p = a * 1.2;
+            let h_p = a * 0.9;
+            let (rx, ry) = if e.vertical {
+                (bx, by - w_p / 2.0)
+            } else {
+                (bx - w_p / 2.0, by - h_p)
+            };
+            let (rw, rh) = if e.vertical { (h_p, w_p) } else { (w_p, h_p) };
+            c.add(format!(
+                r#"<rect x="{rx:.1}" y="{ry:.1}" width="{rw:.1}" height="{rh:.1}" fill="{}" {}/>"#,
+                p.fondo, p.trazo
+            ));
+            if e.vertical {
+                camino(
+                    c,
+                    &format!("M {:.1} {ry:.1} L {:.1} {:.1}", rx + rw * 0.5, rx + rw * 0.5, ry + rh),
+                    "none",
+                    p,
+                );
+            } else {
+                camino(
+                    c,
+                    &format!("M {rx:.1} {:.1} L {:.1} {:.1}", ry + rh * 0.5, rx + rw, ry + rh * 0.5),
+                    "none",
+                    p,
+                );
+            }
+        }
+        "manual" => {
+            let hw = a * 0.9;
+            if e.vertical {
+                camino(
+                    c,
+                    &format!("M {bx:.1} {:.1} L {bx:.1} {:.1}", by - hw, by + hw),
+                    "none",
+                    p,
+                );
+            } else {
+                camino(
+                    c,
+                    &format!("M {:.1} {by:.1} L {:.1} {by:.1}", bx - hw, bx + hw),
+                    "none",
+                    p,
+                );
+            }
+        }
+        _ => {
+            // diaphragm (por defecto)
+            let d = if e.vertical {
+                format!(
+                    "M {bx:.1} {:.1} A {:.1} {:.1} 0 0 1 {bx:.1} {:.1} Z",
+                    by - a * 0.8,
+                    a * 0.6,
+                    a * 0.8,
+                    by + a * 0.8
+                )
+            } else {
+                format!(
+                    "M {:.1} {by:.1} A {:.1} {:.1} 0 0 1 {:.1} {by:.1} Z",
+                    bx - a * 0.8,
+                    a * 0.8,
+                    a * 0.6,
+                    bx + a * 0.8
+                )
+            };
+            camino(c, &d, &p.fondo, p);
+        }
+    }
+}
+
 fn dibujar_valvula(c: &mut Lienzo, e: &Equipo, p: &Pluma) {
     let (x, y) = (e.x, e.y);
     let largo = if e.vertical { e.h } else { e.w };
     let a = largo / 2.0;
     let b = a * 0.6;
     if e.kind == "safety_valve" {
-        // Válvula de alivio: entra por abajo, sale a la derecha, con el resorte arriba.
+        // Válvula de alivio: entra por abajo, sale a la derecha (o izquierda si direction: left), con el resorte arriba.
+        let izq_out = e.datos.get("direction").map(texto_plano).as_deref() == Some("left");
+        let dir = if izq_out { -1.0 } else { 1.0 };
         let s = e.w.max(e.h) / 2.0;
         camino(
             c,
@@ -1007,9 +1254,9 @@ fn dibujar_valvula(c: &mut Lienzo, e: &Equipo, p: &Pluma) {
             c,
             &format!(
                 "M {:.1} {:.1} L {:.1} {:.1} L {x:.1} {y:.1} Z",
-                x + s,
+                x + dir * s,
                 y - s * 0.55,
-                x + s,
+                x + dir * s,
                 y + s * 0.55
             ),
             &p.fondo,
@@ -1028,102 +1275,106 @@ fn dibujar_valvula(c: &mut Lienzo, e: &Equipo, p: &Pluma) {
         camino(c, &d, "none", p);
         return;
     }
-    let giro = if e.vertical {
-        format!(r#"<g transform="rotate(90 {x:.1} {y:.1})">"#)
-    } else {
-        String::new()
-    };
-    if e.vertical {
-        c.add(giro);
-    }
-    monio(c, x, y, a, b, p);
-    match e.kind {
-        "globe_valve" => c.add(format!(
-            r#"<circle cx="{x:.1}" cy="{y:.1}" r="{:.1}" fill="{}"/>"#,
-            b * 0.35,
-            c.pal.stroke_main
-        )),
-        "ball_valve" => circulo(c, x, y, b * 0.5, p),
-        "butterfly_valve" => {
-            camino(
-                c,
-                &format!("M {x:.1} {:.1} L {x:.1} {:.1}", y - b, y + b),
-                "none",
-                p,
-            );
-            c.add(format!(
-                r#"<circle cx="{x:.1}" cy="{y:.1}" r="{:.1}" fill="{}"/>"#,
-                b * 0.25,
-                c.pal.stroke_main
-            ));
-        }
-        "check_valve" => {
-            // La mitad de entrada rellena: el flujo va hacia la derecha.
-            let negro = c.pal.stroke_main.to_string();
-            camino(
-                c,
-                &format!(
-                    "M {:.1} {:.1} L {:.1} {:.1} L {x:.1} {y:.1} Z",
-                    x - a,
-                    y - b,
-                    x - a,
-                    y + b
-                ),
-                &negro,
-                p,
-            );
-        }
-        _ => {}
-    }
-    if e.vertical {
-        c.add("</g>");
-    }
-    if e.kind == "control_valve" {
-        // Vástago y actuador de diafragma.
-        let (ax, ay, bx, by) = if e.vertical {
-            (x, y, x + a * 1.6, y)
-        } else {
-            (x, y, x, y - a * 1.6)
-        };
+    if e.kind == "three_way_valve" {
+        let s = e.w.max(e.h) / 2.0;
+        let sb = s * 0.55;
+        // Izquierda, derecha y abajo hacia el centro.
         camino(
             c,
-            &format!("M {ax:.1} {ay:.1} L {bx:.1} {by:.1}"),
-            "none",
+            &format!(
+                "M {:.1} {:.1} L {:.1} {:.1} L {x:.1} {y:.1} Z M {:.1} {:.1} L {:.1} {:.1} L {x:.1} {y:.1} Z M {:.1} {:.1} L {:.1} {:.1} L {x:.1} {y:.1} Z",
+                x - s, y - sb, x - s, y + sb,
+                x + s, y - sb, x + s, y + sb,
+                x - sb, y + s, x + sb, y + s
+            ),
+            &p.fondo,
             p,
         );
-        let d = if e.vertical {
-            format!(
-                "M {bx:.1} {:.1} A {:.1} {:.1} 0 0 1 {bx:.1} {:.1} Z",
-                by - a * 0.8,
-                a * 0.6,
-                a * 0.8,
-                by + a * 0.8
-            )
+        dibujar_actuador(c, e, s, p);
+    } else {
+        let giro = if e.vertical {
+            format!(r#"<g transform="rotate(90 {x:.1} {y:.1})">"#)
         } else {
-            format!(
-                "M {:.1} {by:.1} A {:.1} {:.1} 0 0 1 {:.1} {by:.1} Z",
-                bx - a * 0.8,
-                a * 0.8,
-                a * 0.6,
-                bx + a * 0.8
-            )
+            String::new()
         };
-        camino(c, &d, &p.fondo, p);
-        if let Some(falla) = e.datos.get("fail").map(texto_plano) {
-            let t = match falla.as_str() {
-                "open" => "FO",
-                "closed" => "FC",
-                "last" => "FL",
-                otro => otro,
-            }
-            .to_string();
-            let (tx, ty) = if e.vertical {
-                (x - a - 3.0, y + a + 10.0)
-            } else {
-                (x, y + b + 10.0)
-            };
-            c.t(tx, ty, &t, 8.0, 700, "textSub", "middle", SANS);
+        if e.vertical {
+            c.add(giro);
         }
+        monio(c, x, y, a, b, p);
+        match e.kind {
+            "globe_valve" => c.add(format!(
+                r#"<circle cx="{x:.1}" cy="{y:.1}" r="{:.1}" fill="{}"/>"#,
+                b * 0.35,
+                c.pal.stroke_main
+            )),
+            "ball_valve" => circulo(c, x, y, b * 0.5, p),
+            "butterfly_valve" => {
+                camino(
+                    c,
+                    &format!("M {x:.1} {:.1} L {x:.1} {:.1}", y - b, y + b),
+                    "none",
+                    p,
+                );
+                c.add(format!(
+                    r#"<circle cx="{x:.1}" cy="{y:.1}" r="{:.1}" fill="{}"/>"#,
+                    b * 0.25,
+                    c.pal.stroke_main
+                ));
+            }
+            "check_valve" => {
+                // La mitad de entrada rellena: el flujo va hacia la derecha.
+                let negro = c.pal.stroke_main.to_string();
+                camino(
+                    c,
+                    &format!(
+                        "M {:.1} {:.1} L {:.1} {:.1} L {x:.1} {y:.1} Z",
+                        x - a,
+                        y - b,
+                        x - a,
+                        y + b
+                    ),
+                    &negro,
+                    p,
+                );
+            }
+            _ => {}
+        }
+        if e.vertical {
+            c.add("</g>");
+        }
+        dibujar_actuador(c, e, a, p);
+    }
+    let mut extras: Vec<String> = Vec::new();
+    if let Some(falla) = e.datos.get("fail").map(texto_plano) {
+        let t = match falla.as_str() {
+            "open" => "FO",
+            "closed" => "FC",
+            "last" => "FL",
+            otro => otro,
+        };
+        extras.push(t.to_string());
+    }
+    if let Some(norm) = e.datos.get("normal").map(texto_plano) {
+        let lower = norm.to_ascii_lowercase();
+        let t = match lower.as_str() {
+            "nc" => "NC",
+            "no" => "NO",
+            "lo" => "LO",
+            "lc" => "LC",
+            otro => otro,
+        };
+        extras.push(t.to_uppercase());
+    }
+    if !extras.is_empty() {
+        let texto = extras.join(" / ");
+        let (tx, ty) = if e.vertical {
+            (x - a - 3.0, y + a + 10.0)
+        } else if e.kind == "three_way_valve" {
+            (x + a + 4.0, y + a + 8.0)
+        } else {
+            (x, y + b + 10.0)
+        };
+        c.t(tx, ty, &texto, 8.0, 700, "textSub", "middle", SANS);
     }
 }
 
@@ -1231,8 +1482,144 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
                 );
             }
             if e.kind == "vessel" {
+                if bool_opt(&e.datos, "boot", false) {
+                    let bw = w * 0.22;
+                    let bh = h * 0.35;
+                    let bx = x + w * 0.28 - bw / 2.0;
+                    c.add(format!(
+                        r#"<rect x="{bx:.1}" y="{:.1}" width="{bw:.1}" height="{bh:.1}" rx="{:.1}" fill="{}" {}/>"#,
+                        aba - 2.0,
+                        bw * 0.3,
+                        p.fondo,
+                        p.trazo
+                    ));
+                }
                 nivel(c, e, izq + rx * 0.3, der - rx * 0.3, arr + ry, aba - ry)?;
             }
+        }
+        "separator_3phase" => {
+            let rx = (h * 0.25).min(w / 2.0);
+            let ry = h / 2.0;
+            // Bota de agua abajo a la derecha.
+            let bw = w * 0.16;
+            let bh = h * 0.38;
+            let bx = x + w * 0.28 - bw / 2.0;
+            c.add(format!(
+                r#"<rect x="{bx:.1}" y="{:.1}" width="{bw:.1}" height="{bh:.1}" rx="{:.1}" fill="{}" {}/>"#,
+                aba - 2.0,
+                bw * 0.3,
+                p.fondo,
+                p.trazo
+            ));
+            // Carcasa horizontal.
+            c.add(format!(
+                r#"<rect x="{izq:.1}" y="{arr:.1}" width="{w:.1}" height="{h:.1}" rx="{rx:.1}" ry="{ry:.1}" fill="{}" {}/>"#,
+                p.fondo, p.trazo
+            ));
+            // Vertedero interno y deflector de entrada.
+            let x_weir = x + w * 0.16;
+            camino(
+                c,
+                &format!("M {x_weir:.1} {aba:.1} L {x_weir:.1} {:.1}", y - h * 0.05),
+                "none",
+                &fino,
+            );
+            let x_baffle = izq + w * 0.14;
+            camino(
+                c,
+                &format!("M {x_baffle:.1} {:.1} L {x_baffle:.1} {:.1}", y - h * 0.28, y + h * 0.28),
+                "none",
+                &fino,
+            );
+            nivel(c, e, izq + rx * 0.3, x_weir - 3.0, arr + ry * 0.3, aba - 2.0)?;
+        }
+        "cooling_tower" => {
+            // Perfil de torre con ventilador arriba y relleno en cruz.
+            let top_in = w * 0.16;
+            let neck_y = arr + h * 0.26;
+            let basin_y = aba - h * 0.16;
+            camino(
+                c,
+                &format!(
+                    "M {:.1} {arr:.1} L {:.1} {arr:.1} L {:.1} {neck_y:.1} L {der:.1} {aba:.1} L {izq:.1} {aba:.1} L {:.1} {neck_y:.1} Z",
+                    izq + top_in,
+                    der - top_in,
+                    der - top_in * 0.5,
+                    izq + top_in * 0.5
+                ),
+                &p.fondo,
+                &p,
+            );
+            // Nivel pileta inferior y relleno en cruz.
+            camino(
+                c,
+                &format!(
+                    "M {izq:.1} {basin_y:.1} L {der:.1} {basin_y:.1} M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}",
+                    izq + w * 0.16, neck_y + h * 0.08, der - w * 0.16, basin_y - h * 0.06,
+                    der - w * 0.16, neck_y + h * 0.08, izq + w * 0.16, basin_y - h * 0.06
+                ),
+                "none",
+                &fino,
+            );
+            // Aspas del ventilador arriba.
+            camino(
+                c,
+                &format!("M {:.1} {:.1} L {:.1} {:.1}", izq + top_in + 4.0, arr + h * 0.12, der - top_in - 4.0, arr + h * 0.12),
+                "none",
+                &fino,
+            );
+        }
+        "dryer" | "adsorber" => {
+            let (rx, ry) = (w / 2.0, (w * 0.25).min(h / 2.0));
+            c.add(format!(
+                r#"<rect x="{izq:.1}" y="{arr:.1}" width="{w:.1}" height="{h:.1}" rx="{rx:.1}" ry="{ry:.1}" fill="{}" {}/>"#,
+                p.fondo, p.trazo
+            ));
+            let (y0, y1) = (arr + ry + h * 0.08, aba - ry - h * 0.08);
+            c.add(format!(
+                r#"<path d="M {izq:.1} {y0:.1} L {der:.1} {y0:.1} M {izq:.1} {y1:.1} L {der:.1} {y1:.1}" {} stroke-dasharray="4 2"/>"#,
+                fino.trazo
+            ));
+            // Malla de lecho adsorbente.
+            let ym = (y0 + y1) / 2.0;
+            camino(
+                c,
+                &format!("M {izq:.1} {y0:.1} L {der:.1} {ym:.1} L {izq:.1} {y1:.1} M {der:.1} {y0:.1} L {izq:.1} {ym:.1} L {der:.1} {y1:.1}"),
+                "none",
+                &fino,
+            );
+        }
+        "flare" => {
+            let tw = (w * 0.26).max(6.0);
+            let tip_y = arr + h * 0.24;
+            // Chimenea vertical.
+            camino(
+                c,
+                &format!(
+                    "M {:.1} {aba:.1} L {:.1} {tip_y:.1} L {:.1} {tip_y:.1} L {:.1} {aba:.1} Z",
+                    x - tw * 0.65,
+                    x - tw * 0.45,
+                    x + tw * 0.45,
+                    x + tw * 0.65
+                ),
+                &p.fondo,
+                &p,
+            );
+            // Llama en la punta.
+            camino(
+                c,
+                &format!(
+                    "M {:.1} {tip_y:.1} Q {:.1} {:.1} {x:.1} {arr:.1} Q {:.1} {:.1} {:.1} {tip_y:.1}",
+                    x - tw * 0.5,
+                    x - tw * 0.9,
+                    arr + h * 0.12,
+                    x + tw * 0.9,
+                    arr + h * 0.12,
+                    x + tw * 0.5
+                ),
+                &p.fondo,
+                &p,
+            );
         }
         "pump" => {
             let r = w / 2.0;
@@ -1289,23 +1676,53 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
         }
         "compressor" => {
             let r = w / 2.0;
-            circulo(c, x, y, r, &p);
-            camino(
-                c,
-                &format!(
-                    "M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}",
-                    x - r * 0.7,
-                    y - r * 0.7,
-                    x + r * 0.7,
-                    y - r * 0.35,
-                    x - r * 0.7,
-                    y + r * 0.7,
-                    x + r * 0.7,
-                    y + r * 0.35
-                ),
-                "none",
-                &p,
-            );
+            let sub = e.datos.get("subtype").map(texto_plano).unwrap_or_default();
+            match sub.as_str() {
+                "reciprocating" => {
+                    c.add(format!(
+                        r#"<rect x="{izq:.1}" y="{arr:.1}" width="{w:.1}" height="{h:.1}" fill="{}" {}/>"#,
+                        p.fondo, p.trazo
+                    ));
+                    // Pistón y vástago interno.
+                    camino(
+                        c,
+                        &format!(
+                            "M {izq:.1} {y:.1} L {:.1} {y:.1} M {:.1} {:.1} L {:.1} {:.1}",
+                            x + w * 0.08,
+                            x + w * 0.08,
+                            arr + h * 0.22,
+                            x + w * 0.08,
+                            aba - h * 0.22
+                        ),
+                        "none",
+                        &p,
+                    );
+                }
+                "screw" => {
+                    circulo(c, x, y, r, &p);
+                    circulo(c, x - r * 0.28, y, r * 0.42, &fino);
+                    circulo(c, x + r * 0.28, y, r * 0.42, &fino);
+                }
+                _ => {
+                    circulo(c, x, y, r, &p);
+                    camino(
+                        c,
+                        &format!(
+                            "M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}",
+                            x - r * 0.7,
+                            y - r * 0.7,
+                            x + r * 0.7,
+                            y - r * 0.35,
+                            x - r * 0.7,
+                            y + r * 0.7,
+                            x + r * 0.7,
+                            y + r * 0.35
+                        ),
+                        "none",
+                        &p,
+                    );
+                }
+            }
         }
         "blower" => {
             let r = w / 2.0;
@@ -1319,21 +1736,80 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
         "heat_exchanger" => {
             let canal = w * 0.16;
             let rr = h / 2.0;
-            camino(c, &format!("M {izq:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 1 {:.1} {aba:.1} L {izq:.1} {aba:.1} Z", der - rr, der - rr), &p.fondo, &p);
-            camino(
-                c,
-                &format!(
-                    "M {:.1} {arr:.1} L {:.1} {aba:.1} M {izq:.1} {y:.1} L {:.1} {y:.1}",
-                    izq + canal,
-                    izq + canal,
-                    izq + canal
-                ),
-                "none",
-                &p,
-            );
-            let (ya, yb) = (y - h * 0.22, y + h * 0.22);
-            let xt = der - rr * 0.9;
-            camino(c, &format!("M {:.1} {ya:.1} L {xt:.1} {ya:.1} A {:.1} {:.1} 0 0 1 {xt:.1} {yb:.1} L {:.1} {yb:.1}", izq + canal, h * 0.22, h * 0.22, izq + canal), "none", &fino);
+            if e.datos.get("tubeSide").map(texto_plano).as_deref() == Some("right") {
+                camino(c, &format!("M {der:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 0 {:.1} {aba:.1} L {der:.1} {aba:.1} Z", izq + rr, izq + rr), &p.fondo, &p);
+                camino(
+                    c,
+                    &format!(
+                        "M {:.1} {arr:.1} L {:.1} {aba:.1} M {der:.1} {y:.1} L {:.1} {y:.1}",
+                        der - canal,
+                        der - canal,
+                        der - canal
+                    ),
+                    "none",
+                    &p,
+                );
+                let (ya, yb) = (y - h * 0.22, y + h * 0.22);
+                let xt = izq + rr * 0.9;
+                camino(c, &format!("M {:.1} {ya:.1} L {xt:.1} {ya:.1} A {:.1} {:.1} 0 0 0 {xt:.1} {yb:.1} L {:.1} {yb:.1}", der - canal, h * 0.22, h * 0.22, der - canal), "none", &fino);
+            } else {
+                camino(c, &format!("M {izq:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 1 {:.1} {aba:.1} L {izq:.1} {aba:.1} Z", der - rr, der - rr), &p.fondo, &p);
+                camino(
+                    c,
+                    &format!(
+                        "M {:.1} {arr:.1} L {:.1} {aba:.1} M {izq:.1} {y:.1} L {:.1} {y:.1}",
+                        izq + canal,
+                        izq + canal,
+                        izq + canal
+                    ),
+                    "none",
+                    &p,
+                );
+                let (ya, yb) = (y - h * 0.22, y + h * 0.22);
+                let xt = der - rr * 0.9;
+                camino(c, &format!("M {:.1} {ya:.1} L {xt:.1} {ya:.1} A {:.1} {:.1} 0 0 1 {xt:.1} {yb:.1} L {:.1} {yb:.1}", izq + canal, h * 0.22, h * 0.22, izq + canal), "none", &fino);
+            }
+        }
+        "reboiler" => {
+            let estilo = e.datos.get("style").map(texto_plano).unwrap_or_default();
+            if estilo == "thermosiphon" {
+                let rr = h / 2.0;
+                camino(c, &format!("M {izq:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 1 {:.1} {aba:.1} L {izq:.1} {aba:.1} Z", der - rr, der - rr), &p.fondo, &p);
+                camino(c, &format!("M {:.1} {y:.1} L {:.1} {y:.1} M {:.1} {:.1} L {:.1} {:.1}", izq + w * 0.18, der - rr * 0.8, izq + w * 0.18, y - h * 0.22, der - rr * 0.8, y - h * 0.22), "none", &fino);
+            } else {
+                // Kettle reboiler: cuello angosto a la izquierda expandido a cuerpo mayor con vertedero.
+                let cuello_h = h * 0.56;
+                let cuello_arr = aba - cuello_h;
+                let x_exp = izq + w * 0.24;
+                let rr = h * 0.42;
+                camino(
+                    c,
+                    &format!(
+                        "M {izq:.1} {cuello_arr:.1} L {x_exp:.1} {cuello_arr:.1} L {:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 1 {:.1} {aba:.1} L {izq:.1} {aba:.1} Z",
+                        x_exp + w * 0.1,
+                        der - rr,
+                        der - rr
+                    ),
+                    &p.fondo,
+                    &p,
+                );
+                // Haz de tubos en U y vertedero.
+                let ya = cuello_arr + cuello_h * 0.28;
+                let yb = aba - cuello_h * 0.28;
+                let xt = der - w * 0.34;
+                camino(
+                    c,
+                    &format!(
+                        "M {izq:.1} {ya:.1} L {xt:.1} {ya:.1} A {:.1} {:.1} 0 0 1 {xt:.1} {yb:.1} L {izq:.1} {yb:.1}",
+                        (yb - ya) / 2.0,
+                        (yb - ya) / 2.0
+                    ),
+                    "none",
+                    &fino,
+                );
+                let x_weir = der - w * 0.22;
+                camino(c, &format!("M {x_weir:.1} {aba:.1} L {x_weir:.1} {:.1}", y - h * 0.05), "none", &fino);
+            }
         }
         "exchanger" => {
             let r = w / 2.0;
@@ -1540,7 +2016,98 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
                 );
             }
         }
-        "offpage" => {
+        "flow_meter" => {
+            let r = w.min(h) / 2.0;
+            let estilo = e.datos.get("style").map(texto_plano).unwrap_or_default();
+            c.add(format!(
+                r#"<rect x="{izq:.1}" y="{arr:.1}" width="{w:.1}" height="{h:.1}" fill="{}" {}/>"#,
+                p.fondo, p.trazo
+            ));
+            match estilo.as_str() {
+                "coriolis" => {
+                    camino(
+                        c,
+                        &format!("M {izq:.1} {y:.1} Q {x:.1} {:.1} {der:.1} {y:.1} M {izq:.1} {y:.1} Q {x:.1} {:.1} {der:.1} {y:.1}", arr + h * 0.1, aba - h * 0.1),
+                        "none",
+                        &fino,
+                    );
+                }
+                "turbine" => {
+                    circulo(c, x, y, r * 0.65, &fino);
+                    camino(
+                        c,
+                        &format!("M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}", x - r * 0.45, y - r * 0.45, x + r * 0.45, y + r * 0.45, x - r * 0.45, y + r * 0.45, x + r * 0.45, y - r * 0.45),
+                        "none",
+                        &fino,
+                    );
+                }
+                "vortex" => {
+                    camino(
+                        c,
+                        &format!("M {:.1} {:.1} L {:.1} {:.1} L {:.1} {y:.1} Z", x - r * 0.4, y - r * 0.45, x - r * 0.4, y + r * 0.45, x + r * 0.2),
+                        &p.fondo,
+                        &fino,
+                    );
+                }
+                _ => {
+                    // ultrasonic (por defecto): dos haces diagonales cruzados.
+                    camino(
+                        c,
+                        &format!("M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}", izq + 3.0, arr + 3.0, der - 3.0, aba - 3.0, izq + 3.0, aba - 3.0, der - 3.0, arr + 3.0),
+                        "none",
+                        &fino,
+                    );
+                }
+            }
+        }
+        "analyzer" => {
+            c.add(format!(
+                r#"<rect x="{izq:.1}" y="{arr:.1}" width="{w:.1}" height="{h:.1}" fill="{}" {}/>"#,
+                p.fondo, p.trazo
+            ));
+            c.t(x, y + 3.5, "AT", 9.0, 700, "textMain", "middle", SANS);
+        }
+        "steam_trap" => {
+            let r = w / 2.0;
+            circulo(c, x, y, r, &p);
+            c.t(x, y + r * 0.4, "T", r * 1.1, 700, "textMain", "middle", SANS);
+        }
+        "rupture_disk" => {
+            camino(
+                c,
+                &format!(
+                    "M {izq:.1} {arr:.1} L {izq:.1} {aba:.1} M {der:.1} {arr:.1} L {der:.1} {aba:.1} M {izq:.1} {arr:.1} L {x:.1} {y:.1} L {der:.1} {arr:.1} M {izq:.1} {aba:.1} L {x:.1} {y:.1} L {der:.1} {aba:.1}"
+                ),
+                "none",
+                &p,
+            );
+        }
+        "reducer" => {
+            camino(
+                c,
+                &format!(
+                    "M {izq:.1} {arr:.1} L {der:.1} {:.1} L {der:.1} {:.1} L {izq:.1} {aba:.1} Z",
+                    y - h * 0.25,
+                    y + h * 0.25
+                ),
+                &p.fondo,
+                &p,
+            );
+        }
+        "spectacle_blind" => {
+            let r = (w * 0.42).max(4.5);
+            let cerrado = bool_opt(&e.datos, "closed", false);
+            let negro = c.pal.stroke_main.to_string();
+            let (fill_top, fill_bot) = if cerrado {
+                (p.fondo.as_str(), negro.as_str())
+            } else {
+                (negro.as_str(), p.fondo.as_str())
+            };
+            c.add(format!(r#"<circle cx="{x:.1}" cy="{:.1}" r="{r:.1}" fill="{fill_top}" {}/>"#, y - r * 1.15, p.trazo));
+            c.add(format!(r#"<circle cx="{x:.1}" cy="{:.1}" r="{r:.1}" fill="{fill_bot}" {}/>"#, y + r * 1.15, p.trazo));
+            camino(c, &format!("M {x:.1} {:.1} L {x:.1} {:.1}", y - r * 0.15, y + r * 0.15), "none", &p);
+        }
+        "offpage" | "offpage_in" | "offpage_out" => {
             let izquierda = e.datos.get("direction").map(texto_plano).as_deref() == Some("left");
             let punta = h * 0.6;
             let d = if izquierda {
@@ -1708,6 +2275,25 @@ fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
             "middle",
             SANS,
         );
+    }
+    if i.sil.is_some() || i.voting.is_some() {
+        let mut partes = Vec::new();
+        if let Some(s) = i.sil {
+            partes.push(format!("SIL {s}"));
+        }
+        if let Some(v) = &i.voting {
+            partes.push(v.clone());
+        }
+        let badge = partes.join(" ");
+        let bw = ancho_texto(&badge, 7.0) + 6.0;
+        let bh = 11.0;
+        let bx = x - bw / 2.0;
+        let by = y + r + 3.0;
+        c.add(format!(
+            r#"<rect x="{bx:.1}" y="{by:.1}" width="{bw:.1}" height="{bh:.1}" rx="2" fill="{}" stroke="{}" stroke-width="0.9"/>"#,
+            c.pal.fill_header, c.pal.stroke_main
+        ));
+        c.t(x, by + 8.2, &badge, 7.0, 700, "textMain", "middle", MONO);
     }
 }
 
@@ -3048,8 +3634,33 @@ fn dibujar_proceso(
         let ((x1, y1), (x2, y2)) = (seg[0], seg[1]);
         let vertical = (x2 - x1).abs() < (y2 - y1).abs();
         let hay_rombo = l.get("stream").filter(|v| !v.is_null()).is_some();
-        if let Some(rot) = l.get("label").filter(|v| !v.is_null()).map(valor_str) {
-            let f = if hay_rombo { 0.3 } else { 0.5 };
+        let rotulo_linea: Option<String> = l
+            .get("label")
+            .filter(|v| !v.is_null())
+            .map(valor_str)
+            .or_else(|| {
+                let partes: Vec<String> = ["size", "service", "number", "spec", "insulation"]
+                    .iter()
+                    .filter_map(|k| l.get(*k).filter(|v| !v.is_null()).map(valor_str))
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                if partes.is_empty() {
+                    None
+                } else {
+                    Some(partes.join("-"))
+                }
+            });
+        if let Some(rot) = rotulo_linea {
+            let f = match l.get("labelAt").filter(|v| !v.is_null()) {
+                Some(v) => num_proceso(v, &format!("{donde}.labelAt"))?.clamp(0.05, 0.95),
+                None => {
+                    if hay_rombo {
+                        0.3
+                    } else {
+                        0.5
+                    }
+                }
+            };
             let (mut lx, mut ly) = (x1 + (x2 - x1) * f, y1 + (y2 - y1) * f);
             // Que el rótulo no se salga del tramo (ni pise el equipo del extremo).
             let medio = ancho_texto(&dibu_core::sin_marcas(&rot), 8.5) / 2.0 + 6.0;
@@ -3064,11 +3675,57 @@ fn dibujar_proceso(
                     lx = lx.clamp(lo, hi);
                 }
             }
+            if let Some(off) = l.get("labelOffset").filter(|v| !v.is_null()) {
+                let (dx, dy) = par_proceso(off, &format!("{donde}.labelOffset"))?;
+                lx += dx;
+                ly += dy;
+            }
             rotulos.push((lx, ly, rot, vertical));
         }
+        if let Some(nota) = l.get("note").filter(|v| !v.is_null()).map(valor_str) {
+            if !nota.is_empty() {
+                let (mx, my) = ((x1 + x2) / 2.0, (y1 + y2) / 2.0);
+                let nx = mx + 14.0;
+                let ny = my - 18.0;
+                c.linea(mx, my, nx, ny + 4.0, "strokeMuted", 0.9, None, "3 2");
+                c.t(nx + 2.0, ny + 4.0, &nota, 8.0, 400, "textSub", "start", SANS);
+            }
+        }
         if let Some(n) = l.get("stream").filter(|v| !v.is_null()).map(valor_str) {
-            let f = if l.contains_key("label") { 0.72 } else { 0.5 };
-            rombos.push((x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, n));
+            let f = if l.contains_key("label")
+                || ["size", "service", "number", "spec", "insulation"]
+                    .iter()
+                    .any(|k| l.get(*k).is_some_and(|v| !v.is_null()))
+            {
+                0.72
+            } else {
+                0.5
+            };
+            let mut rx = x1 + (x2 - x1) * f;
+            let mut ry = y1 + (y2 - y1) * f;
+            // Evitar colisión con offpage (al menos 0.8 * g del borde de cualquier offpage).
+            let margen_off = 0.8 * g;
+            let es_off = |p: Option<Pieza>| {
+                matches!(
+                    p,
+                    Some(Pieza::Equipo(e))
+                        if matches!(e.kind, "offpage" | "offpage_in" | "offpage_out")
+                )
+            };
+            let largo_seg = (x2 - x1).hypot(y2 - y1);
+            if largo_seg > 1.0 && (es_off(a.pieza) || es_off(z.pieza)) {
+                let (ux, uy) = ((x2 - x1) / largo_seg, (y2 - y1) / largo_seg);
+                let mut dist = f * largo_seg;
+                if es_off(a.pieza) && seg[0] == puntos[0] {
+                    dist = dist.max(margen_off.min(largo_seg * 0.5));
+                }
+                if es_off(z.pieza) && seg[1] == *puntos.last().unwrap() {
+                    dist = dist.min((largo_seg - margen_off).max(largo_seg * 0.5));
+                }
+                rx = x1 + ux * dist;
+                ry = y1 + uy * dist;
+            }
+            rombos.push((rx, ry, n));
         }
         for p in &puntos {
             ancho = ancho.max(p.0 + 10.0);
@@ -3094,16 +3751,38 @@ fn dibujar_proceso(
                 t.to_string()
             }
         };
-        if matches!(e.kind, "node" | "offpage") {
+        if matches!(e.kind, "node" | "offpage" | "offpage_in" | "offpage_out") {
             continue;
         }
+        if let Some(nota) = e.datos.get("note").filter(|v| !v.is_null()).map(valor_str) {
+            if !nota.is_empty() {
+                let ax = e.x + e.w / 2.0;
+                let ay = e.y - e.h / 2.0;
+                let nx = ax + 14.0;
+                let ny = ay - 12.0;
+                c.linea(ax, ay, nx, ny, "strokeMuted", 0.9, None, "3 2");
+                c.t(nx + 2.0, ny + 3.0, &nota, 8.0, 400, "textSub", "start", SANS);
+            }
+        }
         if es_de_linea(e.kind) {
-            if e.datos.get("tag").is_none() && e.kind != "control_valve" && e.kind != "safety_valve"
+            if e.datos.get("tag").is_none()
+                && !matches!(
+                    e.kind,
+                    "control_valve"
+                        | "motor_valve"
+                        | "solenoid_valve"
+                        | "three_way_valve"
+                        | "safety_valve"
+                )
             {
                 continue;
             }
             let a = e.w.max(e.h) / 2.0;
-            let (tx, ty, ancla) = if e.kind == "control_valve" && !e.vertical {
+            let tiene_act = matches!(
+                e.kind,
+                "control_valve" | "motor_valve" | "solenoid_valve" | "three_way_valve"
+            ) || e.datos.get("actuator").is_some();
+            let (tx, ty, ancla) = if tiene_act && !e.vertical {
                 (e.x + a * 0.95, e.y - a * 2.0, "start")
             } else if e.vertical {
                 (e.x - a - 4.0, e.y + 4.0, "end")
