@@ -431,14 +431,57 @@ fn texto(
 }
 
 /// Recorta un texto para que entre en `ancho` mm con letra de `size` mm.
-fn recortar(t: &str, size: f64, ancho: f64) -> String {
+/// Devuelve el texto resultante y si fue truncado.
+fn recortar_con_aviso(t: &str, size: f64, ancho: f64) -> (String, bool) {
     let caben = ((ancho / (size * 0.6)).floor() as usize).max(1);
     if t.chars().count() <= caben {
-        return t.to_string();
+        return (t.to_string(), false);
     }
     let mut s: String = t.chars().take(caben.saturating_sub(1)).collect();
     s.push('…');
-    s
+    (s, true)
+}
+
+fn recortar(t: &str, size: f64, ancho: f64) -> String {
+    recortar_con_aviso(t, size, ancho).0
+}
+
+/// Parte un texto en hasta 2 renglones de `ancho` mm con letra de `size` mm.
+/// Devuelve los renglones y si el segundo renglón tuvo que truncarse.
+fn partir_dos_lineas(t: &str, size: f64, ancho: f64) -> (Vec<String>, bool) {
+    let caben = ((ancho / (size * 0.6)).floor() as usize).max(1);
+    if t.chars().count() <= caben {
+        return (vec![t.to_string()], false);
+    }
+    let mut l1 = String::new();
+    let mut resto = Vec::new();
+    let mut en_segunda = false;
+    for palabra in t.split_whitespace() {
+        if !en_segunda {
+            let extra = if l1.is_empty() { 0 } else { 1 };
+            if l1.chars().count() + extra + palabra.chars().count() <= caben {
+                if !l1.is_empty() {
+                    l1.push(' ');
+                }
+                l1.push_str(palabra);
+            } else if l1.is_empty() {
+                // Palabra más larga que un renglón: cortar por caracteres.
+                let (a, b) = t.char_indices().nth(caben).map_or((t, ""), |(i, _)| t.split_at(i));
+                let (l2, trunc) = recortar_con_aviso(b.trim_start(), size, ancho);
+                return (vec![a.to_string(), l2], trunc);
+            } else {
+                en_segunda = true;
+                resto.push(palabra);
+            }
+        } else {
+            resto.push(palabra);
+        }
+    }
+    if resto.is_empty() {
+        return (vec![l1], false);
+    }
+    let (l2, trunc) = recortar_con_aviso(&resto.join(" "), size, ancho);
+    (vec![l1, l2], trunc)
 }
 
 fn zonas(c: &mut Lienzo, h: &Hoja) {
@@ -612,23 +655,62 @@ fn cajetin(
         SANS,
     );
     let grande = if chico { 3.6 } else { 4.6 };
-    texto(
-        c,
-        xt,
-        y + alto_titulo * 0.62,
-        &recortar(titulo, grande, ancho_t),
-        grande,
-        700,
-        "textMain",
-        "start",
-        SANS,
-    );
+    let caben_una = ((ancho_t / (grande * 0.6)).floor() as usize).max(1);
+    if titulo.chars().count() <= caben_una {
+        texto(
+            c,
+            xt,
+            y + alto_titulo * 0.62,
+            titulo,
+            grande,
+            700,
+            "textMain",
+            "start",
+            SANS,
+        );
+    } else {
+        // Dos líneas con fuente ligeramente menor para evitar truncamiento silencioso.
+        let tam_dos = if chico { 2.7 } else { 3.4 };
+        let (lineas, trunc) = partir_dos_lineas(titulo, tam_dos, ancho_t);
+        if trunc {
+            eprintln!(
+                "aviso: page.titleBlock ({}): title truncado ({titulo:?})",
+                h.formato
+            );
+        }
+        let y_base = if subtitulo.is_empty() {
+            y + rotulo + 4.4
+        } else {
+            y + rotulo + 3.8
+        };
+        let paso = if chico { 3.1 } else { 3.9 };
+        for (idx, linea) in lineas.iter().enumerate() {
+            texto(
+                c,
+                xt,
+                y_base + idx as f64 * paso,
+                linea,
+                tam_dos,
+                700,
+                "textMain",
+                "start",
+                SANS,
+            );
+        }
+    }
     if !subtitulo.is_empty() {
+        let (sub_rec, trunc) = recortar_con_aviso(subtitulo, valor * 0.9, ancho_t);
+        if trunc {
+            eprintln!(
+                "aviso: page.titleBlock ({}): subtitle truncado ({subtitulo:?})",
+                h.formato
+            );
+        }
         texto(
             c,
             xt,
             y + alto_titulo - 1.4,
-            &recortar(subtitulo, valor * 0.9, ancho_t),
+            &sub_rec,
             valor * 0.9,
             400,
             "textSub",
