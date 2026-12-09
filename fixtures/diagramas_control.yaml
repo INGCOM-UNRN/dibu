@@ -188,3 +188,80 @@
     - {from: CB1, to: M1}
     - {from: CB2, to: M2}
     - {from: CB3, to: U1}
+- id: arbol-fallas-fta
+  type: fault_tree
+  title: Árbol de Fallas — Pérdida de Enfriamiento (FTA)
+  missionTime: 1000
+  top:
+    id: TOP
+    label: Pérdida de enfriamiento
+    gate: OR
+    children:
+      - id: G1
+        label: Falla ambas bombas CW
+        gate: AND
+        children:
+          - {id: P1, label: Bomba CW-A, lambda: 1.0e-4}
+          - {id: P2, label: Bomba CW-B, lambda: 1.0e-4}
+      - id: G2
+        label: Falla sensores 2oo3
+        gate: 2oo3
+        children:
+          - {id: S1, label: Sensor T1, p: 0.02}
+          - {id: S2, label: Sensor T2, p: 0.02}
+          - {id: S3, label: Sensor T3, p: 0.02}
+      - {id: V1, label: Válvula bloqueo, p: 0.005}
+- id: arbol-eventos-eta
+  type: fault_tree
+  title: Árbol de Eventos — Fuga de Gas en Compresor (ETA)
+  initiating: {label: Fuga en brida, freq: 0.01}
+  barriers:
+    - {label: Detección F&G, pFail: 0.05}
+    - {label: Cierre ESD, pFail: 0.02}
+    - {label: Sin ignición, pFail: 0.15}
+  consequences:
+    - Fuga controlada
+    - Fuga controlada
+    - Dispersión segura
+    - Incendio menor
+    - Dispersión segura
+    - Incendio mayor
+    - Nube sin ignición
+    - Explosión VCE
+- id: arbol-ataque-plc
+  type: attack_tree
+  title: Árbol de Ataque — Alterar Lógica de PLC de Seguridad
+  optimize: cost
+  root:
+    id: G0
+    label: Modificar lógica PLC
+    gate: OR
+    children:
+      - id: G1
+        label: Pivote desde red IT
+        gate: AND
+        children:
+          - {id: A1, label: Phishing corporativo, cost: 500, prob: 0.40}
+          - {id: A2, label: Saltar firewall DMZ, cost: 3500, prob: 0.15}
+      - id: G2
+        label: Acceso físico en planta
+        gate: OR
+        children:
+          - {id: A3, label: USB en estación ingeniería, cost: 1200, prob: 0.30}
+          - {id: A4, label: Puerto consola PLC, cost: 2200, prob: 0.20, mitigated: true}
+- id: segmentacion-purdue
+  type: ics_zone
+  title: Segmentación Purdue / IEC 62443 — Planta de Gas
+  zones:
+    - {id: ERP, level: 4, label: Red Corporativa ERP, sl_t: SL-1, assets: [ERP, Correo]}
+    - {id: DMZ, level: DMZ, label: IDMZ Industrial, sl_t: SL-2, assets: [Historiador Mirror, Jump Host]}
+    - {id: OPS, level: 3, label: Operaciones OT, sl_t: SL-2, assets: [MES, Historiador OT]}
+    - {id: SCADA, level: 2, label: Supervisión SCADA, sl_t: SL-3, assets: [HMI-01, SCADA-01]}
+    - {id: PLC, level: 1, label: Control PLC / SIS, sl_t: SL-3, assets: [PLC-050, SIS-ESD]}
+    - {id: FIELD, level: 0, label: Instrumentación Campo, sl_t: SL-2, assets: [Transmisores, SDV]}
+  conduits:
+    - {from: ERP, to: DMZ, protocol: HTTPS, firewall: true}
+    - {from: DMZ, to: OPS, protocol: OPC-UA, firewall: true}
+    - {from: OPS, to: SCADA, protocol: OPC-UA, firewall: true}
+    - {from: SCADA, to: PLC, protocol: PROFINET, firewall: true}
+    - {from: PLC, to: FIELD, protocol: 4-20mA / HART, firewall: true}
