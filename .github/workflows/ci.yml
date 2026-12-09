@@ -109,11 +109,8 @@ jobs:
             if (tipos.length < 73) process.exit(1);'
           echo "- dibu.wasm: $(du -h target/wasm32-unknown-unknown/wasm/dibu_wasm.wasm | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
 
-  # Estilo y lints: por ahora sólo informan (el código todavía no pasa `cargo fmt --check`
-  # ni `clippy -D warnings`). Los avisos aparecen como anotaciones y en el resumen del run.
-  # Cuando se normalice, cambiar a `cargo fmt --all --check` y `clippy -- -D warnings`.
   lint:
-    name: Formato y clippy (informativo)
+    name: Formato y clippy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -122,12 +119,6 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - name: cargo fmt
-        run: |
-          n=$(cargo fmt --all --check 2>/dev/null | grep -c '^Diff in' || true)
-          echo "- cargo fmt: $n bloques sin formatear" >> "$GITHUB_STEP_SUMMARY"
-          [ "$n" -eq 0 ] || echo "::warning::cargo fmt: $n bloques sin formatear (ejecutar cargo fmt --all)"
+        run: cargo fmt --all --check
       - name: cargo clippy
-        run: |
-          cargo clippy --workspace --all-targets 2>&1 | tee clippy.log
-          n=$(grep -c '^warning' clippy.log || true)
-          echo "- clippy: $n avisos" >> "$GITHUB_STEP_SUMMARY"
+        run: cargo clippy --workspace --all-targets -- -D warnings

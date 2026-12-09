@@ -1,0 +1,5 @@
+# Commits de formateo masivo ignorados por `git blame`.
+# Activar localmente con: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style(fmt): formatear todo el workspace con rustfmt
+9255134cef0ddb4da3b48de9f7825c2162f3c152
