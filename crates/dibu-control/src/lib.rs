@@ -3,9 +3,12 @@
 #![warn(clippy::missing_safety_doc)]
 
 pub mod blocks;
+pub mod cause_effect;
 pub mod industrial;
+pub mod loop_diagram;
 pub mod math;
 pub mod plots;
+pub mod single_line;
 
 use dibu_core::Registro;
 
@@ -19,6 +22,9 @@ pub fn registrar(reg: &mut Registro) {
     reg.registrar("instrumentation", industrial::render_instrumentation);
     reg.registrar("ladder", industrial::render_ladder);
     reg.registrar("grafcet", industrial::render_grafcet);
+    reg.registrar("cause_effect", cause_effect::render_cause_effect);
+    reg.registrar("loop_diagram", loop_diagram::render_loop_diagram);
+    reg.registrar("single_line", single_line::render_single_line);
 }
 
 #[cfg(test)]
