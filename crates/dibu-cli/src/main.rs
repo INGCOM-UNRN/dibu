@@ -10,7 +10,7 @@ use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-#[cfg(feature = "sheet")]
+#[cfg(feature = "layout")]
 mod layout;
 
 #[derive(Parser)]
@@ -60,9 +60,9 @@ enum Cmd {
         theme: Option<String>,
     },
     /// Escribe en el archivo las posiciones (`at`) que elige la disposición automática para
-    /// los equipos e instrumentos que no las tienen (`process` e `instrumentation`). Sin `--write`, sólo
-    /// muestra qué cambiaría.
-    #[cfg(feature = "sheet")]
+    /// los equipos e instrumentos que no las tienen (`process`, `instrumentation`, `molecule`).
+    /// Sin `--write`, sólo muestra qué cambiaría.
+    #[cfg(feature = "layout")]
     Layout {
         /// Archivos `.yaml`, `.yml`, `.json` o `.md` (los bloques ```dibu), carpetas (se
         /// recorren), o `-` para leer de stdin y escribir el resultado en stdout.
@@ -285,7 +285,7 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
 }
 
 /// Los archivos de `rutas`: los dados y los `.yaml`, `.yml`, `.json` y `.md` de las carpetas.
-#[cfg(feature = "sheet")]
+#[cfg(feature = "layout")]
 fn archivos_layout(rutas: &[PathBuf]) -> Vec<PathBuf> {
     fn recorrer(dir: &Path, salida: &mut Vec<PathBuf>) {
         let mut hijos: Vec<PathBuf> = fs::read_dir(dir)
@@ -323,8 +323,14 @@ fn archivos_layout(rutas: &[PathBuf]) -> Vec<PathBuf> {
     salida
 }
 
-#[cfg(feature = "sheet")]
-fn comando_layout(rutas: &[PathBuf], escribir: bool, todas: bool, verificar: bool) -> ExitCode {
+#[cfg(feature = "layout")]
+fn comando_layout(
+    reg: &Registro,
+    rutas: &[PathBuf],
+    escribir: bool,
+    todas: bool,
+    verificar: bool,
+) -> ExitCode {
     let es_md = |r: &Path| {
         r.extension()
             .and_then(|e| e.to_str())
@@ -350,7 +356,7 @@ fn comando_layout(rutas: &[PathBuf], escribir: bool, todas: bool, verificar: boo
             eprintln!("Error leyendo stdin: {e}");
             return ExitCode::from(2);
         }
-        return match layout::disponer_yaml(&texto, todas) {
+        return match layout::disponer_yaml(reg, &texto, todas) {
             Ok((nuevo, cambios)) => {
                 mostrar("-", &cambios);
                 print!("{nuevo}");
@@ -378,9 +384,9 @@ fn comando_layout(rutas: &[PathBuf], escribir: bool, todas: bool, verificar: boo
             }
         };
         let resultado = if es_md(&ruta) {
-            layout::disponer_markdown(&texto, todas)
+            layout::disponer_markdown(reg, &texto, todas)
         } else {
-            layout::disponer_yaml(&texto, todas)
+            layout::disponer_yaml(reg, &texto, todas)
         };
         let (nuevo, cambios) = match resultado {
             Ok(r) => r,
@@ -427,13 +433,13 @@ fn main() -> ExitCode {
     let reg = construir_registro();
 
     match cli.cmd {
-        #[cfg(feature = "sheet")]
+        #[cfg(feature = "layout")]
         Cmd::Layout {
             rutas,
             write,
             reset,
             check,
-        } => comando_layout(&rutas, write, reset, check),
+        } => comando_layout(&reg, &rutas, write, reset, check),
         Cmd::ListTypes => {
             for t in reg.tipos() {
                 println!("{t}");

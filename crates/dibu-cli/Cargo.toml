@@ -12,13 +12,14 @@ path = "src/main.rs"
 
 [features]
 default = ["cs", "control", "chem", "comp", "math", "sheet"]
+layout = ["dep:saphyr-parser"]
 cs = ["dep:dibu-cs"]
-control = ["dep:dibu-control"]
-chem = ["dep:dibu-chem"]
+control = ["dep:dibu-control", "layout"]
+chem = ["dep:dibu-chem", "layout"]
 comp = ["dep:dibu-comp"]
 math = ["dep:dibu-math"]
 # Página completa (`page`) y diagramas de proceso (`process`): sólo en la CLI, no en la web.
-sheet = ["dep:dibu-sheet", "dep:saphyr-parser"]
+sheet = ["dep:dibu-sheet", "layout"]
 
 [dependencies]
 dibu-core.workspace = true

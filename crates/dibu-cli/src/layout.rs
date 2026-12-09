@@ -9,7 +9,7 @@
 //! diccionario en bloque) quedan como estaban.
 
 use dibu_core::disposicion::Posicion;
-use dibu_core::{leer_bloques, Bloque};
+use dibu_core::{leer_bloques, Bloque, Registro};
 use regex::Regex;
 use saphyr_parser::{Event, Parser, Span};
 use serde_json::Value;
@@ -212,7 +212,7 @@ fn texto_yaml(t: &str) -> String {
 }
 
 /// Lo que hay que escribir en un bloque, si es de un tipo con disposición automática.
-fn posiciones(b: &Bloque, todas: bool) -> Result<Vec<Edicion>, String> {
+fn posiciones(reg: &Registro, b: &Bloque, todas: bool) -> Result<Vec<Edicion>, String> {
     let de_posiciones = |ps: Vec<Posicion>| {
         ps.into_iter()
             .filter(|p| p.automatica)
@@ -224,7 +224,6 @@ fn posiciones(b: &Bloque, todas: bool) -> Result<Vec<Edicion>, String> {
             })
             .collect()
     };
-    // Las líneas que se ruteaban como automáticas siguen así con `route: auto`.
     // Las líneas cuyo recorrido cambiaría con los `at` escritos fijan el que tienen: `route:
     // auto` en `process` (rodeo y Z) y `route: vh` en `instrumentation` (la esquina).
     let con_rutas = |mut v: Vec<Edicion>, lineas: Vec<usize>, ruta: &str| {
@@ -236,24 +235,11 @@ fn posiciones(b: &Bloque, todas: bool) -> Result<Vec<Edicion>, String> {
         }));
         v
     };
+    if let Some((ps, lineas, ruta)) = reg.disponer(b, todas).map_err(|e| e.to_string())? {
+        let v = de_posiciones(ps);
+        return Ok(con_rutas(v, lineas, ruta));
+    }
     match b.get("type").and_then(Value::as_str) {
-        Some("process") => {
-            use dibu_sheet::proceso::{disponer, rutas_automaticas};
-            let e = |e: dibu_core::ErrorDiagrama| e.to_string();
-            let v = de_posiciones(disponer(b, todas).map_err(e)?);
-            Ok(con_rutas(
-                v,
-                rutas_automaticas(b, todas).map_err(e)?,
-                "auto",
-            ))
-        }
-        #[cfg(feature = "control")]
-        Some("instrumentation") => {
-            use dibu_control::industrial::{disponer, rutas_automaticas};
-            let e = |e: dibu_core::ErrorDiagrama| e.to_string();
-            let v = de_posiciones(disponer(b, todas).map_err(e)?);
-            Ok(con_rutas(v, rutas_automaticas(b, todas).map_err(e)?, "vh"))
-        }
         #[cfg(feature = "chem")]
         Some("molecule") => {
             use dibu_chem::general::structural::{disponer, Valor};
@@ -290,6 +276,7 @@ fn posiciones(b: &Bloque, todas: bool) -> Result<Vec<Edicion>, String> {
 /// Las ediciones (rango en bytes y texto nuevo) que escriben las posiciones de los bloques
 /// de `texto`, con `base` sumado a los rangos.
 fn ediciones(
+    reg: &Registro,
     texto: &str,
     base: usize,
     todas: bool,
@@ -306,7 +293,7 @@ fn ediciones(
             return Err("no se pudieron ubicar los bloques en el texto".into());
         }
         for (b, n) in bloques.iter().zip(nodos) {
-            for p in posiciones(b, todas)? {
+            for p in posiciones(reg, b, todas)? {
                 let Some(Forma::Lista(items)) = n.valor(p.lista).map(|v| &v.forma) else {
                     continue;
                 };
@@ -469,12 +456,20 @@ fn aplicar(
 }
 
 /// Escribe las posiciones en un archivo YAML (o JSON): devuelve el texto nuevo y los cambios.
-pub fn disponer_yaml(texto: &str, todas: bool) -> Result<(String, Vec<Cambio>), String> {
-    aplicar(texto, ediciones(texto, 0, todas)?)
+pub fn disponer_yaml(
+    reg: &Registro,
+    texto: &str,
+    todas: bool,
+) -> Result<(String, Vec<Cambio>), String> {
+    aplicar(texto, ediciones(reg, texto, 0, todas)?)
 }
 
 /// Lo mismo en los bloques ```dibu (```estructura, ```statics) de un Markdown.
-pub fn disponer_markdown(texto: &str, todas: bool) -> Result<(String, Vec<Cambio>), String> {
+pub fn disponer_markdown(
+    reg: &Registro,
+    texto: &str,
+    todas: bool,
+) -> Result<(String, Vec<Cambio>), String> {
     let re_abre =
         Regex::new(r"^(?P<valla>`{3,}|~{3,})[ \t]*(?:dibu|estructura|statics)[ \t]*$").unwrap();
     let mut eds = Vec::new();
@@ -499,7 +494,7 @@ pub fn disponer_markdown(texto: &str, todas: bool) -> Result<(String, Vec<Cambio
                 let cuerpo = &texto[ini..renglones[j].0];
                 let linea = i + 2;
                 eds.extend(
-                    ediciones(cuerpo, ini, todas)
+                    ediciones(reg, cuerpo, ini, todas)
                         .map_err(|e| format!("bloque de la línea {linea}: {e}"))?,
                 );
             }
@@ -514,6 +509,20 @@ pub fn disponer_markdown(texto: &str, todas: bool) -> Result<(String, Vec<Cambio
 mod tests {
     use super::*;
 
+    fn reg_test() -> Registro {
+        crate::construir_registro()
+    }
+
+    fn dy(texto: &str, todas: bool) -> Result<(String, Vec<Cambio>), String> {
+        disponer_yaml(&reg_test(), texto, todas)
+    }
+
+    #[cfg(feature = "sheet")]
+    fn dm(texto: &str, todas: bool) -> Result<(String, Vec<Cambio>), String> {
+        disponer_markdown(&reg_test(), texto, todas)
+    }
+
+    #[cfg(feature = "sheet")]
     const FLUJO: &str = "\
 # Un lazo de nivel.
 type: process
@@ -527,9 +536,10 @@ lines:
   - {from: T-101.e@0.3, to: LT 101, kind: capillary}
 ";
 
+    #[cfg(feature = "sheet")]
     #[test]
     fn en_flujo_inserta_at_despues_de_kind_y_conserva_lo_demas() {
-        let (nuevo, cambios) = disponer_yaml(FLUJO, false).unwrap();
+        let (nuevo, cambios) = dy(FLUJO, false).unwrap();
         assert_eq!(cambios.len(), 2, "{cambios:?}");
         assert!(nuevo.contains("# Un lazo de nivel."));
         assert!(nuevo.contains("}   # el pulmón"));
@@ -549,11 +559,12 @@ lines:
         assert_eq!(cambios[0].id, "T-101");
         assert_eq!(cambios[0].linea, 4);
         // Una segunda pasada no cambia nada.
-        let (otra, cambios) = disponer_yaml(&nuevo, false).unwrap();
+        let (otra, cambios) = dy(&nuevo, false).unwrap();
         assert!(cambios.is_empty());
         assert_eq!(otra, nuevo);
     }
 
+    #[cfg(feature = "sheet")]
     #[test]
     fn en_bloque_agrega_un_renglon_con_la_misma_sangria() {
         let texto = "\
@@ -567,16 +578,17 @@ equipment:
 lines:
   - {from: T-101.outlet, to: P-101.suction}
 ";
-        let (nuevo, cambios) = disponer_yaml(texto, false).unwrap();
+        let (nuevo, cambios) = dy(texto, false).unwrap();
         assert_eq!(cambios.len(), 2);
         let renglones: Vec<&str> = nuevo.lines().collect();
         assert_eq!(renglones[3], "    kind: tank   # comentario");
         assert!(renglones[4].starts_with("    at: ["), "{nuevo}");
         assert_eq!(renglones[5], "    name: Tanque");
         assert!(renglones[8].starts_with("    at: ["), "{nuevo}");
-        assert!(disponer_yaml(&nuevo, false).unwrap().1.is_empty());
+        assert!(dy(&nuevo, false).unwrap().1.is_empty());
     }
 
+    #[cfg(feature = "sheet")]
     #[test]
     fn con_todas_reemplaza_tambien_las_que_estan_en_bloque() {
         let texto = "\
@@ -591,7 +603,7 @@ equipment:
 lines:
   - {from: T-101.outlet, to: P-101.suction}
 ";
-        let (nuevo, cambios) = disponer_yaml(texto, true).unwrap();
+        let (nuevo, cambios) = dy(texto, true).unwrap();
         assert_eq!(cambios.len(), 2, "{cambios:?}");
         assert_eq!(cambios[0].antes.as_deref(), Some("at: - 40\n      - 40"));
         assert!(!nuevo.contains("- 40"), "{nuevo}");
@@ -600,9 +612,10 @@ lines:
             .is_match(&nuevo));
         assert!(!nuevo.contains("[60, 4]"));
         // Sin `todas`, no toca nada: tienen todas `at`.
-        assert!(disponer_yaml(texto, false).unwrap().1.is_empty());
+        assert!(dy(texto, false).unwrap().1.is_empty());
     }
 
+    #[cfg(feature = "sheet")]
     #[test]
     fn una_lista_de_bloques_y_los_tipos_sin_disposicion() {
         let texto = "\
@@ -613,12 +626,13 @@ lines:
   equipment:
     - {id: T-101, kind: tank}
 ";
-        let (nuevo, cambios) = disponer_yaml(texto, false).unwrap();
+        let (nuevo, cambios) = dy(texto, false).unwrap();
         assert_eq!(cambios.len(), 1);
         assert!(nuevo.contains("{id: T-101, kind: tank, at: ["), "{nuevo}");
         assert!(nuevo.starts_with("- type: stack\n  values: [1, 2]\n"));
     }
 
+    #[cfg(feature = "sheet")]
     #[test]
     fn markdown_reescribe_solo_los_bloques_de_dibu() {
         let texto = "\
@@ -635,12 +649,12 @@ equipment:
   - {id: T-101, kind: tank}
 ```
 ";
-        let (nuevo, cambios) = disponer_markdown(texto, false).unwrap();
+        let (nuevo, cambios) = dm(texto, false).unwrap();
         assert_eq!(cambios.len(), 1);
         assert_eq!(cambios[0].linea, 11);
         assert!(nuevo.contains("  - {id: X, kind: tank}\n```"));
         assert!(nuevo.contains("{id: T-101, kind: tank, at: ["), "{nuevo}");
-        assert!(disponer_markdown(&nuevo, false).unwrap().1.is_empty());
+        assert!(dm(&nuevo, false).unwrap().1.is_empty());
     }
 
     #[cfg(feature = "control")]
@@ -657,11 +671,11 @@ lines:
   - {from: TK, to: P1}
   - {from: TK, to: LT, kind: capillary}
 ";
-        let (nuevo, cambios) = disponer_yaml(texto, false).unwrap();
+        let (nuevo, cambios) = dy(texto, false).unwrap();
         assert_eq!(cambios.len(), 3, "{cambios:?}");
         assert!(nuevo.contains("{id: TK, kind: tank, at: ["), "{nuevo}");
         assert!(nuevo.contains("{id: LT, tag: LT 1, at: ["), "{nuevo}");
-        assert!(disponer_yaml(&nuevo, false).unwrap().1.is_empty());
+        assert!(dy(&nuevo, false).unwrap().1.is_empty());
     }
 
     #[cfg(feature = "chem")]
@@ -683,7 +697,7 @@ bonds:
   - [c2, x2]
   - [x2, c3]
 ";
-        let (nuevo, cambios) = disponer_yaml(texto, false).unwrap();
+        let (nuevo, cambios) = dy(texto, false).unwrap();
         assert_eq!(cambios.len(), 5, "{cambios:?}");
         assert!(
             Regex::new(r"\{size: 6, center: \[[-0-9.]+, [-0-9.]+\], start: [0-9.]+, ids: \[x1, x6")
@@ -717,10 +731,7 @@ bonds:
             "{nuevo}"
         );
         // Ya está todo ubicado: una segunda pasada no cambia nada.
-        assert!(
-            disponer_yaml(&nuevo, false).unwrap().1.is_empty(),
-            "{nuevo}"
-        );
+        assert!(dy(&nuevo, false).unwrap().1.is_empty(), "{nuevo}");
     }
 
     #[test]
@@ -733,10 +744,11 @@ bonds:
         assert_eq!(numero_con(1.7320508, 3), "1.732");
     }
 
+    #[cfg(feature = "sheet")]
     #[test]
     fn utf8_y_crlf() {
         let texto = "type: process\r\nequipment:\r\n  - id: T-101\r\n    name: Tanque pulmón ñ\r\n    kind: tank\r\n";
-        let (nuevo, cambios) = disponer_yaml(texto, false).unwrap();
+        let (nuevo, cambios) = dy(texto, false).unwrap();
         assert_eq!(cambios.len(), 1);
         assert!(nuevo.contains("    kind: tank\r\n    at: ["), "{nuevo:?}");
     }
