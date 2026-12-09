@@ -9,6 +9,8 @@ use std::fmt::Write as _;
 use thiserror::Error;
 
 pub mod disposicion;
+pub mod lectura;
+pub mod tabla;
 pub mod theme;
 pub use theme::{
     Paleta, Theme, Tipografia, PALETA_COLOR, PALETA_DARK, PALETA_HIGH_CONTRAST, PALETA_TINTA,
