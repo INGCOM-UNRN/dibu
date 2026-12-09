@@ -78,17 +78,17 @@ struct Ranura {
 }
 
 impl Ranura {
-    fn rotulo(&self) -> String {
+    fn rotulo(&self, lang: Lenguaje) -> String {
         match &self.tipo {
-            Some(t) if !t.is_empty() => declaracion(t, &self.nombre),
+            Some(t) if !t.is_empty() => declaracion(t, &self.nombre, lang),
             _ => self.nombre.clone(),
         }
     }
 }
 
 /// `int` y `x` dan `int x`; `char *` y `p`, `char *p`; `int[3]` y `a`, `int a[3]`.
-fn declaracion(tipo: &str, nombre: &str) -> String {
-    if lenguaje() == Lenguaje::C {
+fn declaracion(tipo: &str, nombre: &str, lang: Lenguaje) -> String {
+    if lang == Lenguaje::C {
         if let Some(i) = tipo.find('[') {
             return format!("{} {nombre}{}", tipo[..i].trim_end(), &tipo[i..]);
         }
@@ -140,12 +140,12 @@ impl Objeto {
         }
     }
 
-    fn rotulo(&self) -> String {
+    fn rotulo(&self, lang: Lenguaje) -> String {
         if self.tipo.is_empty() {
             self.id.clone()
         } else if self.almacen != Almacen::Heap {
             // Un objeto automático o estático de C es una variable: se rotula con su declaración.
-            declaracion(&self.tipo, &self.id)
+            declaracion(&self.tipo, &self.id, lang)
         } else {
             format!("{} : {}", self.id, self.tipo)
         }
@@ -179,15 +179,16 @@ fn leer_ranura(
     dato: &Value,
     nombre_por_omision: &str,
     donde: &str,
+    lang: Lenguaje,
 ) -> Result<Ranura, ErrorDiagrama> {
     let Some(obj) = dato.as_object() else {
         return Ok(Ranura {
             nombre: nombre_por_omision.to_string(),
             tipo: None,
             valor: Valor::Dato(if dato.is_null() {
-                dato_nulo()
+                dato_nulo(lang)
             } else {
-                mostrar_celda(dato)
+                mostrar_celda(dato, lang)
             }),
             en_blanco: false,
             id: None,
@@ -203,7 +204,7 @@ fn leer_ranura(
         return Err(error(format!("{donde}: falta 'name'")));
     }
     let tipo = obj.get("type").filter(|v| !v.is_null()).map(texto);
-    let c = lenguaje() == Lenguaje::C;
+    let c = lang == Lenguaje::C;
     let indeterminado = c && obj.get("indeterminate").is_some_and(es_truthy);
     let valor = match (obj.get("value"), obj.contains_key("ref")) {
         (Some(_), true) => {
@@ -221,9 +222,9 @@ fn leer_ranura(
             Some(r) => Valor::Ref(Some(texto(r))),
         },
         (Some(v), false) => Valor::Dato(if v.is_null() {
-            dato_nulo()
+            dato_nulo(lang)
         } else {
-            mostrar_dato(v)
+            mostrar_dato(v, lang)
         }),
         (None, false) => Valor::Dato(String::new()),
     };
@@ -253,24 +254,10 @@ fn leer_ranura(
     })
 }
 
-thread_local! {
-    /// La variante: en Python los valores se escriben como en Python (`'texto'`, `True`, `None`);
-    /// en C, tal cual y la referencia nula es `NULL`.
-    static LENGUAJE: std::cell::Cell<Lenguaje> = const { std::cell::Cell::new(Lenguaje::Java) };
-}
-
-fn lenguaje() -> Lenguaje {
-    LENGUAJE.with(|p| p.get())
-}
-
-fn es_python() -> bool {
-    lenguaje() == Lenguaje::Python
-}
-
 /// Un texto se muestra entre comillas, como en el código; los números y booleanos, tal cual. En
 /// C, todo tal cual (`'a'`, `0x10`, `"hola"`): el valor se escribe como en el código.
-fn mostrar_dato(v: &Value) -> String {
-    match lenguaje() {
+fn mostrar_dato(v: &Value, lang: Lenguaje) -> String {
+    match lang {
         Lenguaje::Python => match v {
             Value::Null => "None".to_string(),
             Value::Bool(true) => "True".to_string(),
@@ -288,17 +275,17 @@ fn mostrar_dato(v: &Value) -> String {
 }
 
 /// Un valor suelto de una celda (`elements: [1, "a"]`): tal cual en Java y C, como `repr` en Python.
-fn mostrar_celda(v: &Value) -> String {
-    if es_python() {
-        mostrar_dato(v)
+fn mostrar_celda(v: &Value, lang: Lenguaje) -> String {
+    if lang == Lenguaje::Python {
+        mostrar_dato(v, lang)
     } else {
         texto(v)
     }
 }
 
 /// Una referencia nula: `null` en Java, `None` en Python, `NULL` en C.
-fn nulo() -> &'static str {
-    match lenguaje() {
+fn nulo(lang: Lenguaje) -> &'static str {
+    match lang {
         Lenguaje::Java => "null",
         Lenguaje::Python => "None",
         Lenguaje::C => "NULL",
@@ -306,8 +293,8 @@ fn nulo() -> &'static str {
 }
 
 /// Un valor `null` declarado como dato: vacío en Java y C, `None` en Python.
-fn dato_nulo() -> String {
-    if es_python() {
+fn dato_nulo(lang: Lenguaje) -> String {
+    if lang == Lenguaje::Python {
         "None".to_string()
     } else {
         String::new()
@@ -318,6 +305,7 @@ fn leer_ranuras(
     dato: Option<&Value>,
     donde: &str,
     celdas: bool,
+    lang: Lenguaje,
 ) -> Result<Vec<Ranura>, ErrorDiagrama> {
     let Some(v) = dato.filter(|v| !v.is_null()) else {
         return Ok(Vec::new());
@@ -335,6 +323,7 @@ fn leer_ranuras(
                         String::new()
                     },
                     donde,
+                    lang,
                 )
             })
             .collect::<Result<_, _>>()?,
@@ -346,9 +335,9 @@ fn leer_ranuras(
                     nombre: k.clone(),
                     tipo: None,
                     valor: Valor::Dato(if val.is_null() {
-                        dato_nulo()
+                        dato_nulo(lang)
                     } else {
-                        mostrar_dato(val)
+                        mostrar_dato(val, lang)
                     }),
                     en_blanco: false,
                     id: None,
@@ -377,7 +366,11 @@ fn leer_ranuras(
     Ok(ranuras)
 }
 
-fn leer_marcos(dato: Option<&Value>, donde: &str) -> Result<Vec<Marco>, ErrorDiagrama> {
+fn leer_marcos(
+    dato: Option<&Value>,
+    donde: &str,
+    lang: Lenguaje,
+) -> Result<Vec<Marco>, ErrorDiagrama> {
     let Some(v) = dato.filter(|v| !v.is_null()) else {
         return Ok(Vec::new());
     };
@@ -406,8 +399,8 @@ fn leer_marcos(dato: Option<&Value>, donde: &str) -> Result<Vec<Marco>, ErrorDia
                 return Err(error(format!("{donde}: el marco {i} no tiene 'function'")));
             }
             let lugar = format!("{donde}, marco {funcion}");
-            let mut ranuras = leer_ranuras(obj.get("params"), &lugar, false)?;
-            ranuras.extend(leer_ranuras(obj.get("vars"), &lugar, false)?);
+            let mut ranuras = leer_ranuras(obj.get("params"), &lugar, false, lang)?;
+            ranuras.extend(leer_ranuras(obj.get("vars"), &lugar, false, lang)?);
             if ranuras.len() > MAX_RANURAS {
                 return Err(error(format!(
                     "{lugar}: hay {} variables; el máximo es {MAX_RANURAS}",
@@ -468,6 +461,7 @@ fn leer_objetos(
     dato: Option<&Value>,
     marcos: &[Marco],
     donde: &str,
+    lang: Lenguaje,
 ) -> Result<Vec<Objeto>, ErrorDiagrama> {
     let Some(v) = dato.filter(|v| !v.is_null()) else {
         return Ok(Vec::new());
@@ -483,7 +477,7 @@ fn leer_objetos(
             lista.len()
         )));
     }
-    let c = lenguaje() == Lenguaje::C;
+    let c = lang == Lenguaje::C;
     let mut objetos = Vec::with_capacity(lista.len());
     for (i, o) in lista.iter().enumerate() {
         let Some(obj) = o.as_object() else {
@@ -510,15 +504,15 @@ fn leer_objetos(
             )));
         }
         let contenido = if obj.contains_key("elements") {
-            Contenido::Elementos(leer_ranuras(obj.get("elements"), &lugar, true)?)
+            Contenido::Elementos(leer_ranuras(obj.get("elements"), &lugar, true, lang)?)
         } else if let Some(v) = obj.get("value") {
             Contenido::Texto(if v.is_null() {
-                dato_nulo()
+                dato_nulo(lang)
             } else {
-                mostrar_dato(v)
+                mostrar_dato(v, lang)
             })
         } else {
-            Contenido::Campos(leer_ranuras(obj.get("fields"), &lugar, false)?)
+            Contenido::Campos(leer_ranuras(obj.get("fields"), &lugar, false, lang)?)
         };
         let almacen = if c {
             leer_almacen(obj, marcos, &lugar)?
@@ -559,9 +553,9 @@ fn leer_objetos(
     Ok(objetos)
 }
 
-fn leer_vista(obj: &Bloque, donde: &str) -> Result<Vista, ErrorDiagrama> {
-    let marcos = leer_marcos(obj.get("frames"), donde)?;
-    let objetos = leer_objetos(obj.get("objects"), &marcos, donde)?;
+fn leer_vista(obj: &Bloque, donde: &str, lang: Lenguaje) -> Result<Vista, ErrorDiagrama> {
+    let marcos = leer_marcos(obj.get("frames"), donde, lang)?;
+    let objetos = leer_objetos(obj.get("objects"), &marcos, donde, lang)?;
     let mut terminados: Vec<String> = Vec::new();
     for o in &objetos {
         if let Almacen::Automatico(None, f) = &o.almacen {
@@ -579,7 +573,7 @@ fn leer_vista(obj: &Bloque, donde: &str) -> Result<Vista, ErrorDiagrama> {
     if vista.marcos.is_empty() && vista.objetos.is_empty() {
         return Err(error(format!("{donde}: no hay 'frames' ni 'objects'")));
     }
-    validar(&vista, donde)?;
+    validar(&vista, donde, lang)?;
     Ok(vista)
 }
 
@@ -610,8 +604,8 @@ fn partir_destino(destino: &str) -> (&str, Option<Parte>) {
 }
 
 /// IDs únicos y referencias a objetos que existen (en C, también a variables, campos y celdas).
-fn validar(v: &Vista, donde: &str) -> Result<(), ErrorDiagrama> {
-    let c = lenguaje() == Lenguaje::C;
+fn validar(v: &Vista, donde: &str, lang: Lenguaje) -> Result<(), ErrorDiagrama> {
+    let c = lang == Lenguaje::C;
     let mut ids = HashSet::new();
     for o in &v.objetos {
         if !ids.insert(o.id.as_str()) {
@@ -759,6 +753,7 @@ fn alcanzables(v: &Vista) -> HashSet<String> {
 // ---------------------------------------------------------------------------
 
 struct Opciones {
+    lenguaje: Lenguaje,
     sin_valores: bool,
     sin_refs: bool,
     sin_estados: bool,
@@ -766,13 +761,13 @@ struct Opciones {
     zonas: Option<(String, String)>,
 }
 
-fn ancho_valor(r: &Ranura) -> f64 {
+fn ancho_valor(r: &Ranura, lang: Lenguaje) -> f64 {
     if r.indeterminado {
         return ancho_texto(INDETERMINADO, 9.5) + 14.0;
     }
     match &r.valor {
         Valor::Dato(d) => ancho_texto(d, 11.5) + 16.0,
-        Valor::Ref(None) => ancho_texto(nulo(), 11.0) + 16.0,
+        Valor::Ref(None) => ancho_texto(nulo(lang), 11.0) + 16.0,
         Valor::Ref(Some(_)) => 30.0,
     }
 }
@@ -817,7 +812,16 @@ fn dibujar_valor(
             None
         }
         Valor::Ref(None) => {
-            c.t(cx, cy + 4.0, nulo(), 11.0, 700, "textMuted", "middle", MONO);
+            c.t(
+                cx,
+                cy + 4.0,
+                nulo(op.lenguaje),
+                11.0,
+                700,
+                "textMuted",
+                "middle",
+                MONO,
+            );
             None
         }
         Valor::Ref(Some(destino)) => {
@@ -850,20 +854,24 @@ struct Destino {
     fondo: f64,
 }
 
-fn medir_marco(m: &Marco) -> (f64, f64) {
+fn medir_marco(m: &Marco, lang: Lenguaje) -> (f64, f64) {
     let nombre = titulo_marco(&m.funcion);
     let rotulos = m
         .ranuras
         .iter()
         .map(|r| {
-            ancho_texto(&r.rotulo(), 10.5)
+            ancho_texto(&r.rotulo(lang), 10.5)
                 + r.direccion
                     .as_ref()
                     .map(|d| ancho_texto(d, 9.0) + 12.0)
                     .unwrap_or(0.0)
         })
         .fold(0.0, f64::max);
-    let valores = m.ranuras.iter().map(ancho_valor).fold(36.0, f64::max);
+    let valores = m
+        .ranuras
+        .iter()
+        .map(|r| ancho_valor(r, lang))
+        .fold(36.0, f64::max);
     let w = (rotulos + valores + 34.0)
         .max(ancho_texto(&nombre, 11.0) + 20.0)
         .max(110.0);
@@ -879,13 +887,13 @@ fn titulo_marco(funcion: &str) -> String {
     }
 }
 
-fn medir_objeto(o: &Objeto) -> (f64, f64) {
+fn medir_objeto(o: &Objeto, lang: Lenguaje) -> (f64, f64) {
     let direccion = o
         .direccion
         .as_ref()
         .map(|d| ancho_texto(d, 9.5) + 12.0)
         .unwrap_or(0.0);
-    let cabecera = ancho_texto(&o.rotulo(), 10.5) + 20.0 + direccion;
+    let cabecera = ancho_texto(&o.rotulo(lang), 10.5) + 20.0 + direccion;
     match &o.contenido {
         Contenido::Elementos(e) => {
             let w = (e.len().max(1) as f64 * ANCHO_CELDA + 16.0)
@@ -896,9 +904,12 @@ fn medir_objeto(o: &Objeto) -> (f64, f64) {
         Contenido::Campos(campos) => {
             let rotulos = campos
                 .iter()
-                .map(|r| ancho_texto(&r.rotulo(), 10.5))
+                .map(|r| ancho_texto(&r.rotulo(lang), 10.5))
                 .fold(0.0, f64::max);
-            let valores = campos.iter().map(ancho_valor).fold(36.0, f64::max);
+            let valores = campos
+                .iter()
+                .map(|r| ancho_valor(r, lang))
+                .fold(36.0, f64::max);
             let w = (rotulos + valores + 34.0).max(cabecera).max(90.0);
             (
                 w,
@@ -946,9 +957,9 @@ struct Disposicion {
 }
 
 /// Lo que ocupan en un marco sus objetos automáticos.
-fn alto_automaticos<'a>(objetos: impl Iterator<Item = &'a Objeto>) -> f64 {
+fn alto_automaticos<'a>(objetos: impl Iterator<Item = &'a Objeto>, lang: Lenguaje) -> f64 {
     objetos
-        .map(|o| medir_objeto(o).1 + BAJO_AUTOMATICO + 6.0)
+        .map(|o| medir_objeto(o, lang).1 + BAJO_AUTOMATICO + 6.0)
         .sum()
 }
 
@@ -964,20 +975,20 @@ fn automaticos_de<'a>(
     })
 }
 
-fn disponer(vistas: &[Vista]) -> Disposicion {
+fn disponer(vistas: &[Vista], lang: Lenguaje) -> Disposicion {
     let mut unicos: Vec<&Objeto> = Vec::new();
     let mut medida: HashMap<&str, (f64, f64)> = HashMap::new();
     let mut ancho_stack = 0.0_f64;
     for v in vistas {
         for m in &v.marcos {
-            ancho_stack = ancho_stack.max(medir_marco(m).0);
+            ancho_stack = ancho_stack.max(medir_marco(m, lang).0);
         }
         for f in &v.terminados {
             ancho_stack = ancho_stack.max(ancho_texto(&rotulo_terminado(f), 11.0) + 20.0);
         }
     }
     for o in vistas.iter().flat_map(|v| &v.objetos) {
-        let (w, h) = medir_objeto(o);
+        let (w, h) = medir_objeto(o, lang);
         if o.en_stack() {
             let estado = if o.terminado {
                 ancho_texto(VIDA_TERMINADA, 9.5) + 12.0
@@ -1037,7 +1048,7 @@ fn estado_objeto(
     v: &Vista,
     op: &Opciones,
 ) -> Option<&'static str> {
-    let c = lenguaje() == Lenguaje::C;
+    let c = op.lenguaje == Lenguaje::C;
     if o.terminado {
         return Some(VIDA_TERMINADA);
     }
@@ -1095,7 +1106,7 @@ fn dibujar_objeto(
     c.t(
         x + 8.0,
         y + 15.5,
-        &o.rotulo(),
+        &o.rotulo(op.lenguaje),
         10.5,
         700,
         color_rotulo,
@@ -1105,7 +1116,7 @@ fn dibujar_objeto(
     if let Some(d) = &o.direccion {
         c.t(x + w - 8.0, y + 15.0, d, 9.5, 400, "textSub", "end", MONO);
     }
-    if op.sin_estados && lenguaje() == Lenguaje::C {
+    if op.sin_estados && op.lenguaje == Lenguaje::C {
         // Para completar: un renglón de estado en cada objeto fuera del stack.
         if !en_stack {
             c.t(
@@ -1222,7 +1233,10 @@ fn dibujar_objeto(
             );
         }
         Contenido::Campos(campos) => {
-            let ancho_valores = campos.iter().map(ancho_valor).fold(36.0, f64::max);
+            let ancho_valores = campos
+                .iter()
+                .map(|r| ancho_valor(r, op.lenguaje))
+                .fold(36.0, f64::max);
             for (k, r) in campos.iter().enumerate() {
                 let fy = y + ALTO_CABECERA + k as f64 * ALTO_FILA + (ALTO_FILA - ALTO_CAJA) / 2.0;
                 destinos.insert(
@@ -1232,7 +1246,7 @@ fn dibujar_objeto(
                 c.t(
                     x + 8.0,
                     fy + ALTO_CAJA / 2.0 + 4.0,
-                    &r.rotulo(),
+                    &r.rotulo(op.lenguaje),
                     10.5,
                     400,
                     color_rotulo,
@@ -1363,7 +1377,7 @@ fn trazar(c: &mut Lienzo, puntos: &[Punto], colgante: bool) {
 }
 
 fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposicion) -> Punto {
-    let es_c = lenguaje() == Lenguaje::C;
+    let es_c = op.lenguaje == Lenguaje::C;
     let alto_zona = if op.zonas.is_some() { ALTO_ZONA } else { 0.0 };
     let y_inicio = top + alto_zona + 8.0;
     let mut flechas: Vec<Flecha> = Vec::new();
@@ -1376,7 +1390,7 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
     let ancho_stack = d.ancho_stack;
     let mut y = y_inicio;
     for f in &v.terminados {
-        let alto = ALTO_CABECERA + 6.0 + alto_automaticos(automaticos_de(v, None, f));
+        let alto = ALTO_CABECERA + 6.0 + alto_automaticos(automaticos_de(v, None, f), op.lenguaje);
         c.add(format!(
             r#"<rect x="0" y="{y:.1}" width="{ancho_stack:.1}" height="{alto:.1}" rx="4" fill="none" stroke="{}" stroke-width="1.4" stroke-dasharray="6 3"/>"#,
             c.pal.stroke_muted
@@ -1393,7 +1407,7 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
         );
         let mut oy = y + ALTO_CABECERA + 6.0;
         for o in automaticos_de(v, None, f) {
-            let (_, h) = medir_objeto(o);
+            let (_, h) = medir_objeto(o, op.lenguaje);
             let estado = estado_objeto(o, &vivos, v, op);
             dibujar_objeto(
                 c,
@@ -1410,11 +1424,12 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
         y += alto + SEP_MARCOS;
     }
     for (i, m) in v.marcos.iter().enumerate().rev() {
-        let ancho_valores = medir_marco(m).1;
+        let ancho_valores = medir_marco(m, op.lenguaje).1;
         let alto_filas =
             ALTO_CABECERA + m.ranuras.len().max(if es_c { 0 } else { 1 }) as f64 * ALTO_FILA + 4.0;
-        let alto = (alto_filas + alto_automaticos(automaticos_de(v, Some(i), &m.funcion)))
-            .max(ALTO_CABECERA + ALTO_FILA + 4.0);
+        let alto = (alto_filas
+            + alto_automaticos(automaticos_de(v, Some(i), &m.funcion), op.lenguaje))
+        .max(ALTO_CABECERA + ALTO_FILA + 4.0);
         let tope = i + 1 == v.marcos.len();
         c.r(
             0.0,
@@ -1449,7 +1464,7 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
             c.t(
                 8.0,
                 fy + ALTO_CAJA / 2.0 + 4.0,
-                &r.rotulo(),
+                &r.rotulo(op.lenguaje),
                 10.5,
                 400,
                 "textMain",
@@ -1498,7 +1513,7 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
         }
         let mut oy = y + alto_filas + 2.0;
         for o in automaticos_de(v, Some(i), &m.funcion) {
-            let (_, h) = medir_objeto(o);
+            let (_, h) = medir_objeto(o, op.lenguaje);
             let estado = estado_objeto(o, &vivos, v, op);
             dibujar_objeto(
                 c,
@@ -1541,7 +1556,7 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
     let mut ancho_marcas = 0.0_f64;
     for o in v.objetos.iter().filter(|o| !o.en_stack()) {
         let x = x_heap + if o.grupo.is_some() { 10.0 } else { 0.0 };
-        let (w, h) = medir_objeto(o);
+        let (w, h) = medir_objeto(o, op.lenguaje);
         let y = y_inicio + d.y[&o.id];
         fin_heap = fin_heap.max(y + h);
         let estado = estado_objeto(o, &vivos, v, op);
@@ -1747,17 +1762,15 @@ fn render(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             )))
         }
     };
-    LENGUAJE.with(|p| p.set(lenguaje));
-    let resultado = render_con_estilo(c, b);
-    LENGUAJE.with(|p| p.set(Lenguaje::Java));
-    resultado
+    render_con_estilo(c, b, lenguaje)
 }
 
-fn render_con_estilo(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+fn render_con_estilo(c: &mut Lienzo, b: &Bloque, lang: Lenguaje) -> Result<Punto, ErrorDiagrama> {
     let op = Opciones {
+        lenguaje: lang,
         sin_valores: b.get("blankValues").is_some_and(es_truthy),
         sin_refs: b.get("blankRefs").is_some_and(es_truthy),
-        sin_estados: lenguaje() == Lenguaje::C && b.get("blankStates").is_some_and(es_truthy),
+        sin_estados: lang == Lenguaje::C && b.get("blankStates").is_some_and(es_truthy),
         marcar: b.get("markUnreachable").map(es_truthy).unwrap_or(true),
         zonas: if b.contains_key("zones") {
             nombres_de_zonas(b)
@@ -1787,15 +1800,15 @@ fn render_con_estilo(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
                         "el instante {i} tiene que ser un objeto con 'frames' y 'objects'"
                     )));
                 };
-                leer_vista(obj, &format!("instante {}", i + 1))
+                leer_vista(obj, &format!("instante {}", i + 1), lang)
             })
             .collect::<Result<_, _>>()?
     } else {
-        vec![leer_vista(b, TIPO)?]
+        vec![leer_vista(b, TIPO, lang)?]
     };
 
     let top = encabezado(c, b, "");
-    let d = disponer(&vistas);
+    let d = disponer(&vistas, lang);
     if vistas.len() == 1 {
         return Ok(dibujar_vista(c, &vistas[0], top, &op, &d));
     }
@@ -1870,7 +1883,7 @@ mod tests {
 
     #[test]
     fn las_dos_referencias_a_un_objeto_llegan_a_la_misma_caja() {
-        let v = leer_vista(compartido().as_object().unwrap(), "t").unwrap();
+        let v = leer_vista(compartido().as_object().unwrap(), "t", Lenguaje::Java).unwrap();
         let destinos: Vec<_> = v.marcos[0]
             .ranuras
             .iter()
@@ -2117,7 +2130,7 @@ mod tests {
             .as_array()
             .unwrap()
             .iter()
-            .map(|v| leer_vista(v.as_object().unwrap(), "t").unwrap())
+            .map(|v| leer_vista(v.as_object().unwrap(), "t", Lenguaje::Java).unwrap())
             .collect();
         let destino = |v: &Vista, marco: usize| match &v.marcos[marco].ranuras[0].valor {
             Valor::Ref(Some(d)) => d.clone(),
