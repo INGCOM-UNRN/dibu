@@ -55,7 +55,11 @@ pub fn leer_tema(v: Option<&Value>) -> Result<Theme, String> {
 /// Lee un sobre JSON `{ "text": "…", "theme": … }`.
 pub fn leer_sobre(crudo: &str) -> Result<(String, Theme), String> {
     let v: Value = serde_json::from_str(crudo).map_err(|e| format!("sobre JSON inválido: {e}"))?;
-    let texto = v.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+    let texto = v
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     Ok((texto, leer_tema(v.get("theme"))?))
 }
 
@@ -75,7 +79,9 @@ pub fn render(texto: &str, tema: &Theme) -> Value {
             let titulo = b.get("title").and_then(Value::as_str).unwrap_or("");
             match reg.renderizar_con_tema(b, tema) {
                 Ok(svg) => json!({ "type": tipo, "id": id, "title": titulo, "svg": svg }),
-                Err(e) => json!({ "type": tipo, "id": id, "title": titulo, "error": e.to_string() }),
+                Err(e) => {
+                    json!({ "type": tipo, "id": id, "title": titulo, "error": e.to_string() })
+                }
             }
         })
         .collect();
@@ -97,7 +103,9 @@ pub fn render_md(cuerpo: &str, tema: &Theme) -> Value {
     let (tipos, titulos) = (campo("type"), campo("title"));
     match registro().renderizar_bloque_markdown_con_tema(cuerpo, tema) {
         Ok(svg) => json!({ "name": nombre, "types": tipos, "titles": titulos, "svg": svg }),
-        Err(e) => json!({ "name": nombre, "types": tipos, "titles": titulos, "error": e.to_string() }),
+        Err(e) => {
+            json!({ "name": nombre, "types": tipos, "titles": titulos, "error": e.to_string() })
+        }
     }
 }
 
@@ -142,7 +150,9 @@ fn yaml_a_json(v: &serde_yaml::Value, out: &mut String) {
                 out.push_str(&u.to_string());
             } else {
                 match n.as_f64() {
-                    Some(f) if f.is_finite() => out.push_str(&serde_json::to_string(&f).unwrap_or_else(|_| "null".into())),
+                    Some(f) if f.is_finite() => {
+                        out.push_str(&serde_json::to_string(&f).unwrap_or_else(|_| "null".into()))
+                    }
                     _ => out.push_str("null"),
                 }
             }
@@ -166,7 +176,10 @@ fn yaml_a_json(v: &serde_yaml::Value, out: &mut String) {
                 }
                 let clave = match k {
                     Y::String(s) => s.clone(),
-                    otro => serde_yaml::to_string(otro).unwrap_or_default().trim().to_string(),
+                    otro => serde_yaml::to_string(otro)
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string(),
                 };
                 out.push_str(&serde_json::to_string(&clave).unwrap_or_default());
                 out.push(':');
@@ -244,7 +257,9 @@ mod abi {
     }
 
     fn responder(v: Value) -> usize {
-        guardar(serde_json::to_vec(&v).unwrap_or_else(|_| b"{\"error\":\"serializacion\"}".to_vec()))
+        guardar(
+            serde_json::to_vec(&v).unwrap_or_else(|_| b"{\"error\":\"serializacion\"}".to_vec()),
+        )
     }
 
     /// Toma posesión del buffer reservado con `dibu_alloc` y lo convierte en String.

@@ -5,7 +5,8 @@
 //! de `lookup`, con las reglas de C, Python (LEGB, `global`, `nonlocal`) o Java (`this.x`).
 
 use crate::common::{
-    ancho_texto, encabezado, es_truthy, tabla, texto, Bloque, ErrorDiagrama, Lienzo, Punto, TablaOpts, MONO, SANS,
+    ancho_texto, encabezado, es_truthy, tabla, texto, Bloque, ErrorDiagrama, Lienzo, Punto,
+    TablaOpts, MONO, SANS,
 };
 use dibu_core::Registro;
 use serde_json::Value;
@@ -101,11 +102,18 @@ enum Resolucion {
 }
 
 fn lenguaje(b: &Bloque) -> Result<Lenguaje, ErrorDiagrama> {
-    match b.get("variant").filter(|v| !v.is_null()).map(texto).as_deref() {
+    match b
+        .get("variant")
+        .filter(|v| !v.is_null())
+        .map(texto)
+        .as_deref()
+    {
         None | Some("python") => Ok(Lenguaje::Python),
         Some("c") => Ok(Lenguaje::C),
         Some("java") => Ok(Lenguaje::Java),
-        Some(otra) => Err(error_alcances(format!("variante no soportada: '{otra}' (python, c o java)"))),
+        Some(otra) => Err(error_alcances(format!(
+            "variante no soportada: '{otra}' (python, c o java)"
+        ))),
     }
 }
 
@@ -129,14 +137,19 @@ fn rango(v: &Value, n: usize, donde: &str) -> Result<(usize, usize), ErrorDiagra
     let linea = |x: &Value| -> Result<usize, ErrorDiagrama> {
         match x.as_u64() {
             Some(k) if k >= 1 && (k as usize) <= n => Ok(k as usize),
-            _ => Err(error_alcances(format!("{donde}: las líneas van de 1 a {n}: {}", texto(x)))),
+            _ => Err(error_alcances(format!(
+                "{donde}: las líneas van de 1 a {n}: {}",
+                texto(x)
+            ))),
         }
     };
     match v {
         Value::Array(l) if l.len() == 2 => {
             let (a, z) = (linea(&l[0])?, linea(&l[1])?);
             if a > z {
-                return Err(error_alcances(format!("{donde}: el rango {a}–{z} está al revés")));
+                return Err(error_alcances(format!(
+                    "{donde}: el rango {a}–{z} está al revés"
+                )));
             }
             Ok((a, z))
         }
@@ -144,28 +157,49 @@ fn rango(v: &Value, n: usize, donde: &str) -> Result<(usize, usize), ErrorDiagra
             let k = linea(v)?;
             Ok((k, k))
         }
-        _ => Err(error_alcances(format!("{donde}: 'lines' es [desde, hasta]"))),
+        _ => Err(error_alcances(format!(
+            "{donde}: 'lines' es [desde, hasta]"
+        ))),
     }
 }
 
-fn leer_alcances(b: &Bloque, n_lineas: usize, leng: Lenguaje) -> Result<Vec<Alcance>, ErrorDiagrama> {
-    let Some(lista) = b.get("scopes").and_then(Value::as_array).filter(|l| !l.is_empty()) else {
+fn leer_alcances(
+    b: &Bloque,
+    n_lineas: usize,
+    leng: Lenguaje,
+) -> Result<Vec<Alcance>, ErrorDiagrama> {
+    let Some(lista) = b
+        .get("scopes")
+        .and_then(Value::as_array)
+        .filter(|l| !l.is_empty())
+    else {
         return Err(error_alcances("falta 'scopes': los ámbitos, del más externo al actual, cada uno con name, kind y vars"));
     };
     if lista.len() > MAX_ALCANCES {
-        return Err(error_alcances(format!("hay {} ámbitos; el máximo es {MAX_ALCANCES}", lista.len())));
+        return Err(error_alcances(format!(
+            "hay {} ámbitos; el máximo es {MAX_ALCANCES}",
+            lista.len()
+        )));
     }
     let mut alcances: Vec<Alcance> = Vec::new();
     for (i, a) in lista.iter().enumerate() {
         let Some(o) = a.as_object() else {
-            return Err(error_alcances(format!("ámbito {i}: se espera {{name, kind, parent, lines, vars}}")));
+            return Err(error_alcances(format!(
+                "ámbito {i}: se espera {{name, kind, parent, lines, vars}}"
+            )));
         };
-        let nombre = o.get("name").filter(|v| es_truthy(v)).map(texto).unwrap_or_default();
+        let nombre = o
+            .get("name")
+            .filter(|v| es_truthy(v))
+            .map(texto)
+            .unwrap_or_default();
         if nombre.is_empty() {
             return Err(error_alcances(format!("ámbito {i}: falta 'name'")));
         }
         if alcances.iter().any(|x| x.nombre == nombre) {
-            return Err(error_alcances(format!("el ámbito '{nombre}' está repetido; usar nombres distintos (f#1, f#2)")));
+            return Err(error_alcances(format!(
+                "el ámbito '{nombre}' está repetido; usar nombres distintos (f#1, f#2)"
+            )));
         }
         let donde = format!("ámbito {nombre}");
         let clase = match o.get("kind").filter(|v| !v.is_null()) {
@@ -174,7 +208,9 @@ fn leer_alcances(b: &Bloque, n_lineas: usize, leng: Lenguaje) -> Result<Vec<Alca
             None => TipoAlcance::Funcion,
         };
         if clase == TipoAlcance::Integradas && leng != Lenguaje::Python {
-            return Err(error_alcances(format!("{donde}: 'builtins' es un ámbito de Python")));
+            return Err(error_alcances(format!(
+                "{donde}: 'builtins' es un ámbito de Python"
+            )));
         }
         // Sin `parent`, el ámbito anterior de la lista (los bloques y funciones anidados).
         let padre = match o.get("parent").filter(|v| !v.is_null()) {
@@ -192,17 +228,28 @@ fn leer_alcances(b: &Bloque, n_lineas: usize, leng: Lenguaje) -> Result<Vec<Alca
                 }
             }
         };
-        let lineas = o.get("lines").filter(|v| !v.is_null()).map(|v| rango(v, n_lineas, &donde)).transpose()?;
+        let lineas = o
+            .get("lines")
+            .filter(|v| !v.is_null())
+            .map(|v| rango(v, n_lineas, &donde))
+            .transpose()?;
         let mut nombres: Vec<Nombre> = Vec::new();
         let datos = o.get("vars").filter(|v| !v.is_null());
         let lista_nombres: Vec<(String, Value)> = match datos {
             None => Vec::new(),
             Some(Value::Array(l)) => l.iter().map(|v| (String::new(), v.clone())).collect(),
             Some(Value::Object(m)) => m.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
-            Some(_) => return Err(error_alcances(format!("{donde}: 'vars' es una lista de {{name, value}} o un mapa"))),
+            Some(_) => {
+                return Err(error_alcances(format!(
+                    "{donde}: 'vars' es una lista de {{name, value}} o un mapa"
+                )))
+            }
         };
         if lista_nombres.len() > MAX_NOMBRES {
-            return Err(error_alcances(format!("{donde}: hay {} nombres; el máximo es {MAX_NOMBRES}", lista_nombres.len())));
+            return Err(error_alcances(format!(
+                "{donde}: hay {} nombres; el máximo es {MAX_NOMBRES}",
+                lista_nombres.len()
+            )));
         }
         for (clave, v) in lista_nombres {
             let nombre_var;
@@ -215,24 +262,49 @@ fn leer_alcances(b: &Bloque, n_lineas: usize, leng: Lenguaje) -> Result<Vec<Alca
             let mut nota = None;
             if !clave.is_empty() {
                 nombre_var = clave;
-                valor = if v.is_null() { String::new() } else { texto(&v) };
+                valor = if v.is_null() {
+                    String::new()
+                } else {
+                    texto(&v)
+                };
             } else if let Some(m) = v.as_object() {
-                nombre_var = m.get("name").filter(|x| es_truthy(x)).map(texto).unwrap_or_default();
+                nombre_var = m
+                    .get("name")
+                    .filter(|x| es_truthy(x))
+                    .map(texto)
+                    .unwrap_or_default();
                 tipo = m.get("type").filter(|x| es_truthy(x)).map(texto);
-                valor = m.get("value").filter(|x| !x.is_null()).map(texto).unwrap_or_default();
+                valor = m
+                    .get("value")
+                    .filter(|x| !x.is_null())
+                    .map(texto)
+                    .unwrap_or_default();
                 // `indeterminate` (como en object_heap) es lo mismo: sin valor todavía.
-                sin_valor = m.get("unbound").is_some_and(es_truthy) || m.get("indeterminate").is_some_and(es_truthy);
+                sin_valor = m.get("unbound").is_some_and(es_truthy)
+                    || m.get("indeterminate").is_some_and(es_truthy);
                 en_blanco = m.get("blank").is_some_and(es_truthy);
                 nota = m.get("note").filter(|x| es_truthy(x)).map(texto);
-                estado = match m.get("state").filter(|x| !x.is_null()).map(texto).as_deref() {
+                estado = match m
+                    .get("state")
+                    .filter(|x| !x.is_null())
+                    .map(texto)
+                    .as_deref()
+                {
                     None => None,
                     Some("shadowed") => Some(EstadoNombre::Oculto),
                     Some("active") => Some(EstadoNombre::Activo),
                     Some(e) => {
-                        return Err(error_alcances(format!("{donde}: 'state: {e}' no existe (shadowed o active)")));
+                        return Err(error_alcances(format!(
+                            "{donde}: 'state: {e}' no existe (shadowed o active)"
+                        )));
                     }
                 };
-                declaracion = match m.get("declare").filter(|x| !x.is_null()).map(texto).as_deref() {
+                declaracion = match m
+                    .get("declare")
+                    .filter(|x| !x.is_null())
+                    .map(texto)
+                    .as_deref()
+                {
                     None => Declaracion::Propia,
                     Some("global") if leng == Lenguaje::Python => Declaracion::Global,
                     Some("nonlocal") if leng == Lenguaje::Python => Declaracion::NoLocal,
@@ -251,17 +323,37 @@ fn leer_alcances(b: &Bloque, n_lineas: usize, leng: Lenguaje) -> Result<Vec<Alca
             } else if let Some(s) = v.as_str() {
                 nombre_var = s.to_string();
             } else {
-                return Err(error_alcances(format!("{donde}: un nombre es {{name, value}}, no {}", texto(&v))));
+                return Err(error_alcances(format!(
+                    "{donde}: un nombre es {{name, value}}, no {}",
+                    texto(&v)
+                )));
             }
             if nombre_var.is_empty() {
                 return Err(error_alcances(format!("{donde}: un nombre sin 'name'")));
             }
             if nombres.iter().any(|x| x.nombre == nombre_var) {
-                return Err(error_alcances(format!("{donde}: '{nombre_var}' está dos veces en el mismo ámbito")));
+                return Err(error_alcances(format!(
+                    "{donde}: '{nombre_var}' está dos veces en el mismo ámbito"
+                )));
             }
-            nombres.push(Nombre { nombre: nombre_var, tipo, valor, declaracion, sin_valor, en_blanco, estado, nota });
+            nombres.push(Nombre {
+                nombre: nombre_var,
+                tipo,
+                valor,
+                declaracion,
+                sin_valor,
+                en_blanco,
+                estado,
+                nota,
+            });
         }
-        alcances.push(Alcance { nombre, clase, padre, lineas, nombres });
+        alcances.push(Alcance {
+            nombre,
+            clase,
+            padre,
+            lineas,
+            nombres,
+        });
     }
     Ok(alcances)
 }
@@ -275,7 +367,9 @@ fn cadena(alcances: &[Alcance], actual: usize, leng: Lenguaje) -> Vec<usize> {
         if salida.contains(&p) {
             break;
         }
-        let saltear = leng == Lenguaje::Python && alcances[p].clase == TipoAlcance::Clase && alcances[actual].clase != TipoAlcance::Clase;
+        let saltear = leng == Lenguaje::Python
+            && alcances[p].clase == TipoAlcance::Clase
+            && alcances[actual].clase != TipoAlcance::Clase;
         if !saltear {
             salida.push(p);
         }
@@ -303,10 +397,19 @@ fn resolver(alcances: &[Alcance], cad: &[usize], nombre: &str, leng: Lenguaje) -
     // `this.x` en Java: el campo de la clase más cercana, aunque un local lo oculte.
     if let Some(campo) = nombre.strip_prefix("this.") {
         if leng != Lenguaje::Java {
-            return Resolucion::Error(format!("'this.' es de Java: {}", no_encontrado(leng, nombre)));
+            return Resolucion::Error(format!(
+                "'this.' es de Java: {}",
+                no_encontrado(leng, nombre)
+            ));
         }
-        return match cad.iter().find(|&&a| alcances[a].clase == TipoAlcance::Clase) {
-            None => Resolucion::Error("error: non-static variable this cannot be referenced from a static context".to_string()),
+        return match cad
+            .iter()
+            .find(|&&a| alcances[a].clase == TipoAlcance::Clase)
+        {
+            None => Resolucion::Error(
+                "error: non-static variable this cannot be referenced from a static context"
+                    .to_string(),
+            ),
             Some(&a) => match alcances[a].nombres.iter().position(|n| n.nombre == campo) {
                 Some(k) => encontrado(a, k),
                 None => Resolucion::Error(no_encontrado(leng, nombre)),
@@ -320,8 +423,17 @@ fn resolver(alcances: &[Alcance], cad: &[usize], nombre: &str, leng: Lenguaje) -
         return match alcances[a].nombres[k].declaracion {
             Declaracion::Propia => encontrado(a, k),
             Declaracion::Global => {
-                let global = cad.iter().copied().find(|&g| alcances[g].clase == TipoAlcance::Global);
-                match global.and_then(|g| alcances[g].nombres.iter().position(|n| n.nombre == nombre).map(|k| (g, k))) {
+                let global = cad
+                    .iter()
+                    .copied()
+                    .find(|&g| alcances[g].clase == TipoAlcance::Global);
+                match global.and_then(|g| {
+                    alcances[g]
+                        .nombres
+                        .iter()
+                        .position(|n| n.nombre == nombre)
+                        .map(|k| (g, k))
+                }) {
                     Some((g, k)) => encontrado(g, k),
                     None => Resolucion::Error(no_encontrado(leng, nombre)),
                 }
@@ -331,10 +443,20 @@ fn resolver(alcances: &[Alcance], cad: &[usize], nombre: &str, leng: Lenguaje) -
                     .iter()
                     .copied()
                     .filter(|&e| alcances[e].clase == TipoAlcance::Funcion)
-                    .find_map(|e| alcances[e].nombres.iter().position(|n| n.nombre == nombre && n.declaracion == Declaracion::Propia).map(|k| (e, k)));
+                    .find_map(|e| {
+                        alcances[e]
+                            .nombres
+                            .iter()
+                            .position(|n| {
+                                n.nombre == nombre && n.declaracion == Declaracion::Propia
+                            })
+                            .map(|k| (e, k))
+                    });
                 match envolvente {
                     Some((e, k)) => encontrado(e, k),
-                    None => Resolucion::Error(format!("SyntaxError: no binding for nonlocal '{nombre}' found")),
+                    None => Resolucion::Error(format!(
+                        "SyntaxError: no binding for nonlocal '{nombre}' found"
+                    )),
                 }
             }
         };
@@ -378,7 +500,16 @@ fn linea_codigo(c: &mut Lienzo, x: f64, y: f64, linea: &str) {
     let linea = linea.replace('\t', "    ");
     let resto = linea.trim_start_matches(' ');
     let sangria = (linea.len() - resto.len()) as f64;
-    c.t(x + dibu_core::avance_mono(sangria, 11.0), y, &espacios_duros(resto), 11.0, 400, "textMain", "start", MONO);
+    c.t(
+        x + dibu_core::avance_mono(sangria, 11.0),
+        y,
+        &espacios_duros(resto),
+        11.0,
+        400,
+        "textMain",
+        "start",
+        MONO,
+    );
 }
 
 fn numero(k: usize) -> String {
@@ -387,13 +518,20 @@ fn numero(k: usize) -> String {
 
 fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let leng = lenguaje(b)?;
-    let codigo = b.get("code").filter(|v| es_truthy(v)).map(texto).unwrap_or_default();
+    let codigo = b
+        .get("code")
+        .filter(|v| es_truthy(v))
+        .map(texto)
+        .unwrap_or_default();
     let mut lineas: Vec<&str> = codigo.lines().collect();
     while lineas.last().is_some_and(|l| l.trim().is_empty()) {
         lineas.pop();
     }
     if lineas.len() > MAX_LINEAS {
-        return Err(error_alcances(format!("el código tiene {} líneas; el máximo es {MAX_LINEAS}", lineas.len())));
+        return Err(error_alcances(format!(
+            "el código tiene {} líneas; el máximo es {MAX_LINEAS}",
+            lineas.len()
+        )));
     }
     let n = lineas.len();
     let linea_de = |clave: &str| -> Result<Option<usize>, ErrorDiagrama> {
@@ -401,7 +539,10 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             None => Ok(None),
             Some(v) => match v.as_u64() {
                 Some(k) if k >= 1 && (k as usize) <= n => Ok(Some(k as usize)),
-                _ => Err(error_alcances(format!("'{clave}' es una línea del código, de 1 a {n}: {}", texto(v)))),
+                _ => Err(error_alcances(format!(
+                    "'{clave}' es una línea del código, de 1 a {n}: {}",
+                    texto(v)
+                ))),
             },
         }
     };
@@ -430,17 +571,27 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let busquedas: Vec<String> = match b.get("lookup").filter(|v| !v.is_null()) {
         None => Vec::new(),
         Some(Value::Array(l)) => l.iter().map(texto).filter(|s| !s.is_empty()).collect(),
-        Some(v) => texto(v).split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+        Some(v) => texto(v)
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect(),
     };
     if busquedas.len() > MAX_BUSQUEDAS {
-        return Err(error_alcances(format!("hay {} búsquedas; el máximo es {MAX_BUSQUEDAS}", busquedas.len())));
+        return Err(error_alcances(format!(
+            "hay {} búsquedas; el máximo es {MAX_BUSQUEDAS}",
+            busquedas.len()
+        )));
     }
     let sin_valores = b.get("blankValues").is_some_and(es_truthy);
     let sin_visibilidad = b.get("blankVisibility").is_some_and(es_truthy);
     let sin_busquedas = b.get("blankLookup").is_some_and(es_truthy);
 
     // Qué nombres de la cadena quedan ocultos por otro del mismo nombre más cerca.
-    let mut oculto_por: Vec<Vec<Option<usize>>> = alcances.iter().map(|a| vec![None; a.nombres.len()]).collect();
+    let mut oculto_por: Vec<Vec<Option<usize>>> = alcances
+        .iter()
+        .map(|a| vec![None; a.nombres.len()])
+        .collect();
     let mut vistos: Vec<(String, usize)> = Vec::new();
     for &a in &cad {
         for (k, nm) in alcances[a].nombres.iter().enumerate() {
@@ -465,16 +616,29 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let top = encabezado(c, b, "");
     let con_codigo = n > 0;
     // ---------- Código, con las barras de los ámbitos y las flechas de línea ----------
-    let con_rango: Vec<usize> = (0..alcances.len()).filter(|&a| alcances[a].lineas.is_some()).collect();
+    let con_rango: Vec<usize> = (0..alcances.len())
+        .filter(|&a| alcances[a].lineas.is_some())
+        .collect();
     let x_barras = 4.0;
     let x_flecha = x_barras + con_rango.len() as f64 * PASO_BARRA + 8.0;
     let x_num = x_flecha + 30.0;
     let x_cod = x_num + 10.0;
     let y0 = top + 22.0;
-    let ancho_cod = lineas.iter().map(|l| ancho_texto(&espacios_duros(l), 11.0)).fold(160.0, f64::max);
+    let ancho_cod = lineas
+        .iter()
+        .map(|l| ancho_texto(&espacios_duros(l), 11.0))
+        .fold(160.0, f64::max);
     let fin_cod = x_cod + ancho_cod + 14.0;
     if con_codigo {
-        c.r(x_num - 26.0, y0 - 6.0, fin_cod - x_num + 26.0, n as f64 * ALTO_LINEA + 12.0, "fillCell", 1.2, 4.0);
+        c.r(
+            x_num - 26.0,
+            y0 - 6.0,
+            fin_cod - x_num + 26.0,
+            n as f64 * ALTO_LINEA + 12.0,
+            "fillCell",
+            1.2,
+            4.0,
+        );
     }
     for (i, l) in lineas.iter().enumerate() {
         let y = y0 + i as f64 * ALTO_LINEA;
@@ -488,13 +652,40 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 c.pal.fill_badge
             ));
         }
-        c.t(x_num, y + 13.0, &ln.to_string(), 9.5, 400, "textMuted", "end", MONO);
+        c.t(
+            x_num,
+            y + 13.0,
+            &ln.to_string(),
+            9.5,
+            400,
+            "textMuted",
+            "end",
+            MONO,
+        );
         linea_codigo(c, x_cod, y + 13.0, l);
         if Some(ln) == previa {
-            c.linea(x_flecha, y + 9.0, x_num - 28.0, y + 9.0, "strokeSub", 1.6, Some("sub"), "4 2");
+            c.linea(
+                x_flecha,
+                y + 9.0,
+                x_num - 28.0,
+                y + 9.0,
+                "strokeSub",
+                1.6,
+                Some("sub"),
+                "4 2",
+            );
         }
         if Some(ln) == actual_linea {
-            c.linea(x_flecha, y + 9.0, x_num - 28.0, y + 9.0, "accentPrimary", 2.2, Some("main"), "");
+            c.linea(
+                x_flecha,
+                y + 9.0,
+                x_num - 28.0,
+                y + 9.0,
+                "accentPrimary",
+                2.2,
+                Some("main"),
+                "",
+            );
         }
     }
     for (pos, &a) in con_rango.iter().enumerate() {
@@ -503,8 +694,21 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         let ya = y0 + (desde - 1) as f64 * ALTO_LINEA + 2.0;
         let yz = y0 + hasta as f64 * ALTO_LINEA - 2.0;
         let visible = cad.contains(&a);
-        let guiones = if visible || sin_visibilidad { "" } else { "3 2" };
-        c.linea(x, ya, x, yz, "strokeMain", if a == actual { 2.4 } else { 1.3 }, None, guiones);
+        let guiones = if visible || sin_visibilidad {
+            ""
+        } else {
+            "3 2"
+        };
+        c.linea(
+            x,
+            ya,
+            x,
+            yz,
+            "strokeMain",
+            if a == actual { 2.4 } else { 1.3 },
+            None,
+            guiones,
+        );
         c.linea(x, ya, x + 4.0, ya, "strokeMain", 1.3, None, "");
         c.linea(x, yz, x + 4.0, yz, "strokeMain", 1.3, None, "");
     }
@@ -513,11 +717,28 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         let (desde, _) = alcances[a].lineas.unwrap();
         let x = x_barras + pos as f64 * PASO_BARRA;
         let y = y0 + (desde - 1) as f64 * ALTO_LINEA + 1.0;
-        c.t(x + 1.0, y - 1.0, &(a + 1).to_string(), 7.5, 700, "textSub", "middle", SANS);
+        c.t(
+            x + 1.0,
+            y - 1.0,
+            &(a + 1).to_string(),
+            7.5,
+            700,
+            "textSub",
+            "middle",
+            SANS,
+        );
     }
-    let mut y_ley = if con_codigo { y0 + n as f64 * ALTO_LINEA + 22.0 } else { top };
+    let mut y_ley = if con_codigo {
+        y0 + n as f64 * ALTO_LINEA + 22.0
+    } else {
+        top
+    };
     let leyendas: &[&str] = if con_codigo {
-        &["flecha llena: la próxima línea", "punteada: la recién ejecutada", "barras: los ámbitos [1], [2]…"]
+        &[
+            "flecha llena: la próxima línea",
+            "punteada: la recién ejecutada",
+            "barras: los ámbitos [1], [2]…",
+        ]
     } else {
         &[]
     };
@@ -533,7 +754,10 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     // Sin código, los ámbitos solos.
     let x_caja = if con_codigo { fin_izq + 36.0 } else { 0.0 };
     // En el modo ejercicio, del último de la lista al primero: el orden de la cadena la delataría.
-    let invisibles: Vec<usize> = (0..alcances.len()).rev().filter(|a| !cad.contains(a)).collect();
+    let invisibles: Vec<usize> = (0..alcances.len())
+        .rev()
+        .filter(|a| !cad.contains(a))
+        .collect();
     let orden: Vec<usize> = if sin_visibilidad {
         (0..alcances.len()).rev().collect()
     } else {
@@ -579,11 +803,26 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let ancho_marca = marcas
         .iter()
         .flatten()
-        .map(|m| if m.is_empty() { 0.0 } else { ancho_texto(m, 9.0) + 14.0 })
+        .map(|m| {
+            if m.is_empty() {
+                0.0
+            } else {
+                ancho_texto(m, 9.0) + 14.0
+            }
+        })
         .fold(ancho_texto("oculta por [9]", 9.0) + 14.0, f64::max);
     let mut y = top + 16.0;
     if !sin_visibilidad {
-        c.t(x_caja, y, "Búsqueda desde el ámbito actual", 10.0, 700, "textSub", "start", SANS);
+        c.t(
+            x_caja,
+            y,
+            "Búsqueda desde el ámbito actual",
+            10.0,
+            700,
+            "textSub",
+            "start",
+            SANS,
+        );
         y += 12.0;
     }
     for (i, &a) in orden.iter().enumerate() {
@@ -591,14 +830,39 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         let visible = cad.contains(&a);
         if i == cad.len() && !invisibles.is_empty() && !sin_visibilidad {
             y += 6.0;
-            c.t(x_caja, y, "Activos pero no visibles desde aquí", 10.0, 700, "textSub", "start", SANS);
+            c.t(
+                x_caja,
+                y,
+                "Activos pero no visibles desde aquí",
+                10.0,
+                700,
+                "textSub",
+                "start",
+                SANS,
+            );
             y += 12.0;
         }
         let alto = ALTO_CABECERA + al.nombres.len().max(1) as f64 * ALTO_FILA + 6.0;
         let destacado = a == actual;
         if visible || sin_visibilidad {
-            c.r(x_caja, y, ancho_caja, alto, "fillCell", if destacado { 2.4 } else { 1.4 }, 4.0);
-            c.r(x_caja, y, ancho_caja, ALTO_CABECERA, "fillHeader", if destacado { 2.4 } else { 1.4 }, 4.0);
+            c.r(
+                x_caja,
+                y,
+                ancho_caja,
+                alto,
+                "fillCell",
+                if destacado { 2.4 } else { 1.4 },
+                4.0,
+            );
+            c.r(
+                x_caja,
+                y,
+                ancho_caja,
+                ALTO_CABECERA,
+                "fillHeader",
+                if destacado { 2.4 } else { 1.4 },
+                4.0,
+            );
         } else {
             c.add(format!(
                 r#"<rect x="{x_caja:.1}" y="{y:.1}" width="{ancho_caja:.1}" height="{alto:.1}" rx="4" fill="none" stroke="{}" stroke-width="1.4" stroke-dasharray="6 3"/>"#,
@@ -607,14 +871,50 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         }
         let clase = rotulo_clase(al, leng, destacado, sin_visibilidad);
         let cab = format!("{} {} — {clase}", numero(a + 1), al.nombre);
-        c.t(x_caja + 8.0, y + 16.0, &cab, 10.5, 700, if visible || sin_visibilidad { "textMain" } else { "textMuted" }, "start", MONO);
+        c.t(
+            x_caja + 8.0,
+            y + 16.0,
+            &cab,
+            10.5,
+            700,
+            if visible || sin_visibilidad {
+                "textMain"
+            } else {
+                "textMuted"
+            },
+            "start",
+            MONO,
+        );
         if destacado && !sin_visibilidad {
-            c.t(x_caja + ancho_caja - 8.0, y + 16.0, "actual", 9.0, 700, "textSub", "end", SANS);
+            c.t(
+                x_caja + ancho_caja - 8.0,
+                y + 16.0,
+                "actual",
+                9.0,
+                700,
+                "textSub",
+                "end",
+                SANS,
+            );
         }
         if al.nombres.is_empty() {
-            c.t(x_caja + 10.0, y + ALTO_CABECERA + 16.0, "(sin nombres)", 9.5, 400, "textMuted", "start", SANS);
+            c.t(
+                x_caja + 10.0,
+                y + ALTO_CABECERA + 16.0,
+                "(sin nombres)",
+                9.5,
+                400,
+                "textMuted",
+                "start",
+                SANS,
+            );
         }
-        let ancho_valor = al.nombres.iter().map(|nm| ancho_texto(&mostrar_valor(nm, leng), 11.0)).fold(36.0, f64::max) + 14.0;
+        let ancho_valor = al
+            .nombres
+            .iter()
+            .map(|nm| ancho_texto(&mostrar_valor(nm, leng), 11.0))
+            .fold(36.0, f64::max)
+            + 14.0;
         for (k, nm) in al.nombres.iter().enumerate() {
             let fy = y + ALTO_CABECERA + k as f64 * ALTO_FILA + 3.0;
             let oculto = oculto_por[a][k].filter(|_| !sin_visibilidad);
@@ -622,14 +922,45 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             let activo = !sin_visibilidad && nm.estado == Some(EstadoNombre::Activo);
             let tenue = oculto.is_some() || marcado || (!visible && !sin_visibilidad);
             let peso = if activo { 700 } else { 400 };
-            c.t(x_caja + 10.0, fy + 14.0, &rotulo_nombre(nm), 10.5, peso, if tenue { "textMuted" } else { "textMain" }, "start", MONO);
+            c.t(
+                x_caja + 10.0,
+                fy + 14.0,
+                &rotulo_nombre(nm),
+                10.5,
+                peso,
+                if tenue { "textMuted" } else { "textMain" },
+                "start",
+                MONO,
+            );
             if oculto.is_some() || marcado {
                 let w = ancho_texto(&rotulo_nombre(nm), 10.5);
-                c.linea(x_caja + 9.0, fy + 10.0, x_caja + 11.0 + w, fy + 10.0, "strokeSub", 1.1, None, "");
+                c.linea(
+                    x_caja + 9.0,
+                    fy + 10.0,
+                    x_caja + 11.0 + w,
+                    fy + 10.0,
+                    "strokeSub",
+                    1.1,
+                    None,
+                    "",
+                );
             }
             if nm.declaracion != Declaracion::Propia {
-                let txt = if nm.declaracion == Declaracion::Global { "→ el global" } else { "→ el envolvente" };
-                c.t(x_caja + ancho_caja - 10.0, fy + 14.0, txt, 9.5, 400, "textSub", "end", SANS);
+                let txt = if nm.declaracion == Declaracion::Global {
+                    "→ el global"
+                } else {
+                    "→ el envolvente"
+                };
+                c.t(
+                    x_caja + ancho_caja - 10.0,
+                    fy + 14.0,
+                    txt,
+                    9.5,
+                    400,
+                    "textSub",
+                    "end",
+                    SANS,
+                );
                 continue;
             }
             let vx = x_caja + ancho_caja - ancho_valor - 8.0;
@@ -640,26 +971,78 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                     c.pal.stroke_muted
                 ));
             } else {
-                c.r(vx, fy, ancho_valor, ALTO_FILA - 6.0, if activo { "fillHighlight" } else { "fillPointerBox" }, if activo { 2.0 } else { 1.2 }, 2.0);
+                c.r(
+                    vx,
+                    fy,
+                    ancho_valor,
+                    ALTO_FILA - 6.0,
+                    if activo {
+                        "fillHighlight"
+                    } else {
+                        "fillPointerBox"
+                    },
+                    if activo { 2.0 } else { 1.2 },
+                    2.0,
+                );
             }
             if sin_valores || nm.en_blanco {
                 c.vacio(vx + 5.0, vx + ancho_valor - 5.0, fy + ALTO_FILA - 10.0);
             } else {
                 let v = mostrar_valor(nm, leng);
-                let (tam, color, fuente) = if nm.sin_valor { (9.0, "textMuted", SANS) } else { (11.0, "textMain", MONO) };
-                c.t(vx + ancho_valor / 2.0, fy + 13.0, &v, tam, 700, color, "middle", fuente);
+                let (tam, color, fuente) = if nm.sin_valor {
+                    (9.0, "textMuted", SANS)
+                } else {
+                    (11.0, "textMain", MONO)
+                };
+                c.t(
+                    vx + ancho_valor / 2.0,
+                    fy + 13.0,
+                    &v,
+                    tam,
+                    700,
+                    color,
+                    "middle",
+                    fuente,
+                );
             }
             if !marcas[a][k].is_empty() {
                 let color = if tenue { "textMuted" } else { "textSub" };
-                c.t(x_caja + ancho_caja + 8.0, fy + 13.0, &marcas[a][k], 9.0, 700, color, "start", SANS);
+                c.t(
+                    x_caja + ancho_caja + 8.0,
+                    fy + 13.0,
+                    &marcas[a][k],
+                    9.0,
+                    700,
+                    color,
+                    "start",
+                    SANS,
+                );
             }
         }
         // Entre dos ámbitos de la cadena: si no está, se sigue buscando en el de abajo.
         let siguiente_en_cadena = i + 1 < cad.len();
         if siguiente_en_cadena && !sin_visibilidad {
             let cx = x_caja + 26.0;
-            c.linea(cx, y + alto + 2.0, cx, y + alto + SEP_CAJAS - 3.0, "strokeSub", 1.3, Some("sub"), "");
-            c.t(cx + 8.0, y + alto + 15.0, "si no está, sigue en", 8.5, 400, "textMuted", "start", SANS);
+            c.linea(
+                cx,
+                y + alto + 2.0,
+                cx,
+                y + alto + SEP_CAJAS - 3.0,
+                "strokeSub",
+                1.3,
+                Some("sub"),
+                "",
+            );
+            c.t(
+                cx + 8.0,
+                y + alto + 15.0,
+                "si no está, sigue en",
+                8.5,
+                400,
+                "textMuted",
+                "start",
+                SANS,
+            );
         }
         y += alto + SEP_CAJAS;
     }
@@ -678,13 +1061,22 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 match &r {
                     Resolucion::En(a, k) => (
                         format!("{} {}", numero(a + 1), alcances[*a].nombre),
-                        if sin_valores { String::new() } else { mostrar_valor(&alcances[*a].nombres[*k], leng) },
+                        if sin_valores {
+                            String::new()
+                        } else {
+                            mostrar_valor(&alcances[*a].nombres[*k], leng)
+                        },
                     ),
                     Resolucion::SinValor(a, k) => {
                         let msj = match leng {
-                            Lenguaje::Python => format!("UnboundLocalError: '{}' sin valor todavía", alcances[*a].nombres[*k].nombre),
+                            Lenguaje::Python => format!(
+                                "UnboundLocalError: '{}' sin valor todavía",
+                                alcances[*a].nombres[*k].nombre
+                            ),
                             Lenguaje::C => "sin inicializar: valor indeterminado".to_string(),
-                            Lenguaje::Java => "error: variable might not have been initialized".to_string(),
+                            Lenguaje::Java => {
+                                "error: variable might not have been initialized".to_string()
+                            }
                         };
                         (format!("{} {}", numero(a + 1), alcances[*a].nombre), msj)
                     }
@@ -697,15 +1089,32 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             filas.push(vec![nombre.clone(), donde, valor]);
         }
         let titulo_y = alto_total + 6.0;
-        let desde = actual_linea.map(|l| format!(" en la línea {l}")).unwrap_or_default();
-        c.t(0.0, titulo_y, &format!("¿A qué se refiere cada nombre{desde}?"), 10.5, 700, "textMain", "start", SANS);
+        let desde = actual_linea
+            .map(|l| format!(" en la línea {l}"))
+            .unwrap_or_default();
+        c.t(
+            0.0,
+            titulo_y,
+            &format!("¿A qué se refiere cada nombre{desde}?"),
+            10.5,
+            700,
+            "textMain",
+            "start",
+            SANS,
+        );
         let (w, h) = tabla(
             c,
             0.0,
             titulo_y + 10.0,
             &["nombre", "se resuelve en", "valor"],
             &filas,
-            TablaOpts { izquierda: &[0, 1, 2], tenues: &tenues, fila_h: 22.0, min_w: 110.0, ..TablaOpts::default() },
+            TablaOpts {
+                izquierda: &[0, 1, 2],
+                tenues: &tenues,
+                fila_h: 22.0,
+                min_w: 110.0,
+                ..TablaOpts::default()
+            },
         );
         ancho = ancho.max(w);
         alto_total = titulo_y + 10.0 + h + 6.0;
@@ -763,8 +1172,13 @@ mod tests {
     #[test]
     fn python_legb_y_ocultamiento() {
         let s = svg(python()).unwrap();
-        assert!(s.contains("local (L)") && s.contains("global (G)") && s.contains("integrados (B)"));
-        assert!(s.contains(">oculta por [3]<"), "el x global queda oculto por el de f");
+        assert!(
+            s.contains("local (L)") && s.contains("global (G)") && s.contains("integrados (B)")
+        );
+        assert!(
+            s.contains(">oculta por [3]<"),
+            "el x global queda oculto por el de f"
+        );
         assert!(s.contains("NameError: name &#x27;z&#x27; is not defined"));
         // La sangría corre la línea a la derecha; los espacios de adentro son duros.
         let x_de = |txt: &str| -> f64 {
@@ -772,7 +1186,10 @@ mod tests {
             let t = &s[s[..i].rfind("<text x=\"").unwrap() + 9..];
             t[..t.find('"').unwrap()].parse().unwrap()
         };
-        assert!(x_de("x\u{a0}=\u{a0}y\u{a0}+\u{a0}1") > x_de("x\u{a0}=\u{a0}10") + 20.0, "la sangría se conserva");
+        assert!(
+            x_de("x\u{a0}=\u{a0}y\u{a0}+\u{a0}1") > x_de("x\u{a0}=\u{a0}10") + 20.0,
+            "la sangría se conserva"
+        );
     }
 
     #[test]
@@ -789,15 +1206,52 @@ mod tests {
             };
             alcances
         };
-        let al = base(json!([{"name": "n", "value": 1}]), json!([{"name": "n", "value": 2}]), json!([{"name": "n", "declare": "nonlocal"}]));
+        let al = base(
+            json!([{"name": "n", "value": 1}]),
+            json!([{"name": "n", "value": 2}]),
+            json!([{"name": "n", "declare": "nonlocal"}]),
+        );
         let cad = cadena(&al, 2, Lenguaje::Python);
-        assert_eq!(resolver(&al, &cad, "n", Lenguaje::Python), Resolucion::En(1, 0));
-        let al = base(json!([{"name": "n", "value": 1}]), json!([{"name": "n", "value": 2}]), json!([{"name": "n", "declare": "global"}]));
-        assert_eq!(resolver(&al, &cadena(&al, 2, Lenguaje::Python), "n", Lenguaje::Python), Resolucion::En(0, 0));
-        let al = base(json!([{"name": "n", "value": 1}]), json!([]), json!([{"name": "n", "unbound": true}]));
-        assert_eq!(resolver(&al, &cadena(&al, 2, Lenguaje::Python), "n", Lenguaje::Python), Resolucion::SinValor(2, 0));
-        let al = base(json!([]), json!([]), json!([{"name": "n", "declare": "nonlocal"}]));
-        assert!(matches!(resolver(&al, &cadena(&al, 2, Lenguaje::Python), "n", Lenguaje::Python), Resolucion::Error(e) if e.contains("nonlocal")));
+        assert_eq!(
+            resolver(&al, &cad, "n", Lenguaje::Python),
+            Resolucion::En(1, 0)
+        );
+        let al = base(
+            json!([{"name": "n", "value": 1}]),
+            json!([{"name": "n", "value": 2}]),
+            json!([{"name": "n", "declare": "global"}]),
+        );
+        assert_eq!(
+            resolver(
+                &al,
+                &cadena(&al, 2, Lenguaje::Python),
+                "n",
+                Lenguaje::Python
+            ),
+            Resolucion::En(0, 0)
+        );
+        let al = base(
+            json!([{"name": "n", "value": 1}]),
+            json!([]),
+            json!([{"name": "n", "unbound": true}]),
+        );
+        assert_eq!(
+            resolver(
+                &al,
+                &cadena(&al, 2, Lenguaje::Python),
+                "n",
+                Lenguaje::Python
+            ),
+            Resolucion::SinValor(2, 0)
+        );
+        let al = base(
+            json!([]),
+            json!([]),
+            json!([{"name": "n", "declare": "nonlocal"}]),
+        );
+        assert!(
+            matches!(resolver(&al, &cadena(&al, 2, Lenguaje::Python), "n", Lenguaje::Python), Resolucion::Error(e) if e.contains("nonlocal"))
+        );
     }
 
     #[test]
@@ -808,10 +1262,21 @@ mod tests {
             {"name": "m", "kind": "function", "vars": []}
         ]});
         let al = leer_alcances(b.as_object().unwrap(), 1, Lenguaje::Python).unwrap();
-        assert_eq!(resolver(&al, &cadena(&al, 2, Lenguaje::Python), "v", Lenguaje::Python), Resolucion::En(0, 0));
+        assert_eq!(
+            resolver(
+                &al,
+                &cadena(&al, 2, Lenguaje::Python),
+                "v",
+                Lenguaje::Python
+            ),
+            Resolucion::En(0, 0)
+        );
         // En Java, la clase sí es envolvente (los campos).
         let al = leer_alcances(b.as_object().unwrap(), 1, Lenguaje::Java).unwrap();
-        assert_eq!(resolver(&al, &cadena(&al, 2, Lenguaje::Java), "v", Lenguaje::Java), Resolucion::En(1, 0));
+        assert_eq!(
+            resolver(&al, &cadena(&al, 2, Lenguaje::Java), "v", Lenguaje::Java),
+            Resolucion::En(1, 0)
+        );
     }
 
     #[test]
@@ -829,7 +1294,10 @@ mod tests {
             "lookup": ["g", "a", "x"]
         }))
         .unwrap();
-        assert!(s.contains("Activos pero no visibles desde aquí"), "main y su bloque están activos pero no se ven desde f");
+        assert!(
+            s.contains("Activos pero no visibles desde aquí"),
+            "main y su bloque están activos pero no se ven desde f"
+        );
         assert!(s.contains("error: &#x27;x&#x27; undeclared"));
         assert!(s.contains("sin inicializar"));
         assert!(s.contains(">oculta por [4]<"));
@@ -862,22 +1330,44 @@ mod tests {
         b["blankLookup"] = json!(true);
         b["blankVisibility"] = json!(true);
         let s = svg(b).unwrap();
-        assert!(!s.contains("NameError") && !s.contains("oculta por") && !s.contains("no visibles"));
-        assert!(!s.contains("local (L)") && !s.contains("envolvente (E)") && !s.contains("sigue en"));
+        assert!(
+            !s.contains("NameError") && !s.contains("oculta por") && !s.contains("no visibles")
+        );
+        assert!(
+            !s.contains("local (L)") && !s.contains("envolvente (E)") && !s.contains("sigue en")
+        );
         let mut b = python();
         b["line"] = json!(1);
         assert!(svg(b).unwrap_err().0.contains("fuera del ámbito actual"));
         let casos = [
             (json!({"type": "scopes", "code": "x"}), "falta 'scopes'"),
-            (json!({"type": "scopes", "variant": "c", "scopes": [{"name": "b", "kind": "builtins"}]}), "ámbito de Python"),
-            (json!({"type": "scopes", "scopes": [{"name": "a", "vars": ["x", "x"]}]}), "dos veces"),
-            (json!({"type": "scopes", "scopes": [{"name": "a", "parent": "z"}]}), "no es un ámbito anterior"),
-            (json!({"type": "scopes", "code": "x", "line": 3, "scopes": [{"name": "a"}]}), "de 1 a 1"),
-            (json!({"type": "scopes", "variant": "c", "scopes": [{"name": "a", "vars": [{"name": "x", "declare": "global"}]}]}), "no existe en esta variante"),
+            (
+                json!({"type": "scopes", "variant": "c", "scopes": [{"name": "b", "kind": "builtins"}]}),
+                "ámbito de Python",
+            ),
+            (
+                json!({"type": "scopes", "scopes": [{"name": "a", "vars": ["x", "x"]}]}),
+                "dos veces",
+            ),
+            (
+                json!({"type": "scopes", "scopes": [{"name": "a", "parent": "z"}]}),
+                "no es un ámbito anterior",
+            ),
+            (
+                json!({"type": "scopes", "code": "x", "line": 3, "scopes": [{"name": "a"}]}),
+                "de 1 a 1",
+            ),
+            (
+                json!({"type": "scopes", "variant": "c", "scopes": [{"name": "a", "vars": [{"name": "x", "declare": "global"}]}]}),
+                "no existe en esta variante",
+            ),
         ];
         for (b, esperado) in casos {
             let e = svg(b.clone()).unwrap_err().0;
-            assert!(e.starts_with("scopes: ") && e.contains(esperado), "{b}: {e}");
+            assert!(
+                e.starts_with("scopes: ") && e.contains(esperado),
+                "{b}: {e}"
+            );
         }
     }
 
@@ -889,12 +1379,18 @@ mod tests {
         ]})).unwrap();
         assert!(s.contains(">oculta por [2] · oculta dentro del for<"));
         assert!(s.contains(">toma precedencia<"));
-        assert!(!s.contains("flecha llena"), "sin código no hay leyenda de líneas");
+        assert!(
+            !s.contains("flecha llena"),
+            "sin código no hay leyenda de líneas"
+        );
         // n no está oculto por nadie, pero el ejemplo lo marca: caja punteada.
         assert!(s.matches(r#"stroke-dasharray="3 2""#).count() >= 2);
-        let ej = svg(json!({"type": "scopes", "blankVisibility": true, "scopes": [
-            {"name": "g", "vars": [{"name": "x", "value": 1, "note": "pista"}]}
-        ]})).unwrap();
+        let ej = svg(
+            json!({"type": "scopes", "blankVisibility": true, "scopes": [
+                {"name": "g", "vars": [{"name": "x", "value": 1, "note": "pista"}]}
+            ]}),
+        )
+        .unwrap();
         assert!(!ej.contains("pista"), "blankVisibility oculta las notas");
         let e = svg(json!({"type": "scopes", "scopes": [{"name": "g", "vars": [{"name": "x", "state": "raro"}]}]})).unwrap_err().0;
         assert!(e.contains("shadowed o active"), "{e}");

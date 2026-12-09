@@ -1,7 +1,10 @@
 //! Diagrama de bloques (`block_diagram`): cadena directa, realimentación, perturbaciones (desde
 //! arriba, desde abajo o en el camino de realimentación), varias entradas y lazos anidados.
 
-use dibu_core::{ancho_texto, bool_opt, encabezado, str_opt, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO};
+use dibu_core::{
+    ancho_texto, bool_opt, encabezado, str_opt, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto,
+    MONO,
+};
 use serde_json::Value;
 
 const ALTO_BLOQUE: f64 = 36.0;
@@ -13,8 +16,17 @@ const MAX_ENTRADAS: usize = 6;
 
 /// El signo con el que entra una señal en un sumador (`sign`): `+` o `-`, y `defecto` si no está.
 /// El editor web lee los valores admitidos de este `match`.
-fn signo_de(obj: &serde_json::Map<String, Value>, defecto: &str, donde: &str) -> Result<String, ErrorDiagrama> {
-    match obj.get("sign").filter(|v| !v.is_null()).map(valor_str).as_deref() {
+fn signo_de(
+    obj: &serde_json::Map<String, Value>,
+    defecto: &str,
+    donde: &str,
+) -> Result<String, ErrorDiagrama> {
+    match obj
+        .get("sign")
+        .filter(|v| !v.is_null())
+        .map(valor_str)
+        .as_deref()
+    {
         None => Ok(defecto.to_string()),
         Some("+") => Ok("+".to_string()),
         Some("-") => Ok("-".to_string()),
@@ -60,11 +72,28 @@ impl BloqueNodo {
     }
 
     fn dibujar(&self, c: &mut Lienzo, x: f64, y: f64) {
-        c.r(x, y - ALTO_BLOQUE / 2.0, self.w, ALTO_BLOQUE, "fillCell", 1.6, 2.0);
+        c.r(
+            x,
+            y - ALTO_BLOQUE / 2.0,
+            self.w,
+            ALTO_BLOQUE,
+            "fillCell",
+            1.6,
+            2.0,
+        );
         if self.blanco {
             c.vacio(x + 12.0, x + self.w - 12.0, y + 6.0);
         } else {
-            c.t(x + self.w / 2.0, y + 4.0, &self.texto, 11.0, 600, "textMain", "middle", MONO);
+            c.t(
+                x + self.w / 2.0,
+                y + 4.0,
+                &self.texto,
+                11.0,
+                600,
+                "textMain",
+                "middle",
+                MONO,
+            );
         }
     }
 }
@@ -126,13 +155,33 @@ struct PerturbacionNodo {
 impl PerturbacionNodo {
     /// Lo que ocupa la rama que llega al sumador: el rótulo y, si hay, su bloque.
     fn rama(bloque: &Option<BloqueNodo>) -> f64 {
-        RADIO + 34.0 + if bloque.is_some() { ALTO_BLOQUE + 24.0 } else { 0.0 }
+        RADIO
+            + 34.0
+            + if bloque.is_some() {
+                ALTO_BLOQUE + 24.0
+            } else {
+                0.0
+            }
     }
 
     fn nuevo(texto: String, signo: String, bloque: Option<BloqueNodo>, lado: Lado) -> Self {
         let rama = Self::rama(&bloque);
-        let (arriba, abajo) = if lado == Lado::Arriba { (rama, RADIO) } else { (RADIO, rama) };
-        Self { at: 0, camino: Camino::Directo, lado, texto, signo, bloque, w: 2.0 * RADIO, arriba, abajo }
+        let (arriba, abajo) = if lado == Lado::Arriba {
+            (rama, RADIO)
+        } else {
+            (RADIO, rama)
+        };
+        Self {
+            at: 0,
+            camino: Camino::Directo,
+            lado,
+            texto,
+            signo,
+            bloque,
+            w: 2.0 * RADIO,
+            arriba,
+            abajo,
+        }
     }
 
     /// `rotulo` es el rótulo por omisión, que depende de cuántas perturbaciones hay.
@@ -142,11 +191,18 @@ impl PerturbacionNodo {
                 "{donde}: una perturbación es {{at, label, sign, block, from, path}}"
             )));
         };
-        let camino = match obj.get("path").filter(|v| !v.is_null()).map(valor_str).as_deref() {
+        let camino = match obj
+            .get("path")
+            .filter(|v| !v.is_null())
+            .map(valor_str)
+            .as_deref()
+        {
             None | Some("forward") => Camino::Directo,
             Some("feedback") => Camino::Realimentacion,
             Some(otro) => {
-                return Err(ErrorDiagrama::new(format!("{donde}.path: es forward o feedback, no '{otro}'")));
+                return Err(ErrorDiagrama::new(format!(
+                    "{donde}.path: es forward o feedback, no '{otro}'"
+                )));
             }
         };
         let at = match obj.get("at").filter(|v| !v.is_null()) {
@@ -166,12 +222,19 @@ impl PerturbacionNodo {
                 }
             },
         };
-        let lado = match obj.get("from").filter(|v| !v.is_null()).map(valor_str).as_deref() {
+        let lado = match obj
+            .get("from")
+            .filter(|v| !v.is_null())
+            .map(valor_str)
+            .as_deref()
+        {
             None if camino == Camino::Realimentacion => Lado::Abajo,
             None | Some("top") => Lado::Arriba,
             Some("bottom") => Lado::Abajo,
             Some(otro) => {
-                return Err(ErrorDiagrama::new(format!("{donde}.from: es top o bottom, no '{otro}'")));
+                return Err(ErrorDiagrama::new(format!(
+                    "{donde}.from: es top o bottom, no '{otro}'"
+                )));
             }
         };
         if camino == Camino::Realimentacion && lado == Lado::Arriba {
@@ -199,21 +262,56 @@ impl PerturbacionNodo {
     /// `entra` es el lado del sumador por el que llega la señal principal (`izq` o `der`).
     fn dibujar(&self, c: &mut Lienzo, x: f64, y: f64, blanco: bool, entra: &str) {
         let cx = x + RADIO;
-        let lado = if self.lado == Lado::Arriba { "arriba" } else { "abajo" };
+        let lado = if self.lado == Lado::Arriba {
+            "arriba"
+        } else {
+            "abajo"
+        };
         sumador(c, cx, y, &[(entra, "+"), (lado, &self.signo)], blanco);
         // `d` va del sumador hacia afuera: -1 hacia arriba y +1 hacia abajo.
         let d = if self.lado == Lado::Arriba { -1.0 } else { 1.0 };
         let largo = Self::rama(&self.bloque);
         let extremo = y + d * largo;
-        let y_rotulo = if d < 0.0 { extremo + 10.0 } else { extremo - 2.0 };
-        c.t(cx, y_rotulo, &self.texto, 11.0, 700, "textMain", "middle", MONO);
+        let y_rotulo = if d < 0.0 {
+            extremo + 10.0
+        } else {
+            extremo - 2.0
+        };
+        c.t(
+            cx,
+            y_rotulo,
+            &self.texto,
+            11.0,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
         let desde = extremo - d * 14.0;
         let hasta = y + d * RADIO;
         if let Some(bl) = &self.bloque {
             let by = extremo - d * (18.0 + ALTO_BLOQUE / 2.0 + 6.0);
-            c.linea(cx, desde, cx, by + d * ALTO_BLOQUE / 2.0, "accentPrimary", 1.6, Some("main"), "");
+            c.linea(
+                cx,
+                desde,
+                cx,
+                by + d * ALTO_BLOQUE / 2.0,
+                "accentPrimary",
+                1.6,
+                Some("main"),
+                "",
+            );
             bl.dibujar(c, cx - bl.w / 2.0, by);
-            c.linea(cx, by - d * ALTO_BLOQUE / 2.0, cx, hasta, "accentPrimary", 1.6, Some("main"), "");
+            c.linea(
+                cx,
+                by - d * ALTO_BLOQUE / 2.0,
+                cx,
+                hasta,
+                "accentPrimary",
+                1.6,
+                Some("main"),
+                "",
+            );
         } else {
             c.linea(cx, desde, cx, hasta, "accentPrimary", 1.6, Some("main"), "");
         }
@@ -274,10 +372,18 @@ fn leer_perturbaciones(dato: &Bloque, donde: &str) -> Result<Vec<PerturbacionNod
         };
         let rotulo = if es_realim(v) {
             i_n += 1;
-            if n_realim > 1 { format!("N{i_n}(s)") } else { "N(s)".to_string() }
+            if n_realim > 1 {
+                format!("N{i_n}(s)")
+            } else {
+                "N(s)".to_string()
+            }
         } else {
             i_d += 1;
-            if n_directo > 1 { format!("D{i_d}(s)") } else { "D(s)".to_string() }
+            if n_directo > 1 {
+                format!("D{i_d}(s)")
+            } else {
+                "D(s)".to_string()
+            }
         };
         salida.push(PerturbacionNodo::parse(v, &sub, &rotulo)?);
     }
@@ -384,12 +490,16 @@ impl LazoNodo {
         let perturbaciones = leer_perturbaciones(dato, donde)?;
         let n_directo = cadena.len();
         let n_realim = bloques_realim.len();
-        let mut antes_directo: Vec<Vec<PerturbacionNodo>> = (0..=n_directo).map(|_| Vec::new()).collect();
-        let mut antes_realim: Vec<Vec<PerturbacionNodo>> = (0..=n_realim).map(|_| Vec::new()).collect();
+        let mut antes_directo: Vec<Vec<PerturbacionNodo>> =
+            (0..=n_directo).map(|_| Vec::new()).collect();
+        let mut antes_realim: Vec<Vec<PerturbacionNodo>> =
+            (0..=n_realim).map(|_| Vec::new()).collect();
         for p in perturbaciones {
             match p.camino {
                 Camino::Directo if p.at > n_directo => {
-                    return Err(ErrorDiagrama::new(format!("{donde}.disturbance.at: va de 0 a {n_directo}")));
+                    return Err(ErrorDiagrama::new(format!(
+                        "{donde}.disturbance.at: va de 0 a {n_directo}"
+                    )));
                 }
                 Camino::Realimentacion if !cerrado => {
                     return Err(ErrorDiagrama::new(format!(
@@ -413,20 +523,41 @@ impl LazoNodo {
         }
         let mut con_perturbaciones = Vec::with_capacity(cadena.len());
         for (i, e) in cadena.into_iter().enumerate() {
-            con_perturbaciones.extend(std::mem::take(&mut antes_directo[i]).into_iter().map(Elemento::Perturbacion));
+            con_perturbaciones.extend(
+                std::mem::take(&mut antes_directo[i])
+                    .into_iter()
+                    .map(Elemento::Perturbacion),
+            );
             con_perturbaciones.push(e);
         }
-        con_perturbaciones.extend(std::mem::take(&mut antes_directo[n_directo]).into_iter().map(Elemento::Perturbacion));
+        con_perturbaciones.extend(
+            std::mem::take(&mut antes_directo[n_directo])
+                .into_iter()
+                .map(Elemento::Perturbacion),
+        );
         let cadena = con_perturbaciones;
         let mut realim = Vec::new();
         for (i, b) in bloques_realim.into_iter().enumerate() {
-            realim.extend(std::mem::take(&mut antes_realim[i]).into_iter().map(ElementoRealim::Perturbacion));
+            realim.extend(
+                std::mem::take(&mut antes_realim[i])
+                    .into_iter()
+                    .map(ElementoRealim::Perturbacion),
+            );
             realim.push(ElementoRealim::Bloque(b));
         }
-        realim.extend(std::mem::take(&mut antes_realim[n_realim]).into_iter().map(ElementoRealim::Perturbacion));
+        realim.extend(
+            std::mem::take(&mut antes_realim[n_realim])
+                .into_iter()
+                .map(ElementoRealim::Perturbacion),
+        );
         let blanco = bool_opt(dato, "blankSigns", false);
         let largo_flecha = |i: usize| {
-            let base = FLECHA + if cadena[i + 1].es_perturbacion() { 14.0 } else { 0.0 };
+            let base = FLECHA
+                + if cadena[i + 1].es_perturbacion() {
+                    14.0
+                } else {
+                    0.0
+                };
             let sal = cadena[i].salida();
             if sal.is_empty() {
                 base
@@ -441,7 +572,11 @@ impl LazoNodo {
         } else {
             FLECHA.max(ancho_texto(&error, 10.0) + 18.0)
         };
-        let inicio = if cerrado { 2.0 * RADIO + flecha_ini } else { 0.0 };
+        let inicio = if cerrado {
+            2.0 * RADIO + flecha_ini
+        } else {
+            0.0
+        };
         let flecha_fin = if cerrado {
             let sal_fin = cadena.last().map(Elemento::salida).unwrap_or("");
             if sal_fin.is_empty() {
@@ -457,8 +592,14 @@ impl LazoNodo {
             + if error.is_empty() { 0.0 } else { 14.0 };
         let abajo_cadena = cadena.iter().map(Elemento::abajo).fold(0.0_f64, f64::max);
         let (carril, abajo) = if cerrado {
-            let sobre = realim.iter().map(ElementoRealim::arriba).fold(0.0_f64, f64::max);
-            let bajo = realim.iter().map(ElementoRealim::abajo).fold(0.0_f64, f64::max);
+            let sobre = realim
+                .iter()
+                .map(ElementoRealim::arriba)
+                .fold(0.0_f64, f64::max);
+            let bajo = realim
+                .iter()
+                .map(ElementoRealim::abajo)
+                .fold(0.0_f64, f64::max);
             let c_y = abajo_cadena + CARRIL + sobre;
             let ab = c_y + bajo + if medida.is_empty() { 6.0 } else { 14.0 };
             (c_y, ab)
@@ -482,7 +623,12 @@ impl LazoNodo {
     }
 
     fn flecha(&self, i: usize) -> f64 {
-        let base = FLECHA + if self.cadena[i + 1].es_perturbacion() { 14.0 } else { 0.0 };
+        let base = FLECHA
+            + if self.cadena[i + 1].es_perturbacion() {
+                14.0
+            } else {
+                0.0
+            };
         let sal = self.cadena[i].salida();
         if sal.is_empty() {
             base
@@ -494,11 +640,35 @@ impl LazoNodo {
     fn dibujar(&self, c: &mut Lienzo, x: f64, y: f64) {
         let cx = x + RADIO;
         if self.cerrado {
-            sumador(c, cx, y, &[("izq", "+"), ("abajo", &self.signo)], self.blanco);
-            c.linea(x + 2.0 * RADIO, y, x + self.inicio, y, "accentPrimary", 1.6, Some("main"), "");
+            sumador(
+                c,
+                cx,
+                y,
+                &[("izq", "+"), ("abajo", &self.signo)],
+                self.blanco,
+            );
+            c.linea(
+                x + 2.0 * RADIO,
+                y,
+                x + self.inicio,
+                y,
+                "accentPrimary",
+                1.6,
+                Some("main"),
+                "",
+            );
             if !self.error.is_empty() {
                 let medio = x + 2.0 * RADIO + (self.inicio - 2.0 * RADIO) / 2.0;
-                c.t(medio, y - 8.0, &self.error, 10.0, 600, "textMain", "middle", MONO);
+                c.t(
+                    medio,
+                    y - 8.0,
+                    &self.error,
+                    10.0,
+                    600,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
         }
         let mut xi = x + self.inicio;
@@ -514,7 +684,16 @@ impl LazoNodo {
                 c.linea(xi, y, xi + largo, y, "accentPrimary", 1.6, Some("main"), "");
                 let sal = e.salida();
                 if !sal.is_empty() {
-                    c.t(xi + largo / 2.0, y - 8.0, sal, 10.0, 600, "textMain", "middle", MONO);
+                    c.t(
+                        xi + largo / 2.0,
+                        y - 8.0,
+                        sal,
+                        10.0,
+                        600,
+                        "textMain",
+                        "middle",
+                        MONO,
+                    );
                 }
                 xi += largo;
             }
@@ -527,7 +706,16 @@ impl LazoNodo {
         if let Some(last) = self.cadena.last() {
             let sal = last.salida();
             if !sal.is_empty() {
-                c.t((xi + toma) / 2.0, y - 8.0, sal, 10.0, 600, "textMain", "middle", MONO);
+                c.t(
+                    (xi + toma) / 2.0,
+                    y - 8.0,
+                    sal,
+                    10.0,
+                    600,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
         }
         c.punto(toma, y, "accentPrimary", 3.2);
@@ -551,7 +739,16 @@ impl LazoNodo {
                     ElementoRealim::Perturbacion(p) => p.dibujar(c, xb, yf, self.blanco, "der"),
                 }
                 if i + 1 < self.realim.len() {
-                    c.linea(xb, yf, xb - FLECHA, yf, "accentPrimary", 1.6, Some("main"), "");
+                    c.linea(
+                        xb,
+                        yf,
+                        xb - FLECHA,
+                        yf,
+                        "accentPrimary",
+                        1.6,
+                        Some("main"),
+                        "",
+                    );
                     xb -= FLECHA;
                 }
             }
@@ -560,7 +757,16 @@ impl LazoNodo {
             c.ruta(&[(toma, y), (toma, yf), (cx, yf), (cx, y + RADIO)]);
         }
         if !self.medida.is_empty() {
-            c.t(cx + 6.0, yf + 14.0, &self.medida, 10.0, 600, "textMain", "start", MONO);
+            c.t(
+                cx + 6.0,
+                yf + 14.0,
+                &self.medida,
+                10.0,
+                600,
+                "textMain",
+                "start",
+                MONO,
+            );
         }
     }
 }
@@ -593,7 +799,11 @@ fn leer_entradas(b: &Bloque) -> Result<Vec<PerturbacionNodo>, ErrorDiagrama> {
                 o.insert("label".into(), Value::String(s.clone()));
                 o
             }
-            _ => return Err(ErrorDiagrama::new(format!("{donde}: es un rótulo o {{label, sign, block, from}}"))),
+            _ => {
+                return Err(ErrorDiagrama::new(format!(
+                    "{donde}: es un rótulo o {{label, sign, block, from}}"
+                )))
+            }
         };
         if obj.contains_key("at") || obj.contains_key("path") {
             return Err(ErrorDiagrama::new(format!(
@@ -602,7 +812,11 @@ fn leer_entradas(b: &Bloque) -> Result<Vec<PerturbacionNodo>, ErrorDiagrama> {
         }
         let mut obj = obj;
         obj.insert("at".into(), Value::from(0));
-        salida.push(PerturbacionNodo::parse(&Value::Object(obj), &donde, &format!("R{}(s)", i + 2))?);
+        salida.push(PerturbacionNodo::parse(
+            &Value::Object(obj),
+            &donde,
+            &format!("R{}(s)", i + 2),
+        )?);
     }
     Ok(salida)
 }
@@ -617,7 +831,10 @@ pub fn render_block_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
     let margen = (ancho_texto(entrada, 11.0) + 30.0).max(46.0);
     // Las entradas extra van en serie antes del lazo, cada una con su sumador.
     let ancho_entradas: f64 = entradas.iter().map(|p| p.w + FLECHA + 14.0).sum();
-    let arriba = entradas.iter().map(|p| p.arriba).fold(lazo.arriba, f64::max);
+    let arriba = entradas
+        .iter()
+        .map(|p| p.arriba)
+        .fold(lazo.arriba, f64::max);
     let abajo = entradas.iter().map(|p| p.abajo).fold(lazo.abajo, f64::max);
     let y = top + arriba + 12.0;
     let mut x = margen;
@@ -625,15 +842,42 @@ pub fn render_block_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
     c.linea(4.0, y, x, y, "accentPrimary", 1.6, Some("main"), "");
     for p in &entradas {
         p.dibujar(c, x, y, lazo.blanco, "izq");
-        c.linea(x + p.w, y, x + p.w + FLECHA + 14.0, y, "accentPrimary", 1.6, Some("main"), "");
+        c.linea(
+            x + p.w,
+            y,
+            x + p.w + FLECHA + 14.0,
+            y,
+            "accentPrimary",
+            1.6,
+            Some("main"),
+            "",
+        );
         x += p.w + FLECHA + 14.0;
     }
     debug_assert!((x - margen - ancho_entradas).abs() < 1e-6);
     lazo.dibujar(c, x, y);
     let fin = x + lazo.w;
     let largo = (ancho_texto(salida, 11.0) + 16.0).max(46.0);
-    c.linea(fin, y, fin + largo, y, "accentPrimary", 1.6, Some("main"), "");
-    c.t(fin + largo, y - 8.0, salida, 11.0, 700, "textMain", "end", MONO);
+    c.linea(
+        fin,
+        y,
+        fin + largo,
+        y,
+        "accentPrimary",
+        1.6,
+        Some("main"),
+        "",
+    );
+    c.t(
+        fin + largo,
+        y - 8.0,
+        salida,
+        11.0,
+        700,
+        "textMain",
+        "end",
+        MONO,
+    );
     Ok((fin + largo + 4.0, y + abajo + 6.0))
 }
 
@@ -662,11 +906,17 @@ mod tests {
         }))
         .unwrap();
         // Rótulos por omisión numerados cuando hay varias del mismo camino.
-        assert!(s.contains(">D1(s)<") && s.contains(">D2(s)<") && s.contains(">N(s)<") && s.contains(">Gd<"));
+        assert!(
+            s.contains(">D1(s)<")
+                && s.contains(">D2(s)<")
+                && s.contains(">N(s)<")
+                && s.contains(">Gd<")
+        );
         let una = svg(json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"at": 1}, "feedback": []})).unwrap();
         assert!(una.contains(">D(s)<"));
         // La de abajo y la del sensor bajan el carril de la realimentación respecto de la versión sin ellas.
-        let sin = svg(json!({"type": "block_diagram", "forward": ["Gc", "Gp"], "feedback": ["H"]})).unwrap();
+        let sin = svg(json!({"type": "block_diagram", "forward": ["Gc", "Gp"], "feedback": ["H"]}))
+            .unwrap();
         let alto = |s: &str| -> f64 {
             let i = s.find("height=\"").unwrap() + 8;
             s[i..i + s[i..].find('"').unwrap()].parse().unwrap()
@@ -686,25 +936,64 @@ mod tests {
         .unwrap();
         // Comparador, dos perturbaciones y dos entradas.
         assert_eq!(sumadores(&s), 5);
-        assert!(s.find(">R2(s)<").unwrap() < s.find(">A<").unwrap(), "las entradas van antes del lazo");
+        assert!(
+            s.find(">R2(s)<").unwrap() < s.find(">A<").unwrap(),
+            "las entradas van antes del lazo"
+        );
         assert!(s.contains(">−<"));
     }
 
     #[test]
     fn errores_de_perturbaciones_y_entradas() {
         let casos = [
-            (json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"at": 2}}), "va de 0 a 1"),
-            (json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"label": "D"}}), "necesita at"),
-            (json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"at": -1}}), "no -1"),
-            (json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"at": 0, "sign": "x"}}), "es '-' o '+'"),
-            (json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"at": 0, "from": "left"}}), "top o bottom"),
-            (json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"path": "feedback"}}), "lazo abierto"),
-            (json!({"type": "block_diagram", "forward": ["G"], "feedback": ["H"], "disturbance": {"path": "feedback", "at": 2}}), "de 0 a 1"),
-            (json!({"type": "block_diagram", "forward": ["G"], "feedback": [], "disturbance": {"path": "feedback", "from": "top"}}), "desde abajo"),
-            (json!({"type": "block_diagram", "forward": ["G"], "disturbance": vec![json!({"at": 0}); 9]}), "el máximo es 8"),
-            (json!({"type": "block_diagram", "forward": ["G"], "inputs": "R2"}), "es una lista"),
-            (json!({"type": "block_diagram", "forward": ["G"], "inputs": [{"label": "R2", "at": 1}]}), "usar disturbance"),
-            (json!({"type": "block_diagram", "forward": ["G"], "inputs": vec![json!("R"); 7]}), "el máximo es 6"),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"at": 2}}),
+                "va de 0 a 1",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"label": "D"}}),
+                "necesita at",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"at": -1}}),
+                "no -1",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"at": 0, "sign": "x"}}),
+                "es '-' o '+'",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"at": 0, "from": "left"}}),
+                "top o bottom",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "disturbance": {"path": "feedback"}}),
+                "lazo abierto",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "feedback": ["H"], "disturbance": {"path": "feedback", "at": 2}}),
+                "de 0 a 1",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "feedback": [], "disturbance": {"path": "feedback", "from": "top"}}),
+                "desde abajo",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "disturbance": vec![json!({"at": 0}); 9]}),
+                "el máximo es 8",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "inputs": "R2"}),
+                "es una lista",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "inputs": [{"label": "R2", "at": 1}]}),
+                "usar disturbance",
+            ),
+            (
+                json!({"type": "block_diagram", "forward": ["G"], "inputs": vec![json!("R"); 7]}),
+                "el máximo es 6",
+            ),
         ];
         for (b, esperado) in casos {
             let e = svg(b.clone()).unwrap_err().0;

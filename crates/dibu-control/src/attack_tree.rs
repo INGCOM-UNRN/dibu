@@ -137,14 +137,8 @@ fn evaluar(n: &mut NodoAtk) {
     }
     match n.gate.unwrap_or(Gate::Or) {
         Gate::Or => {
-            n.costo = activos
-                .iter()
-                .filter_map(|h| h.costo)
-                .reduce(f64::min);
-            n.prob = activos
-                .iter()
-                .filter_map(|h| h.prob)
-                .reduce(f64::max);
+            n.costo = activos.iter().filter_map(|h| h.costo).reduce(f64::min);
+            n.prob = activos.iter().filter_map(|h| h.prob).reduce(f64::max);
         }
         Gate::And => {
             if activos.len() < n.hijos.len() {
@@ -271,7 +265,11 @@ fn dibujar(c: &mut Lienzo, n: &NodoAtk, es_raiz: bool, blank: bool, max_y: &mut 
         "fillCell"
     };
     let grosor = if n.en_ruta_critica { 2.1 } else { 1.2 };
-    let dash = if n.mitigado { " stroke-dasharray=\"4 3\"" } else { "" };
+    let dash = if n.mitigado {
+        " stroke-dasharray=\"4 3\""
+    } else {
+        ""
+    };
     let fill_col = match fill {
         "fillHeader" => &c.pal.fill_header,
         "fillCell" => &c.pal.fill_cell,
@@ -285,7 +283,16 @@ fn dibujar(c: &mut Lienzo, n: &NodoAtk, es_raiz: bool, blank: bool, max_y: &mut 
     c.add(format!(
         r#"<rect x="{bx:.1}" y="{by:.1}" width="{w:.1}" height="{BOX_H:.1}" rx="4" fill="{fill_col}" stroke="{stroke_col}" stroke-width="{grosor}"{dash}/>"#
     ));
-    c.t(n.x, by + 15.0, &n.label, 8.5, 700, "textMain", "middle", SANS);
+    c.t(
+        n.x,
+        by + 15.0,
+        &n.label,
+        8.5,
+        700,
+        "textMain",
+        "middle",
+        SANS,
+    );
     let met = fmt_metrica(n.costo, n.prob, n.mitigado);
     if blank && es_raiz {
         c.vacio(n.x - 28.0, n.x + 28.0, by + 30.0);
@@ -298,15 +305,36 @@ fn dibujar(c: &mut Lienzo, n: &NodoAtk, es_raiz: bool, blank: bool, max_y: &mut 
         let g_txt = if gate == Gate::And { "AND" } else { "OR" };
         // Etiqueta de compuerta en píldora bajo el nodo padre.
         let pw = 28.0;
-        c.r(n.x - pw / 2.0, by + BOX_H + 4.0, pw, 14.0, "fillCell", 1.0, 7.0);
-        c.t(n.x, by + BOX_H + 14.0, g_txt, 7.2, 700, "textMain", "middle", MONO);
+        c.r(
+            n.x - pw / 2.0,
+            by + BOX_H + 4.0,
+            pw,
+            14.0,
+            "fillCell",
+            1.0,
+            7.0,
+        );
+        c.t(
+            n.x,
+            by + BOX_H + 14.0,
+            g_txt,
+            7.2,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
         for h in &n.hijos {
             let col = if n.en_ruta_critica && h.en_ruta_critica {
                 "accentPrimary"
             } else {
                 "strokeSub"
             };
-            let sw = if n.en_ruta_critica && h.en_ruta_critica { 2.0 } else { 1.2 };
+            let sw = if n.en_ruta_critica && h.en_ruta_critica {
+                2.0
+            } else {
+                1.2
+            };
             c.linea(n.x, by + BOX_H + 18.0, n.x, y_mid, col, sw, None, "");
             c.linea(n.x, y_mid, h.x, y_mid, col, sw, None, "");
             c.linea(h.x, y_mid, h.x, h.y, col, sw, None, "");
@@ -350,19 +378,36 @@ pub fn render_attack_tree(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
     dibujar(c, &raiz, true, blank, &mut max_y);
 
     let y_panel = max_y + 12.0;
-    let criterio = if modo == Modo::Costo { "mínimo costo" } else { "máxima probabilidad" };
+    let criterio = if modo == Modo::Costo {
+        "mínimo costo"
+    } else {
+        "máxima probabilidad"
+    };
     let resumen = if blank {
         format!("Ruta crítica ({criterio}): ________________")
     } else if raiz.mitigado {
         "Objetivo mitigado (no existe ruta de ataque activa)".into()
     } else {
         let met = fmt_metrica(raiz.costo, raiz.prob, false);
-        format!("Ruta crítica ({criterio}): {}   [{}]", hojas_criticas.join(" + "), met)
+        format!(
+            "Ruta crítica ({criterio}): {}   [{}]",
+            hojas_criticas.join(" + "),
+            met
+        )
     };
     let panel_w = ancho_arbol.max(ancho_texto(&resumen, 8.8) + 24.0);
     let panel_h = 28.0;
     c.r(16.0, y_panel, panel_w, panel_h, "fillHeader", 1.1, 3.0);
-    c.t(26.0, y_panel + 18.0, &resumen, 8.8, 700, "textMain", "start", MONO);
+    c.t(
+        26.0,
+        y_panel + 18.0,
+        &resumen,
+        8.8,
+        700,
+        "textMain",
+        "start",
+        MONO,
+    );
 
     Ok((panel_w + 32.0, y_panel + panel_h + 14.0))
 }

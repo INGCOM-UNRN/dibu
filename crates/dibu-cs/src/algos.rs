@@ -11,7 +11,10 @@ use std::collections::BTreeMap;
 
 fn envolver_tipo(tipo: &str, res: Result<Punto, ErrorDiagrama>) -> Result<Punto, ErrorDiagrama> {
     res.map_err(|e| {
-        if e.0.strip_prefix(tipo).is_some_and(|rest| rest.starts_with(": ")) {
+        if e.0
+            .strip_prefix(tipo)
+            .is_some_and(|rest| rest.starts_with(": "))
+        {
             e
         } else {
             ErrorDiagrama::new(format!("{tipo}: {}", e.0))
@@ -22,7 +25,10 @@ fn envolver_tipo(tipo: &str, res: Result<Punto, ErrorDiagrama>) -> Result<Punto,
 /// Registra los 6 renderizadores de structs, TADs y algoritmos en el registro global.
 pub fn registrar(reg: &mut Registro) {
     reg.registrar("struct", |c, b| {
-        envolver_tipo("struct", render_struct(c, b).and_then(|t| crate::common::pie_resumen(c, b, t)))
+        envolver_tipo(
+            "struct",
+            render_struct(c, b).and_then(|t| crate::common::pie_resumen(c, b, t)),
+        )
     });
     reg.registrar("adt", |c, b| envolver_tipo("adt", render_adt(c, b)));
     reg.registrar("complexity", |c, b| {
@@ -231,7 +237,10 @@ fn parsear_campo_str(raw: &str, donde: &str) -> Result<CampoStruct, ErrorDiagram
     })
 }
 
-fn extraer_dims_y_elementos(texto_dims: &str, donde: &str) -> Result<(String, usize), ErrorDiagrama> {
+fn extraer_dims_y_elementos(
+    texto_dims: &str,
+    donde: &str,
+) -> Result<(String, usize), ErrorDiagrama> {
     let mut grupos = Vec::new();
     let mut elementos: usize = 1;
     let bytes = texto_dims.as_bytes();
@@ -470,10 +479,7 @@ fn render_struct(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     }
     entradas.sort_by_key(|e| e.0);
 
-    let mut encabezados = vec![
-        if direcciones { "dirección" } else { "offset" },
-        "campo",
-    ];
+    let mut encabezados = vec![if direcciones { "dirección" } else { "offset" }, "campo"];
     if con_valores {
         encabezados.push("valor");
     }
@@ -521,7 +527,11 @@ fn render_struct(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
 fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let campos = parsear_campos_struct(b)?;
     let nombre = str_o(b, "name", "union valor");
-    let alineacion = campos.iter().map(|f| f.alineacion.max(1)).max().unwrap_or(1);
+    let alineacion = campos
+        .iter()
+        .map(|f| f.alineacion.max(1))
+        .max()
+        .unwrap_or(1);
     let mayor = campos.iter().map(|f| f.tamano).max().unwrap_or(0);
     let sizeof = mayor.div_ceil(alineacion) * alineacion;
     if sizeof > 32 {
@@ -534,7 +544,9 @@ fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let activo = b.get("active").filter(|v| es_truthy(v)).map(texto);
     if let Some(a) = &activo {
         if !campos.iter().any(|f| &f.nombre == a) {
-            return Err(ErrorDiagrama::new(format!("'active': la union no tiene el miembro '{a}'")));
+            return Err(ErrorDiagrama::new(format!(
+                "'active': la union no tiene el miembro '{a}'"
+            )));
         }
     }
     let top = encabezado(c, b, &nombre);
@@ -547,10 +559,26 @@ fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         let Some(et) = et.as_object() else {
             return Err(ErrorDiagrama::new("'tag' es {name, type, value, outer}"));
         };
-        let exterior = et.get("outer").filter(|v| es_truthy(v)).map(texto).unwrap_or_else(|| "struct registro".to_string());
-        let campo = et.get("name").filter(|v| es_truthy(v)).map(texto).unwrap_or_else(|| "tipo".to_string());
-        let tipo = et.get("type").filter(|v| es_truthy(v)).map(texto).unwrap_or_else(|| "int".to_string());
-        let valor = if sin_etiqueta { "______".to_string() } else { et.get("value").map(texto).unwrap_or_default() };
+        let exterior = et
+            .get("outer")
+            .filter(|v| es_truthy(v))
+            .map(texto)
+            .unwrap_or_else(|| "struct registro".to_string());
+        let campo = et
+            .get("name")
+            .filter(|v| es_truthy(v))
+            .map(texto)
+            .unwrap_or_else(|| "tipo".to_string());
+        let tipo = et
+            .get("type")
+            .filter(|v| es_truthy(v))
+            .map(texto)
+            .unwrap_or_else(|| "int".to_string());
+        let valor = if sin_etiqueta {
+            "______".to_string()
+        } else {
+            et.get("value").map(texto).unwrap_or_default()
+        };
         let lineas = [
             format!("{exterior} {{"),
             format!("{tipo} {campo} = {valor};"),
@@ -559,7 +587,16 @@ fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         ];
         for (k, l) in lineas.iter().enumerate() {
             let sangria = if k == 1 || k == 2 { 26.0 } else { 0.0 };
-            c.t(x0 + sangria, y + 12.0 + k as f64 * 15.0, l, 10.5, if k == 1 { 700 } else { 400 }, "textMain", "start", MONO);
+            c.t(
+                x0 + sangria,
+                y + 12.0 + k as f64 * 15.0,
+                l,
+                10.5,
+                if k == 1 { 700 } else { 400 },
+                "textMain",
+                "start",
+                MONO,
+            );
             ancho = ancho.max(x0 + sangria + ancho_texto(l, 10.5));
         }
         let seleccion = match (&activo, sin_etiqueta) {
@@ -567,24 +604,60 @@ fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             (Some(a), false) => format!("{campo} selecciona el miembro: {a}"),
             (None, false) => format!("{campo}: el discriminante (lo lee el código, no la union)"),
         };
-        c.t(x0, y + 12.0 + 4.0 * 15.0 + 4.0, &seleccion, 9.5, 600, "textSub", "start", SANS);
+        c.t(
+            x0,
+            y + 12.0 + 4.0 * 15.0 + 4.0,
+            &seleccion,
+            9.5,
+            600,
+            "textSub",
+            "start",
+            SANS,
+        );
         ancho = ancho.max(x0 + ancho_texto(&seleccion, 9.5));
         y += 4.0 * 15.0 + 30.0;
     }
 
     // La regla de offsets y una barra por miembro, desde el 0.
     let paso = 30.0_f64;
-    let x_bytes = x0 + campos.iter().map(|f| ancho_texto(&f.declaracion(), 10.5)).fold(90.0, f64::max) + 18.0;
+    let x_bytes = x0
+        + campos
+            .iter()
+            .map(|f| ancho_texto(&f.declaracion(), 10.5))
+            .fold(90.0, f64::max)
+        + 18.0;
     for k in 0..sizeof.max(1) {
         let x = x_bytes + k as f64 * paso;
-        let txt = if sin_layout { String::new() } else { format!("+{k}") };
-        c.t(x + paso / 2.0, y + 10.0, &txt, 8.5, 400, "textMuted", "middle", MONO);
+        let txt = if sin_layout {
+            String::new()
+        } else {
+            format!("+{k}")
+        };
+        c.t(
+            x + paso / 2.0,
+            y + 10.0,
+            &txt,
+            8.5,
+            400,
+            "textMuted",
+            "middle",
+            MONO,
+        );
     }
     y += 16.0;
     let alto_barra = 24.0_f64;
     for f in &campos {
         let es_activo = activo.as_deref() == Some(f.nombre.as_str()) && !sin_etiqueta;
-        c.t(x0, y + 16.0, &f.declaracion(), 10.5, if es_activo { 700 } else { 400 }, "textMain", "start", MONO);
+        c.t(
+            x0,
+            y + 16.0,
+            &f.declaracion(),
+            10.5,
+            if es_activo { 700 } else { 400 },
+            "textMain",
+            "start",
+            MONO,
+        );
         // El lugar de la union, para todos los miembros: lo que no cubre el miembro queda punteado.
         c.add(format!(
             r#"<rect x="{x_bytes:.1}" y="{y:.1}" width="{:.1}" height="{alto_barra:.1}" fill="none" stroke="{}" stroke-width="1" stroke-dasharray="3 3"/>"#,
@@ -593,22 +666,57 @@ fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         ));
         if !sin_layout {
             let w = f.tamano as f64 * paso;
-            c.r(x_bytes, y, w, alto_barra, if es_activo { "fillBadge" } else { "fillCell" }, if es_activo { 2.0 } else { 1.4 }, 2.0);
+            c.r(
+                x_bytes,
+                y,
+                w,
+                alto_barra,
+                if es_activo { "fillBadge" } else { "fillCell" },
+                if es_activo { 2.0 } else { 1.4 },
+                2.0,
+            );
             let detalle = if es_activo && !f.valor.is_empty() {
                 format!("{} B = {}", f.tamano, f.valor)
             } else {
                 format!("{} B", f.tamano)
             };
-            c.t(x_bytes + w / 2.0, y + 16.0, &detalle, 9.5, 700, "textMain", "middle", MONO);
+            c.t(
+                x_bytes + w / 2.0,
+                y + 16.0,
+                &detalle,
+                9.5,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
             if es_activo {
-                c.t(x_bytes + sizeof as f64 * paso + 8.0, y + 16.0, "activo", 9.5, 700, "textMain", "start", SANS);
+                c.t(
+                    x_bytes + sizeof as f64 * paso + 8.0,
+                    y + 16.0,
+                    "activo",
+                    9.5,
+                    700,
+                    "textMain",
+                    "start",
+                    SANS,
+                );
             }
         }
         y += alto_barra + 8.0;
     }
     if !sin_layout && sizeof > mayor {
         let x = x_bytes + mayor as f64 * paso;
-        c.t(x + (sizeof - mayor) as f64 * paso / 2.0, y + 8.0, "relleno", 9.0, 700, "textMuted", "middle", SANS);
+        c.t(
+            x + (sizeof - mayor) as f64 * paso / 2.0,
+            y + 8.0,
+            "relleno",
+            9.0,
+            700,
+            "textMuted",
+            "middle",
+            SANS,
+        );
         y += 14.0;
     }
     ancho = ancho.max(x_bytes + sizeof as f64 * paso + 60.0);
@@ -622,10 +730,22 @@ fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     if b.get("compareStruct").is_some_and(es_truthy) && !sin_layout {
         let mut copia = campos.clone();
         let disp = disposicion_struct(&mut copia, false);
-        lineas_pie.push(format!("una struct con los mismos campos: {} bytes (cada campo en su propio offset)", disp.sizeof));
+        lineas_pie.push(format!(
+            "una struct con los mismos campos: {} bytes (cada campo en su propio offset)",
+            disp.sizeof
+        ));
     }
     for (k, l) in lineas_pie.iter().enumerate() {
-        c.t(x0, y + 16.0 + k as f64 * 16.0, l, 10.5, if k == 0 { 700 } else { 400 }, "textMain", "start", MONO);
+        c.t(
+            x0,
+            y + 16.0 + k as f64 * 16.0,
+            l,
+            10.5,
+            if k == 0 { 700 } else { 400 },
+            "textMain",
+            "start",
+            MONO,
+        );
         ancho = ancho.max(x0 + ancho_texto(l, 10.5));
     }
     Ok((ancho + 10.0, y + 8.0 + lineas_pie.len() as f64 * 16.0))
@@ -687,8 +807,8 @@ fn render_tipo_opaco(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
     let y = top + 4.0;
     let alto_h = panel(c, 0.0, y, w_h, &titulo_h, &publico, None);
     let y2 = y + alto_h + 34.0;
-    let alto = (24.0 + 8.0 + uso.len() as f64 * 17.0 + 46.0)
-        .max(24.0 + 8.0 + privado.len() as f64 * 17.0);
+    let alto =
+        (24.0 + 8.0 + uso.len() as f64 * 17.0 + 46.0).max(24.0 + 8.0 + privado.len() as f64 * 17.0);
 
     c.linea(
         w_u / 2.0,
@@ -1253,16 +1373,7 @@ fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
             "middle",
             MONO,
         );
-        c.linea(
-            x0 - 4.0,
-            py(v),
-            x0,
-            py(v),
-            "strokeMain",
-            1.0,
-            None,
-            "",
-        );
+        c.linea(x0 - 4.0, py(v), x0, py(v), "strokeMain", 1.0, None, "");
         c.t(
             x0 - 7.0,
             py(v) + 3.0,
@@ -1274,16 +1385,7 @@ fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
             MONO,
         );
         if k > 0 {
-            c.linea(
-                x0,
-                py(v),
-                x0 + w,
-                py(v),
-                "strokeMuted",
-                0.5,
-                None,
-                "2 4",
-            );
+            c.linea(x0, py(v), x0 + w, py(v), "strokeMuted", 0.5, None, "2 4");
         }
     }
 
@@ -1319,7 +1421,16 @@ fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
         "middle",
         MONO,
     );
-    c.t(0.0, y0 - 22.0, &y_label, 10.0, 600, "textMain", "start", MONO);
+    c.t(
+        0.0,
+        y0 - 22.0,
+        &y_label,
+        10.0,
+        600,
+        "textMain",
+        "start",
+        MONO,
+    );
 
     let blank_labels = b.get("blankLabels").is_some_and(es_truthy);
     let mut derecha: Vec<(f64, String)> = Vec::new();
@@ -1533,7 +1644,16 @@ fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
     let mut siguiente = 0.0_f64;
     for (x_fin, etiqueta) in arriba {
         let x = x_fin.max(siguiente);
-        c.t(x, y0 - 6.0, &etiqueta, 10.5, 700, "textMain", "middle", MONO);
+        c.t(
+            x,
+            y0 - 6.0,
+            &etiqueta,
+            10.5,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
         let w_et = ancho_texto(&etiqueta, 10.5);
         siguiente = x + w_et + 8.0;
         ancho = ancho.max(x + w_et / 2.0);
@@ -1736,7 +1856,10 @@ fn retornos_flujo(pasos: &[PasoFlujo]) -> usize {
     pasos
         .iter()
         .map(|p| match p {
-            PasoFlujo::Salto { tipo: TipoSalto::Return, .. } => 1,
+            PasoFlujo::Salto {
+                tipo: TipoSalto::Return,
+                ..
+            } => 1,
             PasoFlujo::Si { a, b, .. } => retornos_flujo(a) + retornos_flujo(b),
             PasoFlujo::Mientras { a, .. } | PasoFlujo::Repetir { a, .. } => retornos_flujo(a),
             _ => 0,
@@ -1845,7 +1968,16 @@ fn parsear_pasos_flujo(
                 en_blanco,
             });
         } else if obj.contains_key("while") || obj.contains_key("for") {
-            let cuerpo = parsear_pasos_flujo(obj.get("do"), &lugar, prof + 1, total, Ambito { en_lazo: true, ..ambito })?;
+            let cuerpo = parsear_pasos_flujo(
+                obj.get("do"),
+                &lugar,
+                prof + 1,
+                total,
+                Ambito {
+                    en_lazo: true,
+                    ..ambito
+                },
+            )?;
             if cuerpo.is_empty() {
                 return Err(ErrorDiagrama::new(format!(
                     "{lugar}: la repetición no tiene cuerpo ('do')"
@@ -1862,7 +1994,16 @@ fn parsear_pasos_flujo(
                 en_blanco,
             });
         } else if let Some(cond) = obj.get("doWhile") {
-            let cuerpo = parsear_pasos_flujo(obj.get("do"), &lugar, prof + 1, total, Ambito { en_lazo: true, ..ambito })?;
+            let cuerpo = parsear_pasos_flujo(
+                obj.get("do"),
+                &lugar,
+                prof + 1,
+                total,
+                Ambito {
+                    en_lazo: true,
+                    ..ambito
+                },
+            )?;
             if cuerpo.is_empty() {
                 return Err(ErrorDiagrama::new(format!(
                     "{lugar}: la repetición no tiene cuerpo ('do')"
@@ -1885,9 +2026,15 @@ fn parsear_pasos_flujo(
                 )));
             }
             if !ambito.en_lazo {
-                return Err(ErrorDiagrama::new(format!("{lugar}: '{nombre}' fuera de un lazo")));
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: '{nombre}' fuera de un lazo"
+                )));
             }
-            pasos.push(PasoFlujo::Salto { tipo, texto: nombre.to_string(), en_blanco });
+            pasos.push(PasoFlujo::Salto {
+                tipo,
+                texto: nombre.to_string(),
+                en_blanco,
+            });
         } else if let Some(r) = obj.get("return") {
             if ambito.en_try {
                 return Err(ErrorDiagrama::new(format!(
@@ -1900,7 +2047,11 @@ fn parsear_pasos_flujo(
             };
             pasos.push(PasoFlujo::Salto {
                 tipo: TipoSalto::Return,
-                texto: if expr.is_empty() { "return".to_string() } else { format!("return {expr}") },
+                texto: if expr.is_empty() {
+                    "return".to_string()
+                } else {
+                    format!("return {expr}")
+                },
                 en_blanco,
             });
         } else if obj.contains_key("try") {
@@ -1909,10 +2060,15 @@ fn parsear_pasos_flujo(
                     "{lugar}: un try dentro de otro todavía no se dibuja"
                 )));
             }
-            let dentro = Ambito { en_try: true, ..ambito };
+            let dentro = Ambito {
+                en_try: true,
+                ..ambito
+            };
             let cuerpo = parsear_pasos_flujo(obj.get("try"), &lugar, prof + 1, total, dentro)?;
             if cuerpo.is_empty() {
-                return Err(ErrorDiagrama::new(format!("{lugar}: el try no tiene pasos")));
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: el try no tiene pasos"
+                )));
             }
             let mut manejadores = Vec::new();
             match obj.get("except") {
@@ -1927,7 +2083,10 @@ fn parsear_pasos_flujo(
                         let rotulo = match mo.get("matches") {
                             None | Some(Value::Null) => "except".to_string(),
                             Some(Value::Array(tipos)) => {
-                                format!("except ({})", tipos.iter().map(texto).collect::<Vec<_>>().join(", "))
+                                format!(
+                                    "except ({})",
+                                    tipos.iter().map(texto).collect::<Vec<_>>().join(", ")
+                                )
                             }
                             Some(t) => format!("except {}", texto(t)),
                         };
@@ -1948,12 +2107,17 @@ fn parsear_pasos_flujo(
                 }
             }
             let sino = parsear_pasos_flujo(obj.get("else"), &lugar, prof + 1, total, dentro)?;
-            let limpieza = parsear_pasos_flujo(obj.get("finally"), &lugar, prof + 1, total, dentro)?;
+            let limpieza =
+                parsear_pasos_flujo(obj.get("finally"), &lugar, prof + 1, total, dentro)?;
             if !sino.is_empty() && manejadores.is_empty() {
-                return Err(ErrorDiagrama::new(format!("{lugar}: un else de try necesita algún except")));
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: un else de try necesita algún except"
+                )));
             }
             if manejadores.is_empty() && limpieza.is_empty() {
-                return Err(ErrorDiagrama::new(format!("{lugar}: un try necesita except o finally")));
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: un try necesita except o finally"
+                )));
             }
             pasos.push(PasoFlujo::Intentar {
                 cuerpo,
@@ -2014,7 +2178,14 @@ struct GeometriaTry {
 const ALTO_ROTULO_TRY: f64 = 24.0;
 
 fn geometria_try(p: &PasoFlujo) -> GeometriaTry {
-    let PasoFlujo::Intentar { cuerpo, manejadores, sino, limpieza, propaga } = p else {
+    let PasoFlujo::Intentar {
+        cuerpo,
+        manejadores,
+        sino,
+        limpieza,
+        propaga,
+    } = p
+    else {
         unreachable!("geometria_try sólo recibe un try")
     };
     let cuerpo = medir_lista_flujo(cuerpo);
@@ -2025,10 +2196,17 @@ fn geometria_try(p: &PasoFlujo) -> GeometriaTry {
     let (final_izq, final_der) = if limpieza.is_empty() {
         (0.0, 0.0)
     } else {
-        (m_limpieza.izq.max(50.0) + 14.0, m_limpieza.der.max(50.0) + 14.0)
+        (
+            m_limpieza.izq.max(50.0) + 14.0,
+            m_limpieza.der.max(50.0) + 14.0,
+        )
     };
     let alto_try = 22.0 + cuerpo.alto + 12.0;
-    let alto_final = if limpieza.is_empty() { 0.0 } else { 22.0 + m_limpieza.alto + 12.0 };
+    let alto_final = if limpieza.is_empty() {
+        0.0
+    } else {
+        22.0 + m_limpieza.alto + 12.0
+    };
     let mut alto_medio = m_sino.alto;
     let mut columnas = Vec::new();
     let mut x = region_der.max(m_sino.der).max(final_der) + 46.0;
@@ -2042,17 +2220,30 @@ fn geometria_try(p: &PasoFlujo) -> GeometriaTry {
         x += medio;
         columnas.push((x, w_rotulo));
         x += medio;
-        let alto = ALTO_ROTULO_TRY + if pasos.is_empty() { 0.0 } else { SEP_FLUJO + m.alto };
+        let alto = ALTO_ROTULO_TRY
+            + if pasos.is_empty() {
+                0.0
+            } else {
+                SEP_FLUJO + m.alto
+            };
         alto_medio = alto_medio.max(alto);
     }
     let ancho_aviso = ancho_texto("se propaga", 10.0) + 22.0;
     let carril = x + 24.0;
     let der = if *propaga {
-        if limpieza.is_empty() { carril + ancho_aviso / 2.0 + 6.0 } else { carril + 12.0 + ancho_aviso + 6.0 }
+        if limpieza.is_empty() {
+            carril + ancho_aviso / 2.0 + 6.0
+        } else {
+            carril + 12.0 + ancho_aviso + 6.0
+        }
     } else {
         x + 6.0
     };
-    let medio = if alto_medio > 0.0 { SEP_FLUJO + alto_medio } else { 0.0 };
+    let medio = if alto_medio > 0.0 {
+        SEP_FLUJO + alto_medio
+    } else {
+        0.0
+    };
     let alto = alto_try + medio + SEP_FLUJO + alto_final;
     GeometriaTry {
         cuerpo,
@@ -2082,7 +2273,11 @@ fn camino_flujo_dato(c: &mut Lienzo, puntos: &[Punto], guiones: bool, arista: &s
         .map(|&(x, y)| format!("{x:.1} {y:.1}"))
         .collect::<Vec<_>>()
         .join(" L ");
-    let dash = if guiones { r#" stroke-dasharray="5 3""# } else { "" };
+    let dash = if guiones {
+        r#" stroke-dasharray="5 3""#
+    } else {
+        ""
+    };
     c.add(format!(
         r#"<path d="M {trazo}" fill="none" stroke="{}" stroke-width="1.5"{dash} marker-end="url(#flecha-main-{})" data-arista="{}"/>"#,
         c.pal.stroke_main,
@@ -2143,7 +2338,10 @@ fn desvios_flujo(p: &PasoFlujo) -> (f64, f64) {
         PasoFlujo::Si { a, b, .. } => {
             let ma = medir_lista_flujo(a);
             let mb = medir_lista_flujo(b);
-            ((medio + 12.0).max(ma.der + 16.0), (medio + 12.0).max(mb.izq + 16.0))
+            (
+                (medio + 12.0).max(ma.der + 16.0),
+                (medio + 12.0).max(mb.izq + 16.0),
+            )
         }
         _ => (medio + 12.0, medio + 12.0),
     }
@@ -2414,11 +2612,29 @@ fn dibujar_paso_flujo(
             let rombo_y = fin + SEP_FLUJO;
             let medio_y = rombo_y + ALTO_ROMBO / 2.0;
             if !termina_en_salto(a) {
-                c.linea(x, fin, x, rombo_y - 3.0, "strokeMain", 1.5, Some("main"), "");
+                c.linea(
+                    x,
+                    fin,
+                    x,
+                    rombo_y - 3.0,
+                    "strokeMain",
+                    1.5,
+                    Some("main"),
+                    "",
+                );
             }
             rombo_flujo(c, p, x, rombo_y, sin_valores);
             // Verdadero: vuelve a la entrada del cuerpo, por la izquierda.
-            c.t(x - medio - 4.0, medio_y - 6.0, "Sí", 9.5, 700, "textMain", "end", SANS);
+            c.t(
+                x - medio - 4.0,
+                medio_y - 6.0,
+                "Sí",
+                9.5,
+                700,
+                "textMain",
+                "end",
+                SANS,
+            );
             camino_flujo(
                 c,
                 &[
@@ -2430,7 +2646,16 @@ fn dibujar_paso_flujo(
                 true,
             );
             // Falso: sale por abajo, hacia el paso siguiente.
-            c.t(x + 6.0, rombo_y + ALTO_ROMBO + 15.0, "No", 9.5, 700, "textMain", "start", SANS);
+            c.t(
+                x + 6.0,
+                rombo_y + ALTO_ROMBO + 15.0,
+                "No",
+                9.5,
+                700,
+                "textMain",
+                "start",
+                SANS,
+            );
             rombo_y + ALTO_ROMBO
         }
         PasoFlujo::Salto { tipo, .. } => {
@@ -2441,7 +2666,10 @@ fn dibujar_paso_flujo(
             match tipo {
                 TipoSalto::Return => ctx.retornos.push(desde),
                 TipoSalto::Break | TipoSalto::Continue => {
-                    let lazo = ctx.lazos.last_mut().expect("validado al leer: break/continue dentro de un lazo");
+                    let lazo = ctx
+                        .lazos
+                        .last_mut()
+                        .expect("validado al leer: break/continue dentro de un lazo");
                     let carril = lazo.carril + lazo.usados as f64 * PASO_CARRIL;
                     lazo.usados += 1;
                     let (destino, nombre) = if *tipo == TipoSalto::Break {
@@ -2451,7 +2679,12 @@ fn dibujar_paso_flujo(
                     };
                     camino_flujo_dato(
                         c,
-                        &[desde, (carril, desde.1), (carril, destino.1), (destino.0 + 3.0, destino.1)],
+                        &[
+                            desde,
+                            (carril, desde.1),
+                            (carril, destino.1),
+                            (destino.0 + 3.0, destino.1),
+                        ],
                         false,
                         nombre,
                     );
@@ -2459,9 +2692,21 @@ fn dibujar_paso_flujo(
             }
             y + 30.0
         }
-        PasoFlujo::Intentar { cuerpo, manejadores, sino, limpieza, propaga } => {
-            dibujar_try(c, p, (cuerpo, manejadores, sino, limpieza, *propaga), x, y, sin_valores, ctx)
-        }
+        PasoFlujo::Intentar {
+            cuerpo,
+            manejadores,
+            sino,
+            limpieza,
+            propaga,
+        } => dibujar_try(
+            c,
+            p,
+            (cuerpo, manejadores, sino, limpieza, *propaga),
+            x,
+            y,
+            sin_valores,
+            ctx,
+        ),
         PasoFlujo::Si { a, b, .. } => {
             let medio = ancho_rombo_flujo(p) / 2.0;
             let medio_y = y + ALTO_ROMBO / 2.0;
@@ -2579,7 +2824,16 @@ fn region_try(c: &mut Lienzo, x1: f64, y: f64, w: f64, h: f64, rotulo: &str) {
         r#"<rect x="{x1:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="6" fill="none" stroke="{}" stroke-width="1.3"/>"#,
         c.pal.stroke_sub
     ));
-    c.t(x1 + 8.0, y + 14.0, rotulo, 9.5, 700, "textSub", "start", MONO);
+    c.t(
+        x1 + 8.0,
+        y + 14.0,
+        rotulo,
+        9.5,
+        700,
+        "textSub",
+        "start",
+        MONO,
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2594,22 +2848,47 @@ fn dibujar_try(
 ) -> f64 {
     let g = geometria_try(p);
     // try: la región y su cuerpo.
-    region_try(c, x - g.region_izq, y, g.region_izq + g.region_der, g.alto_try, "try");
+    region_try(
+        c,
+        x - g.region_izq,
+        y,
+        g.region_izq + g.region_der,
+        g.alto_try,
+        "try",
+    );
     c.linea(x, y, x, y + 19.0, "strokeMain", 1.5, Some("main"), "");
     let fin_try = dibujar_lista_flujo(c, cuerpo, x, y + 22.0, sin_valores, ctx);
     let y_medio = y + g.alto_try + SEP_FLUJO;
-    let y_union = if g.alto_medio > 0.0 { y_medio + g.alto_medio + SEP_FLUJO } else { y + g.alto_try + SEP_FLUJO };
+    let y_union = if g.alto_medio > 0.0 {
+        y_medio + g.alto_medio + SEP_FLUJO
+    } else {
+        y + g.alto_try + SEP_FLUJO
+    };
     let hay_final = !limpieza.is_empty();
     // Donde se juntan los caminos: arriba del finally, o la salida del try.
     let y_junta = if hay_final { y_union - 11.0 } else { y_union };
 
     // Sin excepción: por el else (si hay) hacia el finally o la salida.
     if !manejadores.is_empty() {
-        c.t(x + 6.0, y + g.alto_try + 13.0, "sin excepción", 9.0, 700, "textSub", "start", SANS);
+        c.t(
+            x + 6.0,
+            y + g.alto_try + 13.0,
+            "sin excepción",
+            9.0,
+            700,
+            "textSub",
+            "start",
+            SANS,
+        );
     }
     if sino.is_empty() {
         if hay_final {
-            camino_flujo_dato(c, &[(x, fin_try), (x, y_union - 3.0)], false, "exito:finally");
+            camino_flujo_dato(
+                c,
+                &[(x, fin_try), (x, y_union - 3.0)],
+                false,
+                "exito:finally",
+            );
         } else {
             c.linea(x, fin_try, x, y_union, "strokeMain", 1.5, None, "");
         }
@@ -2617,7 +2896,12 @@ fn dibujar_try(
         camino_flujo_dato(c, &[(x, fin_try), (x, y_medio - 3.0)], false, "exito:else");
         let fin_sino = dibujar_lista_flujo(c, sino, x, y_medio, sin_valores, ctx);
         if hay_final {
-            camino_flujo_dato(c, &[(x, fin_sino), (x, y_union - 3.0)], false, "else:finally");
+            camino_flujo_dato(
+                c,
+                &[(x, fin_sino), (x, y_union - 3.0)],
+                false,
+                "else:finally",
+            );
         } else {
             c.linea(x, fin_sino, x, y_union, "strokeMain", 1.5, None, "");
         }
@@ -2627,23 +2911,75 @@ fn dibujar_try(
     let origen = (x + g.region_der, y + g.alto_try / 2.0);
     for ((rotulo, pasos), &(cx, w_rotulo)) in manejadores.iter().zip(&g.columnas) {
         let hx = x + cx;
-        camino_flujo_dato(c, &[origen, (hx, origen.1), (hx, y_medio - 3.0)], true, &format!("excepcion:{rotulo}"));
-        c.r(hx - w_rotulo / 2.0, y_medio, w_rotulo, ALTO_ROTULO_TRY, "fillHeader", 1.5, 4.0);
-        c.t(hx, y_medio + 16.0, rotulo, 10.0, 700, "textMain", "middle", MONO);
+        camino_flujo_dato(
+            c,
+            &[origen, (hx, origen.1), (hx, y_medio - 3.0)],
+            true,
+            &format!("excepcion:{rotulo}"),
+        );
+        c.r(
+            hx - w_rotulo / 2.0,
+            y_medio,
+            w_rotulo,
+            ALTO_ROTULO_TRY,
+            "fillHeader",
+            1.5,
+            4.0,
+        );
+        c.t(
+            hx,
+            y_medio + 16.0,
+            rotulo,
+            10.0,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
         let mut fin = y_medio + ALTO_ROTULO_TRY;
         if !pasos.is_empty() {
-            c.linea(hx, fin, hx, fin + SEP_FLUJO - 3.0, "strokeMain", 1.5, Some("main"), "");
+            c.linea(
+                hx,
+                fin,
+                hx,
+                fin + SEP_FLUJO - 3.0,
+                "strokeMain",
+                1.5,
+                Some("main"),
+                "",
+            );
             fin = dibujar_lista_flujo(c, pasos, hx, fin + SEP_FLUJO, sin_valores, ctx);
         }
         let destino = if hay_final { "finally" } else { "salida" };
-        camino_flujo_dato(c, &[(hx, fin), (hx, y_junta), (x + 3.0, y_junta)], false, &format!("{rotulo}:{destino}"));
+        camino_flujo_dato(
+            c,
+            &[(hx, fin), (hx, y_junta), (x + 3.0, y_junta)],
+            false,
+            &format!("{rotulo}:{destino}"),
+        );
     }
 
     // finally: recibe todos los caminos.
     let mut salida = y_union;
     if hay_final {
-        region_try(c, x - g.final_izq, y_union, g.final_izq + g.final_der, g.alto_final, "finally");
-        c.linea(x, y_union, x, y_union + 19.0, "strokeMain", 1.5, Some("main"), "");
+        region_try(
+            c,
+            x - g.final_izq,
+            y_union,
+            g.final_izq + g.final_der,
+            g.alto_final,
+            "finally",
+        );
+        c.linea(
+            x,
+            y_union,
+            x,
+            y_union + 19.0,
+            "strokeMain",
+            1.5,
+            Some("main"),
+            "",
+        );
         let fin = dibujar_lista_flujo(c, limpieza, x, y_union + 22.0, sin_valores, ctx);
         salida = y_union + g.alto_final;
         c.linea(x, fin, x, salida, "strokeMain", 1.5, None, "");
@@ -2652,19 +2988,77 @@ fn dibujar_try(
     // Una excepción que ningún except captura: pasa por el finally y se propaga.
     if propaga {
         let carril = x + g.carril;
-        c.t(carril + 4.0, origen.1 - 6.0, "otra excepción", 9.0, 700, "textSub", "start", SANS);
+        c.t(
+            carril + 4.0,
+            origen.1 - 6.0,
+            "otra excepción",
+            9.0,
+            700,
+            "textSub",
+            "start",
+            SANS,
+        );
         if hay_final {
             let entrada = (x + g.final_der + 3.0, y_union + 14.0);
-            camino_flujo_dato(c, &[origen, (carril, origen.1), (carril, entrada.1), entrada], true, "propagacion:finally");
+            camino_flujo_dato(
+                c,
+                &[origen, (carril, origen.1), (carril, entrada.1), entrada],
+                true,
+                "propagacion:finally",
+            );
             let y_sale = salida - 10.0;
             let caja_x = carril + 12.0;
-            camino_flujo_dato(c, &[(x + g.final_der, y_sale), (caja_x - 3.0, y_sale)], true, "propagacion:afuera");
-            c.r(caja_x, y_sale - 12.0, g.ancho_aviso, 24.0, "fillCell", 1.5, 12.0);
-            c.t(caja_x + g.ancho_aviso / 2.0, y_sale + 4.0, "se propaga", 10.0, 700, "textMain", "middle", SANS);
+            camino_flujo_dato(
+                c,
+                &[(x + g.final_der, y_sale), (caja_x - 3.0, y_sale)],
+                true,
+                "propagacion:afuera",
+            );
+            c.r(
+                caja_x,
+                y_sale - 12.0,
+                g.ancho_aviso,
+                24.0,
+                "fillCell",
+                1.5,
+                12.0,
+            );
+            c.t(
+                caja_x + g.ancho_aviso / 2.0,
+                y_sale + 4.0,
+                "se propaga",
+                10.0,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+            );
         } else {
-            camino_flujo_dato(c, &[origen, (carril, origen.1), (carril, y_medio - 3.0)], true, "propagacion:afuera");
-            c.r(carril - g.ancho_aviso / 2.0, y_medio, g.ancho_aviso, 24.0, "fillCell", 1.5, 12.0);
-            c.t(carril, y_medio + 16.0, "se propaga", 10.0, 700, "textMain", "middle", SANS);
+            camino_flujo_dato(
+                c,
+                &[origen, (carril, origen.1), (carril, y_medio - 3.0)],
+                true,
+                "propagacion:afuera",
+            );
+            c.r(
+                carril - g.ancho_aviso / 2.0,
+                y_medio,
+                g.ancho_aviso,
+                24.0,
+                "fillCell",
+                1.5,
+                12.0,
+            );
+            c.t(
+                carril,
+                y_medio + 16.0,
+                "se propaga",
+                10.0,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+            );
         }
     }
     let _ = (g.cuerpo, g.sino, g.limpieza);
@@ -2698,7 +3092,9 @@ fn render_flowchart(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
     let mut y = top + 6.0;
     let retornos = retornos_flujo(&pasos);
     if retornos > 0 && fin.is_none() {
-        return Err(ErrorDiagrama::new("un return necesita el fin del diagrama ('end')"));
+        return Err(ErrorDiagrama::new(
+            "un return necesita el fin del diagrama ('end')",
+        ));
     }
     let mut ctx = CtxFlujo::default();
 
@@ -2745,7 +3141,12 @@ fn render_flowchart(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
             let carril = x + m.der.max(60.0) + 10.0 + k as f64 * PASO_CARRIL;
             camino_flujo_dato(
                 c,
-                &[*desde, (carril, desde.1), (carril, y + 15.0), (x + medio_fin + 3.0, y + 15.0)],
+                &[
+                    *desde,
+                    (carril, desde.1),
+                    (carril, y + 15.0),
+                    (x + medio_fin + 3.0, y + 15.0),
+                ],
                 false,
                 "salto:return",
             );
@@ -2860,7 +3261,11 @@ fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
     let columnas: Vec<String> = match b.get("columns") {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(a)) => a.iter().map(texto).collect(),
-        Some(_) => return Err(ErrorDiagrama::new("'columns' de una traza tiene que ser una lista")),
+        Some(_) => {
+            return Err(ErrorDiagrama::new(
+                "'columns' de una traza tiene que ser una lista",
+            ))
+        }
     };
     let filas_v: &[Value] = match b.get("rows") {
         Some(Value::Array(a)) if !a.is_empty() => a,
@@ -2880,7 +3285,11 @@ fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
                 let valores = match o.get("values") {
                     None | Some(Value::Null) => Vec::new(),
                     Some(Value::Array(a)) => a.clone(),
-                    Some(_) => return Err(ErrorDiagrama::new(format!("fila {i}: 'values' tiene que ser una lista"))),
+                    Some(_) => {
+                        return Err(ErrorDiagrama::new(format!(
+                            "fila {i}: 'values' tiene que ser una lista"
+                        )))
+                    }
                 };
                 filas.push((o, valores));
             }
@@ -2900,12 +3309,23 @@ fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
         }
     }
     let hay = |clave: &str| filas.iter().any(|(o, _)| o.contains_key(clave));
-    let (con_etapa, con_paso, con_entrada, con_cond, con_salida) =
-        (hay("stage"), hay("step"), hay("input"), hay("check"), hay("output"));
-    if columnas.len() + [con_etapa, con_paso, con_entrada, con_cond, con_salida].iter().filter(|x| **x).count()
+    let (con_etapa, con_paso, con_entrada, con_cond, con_salida) = (
+        hay("stage"),
+        hay("step"),
+        hay("input"),
+        hay("check"),
+        hay("output"),
+    );
+    if columnas.len()
+        + [con_etapa, con_paso, con_entrada, con_cond, con_salida]
+            .iter()
+            .filter(|x| **x)
+            .count()
         > MAX_COLS_TRAZA + 3
     {
-        return Err(ErrorDiagrama::new(format!("la traza tiene demasiadas columnas (máximo {MAX_COLS_TRAZA} variables)")));
+        return Err(ErrorDiagrama::new(format!(
+            "la traza tiene demasiadas columnas (máximo {MAX_COLS_TRAZA} variables)"
+        )));
     }
     let sin_valores = b.get("blankValues").is_some_and(es_truthy);
 
@@ -2941,12 +3361,16 @@ fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
         let oculta = |nombre: &str| ocultas.iter().any(|x| x == nombre);
         let mut fila = Vec::with_capacity(encabezados.len());
         if con_etapa {
-            let etapa = o.get("stage").filter(|v| !v.is_null()).map(texto).map(|e| match e.as_str() {
-                "initial" => "estado inicial".to_string(),
-                "iteration" => "iteración".to_string(),
-                "output" => "salida".to_string(),
-                _ => e,
-            });
+            let etapa =
+                o.get("stage")
+                    .filter(|v| !v.is_null())
+                    .map(texto)
+                    .map(|e| match e.as_str() {
+                        "initial" => "estado inicial".to_string(),
+                        "iteration" => "iteración".to_string(),
+                        "output" => "salida".to_string(),
+                        _ => e,
+                    });
             // La etapa se escribe en la primera fila de cada tramo; un espacio no es un casillero.
             let celda = match &etapa {
                 Some(e) if etapa_anterior.as_ref() != Some(e) => e.clone(),
@@ -2955,10 +3379,18 @@ fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
             if etapa.is_some() {
                 etapa_anterior = etapa;
             }
-            fila.push(if oculta("stage") { String::new() } else { celda });
+            fila.push(if oculta("stage") {
+                String::new()
+            } else {
+                celda
+            });
         }
         if con_paso {
-            fila.push(if oculta("step") { String::new() } else { o.get("step").map(texto).unwrap_or_else(|| " ".to_string()) });
+            fila.push(if oculta("step") {
+                String::new()
+            } else {
+                o.get("step").map(texto).unwrap_or_else(|| " ".to_string())
+            });
         }
         if con_entrada {
             fila.push(celda_programa(o, "input", oculta("input")));
@@ -3131,10 +3563,7 @@ fn render_trace_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         "pointerLabel",
         if pila { "TOPE: ___" } else { "F:___ R:___" },
     );
-    let mostrar_indices = b
-        .get("showIndexHeader")
-        .map(es_truthy)
-        .unwrap_or(true);
+    let mostrar_indices = b.get("showIndexHeader").map(es_truthy).unwrap_or(true);
     let indices: Vec<String> = if mostrar_indices {
         (0..cap).map(|i| format!("[{i}]")).collect()
     } else {
@@ -3196,8 +3625,17 @@ mod tests {
         assert!(s.contains("sizeof(union u) = 4 bytes") && s.contains("mismos campos: 8 bytes"));
         assert!(s.contains("selecciona el miembro: i") && s.contains(">activo<"));
         let b = render_val(json!({"type": "struct", "variant": "union", "fields": ["char c", "int i"], "active": "i", "tag": {"value": "X"}, "blankLayout": true, "blankTag": true}), true).unwrap();
-        assert!(b.contains("______") && !b.contains(">activo<") && !b.contains(">X<") && !b.contains(">4 B<"));
-        assert!(render_val(json!({"type": "struct", "variant": "union", "fields": ["int i"], "active": "z"}), true).is_err());
+        assert!(
+            b.contains("______")
+                && !b.contains(">activo<")
+                && !b.contains(">X<")
+                && !b.contains(">4 B<")
+        );
+        assert!(render_val(
+            json!({"type": "struct", "variant": "union", "fields": ["int i"], "active": "z"}),
+            true
+        )
+        .is_err());
     }
 
     fn render_val(val: Value, tinta: bool) -> Result<String, ErrorDiagrama> {
@@ -3346,7 +3784,8 @@ mod tests {
         assert_eq!(disp.sizeof, 48);
 
         let mut u_campos =
-            campos_struct_desde_strs(&["unsigned char a", "unsigned b", "long long int c"]).unwrap();
+            campos_struct_desde_strs(&["unsigned char a", "unsigned b", "long long int c"])
+                .unwrap();
         disposicion_struct(&mut u_campos, false);
         let offs_u: Vec<usize> = u_campos.iter().map(|c| c.offset).collect();
         assert_eq!(offs_u, vec![0, 4, 8]);
@@ -3398,7 +3837,9 @@ mod tests {
         assert!(txts.contains(&"+4".to_string()));
         assert!(txts.contains(&"(relleno)".to_string()));
         assert!(txts.contains(&"3 B".to_string()));
-        assert!(txts.iter().any(|t| t.contains("sizeof(struct s) = 8 bytes")));
+        assert!(txts
+            .iter()
+            .any(|t| t.contains("sizeof(struct s) = 8 bytes")));
 
         let svg_blank = render_val(
             json!({
@@ -3467,7 +3908,11 @@ mod tests {
         )
         .unwrap();
         assert!(!extraer_textos(&svg_bk).contains(&"observador".to_string()));
-        assert!(render_val(json!({"type": "adt", "operations": [1, 2], "representations": 5}), true).is_err());
+        assert!(render_val(
+            json!({"type": "adt", "operations": [1, 2], "representations": 5}),
+            true
+        )
+        .is_err());
     }
 
     #[test]
@@ -3695,24 +4140,51 @@ mod tests {
             (json!({"type": "struct"}), "fields"),
             (json!({"type": "struct", "fields": ["punto_t p"]}), "tamaño"),
             (json!({"type": "struct", "fields": ["?"]}), "no entiendo"),
-            (json!({"type": "struct", "fields": [{"name": "x"}]}), "'type'"),
-            (json!({"type": "struct", "variant": "otra", "fields": ["int a"]}), "variante"),
+            (
+                json!({"type": "struct", "fields": [{"name": "x"}]}),
+                "'type'",
+            ),
+            (
+                json!({"type": "struct", "variant": "otra", "fields": ["int a"]}),
+                "variante",
+            ),
             (json!({"type": "struct", "fields": diecisiete}), "máximo"),
             (json!({"type": "adt"}), "operations"),
-            (json!({"type": "adt", "operations": [{"kind": "x"}]}), "signature"),
-            (json!({"type": "complexity", "curves": ["n^4"]}), "desconocido"),
-            (json!({"type": "complexity", "curves": [{"label": "x"}]}), "points"),
-            (json!({"type": "complexity", "curves": [{"points": [[1]]}]}), "points"),
+            (
+                json!({"type": "adt", "operations": [{"kind": "x"}]}),
+                "signature",
+            ),
+            (
+                json!({"type": "complexity", "curves": ["n^4"]}),
+                "desconocido",
+            ),
+            (
+                json!({"type": "complexity", "curves": [{"label": "x"}]}),
+                "points",
+            ),
+            (
+                json!({"type": "complexity", "curves": [{"points": [[1]]}]}),
+                "points",
+            ),
             (json!({"type": "complexity", "curves": 5}), "curves"),
             (json!({"type": "complexity", "variant": "otra"}), "variante"),
-            (json!({"type": "complexity", "variant": "classes", "classes": ["P"], "items": {"NP": ["SAT"]}}), "NP"),
+            (
+                json!({"type": "complexity", "variant": "classes", "classes": ["P"], "items": {"NP": ["SAT"]}}),
+                "NP",
+            ),
             (json!({"type": "flowchart"}), "steps"),
             (json!({"type": "flowchart", "steps": [{"x": 1}]}), "paso 0"),
-            (json!({"type": "flowchart", "steps": [{"while": "a"}]}), "cuerpo"),
+            (
+                json!({"type": "flowchart", "steps": [{"while": "a"}]}),
+                "cuerpo",
+            ),
             (json!({"type": "cost_table"}), "lines"),
             (json!({"type": "trace_table"}), "filas"),
             (json!({"type": "trace_table", "columns": ["a"]}), "filas"),
-            (json!({"type": "trace_table", "columns": ["a"], "rows": [[1, 2]]}), "columnas"),
+            (
+                json!({"type": "trace_table", "columns": ["a"], "rows": [[1, 2]]}),
+                "columnas",
+            ),
         ];
 
         for (bloque, esperado) in casos {
@@ -3724,21 +4196,33 @@ mod tests {
                 msg.starts_with(&prefijo),
                 "esperaba prefijo {prefijo:?} en {msg:?}"
             );
-            assert!(
-                msg.contains(esperado),
-                "esperaba {esperado:?} en {msg:?}"
-            );
+            assert!(msg.contains(esperado), "esperaba {esperado:?} en {msg:?}");
         }
 
         // Errores propagados (common::lista_de / lista_o_vacia) en los 6 tipos
         let extras: &[(Value, &str)] = &[
-            (json!({"type": "struct", "variant": "opaque", "operations": 123, "fields": ["int a"]}), "operations"),
-            (json!({"type": "adt", "operations": ["f()"], "representations": 5}), "representations"),
-            (json!({"type": "adt", "operations": ["f()"], "client": "main();"}), "client"),
-            (json!({"type": "complexity", "curves": [{"points": "bad"}]}), "points"),
+            (
+                json!({"type": "struct", "variant": "opaque", "operations": 123, "fields": ["int a"]}),
+                "operations",
+            ),
+            (
+                json!({"type": "adt", "operations": ["f()"], "representations": 5}),
+                "representations",
+            ),
+            (
+                json!({"type": "adt", "operations": ["f()"], "client": "main();"}),
+                "client",
+            ),
+            (
+                json!({"type": "complexity", "curves": [{"points": "bad"}]}),
+                "points",
+            ),
             (json!({"type": "flowchart", "steps": "no_lista"}), "steps"),
             (json!({"type": "cost_table", "lines": 123}), "lines"),
-            (json!({"type": "trace_table", "operations": "abc"}), "operations"),
+            (
+                json!({"type": "trace_table", "operations": "abc"}),
+                "operations",
+            ),
         ];
         for (bloque, esperado) in extras {
             let tipo = bloque["type"].as_str().unwrap();
@@ -3749,16 +4233,15 @@ mod tests {
                 msg.starts_with(&prefijo),
                 "esperaba prefijo {prefijo:?} en {msg:?}"
             );
-            assert!(
-                msg.contains(esperado),
-                "esperaba {esperado:?} en {msg:?}"
-            );
+            assert!(msg.contains(esperado), "esperaba {esperado:?} en {msg:?}");
         }
 
         // Idempotencia de envolver_tipo y guarda strip_prefix + ": "
-        let ya = envolver_tipo("struct", Err(ErrorDiagrama::new("struct: ya prefijado"))).unwrap_err();
+        let ya =
+            envolver_tipo("struct", Err(ErrorDiagrama::new("struct: ya prefijado"))).unwrap_err();
         assert_eq!(ya.to_string(), "struct: ya prefijado");
-        let otro = envolver_tipo("struct", Err(ErrorDiagrama::new("struct_extra: detalle"))).unwrap_err();
+        let otro =
+            envolver_tipo("struct", Err(ErrorDiagrama::new("struct_extra: detalle"))).unwrap_err();
         assert_eq!(otro.to_string(), "struct: struct_extra: detalle");
     }
 
@@ -3861,7 +4344,9 @@ mod tests {
         let st_txts = extraer_textos(&st_dir);
         assert!(st_txts.contains(&"0x2000".to_string()));
         assert!(st_txts.contains(&"0x2004".to_string()));
-        assert!(st_txts.iter().any(|t| t.contains("sizeof(struct registro) = 12 bytes")));
+        assert!(st_txts
+            .iter()
+            .any(|t| t.contains("sizeof(struct registro) = 12 bytes")));
         assert!(CampoStruct::desde_str("const char * const s").is_err());
         assert!(CampoStruct::desde_str("int a[b]").is_err());
 
@@ -3919,11 +4404,7 @@ mod tests {
         .is_err());
 
         // H1: cotas en adt, cost_table, trace_table, flowchart
-        assert!(render_val(
-            json!({"type": "adt", "operations": vec!["f()"; 300]}),
-            true
-        )
-        .is_err());
+        assert!(render_val(json!({"type": "adt", "operations": vec!["f()"; 300]}), true).is_err());
         assert!(render_val(
             json!({"type": "cost_table", "lines": vec!["x = 1;"; 300]}),
             true
@@ -3952,7 +4433,10 @@ mod tests {
                 let mut nums = par.split(',');
                 let x = nums.next().unwrap().parse::<f64>().unwrap();
                 let y = nums.next().unwrap().parse::<f64>().unwrap();
-                assert!(x.abs() < 1e4 && y.abs() < 1e4, "coordenada fuera de cota: {x},{y}");
+                assert!(
+                    x.abs() < 1e4 && y.abs() < 1e4,
+                    "coordenada fuera de cota: {x},{y}"
+                );
             }
         }
 
@@ -3961,7 +4445,10 @@ mod tests {
             true,
         )
         .unwrap();
-        assert!(svg_above.contains("<polyline "), "debía recortar y dibujar el tramo visible: {svg_above}");
+        assert!(
+            svg_above.contains("<polyline "),
+            "debía recortar y dibujar el tramo visible: {svg_above}"
+        );
     }
 
     /// La `y` de cada rectángulo y de cada rombo (polygon de 4 puntos) del diagrama, en orden.
@@ -3975,7 +4462,16 @@ mod tests {
             .split("<polygon points=\"")
             .skip(1)
             .filter(|p| p[..p.find('"').unwrap()].split(' ').count() == 4)
-            .map(|p| p.split(' ').next().unwrap().split(',').nth(1).unwrap().parse().unwrap())
+            .map(|p| {
+                p.split(' ')
+                    .next()
+                    .unwrap()
+                    .split(',')
+                    .nth(1)
+                    .unwrap()
+                    .parse()
+                    .unwrap()
+            })
             .collect();
         (cajas, rombos)
     }
@@ -3991,13 +4487,24 @@ mod tests {
         .unwrap();
         let (cajas, rombos) = ys_cajas_y_rombos(&svg);
         assert_eq!(rombos.len(), 1);
-        assert!(cajas.iter().all(|&y| y < rombos[0]), "el cuerpo se alcanza antes del rombo: {cajas:?} {rombos:?}");
+        assert!(
+            cajas.iter().all(|&y| y < rombos[0]),
+            "el cuerpo se alcanza antes del rombo: {cajas:?} {rombos:?}"
+        );
         // El Sí vuelve arriba del cuerpo; el No sigue hacia abajo.
         assert!(svg.contains(">Sí<") && svg.contains(">No<"));
         let dibujo = svg.split("</defs>").nth(1).unwrap();
         let vuelta = dibujo.split("<path d=\"M ").nth(1).unwrap();
-        let ultimo_y: f64 = vuelta[..vuelta.find('"').unwrap()].rsplit(' ').next().unwrap().parse().unwrap();
-        assert!(ultimo_y < cajas[0], "la rama verdadera vuelve a la entrada del cuerpo");
+        let ultimo_y: f64 = vuelta[..vuelta.find('"').unwrap()]
+            .rsplit(' ')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(
+            ultimo_y < cajas[0],
+            "la rama verdadera vuelve a la entrada del cuerpo"
+        );
     }
 
     #[test]
@@ -4011,9 +4518,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ys_cajas_y_rombos(&svg).1.len(), 2);
-        assert!(!svg.contains(">i &lt; n<"), "la condición del do-while queda en blanco");
+        assert!(
+            !svg.contains(">i &lt; n<"),
+            "la condición del do-while queda en blanco"
+        );
         assert!(svg.contains(">j &lt; m<"));
-        let e = render_val(json!({"type": "flowchart", "steps": [{"doWhile": "x"}]}), true).unwrap_err();
+        let e = render_val(
+            json!({"type": "flowchart", "steps": [{"doWhile": "x"}]}),
+            true,
+        )
+        .unwrap_err();
         assert!(e.0.contains("no tiene cuerpo"), "{}", e.0);
     }
 
@@ -4024,15 +4538,26 @@ mod tests {
             .filter(|p| p.contains("data-arista=\""))
             .map(|p| {
                 let puntos = &p[..p.find('"').unwrap()];
-                let ultimo: Vec<f64> = puntos.rsplit(" L ").next().unwrap().split(' ').map(|v| v.parse().unwrap()).collect();
+                let ultimo: Vec<f64> = puntos
+                    .rsplit(" L ")
+                    .next()
+                    .unwrap()
+                    .split(' ')
+                    .map(|v| v.parse().unwrap())
+                    .collect();
                 let nombre = p.split("data-arista=\"").nth(1).unwrap();
-                (nombre[..nombre.find('"').unwrap()].to_string(), (ultimo[0], ultimo[1]))
+                (
+                    nombre[..nombre.find('"').unwrap()].to_string(),
+                    (ultimo[0], ultimo[1]),
+                )
             })
             .collect()
     }
 
     fn y_de_texto(svg: &str, texto: &str) -> f64 {
-        let i = svg.find(&format!(">{texto}<")).unwrap_or_else(|| panic!("falta {texto}"));
+        let i = svg
+            .find(&format!(">{texto}<"))
+            .unwrap_or_else(|| panic!("falta {texto}"));
         let antes = &svg[..i];
         let y = antes.rfind(" y=\"").unwrap() + 4;
         antes[y..y + antes[y..].find('"').unwrap()].parse().unwrap()
@@ -4061,11 +4586,17 @@ mod tests {
         assert_eq!(a[0].0, "salto:break");
         let y_interno = y_de_texto(&s, "j en range(3)");
         let y_total = y_de_texto(&s, "total = total + 1");
-        assert!(a[0].1 .1 > y_de_texto(&s, "MOSTRAR j") && a[0].1 .1 < y_total, "break: a la salida del interno, antes del paso del externo");
+        assert!(
+            a[0].1 .1 > y_de_texto(&s, "MOSTRAR j") && a[0].1 .1 < y_total,
+            "break: a la salida del interno, antes del paso del externo"
+        );
         let s = con("continue");
         let a = aristas(&s);
         assert_eq!(a[0].0, "salto:continue");
-        assert!(a[0].1 .1 < y_interno && a[0].1 .1 > y_de_texto(&s, "i en range(3)"), "continue: a la condición del interno");
+        assert!(
+            a[0].1 .1 < y_interno && a[0].1 .1 > y_de_texto(&s, "i en range(3)"),
+            "continue: a la condición del interno"
+        );
     }
 
     #[test]
@@ -4083,18 +4614,31 @@ mod tests {
             let y2: f64 = y2[..y2.find('"').unwrap()].parse().unwrap();
             (y2 - (y_paso - 3.0)).abs() < 1.5
         });
-        assert!(!llega, "el paso después de un break no recibe arista secuencial");
+        assert!(
+            !llega,
+            "el paso después de un break no recibe arista secuencial"
+        );
         for (pasos, msj) in [
             (json!([{"break": true}]), "fuera de un lazo"),
             (json!([{"continue": true}]), "fuera de un lazo"),
-            (json!([{"while": "c", "do": [{"try": ["x"], "finally": [{"break": true}]}]}]), "dentro de un try"),
+            (
+                json!([{"while": "c", "do": [{"try": ["x"], "finally": [{"break": true}]}]}]),
+                "dentro de un try",
+            ),
             (json!([{"try": ["x"]}]), "necesita except o finally"),
-            (json!([{"try": ["x"], "else": ["y"], "finally": ["z"]}]), "necesita algún except"),
+            (
+                json!([{"try": ["x"], "else": ["y"], "finally": ["z"]}]),
+                "necesita algún except",
+            ),
         ] {
             let e = render_val(json!({"type": "flowchart", "steps": pasos}), true).unwrap_err();
             assert!(e.0.contains(msj), "{}", e.0);
         }
-        let e = render_val(json!({"type": "flowchart", "end": false, "steps": [{"return": "x"}]}), true).unwrap_err();
+        let e = render_val(
+            json!({"type": "flowchart", "end": false, "steps": [{"return": "x"}]}),
+            true,
+        )
+        .unwrap_err();
         assert!(e.0.contains("necesita el fin"), "{}", e.0);
     }
 
@@ -4111,7 +4655,10 @@ mod tests {
         let a = aristas(&s);
         assert_eq!(a.iter().filter(|(n, _)| n == "salto:return").count(), 2);
         let y_fin = y_de_texto(&s, "Fin");
-        assert!(a.iter().all(|(_, (_, y))| (y - (y_fin - 4.0)).abs() < 2.0), "los dos return llegan al fin");
+        assert!(
+            a.iter().all(|(_, (_, y))| (y - (y_fin - 4.0)).abs() < 2.0),
+            "los dos return llegan al fin"
+        );
     }
 
     #[test]
@@ -4126,15 +4673,34 @@ mod tests {
         )
         .unwrap();
         let nombres: Vec<String> = aristas(&s).into_iter().map(|(n, _)| n).collect();
-        for n in ["exito:else", "else:finally", "excepcion:except ValueError", "except ValueError:finally", "propagacion:finally", "propagacion:afuera"] {
-            assert!(nombres.iter().any(|x| x == n), "falta la arista {n}: {nombres:?}");
+        for n in [
+            "exito:else",
+            "else:finally",
+            "excepcion:except ValueError",
+            "except ValueError:finally",
+            "propagacion:finally",
+            "propagacion:afuera",
+        ] {
+            assert!(
+                nombres.iter().any(|x| x == n),
+                "falta la arista {n}: {nombres:?}"
+            );
         }
-        assert!(s.matches("stroke-dasharray=\"5 3\"").count() >= 3, "las excepcionales van con guiones");
+        assert!(
+            s.matches("stroke-dasharray=\"5 3\"").count() >= 3,
+            "las excepcionales van con guiones"
+        );
         let a = aristas(&s);
         let destino = |n: &str| a.iter().find(|(x, _)| x == n).unwrap().1;
         let y_cabecera = y_de_texto(&s, "except ValueError");
-        assert!(destino("excepcion:except ValueError").1 < y_cabecera, "la excepción llega al except");
-        assert!(destino("propagacion:finally").1 > y_de_texto(&s, "MOSTRAR error"), "lo que se propaga pasa por finally");
+        assert!(
+            destino("excepcion:except ValueError").1 < y_cabecera,
+            "la excepción llega al except"
+        );
+        assert!(
+            destino("propagacion:finally").1 > y_de_texto(&s, "MOSTRAR error"),
+            "lo que se propaga pasa por finally"
+        );
         let sin_final = render_val(
             json!({"type": "flowchart", "steps": [{"try": ["x"], "except": [{"do": ["y"]}], "propagate": true}]}),
             true,
@@ -4157,23 +4723,53 @@ mod tests {
             true,
         )
         .unwrap();
-        for t in ["Entrada", "x != 0", "Salida", "estado inicial", "iteración", "True", "False", "—", "&#x27;&#x27;"] {
+        for t in [
+            "Entrada",
+            "x != 0",
+            "Salida",
+            "estado inicial",
+            "iteración",
+            "True",
+            "False",
+            "—",
+            "&#x27;&#x27;",
+        ] {
             assert!(s.contains(&format!(">{t}<")), "falta {t}");
         }
-        assert!(!s.contains(">99<"), "la respuesta enmascarada no queda en el SVG");
-        assert_eq!(s.matches(">iteración<").count(), 1, "la etapa se escribe una vez por tramo");
+        assert!(
+            !s.contains(">99<"),
+            "la respuesta enmascarada no queda en el SVG"
+        );
+        assert_eq!(
+            s.matches(">iteración<").count(),
+            1,
+            "la etapa se escribe una vez por tramo"
+        );
         let pos = render_val(json!({"type": "trace_table", "variant": "program", "columns": ["a"], "rows": [[1], [null]]}), true).unwrap();
         assert!(pos.contains(">1<") && !pos.contains("Salida"));
     }
 
     #[test]
     fn struct_con_resumen_al_pie() {
-        let sin = render_val(json!({"type": "struct", "fields": ["int a", "char b"]}), true).unwrap();
-        let con = render_val(json!({"type": "struct", "fields": ["int a", "char b"],
-            "summary": ["patrón de acceso: AoS", "3 bytes de relleno"]}), true).unwrap();
+        let sin = render_val(
+            json!({"type": "struct", "fields": ["int a", "char b"]}),
+            true,
+        )
+        .unwrap();
+        let con = render_val(
+            json!({"type": "struct", "fields": ["int a", "char b"],
+            "summary": ["patrón de acceso: AoS", "3 bytes de relleno"]}),
+            true,
+        )
+        .unwrap();
         assert!(con.contains(">patrón de acceso: AoS<") && con.contains(">3 bytes de relleno<"));
         assert!(extraer_attr_f64(&con, "height") > extraer_attr_f64(&sin, "height"));
-        let e = render_val(json!({"type": "struct", "fields": ["int a"], "summary": {"x": 1}}), true).unwrap_err().0;
+        let e = render_val(
+            json!({"type": "struct", "fields": ["int a"], "summary": {"x": 1}}),
+            true,
+        )
+        .unwrap_err()
+        .0;
         assert!(e.contains("'summary'"), "{e}");
     }
 }

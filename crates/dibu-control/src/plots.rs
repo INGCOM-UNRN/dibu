@@ -70,7 +70,11 @@ fn tiempo_final(sistemas: &[ItemSistema]) -> f64 {
             .filter(|p| p.re < -1e-9)
             .map(|p| -p.re)
             .fold(f64::INFINITY, f64::min);
-        let t = (if min_neg.is_finite() { 6.0 / min_neg } else { 10.0 }) + 2.0 * retardo;
+        let t = (if min_neg.is_finite() {
+            6.0 / min_neg
+        } else {
+            10.0
+        }) + 2.0 * retardo;
         max_t = max_t.max(t);
     }
     if max_t <= 0.0 {
@@ -124,7 +128,11 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
     };
     let mut t_fin = match f64_opt(b, "tEnd")? {
         Some(t) if t > 0.0 => t,
-        Some(_) => return Err(ErrorDiagrama::new("time_response: tEnd tiene que ser positivo")),
+        Some(_) => {
+            return Err(ErrorDiagrama::new(
+                "time_response: tEnd tiene que ser positivo",
+            ))
+        }
         None => t_fin_calc,
     };
 
@@ -159,7 +167,8 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                     referencia = Some((ts.clone(), rs));
                 }
                 let cerrado = lz.cerrado();
-                let estable = lz.planta.delay == 0.0 && cerrado.polos().iter().all(|p| p.re < -1e-9);
+                let estable =
+                    lz.planta.delay == 0.0 && cerrado.polos().iter().all(|p| p.re < -1e-9);
                 let k = cerrado.ganancia_estatica();
                 finales.push(if tipo == "step" && estable && perturbacion.is_none() {
                     k.map(|kv| amplitud * kv)
@@ -187,15 +196,21 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
 
     if let Some(d_val) = datos {
         let Some(arr) = d_val.as_array() else {
-            return Err(ErrorDiagrama::new("time_response: 'data' es una lista de [t, y]"));
+            return Err(ErrorDiagrama::new(
+                "time_response: 'data' es una lista de [t, y]",
+            ));
         };
         let mut pts = Vec::with_capacity(arr.len());
         for p in arr {
             let Some(par) = p.as_array() else {
-                return Err(ErrorDiagrama::new("time_response: 'data' es una lista de [t, y]"));
+                return Err(ErrorDiagrama::new(
+                    "time_response: 'data' es una lista de [t, y]",
+                ));
             };
             if par.len() < 2 {
-                return Err(ErrorDiagrama::new("time_response: 'data' es una lista de [t, y]"));
+                return Err(ErrorDiagrama::new(
+                    "time_response: 'data' es una lista de [t, y]",
+                ));
             }
             pts.push((numero(&par[0], "data")?, numero(&par[1], "data")?));
         }
@@ -254,12 +269,20 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
     let margen = {
         let m = (y_max - y_min) * 0.12;
         if !m.is_finite() {
-            return Err(ErrorDiagrama::new("time_response: rango vertical fuera de límites finitos"));
+            return Err(ErrorDiagrama::new(
+                "time_response: rango vertical fuera de límites finitos",
+            ));
         }
-        if m == 0.0 { 1.0 } else { m }
+        if m == 0.0 {
+            1.0
+        } else {
+            m
+        }
     };
     if !(t_fin.is_finite() && y_min.is_finite() && (y_max + margen).is_finite()) {
-        return Err(ErrorDiagrama::new("time_response: rango de ejes fuera de límites finitos"));
+        return Err(ErrorDiagrama::new(
+            "time_response: rango de ejes fuera de límites finitos",
+        ));
     }
     let xlabel = str_opt(b, "xLabel").unwrap_or("t (s)");
     let ylabel = str_opt(b, "yLabel").unwrap_or("y(t)");
@@ -332,7 +355,10 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         let (_, ts_full, ys_full) = &curvas[0];
         let corte = if let Some(p) = pert_obj {
             if let Some(at) = p.get("at").and_then(Value::as_f64) {
-                ts_full.iter().position(|&t| t >= at).unwrap_or(ts_full.len())
+                ts_full
+                    .iter()
+                    .position(|&t| t >= at)
+                    .unwrap_or(ts_full.len())
             } else {
                 ts_full.len()
             }
@@ -343,7 +369,9 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         let ys = &ys_full[..corte];
         let banda = f64_opt(b, "settlingBand")?.unwrap_or(0.02);
         if !(banda > 0.0 && banda.is_finite()) {
-            return Err(ErrorDiagrama::new("time_response: settlingBand tiene que ser positivo"));
+            return Err(ErrorDiagrama::new(
+                "time_response: settlingBand tiene que ser positivo",
+            ));
         }
         let car = caracteristicas(ts, ys, finales[0], banda, 0.0);
         if let Some(fin) = car.final_val {
@@ -365,7 +393,16 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                     }
                     if tiene("peak") {
                         rotulos.push(("tp".into(), fmt_g(Some(tp), 3)));
-                        c.t(ejes.px(tp), y0 + h - 4.0, "tp", 9.0, 700, "textMain", "middle", MONO);
+                        c.t(
+                            ejes.px(tp),
+                            y0 + h - 4.0,
+                            "tp",
+                            9.0,
+                            700,
+                            "textMain",
+                            "middle",
+                            MONO,
+                        );
                     }
                 }
             }
@@ -373,7 +410,11 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                 let signo = if fin > 0.0 { 1.0 } else { -1.0 };
                 for frac in [0.1, 0.9] {
                     let nivel = frac * fin;
-                    if let Some((&cruce, _)) = ts.iter().zip(ys.iter()).find(|(_, &y)| (y - nivel) * signo >= 0.0) {
+                    if let Some((&cruce, _)) = ts
+                        .iter()
+                        .zip(ys.iter())
+                        .find(|(_, &y)| (y - nivel) * signo >= 0.0)
+                    {
                         ejes.guia(c, 0.0, nivel, cruce, nivel, "1 3", "strokeSub");
                         ejes.guia(c, cruce, y_min, cruce, nivel, "1 3", "strokeSub");
                     }
@@ -387,14 +428,35 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                         ejes.guia(c, 0.0, lv, t_fin, lv, "1 2", "strokeMuted");
                     }
                     ejes.guia(c, ts_v, y_min, ts_v, fin, "4 3", "strokeSub");
-                    c.t(ejes.px(ts_v), y0 + h - 4.0, "ts", 9.0, 700, "textMain", "middle", MONO);
-                    rotulos.push((format!("ts ({} %)", fmt_g(Some(banda * 100.0), 3)), fmt_g(Some(ts_v), 3)));
+                    c.t(
+                        ejes.px(ts_v),
+                        y0 + h - 4.0,
+                        "ts",
+                        9.0,
+                        700,
+                        "textMain",
+                        "middle",
+                        MONO,
+                    );
+                    rotulos.push((
+                        format!("ts ({} %)", fmt_g(Some(banda * 100.0), 3)),
+                        fmt_g(Some(ts_v), 3),
+                    ));
                 }
             }
             if tiene("delay") {
                 if let Some(d_v) = car.delay {
                     ejes.guia(c, d_v, y_min, d_v, fin * 0.3, "4 3", "strokeSub");
-                    c.t(ejes.px(d_v), y0 + h - 4.0, "θ", 10.0, 700, "textMain", "middle", MONO);
+                    c.t(
+                        ejes.px(d_v),
+                        y0 + h - 4.0,
+                        "θ",
+                        10.0,
+                        700,
+                        "textMain",
+                        "middle",
+                        MONO,
+                    );
                     rotulos.push(("θ".into(), fmt_g(Some(d_v), 3)));
                 }
             }
@@ -404,7 +466,16 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                     ejes.guia(c, 0.0, 0.632 * fin, t63, 0.632 * fin, "4 3", "strokeSub");
                     ejes.guia(c, t63, y_min, t63, 0.632 * fin, "4 3", "strokeSub");
                     c.punto(ejes.px(t63), ejes.py(0.632 * fin), "accentPrimary", 3.0);
-                    c.t(x0 + 4.0, ejes.py(0.632 * fin) - 4.0, "63,2 %", 9.0, 400, "textSub", "start", MONO);
+                    c.t(
+                        x0 + 4.0,
+                        ejes.py(0.632 * fin) - 4.0,
+                        "63,2 %",
+                        9.0,
+                        400,
+                        "textSub",
+                        "start",
+                        MONO,
+                    );
                     rotulos.push(("τ".into(), fmt_g(car.tau, 3)));
                 }
             }
@@ -413,8 +484,26 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                     let fin_t = tg.l + tg.big_t;
                     ejes.curva(c, &[(tg.l, 0.0), (fin_t, fin)], 1, 1.2, "strokeSub");
                     ejes.guia(c, fin_t, y_min, fin_t, fin, "4 3", "strokeSub");
-                    c.t(ejes.px(tg.l), y0 + h - 4.0, "L", 10.0, 700, "textMain", "middle", MONO);
-                    c.t(ejes.px(fin_t), y0 + h - 4.0, "L+T", 9.0, 700, "textMain", "middle", MONO);
+                    c.t(
+                        ejes.px(tg.l),
+                        y0 + h - 4.0,
+                        "L",
+                        10.0,
+                        700,
+                        "textMain",
+                        "middle",
+                        MONO,
+                    );
+                    c.t(
+                        ejes.px(fin_t),
+                        y0 + h - 4.0,
+                        "L+T",
+                        9.0,
+                        700,
+                        "textMain",
+                        "middle",
+                        MONO,
+                    );
                     rotulos.push(("L".into(), fmt_g(Some(tg.l), 3)));
                     rotulos.push(("T".into(), fmt_g(Some(tg.big_t), 3)));
                 }
@@ -457,7 +546,9 @@ pub fn render_bode(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         })
         .collect();
     if sistemas.is_empty() {
-        return Err(ErrorDiagrama::new("bode: falta system, systems o closedLoop"));
+        return Err(ErrorDiagrama::new(
+            "bode: falta system, systems o closedLoop",
+        ));
     }
     let rangos: Vec<(f64, f64)> = sistemas.iter().map(|(_, s)| rango_frecuencias(s)).collect();
     let w_min = match f64_opt(b, "wMin")? {
@@ -478,8 +569,15 @@ pub fn render_bode(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         }
         None => rangos.iter().map(|r| r.1).fold(0.0_f64, f64::max),
     };
-    if !(w_min > 0.0 && w_min < w_max && w_min.is_finite() && w_max.is_finite() && (w_max / w_min).is_finite()) {
-        return Err(ErrorDiagrama::new("bode: wMin y wMax son positivas y wMin < wMax"));
+    if !(w_min > 0.0
+        && w_min < w_max
+        && w_min.is_finite()
+        && w_max.is_finite()
+        && (w_max / w_min).is_finite())
+    {
+        return Err(ErrorDiagrama::new(
+            "bode: wMin y wMax son positivas y wMin < wMax",
+        ));
     }
     let ws: Vec<f64> = (0..=400)
         .map(|k| w_min * (w_max / w_min).powf(k as f64 / 400.0))
@@ -507,15 +605,25 @@ pub fn render_bode(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             .map(|(_, s)| ws.iter().map(|&x| magnitud_db(s, x)).collect())
             .collect();
         let lo_raw = mags.iter().flatten().copied().fold(f64::INFINITY, f64::min);
-        let hi_raw = mags.iter().flatten().copied().fold(f64::NEG_INFINITY, f64::max);
+        let hi_raw = mags
+            .iter()
+            .flatten()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max);
         if !(lo_raw.is_finite() && hi_raw.is_finite()) {
             return Err(ErrorDiagrama::new("bode: magnitud fuera de rango finito"));
         }
         let hi = (hi_raw.max(0.0) / 20.0).ceil() * 20.0
-            + if (hi_raw % 20.0).abs() < 1e-12 { 20.0 } else { 0.0 };
+            + if (hi_raw % 20.0).abs() < 1e-12 {
+                20.0
+            } else {
+                0.0
+            };
         let lo = ((lo_raw.min(-20.0) / 20.0).floor() * 20.0).max(hi - 200.0);
         if !(lo.is_finite() && hi.is_finite() && lo < hi && (hi - lo).is_finite()) {
-            return Err(ErrorDiagrama::new("bode: rango de magnitud fuera de límites finitos"));
+            return Err(ErrorDiagrama::new(
+                "bode: rango de magnitud fuera de límites finitos",
+            ));
         }
         let em = Ejes::dibujar(
             c,
@@ -552,15 +660,25 @@ pub fn render_bode(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             .iter()
             .map(|(_, s)| ws.iter().map(|&x| fase_continua(s, x)).collect())
             .collect();
-        let lo_raw = fases.iter().flatten().copied().fold(f64::INFINITY, f64::min);
-        let hi_raw = fases.iter().flatten().copied().fold(f64::NEG_INFINITY, f64::max);
+        let lo_raw = fases
+            .iter()
+            .flatten()
+            .copied()
+            .fold(f64::INFINITY, f64::min);
+        let hi_raw = fases
+            .iter()
+            .flatten()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max);
         if !(lo_raw.is_finite() && hi_raw.is_finite()) {
             return Err(ErrorDiagrama::new("bode: fase fuera de rango finito"));
         }
         let hi = (hi_raw.max(0.0) / 45.0).ceil() * 45.0;
         let lo = ((lo_raw.min(-180.0) / 45.0).floor() * 45.0).max(-720.0);
         if !(lo.is_finite() && hi.is_finite() && lo < hi && (hi - lo).is_finite()) {
-            return Err(ErrorDiagrama::new("bode: rango de fase fuera de límites finitos"));
+            return Err(ErrorDiagrama::new(
+                "bode: rango de fase fuera de límites finitos",
+            ));
         }
         let ef = Ejes::dibujar(
             c,
@@ -598,7 +716,10 @@ pub fn render_bode(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         .collect();
     if !etiquetas.is_empty() {
         yy += leyenda(c, xr, yy, &etiquetas) + 8.0;
-        let max_e = etiquetas.iter().map(|e| ancho_texto(e, 10.0)).fold(0.0_f64, f64::max);
+        let max_e = etiquetas
+            .iter()
+            .map(|e| ancho_texto(e, 10.0))
+            .fold(0.0_f64, f64::max);
         ancho = ancho.max(xr + 32.0 + max_e);
     }
     if let Some(m) = mg {
@@ -606,20 +727,44 @@ pub fn render_bode(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             if w180.is_finite() && gm.is_finite() {
                 em.guia(c, w180, 0.0, w180, -gm, "4 3", "strokeSub");
                 c.punto(em.px(w180), em.py(-gm), "accentPrimary", 3.0);
-                c.t(em.px(w180) + 4.0, em.py(-gm / 2.0), "MG", 9.0, 700, "textMain", "start", MONO);
+                c.t(
+                    em.px(w180) + 4.0,
+                    em.py(-gm / 2.0),
+                    "MG",
+                    9.0,
+                    700,
+                    "textMain",
+                    "start",
+                    MONO,
+                );
             }
         }
         if let (Some(wc), Some(pm), Some(ef)) = (m.wc, m.pm, &ejes_fase) {
             if wc.is_finite() && pm.is_finite() {
                 ef.guia(c, wc, -180.0, wc, pm - 180.0, "4 3", "strokeSub");
                 c.punto(ef.px(wc), ef.py(pm - 180.0), "accentPrimary", 3.0);
-                c.t(ef.px(wc) + 4.0, ef.py(pm / 2.0 - 180.0), "MF", 9.0, 700, "textMain", "start", MONO);
+                c.t(
+                    ef.px(wc) + 4.0,
+                    ef.py(pm / 2.0 - 180.0),
+                    "MF",
+                    9.0,
+                    700,
+                    "textMain",
+                    "start",
+                    MONO,
+                );
             }
         }
         let filas = [
-            ("MG", m.gm.map_or_else(|| "∞".into(), |v| format!("{} dB", fmt_g(Some(v), 3)))),
+            (
+                "MG",
+                m.gm.map_or_else(|| "∞".into(), |v| format!("{} dB", fmt_g(Some(v), 3))),
+            ),
             ("ω180", fmt_g(m.w180, 3)),
-            ("MF", m.pm.map_or_else(|| "—".into(), |v| format!("{}°", fmt_g(Some(v), 3)))),
+            (
+                "MF",
+                m.pm.map_or_else(|| "—".into(), |v| format!("{}°", fmt_g(Some(v), 3))),
+            ),
             ("ωc", fmt_g(m.wc, 3)),
         ];
         for (nombre, valor) in filas {
@@ -642,7 +787,9 @@ pub fn render_nyquist(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         })
         .collect();
     if sistemas.is_empty() {
-        return Err(ErrorDiagrama::new("nyquist: falta system, systems o closedLoop"));
+        return Err(ErrorDiagrama::new(
+            "nyquist: falta system, systems o closedLoop",
+        ));
     }
     let rangos: Vec<(f64, f64)> = sistemas.iter().map(|(_, s)| rango_frecuencias(s)).collect();
     let w_min = match f64_opt(b, "wMin")? {
@@ -662,7 +809,9 @@ pub fn render_nyquist(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         && (w_max / w_min).is_finite()
         && (w_min / w_max).is_finite())
     {
-        return Err(ErrorDiagrama::new("nyquist: rango de frecuencias fuera de límites finitos"));
+        return Err(ErrorDiagrama::new(
+            "nyquist: rango de frecuencias fuera de límites finitos",
+        ));
     }
     let ws: Vec<f64> = (0..=1200)
         .map(|k| w_min * (w_max / w_min).powf(k as f64 / 1200.0))
@@ -767,7 +916,10 @@ pub fn render_nyquist(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
             let (xb, yb) = positivo[k2];
             let a = (ejes.px(xa), ejes.py(ya));
             let bp = (ejes.px(xb), ejes.py(yb));
-            if ejes.adentro(a.0, a.1) && ejes.adentro(bp.0, bp.1) && (a.0 - bp.0).hypot(a.1 - bp.1) > 0.5 {
+            if ejes.adentro(a.0, a.1)
+                && ejes.adentro(bp.0, bp.1)
+                && (a.0 - bp.0).hypot(a.1 - bp.1) > 0.5
+            {
                 c.linea(a.0, a.1, bp.0, bp.1, "strokeMain", 1.2, Some("main"), "");
             }
         }
@@ -784,7 +936,10 @@ pub fn render_nyquist(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         .collect();
     if !etiquetas.is_empty() {
         leyenda(c, x0 + w + 14.0, y0 + 10.0, &etiquetas);
-        let max_e = etiquetas.iter().map(|e| ancho_texto(e, 10.0)).fold(0.0_f64, f64::max);
+        let max_e = etiquetas
+            .iter()
+            .map(|e| ancho_texto(e, 10.0))
+            .fold(0.0_f64, f64::max);
         ancho = ancho.max(x0 + w + 46.0 + max_e);
     }
     Ok((ancho + 6.0, y0 + h + 40.0))
@@ -805,16 +960,29 @@ fn dibujar_o(c: &mut Lienzo, x: f64, y: f64, r: f64) {
 }
 
 fn plano(c: &mut Lienzo, b: &Bloque, puntos: &[C64], minimo: f64) -> Result<Ejes, ErrorDiagrama> {
-    if puntos.iter().any(|p| !p.re.is_finite() || !p.im.is_finite()) {
-        return Err(ErrorDiagrama::new("plano s: polos o ceros fuera de rango finito"));
+    if puntos
+        .iter()
+        .any(|p| !p.re.is_finite() || !p.im.is_finite())
+    {
+        return Err(ErrorDiagrama::new(
+            "plano s: polos o ceros fuera de rango finito",
+        ));
     }
     let mut escala = minimo;
     for p in puntos {
         escala = escala.max(p.re.abs()).max(p.im.abs());
     }
-    let mut re_lo = (-escala * 0.3_f64).min(puntos.iter().map(|p| p.re).fold(f64::INFINITY, f64::min)) - escala * 0.3;
-    let mut re_hi = (escala * 0.3_f64).max(puntos.iter().map(|p| p.re).fold(f64::NEG_INFINITY, f64::max)) + escala * 0.3;
-    let mut im = (escala * 0.5_f64).max(puntos.iter().map(|p| p.im.abs()).fold(0.0_f64, f64::max)) * 1.3;
+    let mut re_lo = (-escala * 0.3_f64)
+        .min(puntos.iter().map(|p| p.re).fold(f64::INFINITY, f64::min))
+        - escala * 0.3;
+    let mut re_hi = (escala * 0.3_f64).max(
+        puntos
+            .iter()
+            .map(|p| p.re)
+            .fold(f64::NEG_INFINITY, f64::max),
+    ) + escala * 0.3;
+    let mut im =
+        (escala * 0.5_f64).max(puntos.iter().map(|p| p.im.abs()).fold(0.0_f64, f64::max)) * 1.3;
     if let Some(arr) = b.get("xRange").and_then(Value::as_array) {
         if arr.len() != 2 {
             return Err(ErrorDiagrama::new("xRange: tiene que ser [min, max]"));
@@ -849,8 +1017,16 @@ fn plano(c: &mut Lienzo, b: &Bloque, puntos: &[C64], minimo: f64) -> Result<Ejes
     let px_por = (440.0 / span_re).min(340.0 / span_im);
     let w = span_re * px_por;
     let h = span_im * px_por;
-    if !(px_por.is_finite() && px_por > 0.0 && w.is_finite() && h.is_finite() && w >= 1.0 && h >= 1.0) {
-        return Err(ErrorDiagrama::new("plano s: escala de ejes fuera de rango finito"));
+    if !(px_por.is_finite()
+        && px_por > 0.0
+        && w.is_finite()
+        && h.is_finite()
+        && w >= 1.0
+        && h >= 1.0)
+    {
+        return Err(ErrorDiagrama::new(
+            "plano s: escala de ejes fuera de rango finito",
+        ));
     }
     let top = encabezado(c, b, "");
     Ok(Ejes::dibujar(
@@ -895,11 +1071,21 @@ fn amortiguamiento(c: &mut Lienzo, ejes: &Ejes, b: &Bloque) -> Result<(), ErrorD
                     "strokeMuted",
                 );
             }
-            let t = (ejes.yr.1 * 0.9 / ang.sin().max(1e-9)).min(ejes.xr.0.abs() * 0.9 / ang.cos().max(1e-9));
+            let t = (ejes.yr.1 * 0.9 / ang.sin().max(1e-9))
+                .min(ejes.xr.0.abs() * 0.9 / ang.cos().max(1e-9));
             let x = ejes.px(-t * ang.cos());
             let y = ejes.py(t * ang.sin());
             if x.is_finite() && y.is_finite() && ejes.adentro(x, y) {
-                c.t(x - 6.0, y + 4.0, &format!("ζ = {}", fmt_g(Some(zeta), 3)), 9.0, 400, "textSub", "end", MONO);
+                c.t(
+                    x - 6.0,
+                    y + 4.0,
+                    &format!("ζ = {}", fmt_g(Some(zeta), 3)),
+                    9.0,
+                    400,
+                    "textSub",
+                    "end",
+                    MONO,
+                );
             }
         }
     }
@@ -907,7 +1093,9 @@ fn amortiguamiento(c: &mut Lienzo, ejes: &Ejes, b: &Bloque) -> Result<(), ErrorD
         for v in arr {
             let wn = numero(v, "wnCircles")?;
             if !(wn > 0.0 && wn.is_finite()) {
-                return Err(ErrorDiagrama::new("wnCircles: cada ωn tiene que ser positiva"));
+                return Err(ErrorDiagrama::new(
+                    "wnCircles: cada ωn tiene que ser positiva",
+                ));
             }
             let pts: Vec<Punto> = (30..=90)
                 .map(|a| {
@@ -951,8 +1139,14 @@ pub fn render_pole_zero(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
     } else {
         // Reutilizamos sistema con poles/zeros
         let mut tmp = serde_json::Map::new();
-        tmp.insert("poles".into(), b.get("poles").cloned().unwrap_or(Value::Array(vec![])));
-        tmp.insert("zeros".into(), b.get("zeros").cloned().unwrap_or(Value::Array(vec![])));
+        tmp.insert(
+            "poles".into(),
+            b.get("poles").cloned().unwrap_or(Value::Array(vec![])),
+        );
+        tmp.insert(
+            "zeros".into(),
+            b.get("zeros").cloned().unwrap_or(Value::Array(vec![])),
+        );
         let s = sistema(&Value::Object(tmp), "pole_zero")?;
         (s.polos(), s.ceros())
     };
@@ -984,7 +1178,16 @@ pub fn render_pole_zero(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
                     let sig = if r.im >= 0.0 { "+" } else { "−" };
                     texto.push_str(&format!(" {sig} j{}", fmt_g(Some(r.im.abs()), 3)));
                 }
-                c.t(px + 8.0, py - 7.0, &texto, 9.0, 400, "textSub", "start", MONO);
+                c.t(
+                    px + 8.0,
+                    py - 7.0,
+                    &texto,
+                    9.0,
+                    400,
+                    "textSub",
+                    "start",
+                    MONO,
+                );
             }
         }
     }
@@ -1041,7 +1244,10 @@ pub fn render_root_locus(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
                     let rad = a.to_radians();
                     ejes.curva(
                         c,
-                        &[(centro, 0.0), (centro + lejos * rad.cos(), lejos * rad.sin())],
+                        &[
+                            (centro, 0.0),
+                            (centro + lejos * rad.cos(), lejos * rad.sin()),
+                        ],
                         1,
                         0.9,
                         "strokeMuted",
@@ -1072,7 +1278,10 @@ pub fn render_root_locus(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
             let k2 = (k + 3).min(puntos.len() - 1);
             let a = (ejes.px(puntos[k].0), ejes.py(puntos[k].1));
             let bp = (ejes.px(puntos[k2].0), ejes.py(puntos[k2].1));
-            if ejes.adentro(a.0, a.1) && ejes.adentro(bp.0, bp.1) && (a.0 - bp.0).hypot(a.1 - bp.1) > 1.0 {
+            if ejes.adentro(a.0, a.1)
+                && ejes.adentro(bp.0, bp.1)
+                && (a.0 - bp.0).hypot(a.1 - bp.1) > 1.0
+            {
                 c.linea(a.0, a.1, bp.0, bp.1, "strokeMain", 1.4, Some("main"), "");
             }
         }

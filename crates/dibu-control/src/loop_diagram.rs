@@ -55,7 +55,9 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
     let mut zonas: Vec<Zona> = Vec::new();
     if let Some(zv) = b.get("zones").filter(|v| !v.is_null()) {
         let Some(arr) = zv.as_array() else {
-            return Err(err("'zones' tiene que ser una lista de nombres o {id, label}"));
+            return Err(err(
+                "'zones' tiene que ser una lista de nombres o {id, label}",
+            ));
         };
         for (i, z) in arr.iter().enumerate() {
             if let Some(s) = z.as_str() {
@@ -124,7 +126,11 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             };
             let tag = {
                 let t = texto_opt(m, "tag");
-                if t.is_empty() { id.clone() } else { t }
+                if t.is_empty() {
+                    id.clone()
+                } else {
+                    t
+                }
             };
             let mut pines = leer_pines(m, "terminals");
             if pines.is_empty() {
@@ -155,11 +161,17 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             }
             let z_id = texto_opt(m, "zone");
             let Some(&zi) = idx_zona.get(&z_id) else {
-                return Err(err(format!("terminals[{i}].zone: zona desconocida {z_id:?}")));
+                return Err(err(format!(
+                    "terminals[{i}].zone: zona desconocida {z_id:?}"
+                )));
             };
             let tag = {
                 let t = texto_opt(m, "label");
-                if t.is_empty() { id.clone() } else { t }
+                if t.is_empty() {
+                    id.clone()
+                } else {
+                    t
+                }
             };
             let mut pines = leer_pines(m, "pins");
             if pines.is_empty() {
@@ -177,7 +189,9 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
     }
 
     if items.is_empty() {
-        return Err(err("se necesita al menos un elemento en 'devices' o 'terminals'"));
+        return Err(err(
+            "se necesita al menos un elemento en 'devices' o 'terminals'",
+        ));
     }
 
     let mut cables: Vec<Cable> = Vec::new();
@@ -196,7 +210,11 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             }
             let kind = {
                 let k = texto_opt(m, "kind");
-                if k.is_empty() { "signal".into() } else { k }
+                if k.is_empty() {
+                    "signal".into()
+                } else {
+                    k
+                }
             };
             cables.push(Cable {
                 from,
@@ -249,7 +267,11 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
                     + 26.0;
                 let n_p = it.pines.len();
                 let h_base: f64 = if it.label.is_empty() { 34.0 } else { 46.0 };
-                let h_pines = if n_p > 0 { 16.0 + n_p as f64 * 16.0 } else { 0.0 };
+                let h_pines = if n_p > 0 {
+                    16.0 + n_p as f64 * 16.0
+                } else {
+                    0.0
+                };
                 (tw.min(col_w - 30.0), h_base.max(h_pines))
             };
             let bx = cx - bw / 2.0;
@@ -288,7 +310,16 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
         );
         if zi > 0 {
             c.linea(zx, y_cab, zx, y_cab + cab_h, "strokeMain", 1.0, None, "");
-            c.linea(zx, y_cab + cab_h, zx, y_cab + body_h, "strokeMuted", 1.0, None, "6 4");
+            c.linea(
+                zx,
+                y_cab + cab_h,
+                zx,
+                y_cab + body_h,
+                "strokeMuted",
+                1.0,
+                None,
+                "6 4",
+            );
         }
     }
     c.add(format!(
@@ -299,10 +330,16 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
     // Dibujar cables antes de los dispositivos.
     for (ci, cab) in cables.iter().enumerate() {
         let Some(&p_from_r) = puntos_der.get(&cab.from) else {
-            return Err(err(format!("wires[{ci}].from: borne/dispositivo desconocido {:?}", cab.from)));
+            return Err(err(format!(
+                "wires[{ci}].from: borne/dispositivo desconocido {:?}",
+                cab.from
+            )));
         };
         let Some(&p_to_l) = puntos_izq.get(&cab.to) else {
-            return Err(err(format!("wires[{ci}].to: borne/dispositivo desconocido {:?}", cab.to)));
+            return Err(err(format!(
+                "wires[{ci}].to: borne/dispositivo desconocido {:?}",
+                cab.to
+            )));
         };
         let (p1, p2) = if p_from_r.0 <= p_to_l.0 {
             (p_from_r, p_to_l)
@@ -352,27 +389,81 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
         if it.es_bornera {
             c.r(bx, by, bw, bh, "fillCell", 1.4, 2.0);
             c.r(bx, by, bw, 18.0, "fillHeader", 1.0, 0.0);
-            c.t(bx + bw / 2.0, by + 12.5, &it.tag, 8.5, 700, "textMain", "middle", MONO);
+            c.t(
+                bx + bw / 2.0,
+                by + 12.5,
+                &it.tag,
+                8.5,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
             for (pi, pin) in it.pines.iter().enumerate() {
                 let py = by + 20.0 + (pi as f64 + 0.5) * 18.0;
                 if pi > 0 {
-                    c.linea(bx, by + 20.0 + pi as f64 * 18.0, bx + bw, by + 20.0 + pi as f64 * 18.0, "strokeSub", 0.6, None, "");
+                    c.linea(
+                        bx,
+                        by + 20.0 + pi as f64 * 18.0,
+                        bx + bw,
+                        by + 20.0 + pi as f64 * 18.0,
+                        "strokeSub",
+                        0.6,
+                        None,
+                        "",
+                    );
                 }
                 c.punto(bx, py, "strokeMain", 2.5);
                 c.punto(bx + bw, py, "strokeMain", 2.5);
-                c.t(bx + bw / 2.0, py + 3.2, pin, 8.0, 600, "textMain", "middle", MONO);
+                c.t(
+                    bx + bw / 2.0,
+                    py + 3.2,
+                    pin,
+                    8.0,
+                    600,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
         } else {
             c.r(bx, by, bw, bh, "fillCell", 1.6, 4.0);
-            c.t(bx + bw / 2.0, by + 15.0, &it.tag, 10.0, 700, "textMain", "middle", MONO);
+            c.t(
+                bx + bw / 2.0,
+                by + 15.0,
+                &it.tag,
+                10.0,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
             if !it.label.is_empty() {
-                c.t(bx + bw / 2.0, by + 28.0, &it.label, 8.5, 400, "textSub", "middle", SANS);
+                c.t(
+                    bx + bw / 2.0,
+                    by + 28.0,
+                    &it.label,
+                    8.5,
+                    400,
+                    "textSub",
+                    "middle",
+                    SANS,
+                );
             }
             for (pi, pin) in it.pines.iter().enumerate() {
                 let py = by + 20.0 + (pi as f64 + 0.5) * 16.0;
                 c.punto(bx, py, "strokeMain", 2.2);
                 c.punto(bx + bw, py, "strokeMain", 2.2);
-                c.t(bx + bw - 5.0, py + 3.0, pin, 7.5, 600, "textSub", "end", MONO);
+                c.t(
+                    bx + bw - 5.0,
+                    py + 3.0,
+                    pin,
+                    7.5,
+                    600,
+                    "textSub",
+                    "end",
+                    MONO,
+                );
             }
         }
     }

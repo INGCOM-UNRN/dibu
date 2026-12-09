@@ -309,8 +309,9 @@ pub fn numero_atomico(elemento: &Value) -> Result<u8, ErrorQuimica> {
             if let Some(i) = n.as_i64() {
                 i
             } else if let Some(u) = n.as_u64() {
-                i64::try_from(u)
-                    .map_err(|_| ErrorQuimica(format!("número atómico fuera de rango: {elemento}")))?
+                i64::try_from(u).map_err(|_| {
+                    ErrorQuimica(format!("número atómico fuera de rango: {elemento}"))
+                })?
             } else if let Some(f) = n.as_f64() {
                 if f.is_finite() && (f - f.round()).abs() < 1e-12 && (0.0..=1e9).contains(&f) {
                     f.round() as i64
@@ -768,7 +769,9 @@ pub fn analito(dato: Option<&Value>) -> Result<Analito, ErrorQuimica> {
     let def_conc = serde_json::json!(0.1);
     let def_vol = serde_json::json!(25.0);
     let conc = num(
-        map.get("conc").filter(|v| !v.is_null()).unwrap_or(&def_conc),
+        map.get("conc")
+            .filter(|v| !v.is_null())
+            .unwrap_or(&def_conc),
         "analyte.conc",
         true,
         None,
@@ -1301,13 +1304,17 @@ pub fn calentamiento(dato: &Bloque) -> Result<Vec<Tramo>, ErrorQuimica> {
     let def_to = serde_json::json!(120.0);
 
     let masa = num(
-        dato.get("mass").filter(|v| !v.is_null()).unwrap_or(&def_masa),
+        dato.get("mass")
+            .filter(|v| !v.is_null())
+            .unwrap_or(&def_masa),
         "mass (g)",
         true,
         None,
     )?;
     let t0 = num(
-        dato.get("from").filter(|v| !v.is_null()).unwrap_or(&def_from),
+        dato.get("from")
+            .filter(|v| !v.is_null())
+            .unwrap_or(&def_from),
         "from (°C)",
         false,
         None,
@@ -1357,17 +1364,18 @@ pub fn calentamiento(dato: &Bloque) -> Result<Vec<Tramo>, ErrorQuimica> {
         }
     };
 
-    let cambio = |tramos: &mut Vec<Tramo>, q: &mut f64, t_actual: f64, fase: &'static str, h: f64| {
-        let dq = masa * h / 1000.0;
-        tramos.push(Tramo {
-            fase,
-            q0: *q,
-            q1: *q + dq,
-            t0: t_actual,
-            t1: t_actual,
-        });
-        *q += dq;
-    };
+    let cambio =
+        |tramos: &mut Vec<Tramo>, q: &mut f64, t_actual: f64, fase: &'static str, h: f64| {
+            let dq = masa * h / 1000.0;
+            tramos.push(Tramo {
+                fase,
+                q0: *q,
+                q1: *q + dq,
+                t0: t_actual,
+                t1: t_actual,
+            });
+            *q += dq;
+        };
 
     if t0 <= tm {
         calentar(&mut tramos, &mut q, &mut t, "sólido", tm.min(t1), cps);
@@ -1456,11 +1464,7 @@ pub fn semicelda(dato: &Value, donde: &str) -> Result<Semicelda, ErrorQuimica> {
     let reduccion = match map.get("reaction") {
         Some(v) if es_truthy(v) => val_a_texto_raw(v),
         _ => {
-            let n_txt = if n > 1 {
-                n.to_string()
-            } else {
-                String::new()
-            };
+            let n_txt = if n > 1 { n.to_string() } else { String::new() };
             format!("{ox_trim} + {n_txt}e^- → {red_trim}")
         }
     };
@@ -1665,7 +1669,12 @@ pub fn celda_unidad(red: &str) -> Result<Celda, ErrorQuimica> {
                 .iter()
                 .chain(caras.iter())
                 .map(|&(x, y, z)| (x, y, z, "A"))
-                .chain(aristas.iter().chain(centro.iter()).map(|&(x, y, z)| (x, y, z, "B")))
+                .chain(
+                    aristas
+                        .iter()
+                        .chain(centro.iter())
+                        .map(|&(x, y, z)| (x, y, z, "B")),
+                )
                 .collect(),
             "6:6",
             None,
@@ -1754,7 +1763,12 @@ pub fn multiplete(desplazamiento: f64, vecinos: usize, j_hz: f64, mhz: f64) -> V
     intensidades
         .into_iter()
         .enumerate()
-        .map(|(i, v)| (desplazamiento + (i as f64 - centro) * paso, v as f64 / total))
+        .map(|(i, v)| {
+            (
+                desplazamiento + (i as f64 - centro) * paso,
+                v as f64 / total,
+            )
+        })
         .collect()
 }
 
@@ -1953,9 +1967,8 @@ pub fn costo_axial(sustituyentes: &[SustituyenteSilla]) -> Result<f64, ErrorQuim
     let mut total = 0.0_f64;
     for s in sustituyentes {
         if s.axial {
-            let val = valor_a(&s.group).ok_or_else(|| {
-                ErrorQuimica(format!("chair: no hay valor A para '{}'", s.group))
-            })?;
+            let val = valor_a(&s.group)
+                .ok_or_else(|| ErrorQuimica(format!("chair: no hay valor A para '{}'", s.group)))?;
             total += val;
         }
     }
@@ -1970,13 +1983,11 @@ pub fn relacion_cis_trans(sustituyentes: &[SustituyenteSilla]) -> Option<&'stati
     }
     let a = distintos[0];
     let b = distintos[1];
-    Some(
-        if cara(a.position, a.axial) == cara(b.position, b.axial) {
-            "cis"
-        } else {
-            "trans"
-        },
-    )
+    Some(if cara(a.position, a.axial) == cara(b.position, b.axial) {
+        "cis"
+    } else {
+        "trans"
+    })
 }
 
 // --- Inorgánica: campo cristalino, Latimer y Frost, Born-Haber y complejos ---------------------------------
@@ -2214,7 +2225,9 @@ impl Latimer {
         if n == 0.0 {
             return 0.0;
         }
-        let suma: f64 = (i..j).map(|k| self.electrones(k) * self.potenciales[k]).sum();
+        let suma: f64 = (i..j)
+            .map(|k| self.electrones(k) * self.potenciales[k])
+            .sum();
         suma / n
     }
 
@@ -2385,11 +2398,8 @@ pub fn carga_ligando(lig: &str) -> Option<i32> {
         .map(|&(_, c)| c)
 }
 
-pub const SITIOS_COMPLEJO: &[(&str, usize)] = &[
-    ("octahedral", 6),
-    ("square_planar", 4),
-    ("tetrahedral", 4),
-];
+pub const SITIOS_COMPLEJO: &[(&str, usize)] =
+    &[("octahedral", 6), ("square_planar", 4), ("tetrahedral", 4)];
 
 pub fn sitios_complejo(geometria: &str) -> Option<usize> {
     SITIOS_COMPLEJO
@@ -2648,11 +2658,7 @@ mod tests {
 
     #[test]
     fn test_fracciones_suman_uno_y_se_cruzan_en_el_pka() {
-        let kas = [
-            10_f64.powf(-2.15),
-            10_f64.powf(-7.2),
-            10_f64.powf(-12.35),
-        ];
+        let kas = [10_f64.powf(-2.15), 10_f64.powf(-7.2), 10_f64.powf(-12.35)];
         let alfas = fracciones(10_f64.powf(-7.2), &kas);
         let suma: f64 = alfas.iter().sum();
         approx(suma, 1.0, 1e-12);
@@ -2747,8 +2753,11 @@ mod tests {
     #[test]
     fn test_pila_de_daniell_con_nernst() {
         let s1 = semicelda(&json!({"couple": "Cu^2+/Cu", "E0": 0.34, "conc": 1}), "a").unwrap();
-        let s2 =
-            semicelda(&json!({"couple": "Zn^2+/Zn", "E0": -0.76, "conc": 0.01}), "b").unwrap();
+        let s2 = semicelda(
+            &json!({"couple": "Zn^2+/Zn", "E0": -0.76, "conc": 0.01}),
+            "b",
+        )
+        .unwrap();
         let p = pila(vec![s1, s2]).unwrap();
         assert_eq!(p.anodo.electrodo, "Zn");
         approx(p.e0, 1.10, 1e-12);
@@ -2763,10 +2772,16 @@ mod tests {
 
     #[test]
     fn test_pila_con_distinto_numero_de_electrones() {
-        let s1 =
-            semicelda(&json!({"couple": "Ag^+/Ag", "E0": 0.80, "n": 1, "conc": 0.1}), "a").unwrap();
-        let s2 =
-            semicelda(&json!({"couple": "Cu^2+/Cu", "E0": 0.34, "n": 2, "conc": 1}), "b").unwrap();
+        let s1 = semicelda(
+            &json!({"couple": "Ag^+/Ag", "E0": 0.80, "n": 1, "conc": 0.1}),
+            "a",
+        )
+        .unwrap();
+        let s2 = semicelda(
+            &json!({"couple": "Cu^2+/Cu", "E0": 0.34, "n": 2, "conc": 1}),
+            "b",
+        )
+        .unwrap();
         let p = pila(vec![s1, s2]).unwrap();
         assert_eq!(p.n, 2);
         approx(p.e0, 0.46, 1e-12);
@@ -3029,7 +3044,10 @@ mod tests {
         approx(nacl.energia_red(), -787.0, 1e-9);
 
         let b_bh_err: Bloque = serde_json::from_value(json!({"steps": []})).unwrap();
-        assert!(born_haber(&b_bh_err).unwrap_err().0.contains("faltan steps"));
+        assert!(born_haber(&b_bh_err)
+            .unwrap_err()
+            .0
+            .contains("faltan steps"));
     }
 
     #[test]
@@ -3058,11 +3076,7 @@ mod tests {
             ("square_planar", &["Cl", "NH3", "Cl", "NH3"], Some("cis")),
             ("square_planar", &["Cl", "Cl", "NH3", "NH3"], Some("trans")),
             ("tetrahedral", &["Cl", "Cl", "Br", "Br"], None),
-            (
-                "octahedral",
-                &["Cl", "Cl", "Br", "NH3", "NH3", "NH3"],
-                None,
-            ),
+            ("octahedral", &["Cl", "Cl", "Br", "NH3", "NH3", "NH3"], None),
         ];
         for &(geom, ligs, esp) in casos {
             assert_eq!(isomero(geom, ligs), esp);
@@ -3198,7 +3212,9 @@ mod tests {
         let e_fas = fases(&blq_fases).unwrap_err().0;
         assert!(e_fas.contains("sustancia 'mercurio'"), "{e_fas}");
 
-        let e_cip = prioridades(&["Desconocido", "H", "OH", "Cl"]).unwrap_err().0;
+        let e_cip = prioridades(&["Desconocido", "H", "OH", "Cl"])
+            .unwrap_err()
+            .0;
         assert!(e_cip.contains("prioridad CIP de 'Desconocido'"), "{e_cip}");
 
         let e_silla = costo_axial(&[SustituyenteSilla {

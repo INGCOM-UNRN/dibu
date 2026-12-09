@@ -91,7 +91,10 @@ pub fn raices(p_in: &[C64]) -> Vec<C64> {
     }
     let p0 = p[0];
     let monico_orig: Vec<C64> = p.iter().map(|&c| c / p0).collect();
-    if monico_orig.iter().any(|c| !c.re.is_finite() || !c.im.is_finite()) {
+    if monico_orig
+        .iter()
+        .any(|c| !c.re.is_finite() || !c.im.is_finite())
+    {
         return salida;
     }
     let max_coef = monico_orig[1..]
@@ -106,7 +109,11 @@ pub fn raices(p_in: &[C64]) -> Vec<C64> {
                 s = s.max(ck.powf(1.0 / k as f64));
             }
         }
-        if s.is_finite() && s > 1.0 { s } else { 1.0 }
+        if s.is_finite() && s > 1.0 {
+            s
+        } else {
+            1.0
+        }
     } else {
         1.0
     };
@@ -122,11 +129,7 @@ pub fn raices(p_in: &[C64]) -> Vec<C64> {
             monico.push(C64::new(0.0, 0.0));
         }
     }
-    let radio = 1.0
-        + monico[1..]
-            .iter()
-            .map(|c| c.norm())
-            .fold(0.0_f64, f64::max);
+    let radio = 1.0 + monico[1..].iter().map(|c| c.norm()).fold(0.0_f64, f64::max);
     if !radio.is_finite() {
         return salida;
     }
@@ -287,7 +290,12 @@ fn coeficientes(val: Option<&Value>, donde: &str) -> Result<Vec<C64>, ErrorDiagr
             "{donde}: tiene que ser una lista de coeficientes, como [1, 3, 2]"
         )));
     };
-    let p = recortar(&lista.into_iter().map(|x| C64::new(x, 0.0)).collect::<Vec<_>>());
+    let p = recortar(
+        &lista
+            .into_iter()
+            .map(|x| C64::new(x, 0.0))
+            .collect::<Vec<_>>(),
+    );
     if p.iter().all(|c| c.norm() < 1e-14) {
         return Err(err(format!("{donde}: es el polinomio nulo")));
     }
@@ -355,7 +363,10 @@ pub fn grado_sistema(s: &Sistema) -> usize {
 pub fn sistema(dato: &Value, donde: &str) -> Result<Sistema, ErrorDiagrama> {
     if !dato.is_boolean() && dato.is_number() {
         let k = numero(dato, donde)?;
-        return Ok(Sistema::new(vec![C64::new(k, 0.0)], vec![C64::new(1.0, 0.0)]));
+        return Ok(Sistema::new(
+            vec![C64::new(k, 0.0)],
+            vec![C64::new(1.0, 0.0)],
+        ));
     }
     let Some(obj) = dato.as_object() else {
         return Err(err(format!(
@@ -367,7 +378,9 @@ pub fn sistema(dato: &Value, donde: &str) -> Result<Sistema, ErrorDiagrama> {
         None => 0.0,
     };
     if delay < 0.0 {
-        return Err(err(format!("{donde}.delay: el tiempo muerto no puede ser negativo")));
+        return Err(err(format!(
+            "{donde}.delay: el tiempo muerto no puede ser negativo"
+        )));
     }
     let etiqueta = obj
         .get("label")
@@ -507,7 +520,10 @@ impl Lazo {
         let cg = self.controlador.serie(&self.planta);
         let h = &self.sensor;
         let num = mul(&cg.num, &h.den);
-        let prod_nh: Vec<C64> = mul(&cg.num, &h.num).into_iter().map(|c| c * (-self.signo)).collect();
+        let prod_nh: Vec<C64> = mul(&cg.num, &h.num)
+            .into_iter()
+            .map(|c| c * (-self.signo))
+            .collect();
         let den = suma(&mul(&cg.den, &h.den), &prod_nh);
         Sistema::new(recortar(&num), recortar(&den))
     }
@@ -528,7 +544,11 @@ pub fn lazo(dato: &Value, donde: &str) -> Result<Lazo, ErrorDiagrama> {
     let signo = match signo_str {
         "-" => -1.0,
         "+" => 1.0,
-        _ => return Err(err(format!("{donde}.sign: es '-' (realimentación negativa) o '+'"))),
+        _ => {
+            return Err(err(format!(
+                "{donde}.sign: es '-' (realimentación negativa) o '+'"
+            )))
+        }
     };
     let planta = sistema(plant_v, &format!("{donde}.plant"))?;
     let controlador = match obj.get("controller") {
@@ -717,7 +737,11 @@ pub fn simular_abierto(
         let t = i as f64 * dt;
         let u = entrada(tipo, amplitud, t, dt)?;
         let y = estado.paso(u);
-        if !t.is_finite() || !u.is_finite() || !y.is_finite() || estado.x.iter().any(|x| !x.is_finite()) {
+        if !t.is_finite()
+            || !u.is_finite()
+            || !y.is_finite()
+            || estado.x.iter().any(|x| !x.is_finite())
+        {
             return Err(err("la simulación diverge fuera del rango finito"));
         }
         ts.push(t);
@@ -1229,9 +1253,13 @@ mod tests {
             json!({"type": "time_response", "system": {"gain": 1, "tau": 1, "delay": 1e308}}),
             json!({"type": "time_response", "system": {"gain": 1, "tau": 1, "delay": -1.0}}),
         ] {
-            let mut lienzo = dibu_core::Lienzo::new(dibu_core::Paleta::para(true), "test".to_string());
+            let mut lienzo =
+                dibu_core::Lienzo::new(dibu_core::Paleta::para(true), "test".to_string());
             let res = crate::plots::render_time_response(&mut lienzo, val.as_object().unwrap());
-            assert!(res.is_err(), "render_time_response debe devolver Err para {val}");
+            assert!(
+                res.is_err(),
+                "render_time_response debe devolver Err para {val}"
+            );
         }
     }
 }

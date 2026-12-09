@@ -14,7 +14,11 @@ use std::process::ExitCode;
 mod layout;
 
 #[derive(Parser)]
-#[command(name = "dibu", version, about = "Generador rápido de diagramas SVG educativos")]
+#[command(
+    name = "dibu",
+    version,
+    about = "Generador rápido de diagramas SVG educativos"
+)]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
@@ -88,10 +92,12 @@ struct BatchReq {
 
 fn cargar_tema(spec: Option<&str>, color: bool) -> Result<Theme, ErrorDiagrama> {
     let env_theme = std::env::var("DIBU_THEME").ok();
-    let efectivo = spec
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .or_else(|| env_theme.as_deref().map(str::trim).filter(|s| !s.is_empty()));
+    let efectivo = spec.map(str::trim).filter(|s| !s.is_empty()).or_else(|| {
+        env_theme
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    });
     match efectivo {
         Some(s) => {
             let ruta = Path::new(s);
@@ -182,7 +188,11 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("md")))
+        .filter(|p| {
+            p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("md"))
+        })
         .collect();
     mds.sort();
 
@@ -256,9 +266,16 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
                 }
             }
         }
-        if escribir && fs::read_dir(&destino).map(|mut it| it.next().is_none()).unwrap_or(false) {
+        if escribir
+            && fs::read_dir(&destino)
+                .map(|mut it| it.next().is_none())
+                .unwrap_or(false)
+        {
             if let Err(e) = fs::remove_dir(&destino) {
-                eprintln!("Error: no se pudo borrar directorio {}: {e}", destino.display());
+                eprintln!(
+                    "Error: no se pudo borrar directorio {}: {e}",
+                    destino.display()
+                );
                 errores += 1;
             }
         }
@@ -288,11 +305,9 @@ fn archivos_layout(rutas: &[PathBuf]) -> Vec<PathBuf> {
             }
             if h.is_dir() {
                 recorrer(&h, salida);
-            } else if h
-                .extension()
-                .and_then(|e| e.to_str())
-                .is_some_and(|e| ["yaml", "yml", "json", "md"].contains(&e.to_ascii_lowercase().as_str()))
-            {
+            } else if h.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+                ["yaml", "yml", "json", "md"].contains(&e.to_ascii_lowercase().as_str())
+            }) {
                 salida.push(h);
             }
         }
@@ -381,7 +396,11 @@ fn comando_layout(rutas: &[PathBuf], escribir: bool, todas: bool, verificar: boo
         mostrar(&ruta.display().to_string(), &cambios);
         if escribir {
             match fs::write(&ruta, nuevo) {
-                Ok(()) => println!("✓ Escrito: {} ({} posiciones)", ruta.display(), cambios.len()),
+                Ok(()) => println!(
+                    "✓ Escrito: {} ({} posiciones)",
+                    ruta.display(),
+                    cambios.len()
+                ),
                 Err(e) => {
                     eprintln!("Error escribiendo {}: {e}", ruta.display());
                     errores += 1;
@@ -458,7 +477,10 @@ fn main() -> ExitCode {
                 eprintln!("Error creando {}: {e}", output_dir.display());
                 return ExitCode::from(2);
             }
-            let stem = archivo.file_stem().and_then(|s| s.to_str()).unwrap_or("bloque");
+            let stem = archivo
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("bloque");
             let mut escritos = 0usize;
             let mut error_seguridad = false;
             for (idx, bloque) in bloques.iter().enumerate() {
@@ -550,7 +572,8 @@ fn main() -> ExitCode {
                                 } else {
                                     Ok(tema_sesion.clone())
                                 };
-                                match tema_res.and_then(|t| reg.renderizar_con_tema(&req.block, &t)) {
+                                match tema_res.and_then(|t| reg.renderizar_con_tema(&req.block, &t))
+                                {
                                     Ok(svg) => BatchResp {
                                         id: req.id,
                                         svg: Some(svg),
@@ -646,7 +669,9 @@ fn main() -> ExitCode {
                 errores += e;
             }
             if cambios > 0 && !verificar {
-                eprintln!("Se actualizaron los SVG de los diagramas: agregalos al commit (git add).");
+                eprintln!(
+                    "Se actualizaron los SVG de los diagramas: agregalos al commit (git add)."
+                );
             }
             if cambios > 0 || errores > 0 {
                 ExitCode::FAILURE

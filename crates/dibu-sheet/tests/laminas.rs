@@ -197,7 +197,10 @@ fn interlock_muestra_numero_burbujas_escalan_y_titulo_largo_salta_dos_lineas() {
         ]
     });
     let svg = reg.renderizar(v.as_object().unwrap(), true).unwrap();
-    assert!(svg.contains(">PSHH<") && svg.contains(">201<"), "interlock debe mostrar número");
+    assert!(
+        svg.contains(">PSHH<") && svg.contains(">201<"),
+        "interlock debe mostrar número"
+    );
     assert!(svg.contains(">FSL<") && svg.contains(">051A<"));
     assert!(svg.contains(">PI<") && svg.contains(">IA-001<"));
     // El título largo debe partirse en 2 líneas sin perder la segunda parte.

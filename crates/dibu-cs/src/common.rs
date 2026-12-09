@@ -184,11 +184,7 @@ pub fn valores(b: &Bloque) -> Result<Vec<String>, ErrorDiagrama> {
         .collect())
 }
 
-pub fn lista_de<'a>(
-    b: &'a Bloque,
-    clave: &str,
-    tipo: &str,
-) -> Result<&'a [Value], ErrorDiagrama> {
+pub fn lista_de<'a>(b: &'a Bloque, clave: &str, tipo: &str) -> Result<&'a [Value], ErrorDiagrama> {
     match b.get(clave) {
         Some(Value::Array(arr)) if !arr.is_empty() => Ok(arr.as_slice()),
         _ => Err(ErrorDiagrama::new(format!(
@@ -212,7 +208,10 @@ pub fn punteros(b: &Bloque, limite: usize) -> BTreeMap<usize, Vec<String>> {
         }
         if let Ok(idx) = idx_s.parse::<usize>() {
             if idx < limite {
-                salida.entry(idx).or_default().push(etiqueta.trim().to_string());
+                salida
+                    .entry(idx)
+                    .or_default()
+                    .push(etiqueta.trim().to_string());
             }
         }
     }
@@ -308,22 +307,14 @@ pub fn titulo_cabecera(cabecera: &Bloque) -> String {
     }
 }
 
-pub fn ancho_cabecera(
-    cabecera: &Bloque,
-    campos: &[CampoCabecera],
-    valores: &[String],
-) -> f64 {
+pub fn ancho_cabecera(cabecera: &Bloque, campos: &[CampoCabecera], valores: &[String]) -> f64 {
     let max_nombre = campos
         .iter()
         .map(|campo| campo.nombre.chars().count())
         .max()
         .unwrap_or(0) as f64;
     let nombres = max_nombre * 7.4 + 16.0;
-    let max_valor = valores
-        .iter()
-        .map(|v| v.chars().count())
-        .max()
-        .unwrap_or(0) as f64;
+    let max_valor = valores.iter().map(|v| v.chars().count()).max().unwrap_or(0) as f64;
     let titulo = titulo_cabecera(cabecera);
     (nombres + (max_valor * 8.0 + 18.0).max(44.0)).max(titulo.chars().count() as f64 * 7.0 + 8.0)
 }
@@ -535,7 +526,10 @@ pub fn tabla(
         }
     }
 
-    (anchos.iter().sum(), cab_h + filas.len() as f64 * opts.fila_h)
+    (
+        anchos.iter().sum(),
+        cab_h + filas.len() as f64 * opts.fila_h,
+    )
 }
 
 pub fn panel(
@@ -619,23 +613,48 @@ pub fn agregar_sub_lienzo(c: &mut Lienzo, dx: f64, dy: f64, sub: Lienzo) {
 
 /// `summary`: una o varias líneas de resumen al pie del diagrama (el `sizeof`, el relleno, el
 /// patrón de acceso), debajo de una línea fina. Devuelve el tamaño con el pie.
-pub fn pie_resumen(c: &mut Lienzo, b: &Bloque, (ancho, alto): Punto) -> Result<Punto, ErrorDiagrama> {
+pub fn pie_resumen(
+    c: &mut Lienzo,
+    b: &Bloque,
+    (ancho, alto): Punto,
+) -> Result<Punto, ErrorDiagrama> {
     let lineas: Vec<String> = match b.get("summary") {
         None | Some(Value::Null) => return Ok((ancho, alto)),
         Some(Value::Array(l)) => l.iter().map(texto).collect(),
-        Some(v @ (Value::String(_) | Value::Number(_))) => texto(v).lines().map(str::to_string).collect(),
-        Some(_) => return Err(ErrorDiagrama::new("'summary' tiene que ser un texto o una lista de textos")),
+        Some(v @ (Value::String(_) | Value::Number(_))) => {
+            texto(v).lines().map(str::to_string).collect()
+        }
+        Some(_) => {
+            return Err(ErrorDiagrama::new(
+                "'summary' tiene que ser un texto o una lista de textos",
+            ))
+        }
     };
-    let lineas: Vec<String> = lineas.into_iter().filter(|l| !l.trim().is_empty()).collect();
+    let lineas: Vec<String> = lineas
+        .into_iter()
+        .filter(|l| !l.trim().is_empty())
+        .collect();
     if lineas.is_empty() {
         return Ok((ancho, alto));
     }
-    let largo = lineas.iter().map(|l| ancho_texto(l, 11.0)).fold(0.0, f64::max);
+    let largo = lineas
+        .iter()
+        .map(|l| ancho_texto(l, 11.0))
+        .fold(0.0, f64::max);
     let ancho = ancho.max(largo + 4.0);
     let y = alto + 10.0;
     c.linea(0.0, y, ancho, y, "strokeMuted", 1.0, None, "");
     for (i, l) in lineas.iter().enumerate() {
-        c.t(0.0, y + 18.0 + i as f64 * 16.0, l, 11.0, 600, "textSub", "start", SANS);
+        c.t(
+            0.0,
+            y + 18.0 + i as f64 * 16.0,
+            l,
+            11.0,
+            600,
+            "textSub",
+            "start",
+            SANS,
+        );
     }
     Ok((ancho, y + 10.0 + lineas.len() as f64 * 16.0))
 }
@@ -755,7 +774,10 @@ mod tests {
             json!("p:0, q:2, r:99, s:-1, bad, t:0"),
         );
         let ptrs = punteros(&b, 4);
-        assert_eq!(ptrs.get(&0).unwrap(), &vec!["p".to_string(), "t".to_string()]);
+        assert_eq!(
+            ptrs.get(&0).unwrap(),
+            &vec!["p".to_string(), "t".to_string()]
+        );
         assert_eq!(ptrs.get(&2).unwrap(), &vec!["q".to_string()]);
         assert!(!ptrs.contains_key(&99));
     }
@@ -910,7 +932,16 @@ mod tests {
         c.ancho_min = 50.0;
         let mut sub = sub_lienzo(&c);
         sub.ancho_min = 120.0;
-        sub.t(0.0, 14.0, "Vista lógica", 10.5, 400, "textMuted", "start", MONO);
+        sub.t(
+            0.0,
+            14.0,
+            "Vista lógica",
+            10.5,
+            400,
+            "textMuted",
+            "start",
+            MONO,
+        );
         agregar_sub_lienzo(&mut c, 0.0, 100.0, sub);
         assert_eq!(c.ancho_min, 120.0);
         assert!(c.partes[0].starts_with(r#"<g transform="translate(0, 100.0)">"#));

@@ -466,7 +466,10 @@ fn partir_dos_lineas(t: &str, size: f64, ancho: f64) -> (Vec<String>, bool) {
                 l1.push_str(palabra);
             } else if l1.is_empty() {
                 // Palabra más larga que un renglón: cortar por caracteres.
-                let (a, b) = t.char_indices().nth(caben).map_or((t, ""), |(i, _)| t.split_at(i));
+                let (a, b) = t
+                    .char_indices()
+                    .nth(caben)
+                    .map_or((t, ""), |(i, _)| t.split_at(i));
                 let (l2, trunc) = recortar_con_aviso(b.trim_start(), size, ancho);
                 return (vec![a.to_string(), l2], trunc);
             } else {

@@ -89,7 +89,9 @@ mod tests {
         ];
         for v in deben_pasar {
             let b = v.as_object().unwrap();
-            let svg = reg.renderizar(b, true).unwrap_or_else(|e| panic!("falló {v}: {e}"));
+            let svg = reg
+                .renderizar(b, true)
+                .unwrap_or_else(|e| panic!("falló {v}: {e}"));
             assert!(!svg.contains("NaN"), "NaN en {v}: {svg}");
             assert!(!svg.contains("inf"), "inf en {v}: {svg}");
         }
@@ -113,8 +115,15 @@ mod tests {
             let svg = reg
                 .renderizar(v.as_object().unwrap(), true)
                 .unwrap_or_else(|e| panic!("falló {v}: {e}"));
-            assert!(!svg.contains("NaN") && !svg.contains("inf"), "inf/NaN en {v}: {svg}");
-            assert!(svg.len() < 20_000, "SVG desproporcionado para {v}: {} bytes", svg.len());
+            assert!(
+                !svg.contains("NaN") && !svg.contains("inf"),
+                "inf/NaN en {v}: {svg}"
+            );
+            assert!(
+                svg.len() < 20_000,
+                "SVG desproporcionado para {v}: {} bytes",
+                svg.len()
+            );
         }
 
         // F2: grados polinomiales > MAX_GRADO_SISTEMA (ej. 40, 60) se rechazan al instante (< 50 ms)

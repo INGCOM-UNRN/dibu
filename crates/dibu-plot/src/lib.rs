@@ -198,7 +198,16 @@ impl Ejes {
                                 } else {
                                     fmt_g(Some(v), 3)
                                 };
-                                c.t(x, cfg.y0 + cfg.h + 14.0, &lbl, 9.0, 400, "textSub", "middle", MONO);
+                                c.t(
+                                    x,
+                                    cfg.y0 + cfg.h + 14.0,
+                                    &lbl,
+                                    9.0,
+                                    400,
+                                    "textSub",
+                                    "middle",
+                                    MONO,
+                                );
                             }
                         }
                     }
@@ -211,7 +220,16 @@ impl Ejes {
                     continue;
                 }
                 if cfg.grilla {
-                    c.linea(x, cfg.y0, x, cfg.y0 + cfg.h, "strokeMuted", 0.4, None, "2 4");
+                    c.linea(
+                        x,
+                        cfg.y0,
+                        x,
+                        cfg.y0 + cfg.h,
+                        "strokeMuted",
+                        0.4,
+                        None,
+                        "2 4",
+                    );
                 }
                 c.t(
                     x,
@@ -231,7 +249,16 @@ impl Ejes {
                 continue;
             }
             if cfg.grilla {
-                c.linea(cfg.x0, y, cfg.x0 + cfg.w, y, "strokeMuted", 0.4, None, "2 4");
+                c.linea(
+                    cfg.x0,
+                    y,
+                    cfg.x0 + cfg.w,
+                    y,
+                    "strokeMuted",
+                    0.4,
+                    None,
+                    "2 4",
+                );
             }
             c.t(
                 cfg.x0 - 6.0,
@@ -335,7 +362,10 @@ impl Ejes {
     }
 
     pub fn adentro(&self, x: f64, y: f64) -> bool {
-        x >= self.x0 - 0.5 && x <= self.x0 + self.w + 0.5 && y >= self.y0 - 0.5 && y <= self.y0 + self.h + 0.5
+        x >= self.x0 - 0.5
+            && x <= self.x0 + self.w + 0.5
+            && y >= self.y0 - 0.5
+            && y <= self.y0 + self.h + 0.5
     }
 
     fn recortar(&self, a: Punto, b: Punto) -> Option<(Punto, Punto)> {
@@ -348,7 +378,12 @@ impl Ejes {
             return None;
         }
         let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
-        for (p, q) in [(-dx, a.0 - x0), (dx, x1 - a.0), (-dy, a.1 - y0), (dy, y1 - a.1)] {
+        for (p, q) in [
+            (-dx, a.0 - x0),
+            (dx, x1 - a.0),
+            (-dy, a.1 - y0),
+            (dy, y1 - a.1),
+        ] {
             if p == 0.0 {
                 if q < 0.0 {
                     return None;
@@ -365,7 +400,10 @@ impl Ejes {
                 return None;
             }
         }
-        Some(((a.0 + t0 * dx, a.1 + t0 * dy), (a.0 + t1 * dx, a.1 + t1 * dy)))
+        Some((
+            (a.0 + t0 * dx, a.1 + t0 * dy),
+            (a.0 + t1 * dx, a.1 + t1 * dy),
+        ))
     }
 
     pub fn curva(&self, c: &mut Lienzo, puntos: &[Punto], estilo: usize, ancho: f64, color: &str) {
@@ -419,7 +457,16 @@ impl Ejes {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn guia(&self, c: &mut Lienzo, x1: f64, y1: f64, x2: f64, y2: f64, guiones: &str, color: &str) {
+    pub fn guia(
+        &self,
+        c: &mut Lienzo,
+        x1: f64,
+        y1: f64,
+        x2: f64,
+        y2: f64,
+        guiones: &str,
+        color: &str,
+    ) {
         let (px1, py1) = (self.px(x1), self.py(y1));
         let (px2, py2) = (self.px(x2), self.py(y2));
         if px1.is_finite() && py1.is_finite() && px2.is_finite() && py2.is_finite() {
@@ -473,7 +520,16 @@ pub fn leyenda(c: &mut Lienzo, x: f64, y: f64, etiquetas: &[String]) -> f64 {
             x + 26.0,
             c.pal.stroke_main
         ));
-        c.t(x + 32.0, yi + 4.0, etiqueta, 10.0, 400, "textMain", "start", MONO);
+        c.t(
+            x + 32.0,
+            yi + 4.0,
+            etiqueta,
+            10.0,
+            400,
+            "textMain",
+            "start",
+            MONO,
+        );
     }
     etiquetas.len() as f64 * 16.0
 }

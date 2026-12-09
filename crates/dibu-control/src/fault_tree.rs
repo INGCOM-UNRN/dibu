@@ -68,7 +68,11 @@ struct NodoFta {
     sub_w: f64,
 }
 
-fn parse_gate(s: &str, m: &serde_json::Map<String, Value>, donde: &str) -> Result<Compuerta, ErrorDiagrama> {
+fn parse_gate(
+    s: &str,
+    m: &serde_json::Map<String, Value>,
+    donde: &str,
+) -> Result<Compuerta, ErrorDiagrama> {
     let up = s.trim().to_ascii_uppercase();
     match up.as_str() {
         "AND" => Ok(Compuerta::And),
@@ -122,7 +126,11 @@ fn parse_nodo_fta(
     } else {
         format!("E{}", *contador)
     };
-    let label = if label_raw.is_empty() { id.clone() } else { label_raw };
+    let label = if label_raw.is_empty() {
+        id.clone()
+    } else {
+        label_raw
+    };
 
     let hijos_v = m
         .get("children")
@@ -131,11 +139,17 @@ fn parse_nodo_fta(
 
     if let Some(arr) = hijos_v {
         if arr.is_empty() {
-            return Err(err(format!("{donde}: una compuerta necesita al menos un hijo")));
+            return Err(err(format!(
+                "{donde}: una compuerta necesita al menos un hijo"
+            )));
         }
         let gate_s = {
             let g = texto_opt(m, "gate");
-            if g.is_empty() { "OR".into() } else { g }
+            if g.is_empty() {
+                "OR".into()
+            } else {
+                g
+            }
         };
         let gate = parse_gate(&gate_s, m, donde)?;
         if let Compuerta::KofN(k) = gate {
@@ -183,13 +197,17 @@ fn parse_nodo_fta(
         let prob = match (p_opt, lambda) {
             (Some(p), _) => {
                 if !(0.0..=1.0).contains(&p) {
-                    return Err(err(format!("{donde}.p: tiene que estar entre 0 y 1 (no {p})")));
+                    return Err(err(format!(
+                        "{donde}.p: tiene que estar entre 0 y 1 (no {p})"
+                    )));
                 }
                 p
             }
             (None, Some(lam)) => {
                 if lam < 0.0 {
-                    return Err(err(format!("{donde}.lambda: no puede ser negativa ({lam})")));
+                    return Err(err(format!(
+                        "{donde}.lambda: no puede ser negativa ({lam})"
+                    )));
                 }
                 1.0 - (-lam * t_mision).exp()
             }
@@ -250,7 +268,8 @@ fn minimal_cut_sets(nodo: &NodoFta) -> Vec<BTreeSet<String>> {
             let mut acc = Vec::new();
             let mut comb = Vec::new();
             combinaciones(sub.len(), *k, 0, &mut comb, &mut |idxs| {
-                let elegidos: Vec<Vec<BTreeSet<String>>> = idxs.iter().map(|&i| sub[i].clone()).collect();
+                let elegidos: Vec<Vec<BTreeSet<String>>> =
+                    idxs.iter().map(|&i| sub[i].clone()).collect();
                 acc.extend(producto_cortes(&elegidos));
             });
             acc
@@ -278,7 +297,13 @@ fn producto_cortes(listas: &[Vec<BTreeSet<String>>]) -> Vec<BTreeSet<String>> {
     acc
 }
 
-fn combinaciones(n: usize, k: usize, start: usize, cur: &mut Vec<usize>, f: &mut impl FnMut(&[usize])) {
+fn combinaciones(
+    n: usize,
+    k: usize,
+    start: usize,
+    cur: &mut Vec<usize>,
+    f: &mut impl FnMut(&[usize]),
+) {
     if cur.len() == k {
         f(cur);
         return;
@@ -305,7 +330,9 @@ fn minimizar_cortes(mut cortes: Vec<BTreeSet<String>>) -> Vec<BTreeSet<String>> 
 /// Probabilidad exacta por inclusión-exclusión sobre MCS (hasta 12 cortes) o cota mínima/rare-event.
 fn prob_desde_mcs(mcs: &[BTreeSet<String>], basicos: &BTreeMap<String, f64>) -> f64 {
     let prob_corte = |c: &BTreeSet<String>| -> f64 {
-        c.iter().map(|id| basicos.get(id).copied().unwrap_or(0.0)).product()
+        c.iter()
+            .map(|id| basicos.get(id).copied().unwrap_or(0.0))
+            .product()
     };
     if mcs.is_empty() {
         return 0.0;
@@ -412,7 +439,16 @@ fn dibujar_compuerta_fta(c: &mut Lienzo, x: f64, y_top: f64, gate: &Compuerta) {
             ));
         }
     }
-    c.t(x, y_top + h * 0.72, &gate.etiqueta(), 7.5, 700, "textMain", "middle", MONO);
+    c.t(
+        x,
+        y_top + h * 0.72,
+        &gate.etiqueta(),
+        7.5,
+        700,
+        "textMain",
+        "middle",
+        MONO,
+    );
 }
 
 fn dibujar_fta(c: &mut Lienzo, n: &NodoFta, es_raiz: bool, blank: bool, max_y: &mut f64) {
@@ -424,7 +460,16 @@ fn dibujar_fta(c: &mut Lienzo, n: &NodoFta, es_raiz: bool, blank: bool, max_y: &
         // Evento tope o intermedio: rectángulo + compuerta debajo.
         let fill = if es_raiz { "fillHeader" } else { "fillCell" };
         c.r(bx, by, w, BOX_H, fill, if es_raiz { 1.8 } else { 1.4 }, 3.0);
-        c.t(n.x, by + 14.0, &n.label, 8.5, 700, "textMain", "middle", SANS);
+        c.t(
+            n.x,
+            by + 14.0,
+            &n.label,
+            8.5,
+            700,
+            "textMain",
+            "middle",
+            SANS,
+        );
         if blank && es_raiz {
             c.vacio(n.x - 24.0, n.x + 24.0, by + 27.0);
         } else {
@@ -443,7 +488,16 @@ fn dibujar_fta(c: &mut Lienzo, n: &NodoFta, es_raiz: bool, blank: bool, max_y: &
         c.linea(n.x, by + BOX_H, n.x, y_gate, "strokeMain", 1.3, None, "");
         dibujar_compuerta_fta(c, n.x, y_gate, gate);
         let y_bus = y_gate + GATE_H + 10.0;
-        c.linea(n.x, y_gate + GATE_H, n.x, y_bus, "strokeMain", 1.3, None, "");
+        c.linea(
+            n.x,
+            y_gate + GATE_H,
+            n.x,
+            y_bus,
+            "strokeMain",
+            1.3,
+            None,
+            "",
+        );
         if let (Some(prim), Some(ult)) = (n.hijos.first(), n.hijos.last()) {
             c.linea(prim.x, y_bus, ult.x, y_bus, "strokeMain", 1.3, None, "");
         }
@@ -456,7 +510,16 @@ fn dibujar_fta(c: &mut Lienzo, n: &NodoFta, es_raiz: bool, blank: bool, max_y: &
         // Evento básico: rectángulo superior de etiqueta + círculo abajo (símbolo estándar FTA).
         let r = 18.0;
         c.r(bx, by, w, 24.0, "fillCell", 1.2, 2.0);
-        c.t(n.x, by + 15.0, &n.label, 8.2, 600, "textMain", "middle", SANS);
+        c.t(
+            n.x,
+            by + 15.0,
+            &n.label,
+            8.2,
+            600,
+            "textMain",
+            "middle",
+            SANS,
+        );
         let cy = by + 24.0 + 6.0 + r;
         c.linea(n.x, by + 24.0, n.x, cy - r, "strokeMain", 1.2, None, "");
         c.add(format!(
@@ -490,7 +553,11 @@ fn render_eta(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         .ok_or_else(|| err("ETA necesita 'initiating: {label, freq|p}'"))?;
     let init_label = {
         let s = texto_opt(init, "label");
-        if s.is_empty() { "Evento iniciador".into() } else { s }
+        if s.is_empty() {
+            "Evento iniciador".into()
+        } else {
+            s
+        }
     };
     let init_freq = init
         .get("freq")
@@ -523,7 +590,11 @@ fn render_eta(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             return Err(err(format!("barriers[{i}].pFail fuera de [0, 1]")));
         }
         barreras.push(BarreraEta {
-            label: if label.is_empty() { format!("B{}", i + 1) } else { label },
+            label: if label.is_empty() {
+                format!("B{}", i + 1)
+            } else {
+                label
+            },
             p_fail,
         });
     }
@@ -547,12 +618,36 @@ fn render_eta(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     // Encabezados de columnas (Iniciador + Barreras + Resultado).
     let cab_col = |c: &mut Lienzo, x: f64, w: f64, titulo: &str, sub: &str| {
         c.r(x, y_cab, w, cab_h, "fillHeader", 1.0, 0.0);
-        c.t(x + w / 2.0, y_cab + 14.0, titulo, 8.5, 700, "textMain", "middle", SANS);
+        c.t(
+            x + w / 2.0,
+            y_cab + 14.0,
+            titulo,
+            8.5,
+            700,
+            "textMain",
+            "middle",
+            SANS,
+        );
         if !sub.is_empty() {
-            c.t(x + w / 2.0, y_cab + 26.0, sub, 7.5, 400, "textSub", "middle", MONO);
+            c.t(
+                x + w / 2.0,
+                y_cab + 26.0,
+                sub,
+                7.5,
+                400,
+                "textSub",
+                "middle",
+                MONO,
+            );
         }
     };
-    cab_col(c, x0, col_w, &init_label, &format!("f = {}", fmt_prob(init_freq)));
+    cab_col(
+        c,
+        x0,
+        col_w,
+        &init_label,
+        &format!("f = {}", fmt_prob(init_freq)),
+    );
     for (k, bar) in barreras.iter().enumerate() {
         cab_col(
             c,
@@ -567,7 +662,9 @@ fn render_eta(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     cab_col(c, x_res, res_w, "Secuencia / Frecuencia", "");
 
     // Posición vertical de cada hoja.
-    let ys_hoja: Vec<f64> = (0..hojas).map(|i| y_body + (i as f64 + 0.5) * row_h).collect();
+    let ys_hoja: Vec<f64> = (0..hojas)
+        .map(|i| y_body + (i as f64 + 0.5) * row_h)
+        .collect();
 
     // Trazar árbol binario recursivamente.
     #[allow(clippy::too_many_arguments)]
@@ -589,16 +686,61 @@ fn render_eta(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             return y;
         }
         let mitad = cantidad / 2;
-        let y_arriba = trazar_rama(c, nivel + 1, idx_inicio, mitad, x0, col_w, ys_hoja, barreras);
-        let y_abajo = trazar_rama(c, nivel + 1, idx_inicio + mitad, mitad, x0, col_w, ys_hoja, barreras);
+        let y_arriba = trazar_rama(
+            c,
+            nivel + 1,
+            idx_inicio,
+            mitad,
+            x0,
+            col_w,
+            ys_hoja,
+            barreras,
+        );
+        let y_abajo = trazar_rama(
+            c,
+            nivel + 1,
+            idx_inicio + mitad,
+            mitad,
+            x0,
+            col_w,
+            ys_hoja,
+            barreras,
+        );
         let y_mid = (y_arriba + y_abajo) / 2.0;
         let x_split = x_der;
         c.linea(x_izq, y_mid, x_split, y_mid, "strokeMain", 1.4, None, "");
-        c.linea(x_split, y_arriba, x_split, y_abajo, "strokeMain", 1.4, None, "");
+        c.linea(
+            x_split,
+            y_arriba,
+            x_split,
+            y_abajo,
+            "strokeMain",
+            1.4,
+            None,
+            "",
+        );
         if nivel < barreras.len() {
             let pf = barreras[nivel].p_fail;
-            c.t(x_split + 4.0, y_arriba - 4.0, &format!("Éxito ({})", fmt_prob(1.0 - pf)), 7.2, 600, "textSub", "start", MONO);
-            c.t(x_split + 4.0, y_abajo + 10.0, &format!("Falla ({})", fmt_prob(pf)), 7.2, 600, "textMain", "start", MONO);
+            c.t(
+                x_split + 4.0,
+                y_arriba - 4.0,
+                &format!("Éxito ({})", fmt_prob(1.0 - pf)),
+                7.2,
+                600,
+                "textSub",
+                "start",
+                MONO,
+            );
+            c.t(
+                x_split + 4.0,
+                y_abajo + 10.0,
+                &format!("Falla ({})", fmt_prob(pf)),
+                7.2,
+                600,
+                "textMain",
+                "start",
+                MONO,
+            );
         }
         y_mid
     }
@@ -621,7 +763,16 @@ fn render_eta(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         }
         let cons = consecuencias.get(i).map(String::as_str).unwrap_or("");
         if blank {
-            c.t(x_res + 8.0, y + 3.5, &format!("{cod}:"), 8.5, 700, "textMain", "start", MONO);
+            c.t(
+                x_res + 8.0,
+                y + 3.5,
+                &format!("{cod}:"),
+                8.5,
+                700,
+                "textMain",
+                "start",
+                MONO,
+            );
             c.vacio(x_res + 46.0, x_res + 110.0, y + 3.5);
         } else {
             let txt = if cons.is_empty() {
@@ -629,7 +780,16 @@ fn render_eta(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             } else {
                 format!("{cod}: {} ({cons})", fmt_prob(f))
             };
-            c.t(x_res + 8.0, y + 3.5, &txt, 8.2, 600, "textMain", "start", MONO);
+            c.t(
+                x_res + 8.0,
+                y + 3.5,
+                &txt,
+                8.2,
+                600,
+                "textMain",
+                "start",
+                MONO,
+            );
         }
     }
 
@@ -679,19 +839,45 @@ pub fn render_fault_tree(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
             format!("{{{}}}", items.join(", "))
         })
         .collect();
-    let linea_mcs = format!("Conjuntos mínimos de corte ({}): {}", mcs.len(), mcs_strs.join("  |  "));
+    let linea_mcs = format!(
+        "Conjuntos mínimos de corte ({}): {}",
+        mcs.len(),
+        mcs_strs.join("  |  ")
+    );
     let linea_prob = if blank {
         "P(Evento Tope) = ________".to_string()
     } else {
-        format!("P(Evento Tope) = {}   (t = {})", fmt_prob(p_top_exact), fmt_prob(t_mision))
+        format!(
+            "P(Evento Tope) = {}   (t = {})",
+            fmt_prob(p_top_exact),
+            fmt_prob(t_mision)
+        )
     };
     let panel_w = ancho_arbol
         .max(ancho_texto(&linea_mcs, 8.5) + 24.0)
         .max(ancho_texto(&linea_prob, 9.0) + 24.0);
     let panel_h = 44.0;
     c.r(16.0, y_panel, panel_w, panel_h, "fillHeader", 1.1, 3.0);
-    c.t(26.0, y_panel + 17.0, &linea_prob, 9.0, 700, "textMain", "start", MONO);
-    c.t(26.0, y_panel + 34.0, &linea_mcs, 8.3, 400, "textSub", "start", MONO);
+    c.t(
+        26.0,
+        y_panel + 17.0,
+        &linea_prob,
+        9.0,
+        700,
+        "textMain",
+        "start",
+        MONO,
+    );
+    c.t(
+        26.0,
+        y_panel + 34.0,
+        &linea_mcs,
+        8.3,
+        400,
+        "textSub",
+        "start",
+        MONO,
+    );
 
     Ok((panel_w + 32.0, y_panel + panel_h + 14.0))
 }

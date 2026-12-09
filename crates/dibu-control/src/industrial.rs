@@ -50,8 +50,16 @@ impl Pieza {
             let n = dx.hypot(dy);
             return (self.x + dx / n * self.mw, self.y + dy / n * self.mw);
         }
-        let tx = if dx != 0.0 { self.mw / dx.abs() } else { f64::INFINITY };
-        let ty = if dy != 0.0 { self.mh / dy.abs() } else { f64::INFINITY };
+        let tx = if dx != 0.0 {
+            self.mw / dx.abs()
+        } else {
+            f64::INFINITY
+        };
+        let ty = if dy != 0.0 {
+            self.mh / dy.abs()
+        } else {
+            f64::INFINITY
+        };
         let t = tx.min(ty);
         (self.x + dx * t, self.y + dy * t)
     }
@@ -117,7 +125,11 @@ pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, ErrorDiagrama>
             tam,
             fijo: fijo(e, format!("equipment[{i}].at"))?,
             clase: Clase::Equipo,
-            rotulo: if str_opt(e, "label").is_some() && !es_valvula { 0.4 } else { 0.0 },
+            rotulo: if str_opt(e, "label").is_some() && !es_valvula {
+                0.4
+            } else {
+                0.0
+            },
             grupo: None,
         });
         ids.push(e.get("id").map(valor_str).unwrap_or_default());
@@ -185,7 +197,11 @@ pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, ErrorDiagrama>
             dir_a,
             off_b,
             dir_b,
-            tipo: if tipo == "process" { Tipo::Proceso } else { Tipo::Senial },
+            tipo: if tipo == "process" {
+                Tipo::Proceso
+            } else {
+                Tipo::Senial
+            },
         });
     }
     nodos.extend(anclas.iter().map(|&p| Nodo {
@@ -200,8 +216,14 @@ pub fn disponer(b: &Bloque, todas: bool) -> Result<Vec<Posicion>, ErrorDiagrama>
     // en coordenadas negativas (se cortaría). Se corre todo junto, con un margen.
     let auto: Vec<usize> = (0..n_piezas).filter(|&k| nodos[k].fijo.is_none()).collect();
     let borde = |f: fn(&Punto) -> f64, k: usize, t: f64| f(&pos[k]) - t / 2.0;
-    let min_x = auto.iter().map(|&k| borde(|p| p.0, k, nodos[k].tam.0)).fold(f64::INFINITY, f64::min);
-    let min_y = auto.iter().map(|&k| borde(|p| p.1, k, nodos[k].tam.1)).fold(f64::INFINITY, f64::min);
+    let min_x = auto
+        .iter()
+        .map(|&k| borde(|p| p.0, k, nodos[k].tam.0))
+        .fold(f64::INFINITY, f64::min);
+    let min_y = auto
+        .iter()
+        .map(|&k| borde(|p| p.1, k, nodos[k].tam.1))
+        .fold(f64::INFINITY, f64::min);
     let (dx, dy) = ((0.3 - min_x).max(0.0), (0.3 - min_y).max(0.0));
     if (dx > 0.0 || dy > 0.0) && min_x.is_finite() {
         for &k in &auto {
@@ -241,7 +263,10 @@ fn cruza(p: &Pieza, a: Punto, b: Punto) -> bool {
 fn completar(b: &Bloque) -> Result<Option<Bloque>, ErrorDiagrama> {
     let falta = ["equipment", "instruments"].iter().any(|clave| {
         b.get(*clave).and_then(Value::as_array).is_some_and(|l| {
-            l.iter().any(|e| e.as_object().is_some_and(|o| o.get("at").is_none_or(Value::is_null)))
+            l.iter().any(|e| {
+                e.as_object()
+                    .is_some_and(|o| o.get("at").is_none_or(Value::is_null))
+            })
         })
     });
     if !falta {
@@ -327,7 +352,16 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
                             "{donde}.level: posición de nivel fuera de rango finito"
                         )));
                     }
-                    c.linea(x - w / 2.0 + 4.0, yl, x + w / 2.0 - 4.0, yl, "strokeSub", 1.0, None, "5 3");
+                    c.linea(
+                        x - w / 2.0 + 4.0,
+                        yl,
+                        x + w / 2.0 - 4.0,
+                        yl,
+                        "strokeSub",
+                        1.0,
+                        None,
+                        "5 3",
+                    );
                 }
             } else {
                 let radio = (w / 2.0).min(h / 4.0);
@@ -370,7 +404,16 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
                 }
             }
             if !etiqueta.is_empty() {
-                c.t(x, y + h / 2.0 + 14.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    y + h / 2.0 + 14.0,
+                    etiqueta,
+                    10.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
             Ok(Pieza {
                 x,
@@ -390,10 +433,21 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
                 x + r * 0.8, y + r * 1.25, x + r * 0.45, y + r * 0.7,
                 x - r, y + r * 1.25, x + r, y + r * 1.25
             ));
-            c.add(format!(r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##));
+            c.add(format!(
+                r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##
+            ));
             c.linea(x, y - r, x + r * 1.3, y - r, "strokeMain", 1.8, None, "");
             if !etiqueta.is_empty() {
-                c.t(x, y + r * 1.25 + 14.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    y + r * 1.25 + 14.0,
+                    etiqueta,
+                    10.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
             Ok(Pieza {
                 x,
@@ -441,10 +495,32 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
             }
             if !etiqueta.is_empty() {
                 if vertical {
-                    c.t(x - a - 4.0, y + 4.0, etiqueta, 10.0, 700, "textMain", "end", MONO);
+                    c.t(
+                        x - a - 4.0,
+                        y + 4.0,
+                        etiqueta,
+                        10.0,
+                        700,
+                        "textMain",
+                        "end",
+                        MONO,
+                    );
                 } else {
-                    let ly = if tipo == "control_valve" { tope + 2.0 } else { y - a - 4.0 };
-                    c.t(x + a + 4.0, ly, etiqueta, 10.0, 700, "textMain", "start", MONO);
+                    let ly = if tipo == "control_valve" {
+                        tope + 2.0
+                    } else {
+                        y - a - 4.0
+                    };
+                    c.t(
+                        x + a + 4.0,
+                        ly,
+                        etiqueta,
+                        10.0,
+                        700,
+                        "textMain",
+                        "start",
+                        MONO,
+                    );
                 }
             }
             Ok(Pieza {
@@ -459,16 +535,35 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
         }
         "compressor" => {
             let r = 0.5 * g;
-            c.add(format!(r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##));
+            c.add(format!(
+                r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##
+            ));
             c.add(format!(
                 r#"<path d="M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}" fill="none" {trazo}/>"#,
                 x - r * 0.7, y - r * 0.7, x + r * 0.7, y - r * 0.35,
                 x - r * 0.7, y + r * 0.7, x + r * 0.7, y + r * 0.35
             ));
             if !etiqueta.is_empty() {
-                c.t(x, y + r + 14.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    y + r + 14.0,
+                    etiqueta,
+                    10.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
-            Ok(Pieza { x, y, mw: r, mh: r, circular: true, descarga: None, actuador: None })
+            Ok(Pieza {
+                x,
+                y,
+                mw: r,
+                mh: r,
+                circular: true,
+                descarga: None,
+                actuador: None,
+            })
         }
         "air_cooler" => {
             let (w, h) = (1.8 * g, 0.7 * g);
@@ -478,11 +573,30 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
             ));
             let r = h * 0.38;
             let yf = y + h / 2.0 + r + 2.0;
-            c.add(format!(r##"<circle cx="{x:.1}" cy="{yf:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##));
+            c.add(format!(
+                r##"<circle cx="{x:.1}" cy="{yf:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##
+            ));
             if !etiqueta.is_empty() {
-                c.t(x, yf + r + 12.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    yf + r + 12.0,
+                    etiqueta,
+                    10.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
-            Ok(Pieza { x, y, mw: w / 2.0, mh: h / 2.0, circular: false, descarga: None, actuador: None })
+            Ok(Pieza {
+                x,
+                y,
+                mw: w / 2.0,
+                mh: h / 2.0,
+                circular: false,
+                descarga: None,
+                actuador: None,
+            })
         }
         "safety_valve" => {
             let s = 0.32 * g;
@@ -493,9 +607,26 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
             ));
             c.linea(x, y, x, y - s * 1.2, "strokeMain", 1.4, None, "");
             if !etiqueta.is_empty() {
-                c.t(x, y - s * 1.3 - 4.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    y - s * 1.3 - 4.0,
+                    etiqueta,
+                    10.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
-            Ok(Pieza { x, y, mw: s, mh: s, circular: false, descarga: None, actuador: None })
+            Ok(Pieza {
+                x,
+                y,
+                mw: s,
+                mh: s,
+                circular: false,
+                descarga: None,
+                actuador: None,
+            })
         }
         "filter" => {
             let (w, h) = (0.8 * g, 1.2 * g);
@@ -503,20 +634,81 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
                 r##"<rect x="{:.1}" y="{:.1}" width="{w:.1}" height="{h:.1}" fill="{bg}" {trazo}/>"##,
                 x - w / 2.0, y - h / 2.0
             ));
-            c.linea(x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0, "strokeMain", 1.2, None, "5 3");
+            c.linea(
+                x - w / 2.0,
+                y - h / 2.0,
+                x + w / 2.0,
+                y + h / 2.0,
+                "strokeMain",
+                1.2,
+                None,
+                "5 3",
+            );
             if !etiqueta.is_empty() {
-                c.t(x, y + h / 2.0 + 14.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    y + h / 2.0 + 14.0,
+                    etiqueta,
+                    10.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
-            Ok(Pieza { x, y, mw: w / 2.0, mh: h / 2.0, circular: false, descarga: None, actuador: None })
+            Ok(Pieza {
+                x,
+                y,
+                mw: w / 2.0,
+                mh: h / 2.0,
+                circular: false,
+                descarga: None,
+                actuador: None,
+            })
         }
         "orifice" => {
             let h = 0.5 * g;
-            c.linea(x - 2.5, y - h / 2.0, x - 2.5, y + h / 2.0, "strokeMain", 1.8, None, "");
-            c.linea(x + 2.5, y - h / 2.0, x + 2.5, y + h / 2.0, "strokeMain", 1.8, None, "");
+            c.linea(
+                x - 2.5,
+                y - h / 2.0,
+                x - 2.5,
+                y + h / 2.0,
+                "strokeMain",
+                1.8,
+                None,
+                "",
+            );
+            c.linea(
+                x + 2.5,
+                y - h / 2.0,
+                x + 2.5,
+                y + h / 2.0,
+                "strokeMain",
+                1.8,
+                None,
+                "",
+            );
             if !etiqueta.is_empty() {
-                c.t(x, y - h / 2.0 - 5.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    y - h / 2.0 - 5.0,
+                    etiqueta,
+                    10.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
-            Ok(Pieza { x, y, mw: 4.0, mh: h / 2.0, circular: false, descarga: None, actuador: None })
+            Ok(Pieza {
+                x,
+                y,
+                mw: 4.0,
+                mh: h / 2.0,
+                circular: false,
+                descarga: None,
+                actuador: None,
+            })
         }
         "offpage" => {
             let (w, h) = (1.6 * g, 0.5 * g);
@@ -527,20 +719,48 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
                 der - punta, der - punta
             ));
             if !etiqueta.is_empty() {
-                c.t(x - punta / 4.0, y + 3.5, etiqueta, 9.0, 700, "textMain", "middle", SANS);
+                c.t(
+                    x - punta / 4.0,
+                    y + 3.5,
+                    etiqueta,
+                    9.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    SANS,
+                );
             }
-            Ok(Pieza { x, y, mw: w / 2.0, mh: h / 2.0, circular: false, descarga: None, actuador: None })
+            Ok(Pieza {
+                x,
+                y,
+                mw: w / 2.0,
+                mh: h / 2.0,
+                circular: false,
+                descarga: None,
+                actuador: None,
+            })
         }
         _ => {
             // heat_exchanger
             let r = 0.45 * g;
-            c.add(format!(r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##));
+            c.add(format!(
+                r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##
+            ));
             c.add(format!(
                 r#"<path d="M {:.1} {y:.1} L {:.1} {y:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {y:.1} L {:.1} {y:.1}" fill="none" {trazo}/>"#,
                 x - r, x - r * 0.5, x - r * 0.25, y - r * 0.45, x + r * 0.25, y + r * 0.45, x + r * 0.5, x + r
             ));
             if !etiqueta.is_empty() {
-                c.t(x, y + r + 14.0, etiqueta, 10.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    y + r + 14.0,
+                    etiqueta,
+                    10.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
             Ok(Pieza {
                 x,
@@ -555,7 +775,12 @@ fn dibujar_equipo(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pie
     }
 }
 
-fn dibujar_instrumento(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Result<Pieza, ErrorDiagrama> {
+fn dibujar_instrumento(
+    c: &mut Lienzo,
+    e: &Bloque,
+    g: f64,
+    donde: &str,
+) -> Result<Pieza, ErrorDiagrama> {
     let ubicacion = str_opt(e, "location").unwrap_or("field");
     if !UBICACIONES.contains(&ubicacion) {
         return Err(ErrorDiagrama::new(format!(
@@ -570,7 +795,10 @@ fn dibujar_instrumento(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Resul
     if matches!(ubicacion, "dcs" | "plc") {
         c.add(format!(
             r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{bg}" {trazo}/>"##,
-            x - r, y - r, 2.0 * r, 2.0 * r
+            x - r,
+            y - r,
+            2.0 * r,
+            2.0 * r
         ));
     }
     if ubicacion == "plc" {
@@ -579,7 +807,9 @@ fn dibujar_instrumento(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Resul
             y - r, x + r, y + r, x - r
         ));
     } else {
-        c.add(format!(r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##));
+        c.add(format!(
+            r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##
+        ));
     }
     if matches!(ubicacion, "panel" | "dcs") {
         c.linea(x - r, y, x + r, y, "strokeMain", 1.2, None, "");
@@ -597,7 +827,11 @@ fn dibujar_instrumento(c: &mut Lienzo, e: &Bloque, g: f64, donde: &str) -> Resul
         c.vacio(x - r * 0.6, x + r * 0.6, y - 4.0);
         c.vacio(x - r * 0.6, x + r * 0.6, y + r * 0.6);
     } else {
-        let tam_l = if letras.chars().count() > 3 { 8.0 } else { 10.0 };
+        let tam_l = if letras.chars().count() > 3 {
+            8.0
+        } else {
+            10.0
+        };
         let tam_n = match num.chars().count() {
             0..=4 => 9.0,
             5..=6 => 7.0,
@@ -653,8 +887,26 @@ fn marcas_linea(c: &mut Lienzo, puntos: &[Punto], tipo: &str) {
                     ));
                 }
                 "capillary" => {
-                    c.linea(px - 3.0, py - 3.0, px + 3.0, py + 3.0, "strokeMain", 1.0, None, "");
-                    c.linea(px - 3.0, py + 3.0, px + 3.0, py - 3.0, "strokeMain", 1.0, None, "");
+                    c.linea(
+                        px - 3.0,
+                        py - 3.0,
+                        px + 3.0,
+                        py + 3.0,
+                        "strokeMain",
+                        1.0,
+                        None,
+                        "",
+                    );
+                    c.linea(
+                        px - 3.0,
+                        py + 3.0,
+                        px + 3.0,
+                        py - 3.0,
+                        "strokeMain",
+                        1.0,
+                        None,
+                        "",
+                    );
                 }
                 _ => {}
             }
@@ -676,11 +928,9 @@ pub fn rutas_automaticas(b: &Bloque, todas: bool) -> Result<Vec<usize>, ErrorDia
     if todas {
         for lista in ["equipment", "instruments"] {
             if let Some(Value::Array(l)) = b.get_mut(lista) {
-                l.iter_mut()
-                    .filter_map(Value::as_object_mut)
-                    .for_each(|e| {
-                        e.remove("at");
-                    });
+                l.iter_mut().filter_map(Value::as_object_mut).for_each(|e| {
+                    e.remove("at");
+                });
             }
         }
     }
@@ -710,40 +960,70 @@ fn dibujar_instrumentacion(
     }
     let top = encabezado(c, b, "") + 10.0;
     c.add(format!(r#"<g transform="translate(0 {top})">"#));
-    let equipos = b.get("equipment").and_then(Value::as_array).cloned().unwrap_or_default();
-    let instrumentos = b.get("instruments").and_then(Value::as_array).cloned().unwrap_or_default();
+    let equipos = b
+        .get("equipment")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let instrumentos = b
+        .get("instruments")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     if equipos.is_empty() && instrumentos.is_empty() {
-        return Err(ErrorDiagrama::new("instrumentation: falta equipment o instruments"));
+        return Err(ErrorDiagrama::new(
+            "instrumentation: falta equipment o instruments",
+        ));
     }
     let mut medidas = c.sub_lienzo();
     let mut piezas: HashMap<String, Pieza> = HashMap::new();
     for (i, e) in equipos.iter().enumerate() {
         let Some(obj) = e.as_object() else {
-            return Err(ErrorDiagrama::new(format!("equipment[{i}]: necesita id, kind y at: [x, y]")));
+            return Err(ErrorDiagrama::new(format!(
+                "equipment[{i}]: necesita id, kind y at: [x, y]"
+            )));
         };
         if !obj.contains_key("id") || !obj.contains_key("at") {
-            return Err(ErrorDiagrama::new(format!("equipment[{i}]: necesita id, kind y at: [x, y]")));
+            return Err(ErrorDiagrama::new(format!(
+                "equipment[{i}]: necesita id, kind y at: [x, y]"
+            )));
         }
         let id = valor_str(&obj["id"]);
-        piezas.insert(id, dibujar_equipo(&mut medidas, obj, g, &format!("equipment[{i}]"))?);
+        piezas.insert(
+            id,
+            dibujar_equipo(&mut medidas, obj, g, &format!("equipment[{i}]"))?,
+        );
     }
     for (i, e) in instrumentos.iter().enumerate() {
         let Some(obj) = e.as_object() else {
-            return Err(ErrorDiagrama::new(format!("instruments[{i}]: necesita id, tag y at: [x, y]")));
+            return Err(ErrorDiagrama::new(format!(
+                "instruments[{i}]: necesita id, tag y at: [x, y]"
+            )));
         };
         if !obj.contains_key("id") || !obj.contains_key("at") {
-            return Err(ErrorDiagrama::new(format!("instruments[{i}]: necesita id, tag y at: [x, y]")));
+            return Err(ErrorDiagrama::new(format!(
+                "instruments[{i}]: necesita id, tag y at: [x, y]"
+            )));
         }
         let id = valor_str(&obj["id"]);
-        piezas.insert(id, dibujar_instrumento(&mut medidas, obj, g, &format!("instruments[{i}]"))?);
+        piezas.insert(
+            id,
+            dibujar_instrumento(&mut medidas, obj, g, &format!("instruments[{i}]"))?,
+        );
     }
 
     let mut ancho = piezas.values().map(|p| p.x + p.mw).fold(0.0_f64, f64::max) + 60.0;
     let mut alto = piezas.values().map(|p| p.y + p.mh).fold(0.0_f64, f64::max) + 30.0;
-    let lineas = b.get("lines").and_then(Value::as_array).cloned().unwrap_or_default();
+    let lineas = b
+        .get("lines")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
 
     for (i, lv) in lineas.iter().enumerate() {
-        let Some(linea) = lv.as_object() else { continue };
+        let Some(linea) = lv.as_object() else {
+            continue;
+        };
         let donde = format!("lines[{i}]");
         let tipo = str_opt(linea, "kind").unwrap_or("process");
         if !LINEAS.contains(&tipo) {
@@ -752,9 +1032,13 @@ fn dibujar_instrumentacion(
                 LINEAS.join(", ")
             )));
         }
-        let lugar = |ref_v: Option<&Value>, clave: &str| -> Result<(Option<&Pieza>, Punto), ErrorDiagrama> {
+        let lugar = |ref_v: Option<&Value>,
+                     clave: &str|
+         -> Result<(Option<&Pieza>, Punto), ErrorDiagrama> {
             let Some(rv) = ref_v else {
-                return Err(ErrorDiagrama::new(format!("{donde}.{clave}: falta referencia")));
+                return Err(ErrorDiagrama::new(format!(
+                    "{donde}.{clave}: falta referencia"
+                )));
             };
             if rv.is_array() {
                 return Ok((None, par_coords(rv, g, &format!("{donde}.{clave}"))?));
@@ -944,7 +1228,11 @@ const CAJA_W: f64 = 96.0;
 const CAJA_H: f64 = 48.0;
 
 fn clase_ladder(e: &Bloque) -> Result<(&'static str, String), ErrorDiagrama> {
-    if let Some(v) = e.get("no").or_else(|| e.get("na")).or_else(|| e.get("false")) {
+    if let Some(v) = e
+        .get("no")
+        .or_else(|| e.get("na"))
+        .or_else(|| e.get("false"))
+    {
         return Ok(("no", valor_str(v)));
     }
     for &k in CONTACTOS.iter().chain(SALIDAS).chain(CAJAS) {
@@ -965,18 +1253,24 @@ fn medir_escalon(serie: &[Value]) -> Result<Punto, ErrorDiagrama> {
     let mut alto = FILA;
     for item in serie {
         let Some(e) = item.as_object() else {
-            return Err(ErrorDiagrama::new("ladder: cada elemento tiene que ser un objeto"));
+            return Err(ErrorDiagrama::new(
+                "ladder: cada elemento tiene que ser un objeto",
+            ));
         };
         let (k, _) = clase_ladder(e)?;
         if k == "or" {
             let Some(arr) = e["or"].as_array() else {
-                return Err(ErrorDiagrama::new("ladder: 'or' tiene que ser una lista de ramas"));
+                return Err(ErrorDiagrama::new(
+                    "ladder: 'or' tiene que ser una lista de ramas",
+                ));
             };
             let mut max_w = 0.0_f64;
             let mut sum_h = 0.0_f64;
             for r in arr {
                 let Some(ra) = r.as_array() else {
-                    return Err(ErrorDiagrama::new("ladder: cada rama de 'or' tiene que ser una lista"));
+                    return Err(ErrorDiagrama::new(
+                        "ladder: cada rama de 'or' tiene que ser una lista",
+                    ));
                 };
                 let (rw, rh) = medir_escalon(ra)?;
                 max_w = max_w.max(rw);
@@ -994,7 +1288,13 @@ fn medir_escalon(serie: &[Value]) -> Result<Punto, ErrorDiagrama> {
     Ok((ancho, alto))
 }
 
-fn dibujar_simbolo(c: &mut Lienzo, e: &Bloque, x: f64, y: f64, w: f64) -> Result<(), ErrorDiagrama> {
+fn dibujar_simbolo(
+    c: &mut Lienzo,
+    e: &Bloque,
+    x: f64,
+    y: f64,
+    w: f64,
+) -> Result<(), ErrorDiagrama> {
     let (k, tag) = clase_ladder(e)?;
     let cx = x + w / 2.0;
     let blank = bool_opt(e, "blank", false);
@@ -1009,12 +1309,39 @@ fn dibujar_simbolo(c: &mut Lienzo, e: &Bloque, x: f64, y: f64, w: f64) -> Result
         c.linea(x, y, cx - 6.0, y, "strokeMain", 1.5, None, "");
         c.linea(cx + 6.0, y, x + w, y, "strokeMain", 1.5, None, "");
         for dx in [-6.0, 6.0] {
-            c.linea(cx + dx, y - 11.0, cx + dx, y + 11.0, "strokeMain", 2.0, None, "");
+            c.linea(
+                cx + dx,
+                y - 11.0,
+                cx + dx,
+                y + 11.0,
+                "strokeMain",
+                2.0,
+                None,
+                "",
+            );
         }
         if k == "nc" {
-            c.linea(cx - 9.0, y + 10.0, cx + 9.0, y - 10.0, "strokeMain", 1.5, None, "");
+            c.linea(
+                cx - 9.0,
+                y + 10.0,
+                cx + 9.0,
+                y - 10.0,
+                "strokeMain",
+                1.5,
+                None,
+                "",
+            );
         } else if matches!(k, "p" | "n") {
-            c.t(cx, y + 4.0, &k.to_uppercase(), 9.0, 700, "textMain", "middle", MONO);
+            c.t(
+                cx,
+                y + 4.0,
+                &k.to_uppercase(),
+                9.0,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
         }
     } else if SALIDAS.contains(&k) {
         c.linea(x, y, cx - 11.0, y, "strokeMain", 1.5, None, "");
@@ -1039,10 +1366,32 @@ fn dibujar_simbolo(c: &mut Lienzo, e: &Bloque, x: f64, y: f64, w: f64) -> Result
         c.linea(x, y, bx, y, "strokeMain", 1.5, None, "");
         c.linea(bx + CAJA_W, y, x + w, y, "strokeMain", 1.5, None, "");
         c.r(bx, y - 14.0, CAJA_W, CAJA_H, "fillCell", 1.6, 0.0);
-        c.t(bx + CAJA_W / 2.0, y + 2.0, &k.to_uppercase(), 11.0, 700, "textMain", "middle", MONO);
+        c.t(
+            bx + CAJA_W / 2.0,
+            y + 2.0,
+            &k.to_uppercase(),
+            11.0,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
         if let Some(preset) = e.get("preset").filter(|v| !v.is_null()) {
-            let pref = if matches!(k, "ton" | "tof" | "tp") { "PT" } else { "PV" };
-            c.t(bx + 6.0, y + 26.0, &format!("{pref} {}", valor_str(preset)), 9.0, 400, "textSub", "start", MONO);
+            let pref = if matches!(k, "ton" | "tof" | "tp") {
+                "PT"
+            } else {
+                "PV"
+            };
+            c.t(
+                bx + 6.0,
+                y + 26.0,
+                &format!("{pref} {}", valor_str(preset)),
+                9.0,
+                400,
+                "textSub",
+                "start",
+                MONO,
+            );
         }
     }
     if !CAJAS.contains(&k) || blank {
@@ -1053,15 +1402,39 @@ fn dibujar_simbolo(c: &mut Lienzo, e: &Bloque, x: f64, y: f64, w: f64) -> Result
             c.t(cx, y + 26.0, lbl, 9.0, 400, "textMuted", "middle", SANS);
         }
     } else {
-        c.t(x + 12.0 + CAJA_W / 2.0, y - 20.0, &tag, 10.0, 700, "textMain", "middle", MONO);
+        c.t(
+            x + 12.0 + CAJA_W / 2.0,
+            y - 20.0,
+            &tag,
+            10.0,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
         if let Some(lbl) = str_opt(e, "label") {
-            c.t(x + 12.0 + CAJA_W / 2.0, y + CAJA_H + 2.0, lbl, 9.0, 400, "textMuted", "middle", SANS);
+            c.t(
+                x + 12.0 + CAJA_W / 2.0,
+                y + CAJA_H + 2.0,
+                lbl,
+                9.0,
+                400,
+                "textMuted",
+                "middle",
+                SANS,
+            );
         }
     }
     Ok(())
 }
 
-fn dibujar_serie(c: &mut Lienzo, serie: &[Value], mut x: f64, y: f64, mut ancho: f64) -> Result<(), ErrorDiagrama> {
+fn dibujar_serie(
+    c: &mut Lienzo,
+    serie: &[Value],
+    mut x: f64,
+    y: f64,
+    mut ancho: f64,
+) -> Result<(), ErrorDiagrama> {
     for item in serie {
         let e = item.as_object().unwrap();
         let (k, _) = clase_ladder(e)?;
@@ -1089,7 +1462,11 @@ fn dibujar_serie(c: &mut Lienzo, serie: &[Value], mut x: f64, y: f64, mut ancho:
             x += w;
             ancho -= w;
         } else {
-            let w = if CAJAS.contains(&k) { CAJA_W + 24.0 } else { CONTACTO };
+            let w = if CAJAS.contains(&k) {
+                CAJA_W + 24.0
+            } else {
+                CONTACTO
+            };
             dibujar_simbolo(c, e, x, y, w)?;
             x += w;
             ancho -= w;
@@ -1115,13 +1492,19 @@ pub fn render_ladder(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
     let mut partes = Vec::with_capacity(escalones.len());
     for (i, rv) in escalones.iter().enumerate() {
         let Some(r) = rv.as_object() else {
-            return Err(ErrorDiagrama::new(format!("rungs[{i}].logic: tiene que ser una lista de elementos")));
+            return Err(ErrorDiagrama::new(format!(
+                "rungs[{i}].logic: tiene que ser una lista de elementos"
+            )));
         };
         let Some(logica) = r.get("logic").and_then(Value::as_array) else {
-            return Err(ErrorDiagrama::new(format!("rungs[{i}].logic: tiene que ser una lista de elementos")));
+            return Err(ErrorDiagrama::new(format!(
+                "rungs[{i}].logic: tiene que ser una lista de elementos"
+            )));
         };
         if logica.is_empty() {
-            return Err(ErrorDiagrama::new(format!("rungs[{i}].logic: tiene que ser una lista de elementos")));
+            return Err(ErrorDiagrama::new(format!(
+                "rungs[{i}].logic: tiene que ser una lista de elementos"
+            )));
         }
         let mut corte = logica.len();
         while corte > 0 {
@@ -1151,17 +1534,39 @@ pub fn render_ladder(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
         let ms = medir_escalon(salidas)?;
         partes.push((r, entradas, salidas, me, ms));
     }
-    let ancho_util = partes.iter().map(|(_, _, _, me, ms)| me.0 + ms.0).fold(0.0_f64, f64::max) + 40.0;
+    let ancho_util = partes
+        .iter()
+        .map(|(_, _, _, me, ms)| me.0 + ms.0)
+        .fold(0.0_f64, f64::max)
+        + 40.0;
     let top = encabezado(c, b, "") + 8.0;
     let (x_izq, x_der) = (30.0, 30.0 + ancho_util);
     let mut y = top;
     for (idx, (r, entradas, salidas, me, ms)) in partes.into_iter().enumerate() {
         if let Some(com) = str_opt(r, "comment") {
-            c.t(x_izq + 6.0, y + 12.0, com, 9.5, 400, "textMuted", "start", SANS);
+            c.t(
+                x_izq + 6.0,
+                y + 12.0,
+                com,
+                9.5,
+                400,
+                "textMuted",
+                "start",
+                SANS,
+            );
             y += 16.0;
         }
         let linea_y = y + 26.0;
-        c.t(x_izq - 10.0, linea_y + 4.0, &(idx + 1).to_string(), 10.0, 700, "textSub", "end", MONO);
+        c.t(
+            x_izq - 10.0,
+            linea_y + 4.0,
+            &(idx + 1).to_string(),
+            10.0,
+            700,
+            "textSub",
+            "end",
+            MONO,
+        );
         dibujar_serie(c, entradas, x_izq, linea_y, x_der - x_izq - ms.0)?;
         dibujar_serie(c, salidas, x_der - ms.0, linea_y, ms.0)?;
         y += me.1.max(ms.1) + 6.0;
@@ -1205,7 +1610,10 @@ fn medir_grafcet(seq: &[Value]) -> Result<(f64, f64, f64), ErrorDiagrama> {
             alto += 4.0;
         } else if e.contains_key("or") || e.contains_key("and") {
             let doble = e.contains_key("and");
-            let ramas_v = e.get("or").or_else(|| e.get("and")).and_then(Value::as_array)
+            let ramas_v = e
+                .get("or")
+                .or_else(|| e.get("and"))
+                .and_then(Value::as_array)
                 .ok_or_else(|| ErrorDiagrama::new("grafcet: or/and requiere una lista de ramas"))?;
             if ramas_v.is_empty() {
                 return Err(ErrorDiagrama::new(
@@ -1214,7 +1622,9 @@ fn medir_grafcet(seq: &[Value]) -> Result<(f64, f64, f64), ErrorDiagrama> {
             }
             let mut medidas = Vec::with_capacity(ramas_v.len());
             for r in ramas_v {
-                let ra = r.as_array().ok_or_else(|| ErrorDiagrama::new("grafcet: rama inválida"))?;
+                let ra = r
+                    .as_array()
+                    .ok_or_else(|| ErrorDiagrama::new("grafcet: rama inválida"))?;
                 medidas.push(medir_grafcet(ra)?);
             }
             let ancho_total: f64 = medidas.iter().map(|(l, r, _)| l + r).sum::<f64>()
@@ -1234,7 +1644,12 @@ fn medir_grafcet(seq: &[Value]) -> Result<(f64, f64, f64), ErrorDiagrama> {
     Ok((izq, der, alto))
 }
 
-fn dibujar_grafcet(c: &mut Lienzo, seq: &[Value], x: f64, mut y: f64) -> Result<f64, ErrorDiagrama> {
+fn dibujar_grafcet(
+    c: &mut Lienzo,
+    seq: &[Value],
+    x: f64,
+    mut y: f64,
+) -> Result<f64, ErrorDiagrama> {
     for (i, item) in seq.iter().enumerate() {
         if i > 0 {
             c.linea(x, y, x, y + ENLACE, "strokeMain", 1.5, None, "");
@@ -1253,12 +1668,30 @@ fn dibujar_grafcet(c: &mut Lienzo, seq: &[Value], x: f64, mut y: f64) -> Result<
             if bool_opt(e, "blank", false) {
                 c.vacio(x - 8.0, x + 8.0, y + s / 2.0 + 6.0);
             } else {
-                c.t(x, y + s / 2.0 + 4.0, &valor_str(&e["step"]), 11.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    y + s / 2.0 + 4.0,
+                    &valor_str(&e["step"]),
+                    11.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
             let mut ax = x + s / 2.0;
             if let Some(acciones) = e.get("actions").and_then(Value::as_array) {
                 if !acciones.is_empty() {
-                    c.linea(ax, y + s / 2.0, ax + 24.0, y + s / 2.0, "strokeMain", 1.2, None, "");
+                    c.linea(
+                        ax,
+                        y + s / 2.0,
+                        ax + 24.0,
+                        y + s / 2.0,
+                        "strokeMain",
+                        1.2,
+                        None,
+                        "",
+                    );
                     ax += 24.0;
                     for av in acciones {
                         let accion = valor_str(av);
@@ -1267,7 +1700,16 @@ fn dibujar_grafcet(c: &mut Lienzo, seq: &[Value], x: f64, mut y: f64) -> Result<
                         if accion.is_empty() {
                             c.vacio(ax + 8.0, ax + w - 8.0, y + s / 2.0 + 5.0);
                         } else {
-                            c.t(ax + w / 2.0, y + s / 2.0 + 4.0, &accion, 10.0, 400, "textMain", "middle", MONO);
+                            c.t(
+                                ax + w / 2.0,
+                                y + s / 2.0 + 4.0,
+                                &accion,
+                                10.0,
+                                400,
+                                "textMain",
+                                "middle",
+                                MONO,
+                            );
                         }
                         ax += w;
                     }
@@ -1275,12 +1717,30 @@ fn dibujar_grafcet(c: &mut Lienzo, seq: &[Value], x: f64, mut y: f64) -> Result<
             }
             y += s;
         } else if e.contains_key("transition") {
-            c.linea(x - 10.0, y + 2.0, x + 10.0, y + 2.0, "strokeMain", 3.0, None, "");
+            c.linea(
+                x - 10.0,
+                y + 2.0,
+                x + 10.0,
+                y + 2.0,
+                "strokeMain",
+                3.0,
+                None,
+                "",
+            );
             let texto = valor_str(&e["transition"]);
             if bool_opt(e, "blank", false) || texto.is_empty() {
                 c.vacio(x + 16.0, x + 90.0, y + 6.0);
             } else {
-                c.t(x + 16.0, y + 6.0, &texto, 10.0, 400, "textMain", "start", MONO);
+                c.t(
+                    x + 16.0,
+                    y + 6.0,
+                    &texto,
+                    10.0,
+                    400,
+                    "textMain",
+                    "start",
+                    MONO,
+                );
             }
             y += 4.0;
         } else {
@@ -1311,7 +1771,16 @@ fn dibujar_grafcet(c: &mut Lienzo, seq: &[Value], x: f64, mut y: f64) -> Result<
             let barra = |c: &mut Lienzo, yb: f64| {
                 let dys: &[f64] = if doble { &[-2.0, 2.0] } else { &[0.0] };
                 for &dy in dys {
-                    c.linea(ejes[0], yb + dy, *ejes.last().unwrap(), yb + dy, "strokeMain", 1.5, None, "");
+                    c.linea(
+                        ejes[0],
+                        yb + dy,
+                        *ejes.last().unwrap(),
+                        yb + dy,
+                        "strokeMain",
+                        1.5,
+                        None,
+                        "",
+                    );
                 }
             };
             barra(c, y);

@@ -1,10 +1,10 @@
 //! Renderizadores lineales de `dibu-cs` (`array`, `matrix`, `linked_list`, `stack`, `queue`).
 
 use crate::common::{
-    ancho_cabecera, ancho_texto, cabecera, campos_cabecera, encabezado, entero_b, enteros_set, es_truthy,
-    fmt_hex, fmt_num_clean, hex, hex_b, lista_o_vacia, nombres_de_zonas, punteros, str_o,
-    sub_lienzo, agregar_sub_lienzo, texto, texto_opt, valores, zona, Bloque, ErrorDiagrama,
-    Lienzo, Punto, ALTO_ZONA, FILA_CABECERA, MONO, SANS,
+    agregar_sub_lienzo, ancho_cabecera, ancho_texto, cabecera, campos_cabecera, encabezado,
+    entero_b, enteros_set, es_truthy, fmt_hex, fmt_num_clean, hex, hex_b, lista_o_vacia,
+    nombres_de_zonas, punteros, str_o, sub_lienzo, texto, texto_opt, valores, zona, Bloque,
+    ErrorDiagrama, Lienzo, Punto, ALTO_ZONA, FILA_CABECERA, MONO, SANS,
 };
 use dibu_core::Registro;
 use serde_json::Value;
@@ -129,7 +129,9 @@ fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
     if let Some(cab_val) = cabecera_val {
         campos = campos_cabecera(cab_val, "header")?;
         let Some(cab_obj) = cab_val.as_object() else {
-            return Err(ErrorDiagrama::new("'header' necesita 'fields', la lista de sus campos"));
+            return Err(ErrorDiagrama::new(
+                "'header' necesita 'fields', la lista de sus campos",
+            ));
         };
         for campo in &campos {
             let Some(dest) = &campo.destino else {
@@ -137,7 +139,10 @@ fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
                 destinos_cabecera.push(None);
                 continue;
             };
-            let idx = dest.parse::<usize>().ok().filter(|&i| i < cap && dest.chars().all(|ch| ch.is_ascii_digit()));
+            let idx = dest
+                .parse::<usize>()
+                .ok()
+                .filter(|&i| i < cap && dest.chars().all(|ch| ch.is_ascii_digit()));
             let Some(idx) = idx else {
                 return Err(ErrorDiagrama::new(format!(
                     "'header': {} apunta a la celda '{dest}', y hay {cap} celdas (de 0 a {})",
@@ -154,20 +159,45 @@ fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         }
         cabeza_w = ancho_cabecera(cab_obj, &campos, &valores_cabecera).ceil();
         // El primer campo puntero queda a la altura de las celdas; el título del struct, arriba.
-        let k = destinos_cabecera.iter().position(Option::is_some).unwrap_or(0) as f64;
+        let k = destinos_cabecera
+            .iter()
+            .position(Option::is_some)
+            .unwrap_or(0) as f64;
         let y_cab = y + celda_h / 2.0 - FILA_CABECERA / 2.0 - k * FILA_CABECERA;
         if y_cab < top + 22.0 {
             y += top + 22.0 - y_cab;
         }
     }
-    let x0 = if cabecera_val.is_some() { cabeza_w + 56.0 } else { 78.0_f64 };
+    let x0 = if cabecera_val.is_some() {
+        cabeza_w + 56.0
+    } else {
+        78.0_f64
+    };
     let rotulos = cabecera_val.is_none();
 
     if indices && rotulos {
-        c.t(x0 - 10.0, y - 8.0, "Índice [i]:", 10.0, 600, "textSub", "end", MONO);
+        c.t(
+            x0 - 10.0,
+            y - 8.0,
+            "Índice [i]:",
+            10.0,
+            600,
+            "textSub",
+            "end",
+            MONO,
+        );
     }
     if rotulos {
-        c.t(x0 - 10.0, y + celda_h / 2.0 + 4.0, "Valor:", 10.5, 700, "textMain", "end", MONO);
+        c.t(
+            x0 - 10.0,
+            y + celda_h / 2.0 + 4.0,
+            "Valor:",
+            10.5,
+            700,
+            "textMain",
+            "end",
+            MONO,
+        );
     }
     if direcciones && rotulos {
         c.t(
@@ -262,9 +292,23 @@ fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
 
     let mut ancho = x0 + cap as f64 * celda_w + 20.0;
     if let Some(etiquetas) = ptrs.get(&cap) {
-        ancho = ancho.max(limite_excluido(c, x0 + cap as f64 * celda_w, y, celda_h, &etiquetas.join(", ")));
+        ancho = ancho.max(limite_excluido(
+            c,
+            x0 + cap as f64 * celda_w,
+            y,
+            celda_h,
+            &etiquetas.join(", "),
+        ));
     }
-    let mut alto = y + celda_h + if offsets { 42.0 } else if direcciones { 26.0 } else { 12.0 };
+    let mut alto = y
+        + celda_h
+        + if offsets {
+            42.0
+        } else if direcciones {
+            26.0
+        } else {
+            12.0
+        };
     // `circular`: el arreglo como cola circular; una flecha de la última celda a la primera, `% N`.
     if flag_f(b, "circular") {
         let xa = x0 + cap as f64 * celda_w;
@@ -282,24 +326,55 @@ fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
             c.sufijo
         ));
         let rotulo = format!("[{}] → [0]: índice % {cap}", cap - 1);
-        c.t((x0 + xa) / 2.0, yb + 14.0, &rotulo, 10.0, 600, "textSub", "middle", MONO);
+        c.t(
+            (x0 + xa) / 2.0,
+            yb + 14.0,
+            &rotulo,
+            10.0,
+            600,
+            "textSub",
+            "middle",
+            MONO,
+        );
         ancho = ancho.max(xa + 26.0);
         alto = yb + 22.0;
     }
     if let Some(cab_obj) = cabecera_val.and_then(Value::as_object) {
-        let k0 = destinos_cabecera.iter().position(Option::is_some).unwrap_or(0) as f64;
+        let k0 = destinos_cabecera
+            .iter()
+            .position(Option::is_some)
+            .unwrap_or(0) as f64;
         let y_cab = y + celda_h / 2.0 - FILA_CABECERA / 2.0 - k0 * FILA_CABECERA;
         let centros = cabecera(c, 0.0, y_cab, cabeza_w, cab_obj, &campos, &valores_cabecera)?;
         let mut abajo = alto + 6.0;
-        for (k, (dest, centro)) in destinos_cabecera.iter().zip(centros.iter().copied()).enumerate() {
+        for (k, (dest, centro)) in destinos_cabecera
+            .iter()
+            .zip(centros.iter().copied())
+            .enumerate()
+        {
             let Some(idx) = *dest else { continue };
             if idx == 0 && (centro - (y + celda_h / 2.0)).abs() < 0.5 {
-                c.linea(cabeza_w, centro, x0 - 3.0, centro, "accentPrimary", 1.75, Some("main"), "");
+                c.linea(
+                    cabeza_w,
+                    centro,
+                    x0 - 3.0,
+                    centro,
+                    "accentPrimary",
+                    1.75,
+                    Some("main"),
+                    "",
+                );
                 continue;
             }
             let codo = cabeza_w + 14.0 + 8.0 * k as f64;
             let xc = x0 + idx as f64 * celda_w + celda_w / 2.0;
-            c.ruta(&[(cabeza_w, centro), (codo, centro), (codo, abajo), (xc, abajo), (xc, y + celda_h + 3.0)]);
+            c.ruta(&[
+                (cabeza_w, centro),
+                (codo, centro),
+                (codo, abajo),
+                (xc, abajo),
+                (xc, y + celda_h + 3.0),
+            ]);
             abajo += 10.0;
         }
         let fondo_cab = y_cab + campos.len() as f64 * FILA_CABECERA + 8.0;
@@ -316,16 +391,42 @@ fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
 /// La insignia de un puntero sobre la celda centrada en `centro`, con su flecha.
 fn insignia_puntero(c: &mut Lienzo, centro: f64, y: f64, txt: &str) -> f64 {
     let ancho = 40.0_f64.max(txt.chars().count() as f64 * 7.5 + 12.0);
-    c.r(centro - ancho / 2.0, y - 48.0, ancho, 18.0, "fillBadge", 1.2, 3.0);
+    c.r(
+        centro - ancho / 2.0,
+        y - 48.0,
+        ancho,
+        18.0,
+        "fillBadge",
+        1.2,
+        3.0,
+    );
     c.t(centro, y - 35.0, txt, 10.0, 700, "textMain", "middle", MONO);
-    c.linea(centro, y - 30.0, centro, y - 19.0, "accentPrimary", 1.5, Some("main"), "");
+    c.linea(
+        centro,
+        y - 30.0,
+        centro,
+        y - 19.0,
+        "accentPrimary",
+        1.5,
+        Some("main"),
+        "",
+    );
     centro + ancho / 2.0
 }
 
 /// Un puntero al límite excluido: la insignia sobre el borde derecho y una marca punteada, sin
 /// celda. Devuelve hasta dónde llega a la derecha.
 fn limite_excluido(c: &mut Lienzo, x: f64, y: f64, alto: f64, txt: &str) -> f64 {
-    c.linea(x, y - 16.0, x, y + alto + 6.0, "strokeMain", 1.6, None, "4 2");
+    c.linea(
+        x,
+        y - 16.0,
+        x,
+        y + alto + 6.0,
+        "strokeMain",
+        1.6,
+        None,
+        "4 2",
+    );
     insignia_puntero(c, x, y, txt) + 6.0
 }
 
@@ -343,7 +444,9 @@ fn leer_rango(b: &Bloque, n: usize) -> Result<Option<Rango>, ErrorDiagrama> {
         return Ok(None);
     };
     let Some(r) = v.as_object() else {
-        return Err(ErrorDiagrama::new("'range' tiene que ser {start, stop, label, order, blank}"));
+        return Err(ErrorDiagrama::new(
+            "'range' tiene que ser {start, stop, label, order, blank}",
+        ));
     };
     let limite = |clave: &str, defecto: usize| -> Result<usize, ErrorDiagrama> {
         match r.get(clave).filter(|v| !v.is_null()) {
@@ -360,7 +463,9 @@ fn leer_rango(b: &Bloque, n: usize) -> Result<Option<Rango>, ErrorDiagrama> {
     let inicio = limite("start", 0)?;
     let fin = limite("stop", n)?;
     if inicio > fin {
-        return Err(ErrorDiagrama::new(format!("'range': start ({inicio}) es mayor que stop ({fin})")));
+        return Err(ErrorDiagrama::new(format!(
+            "'range': start ({inicio}) es mayor que stop ({fin})"
+        )));
     }
     let orden = match r.get("order").filter(|v| !v.is_null()) {
         None => None,
@@ -400,7 +505,16 @@ fn dibujar_rango(c: &mut Lienzo, r: &Rango, x0: f64, celda_w: f64, y: f64) -> Pu
                 y + 8.0,
                 c.pal.stroke_sub
             ));
-            c.t(centro, y + 11.5, &numero.to_string(), 9.5, 700, "textSub", "middle", MONO);
+            c.t(
+                centro,
+                y + 11.5,
+                &numero.to_string(),
+                9.5,
+                700,
+                "textSub",
+                "middle",
+                MONO,
+            );
         }
         if k > 0 {
             y += 20.0;
@@ -413,7 +527,16 @@ fn dibujar_rango(c: &mut Lienzo, r: &Rango, x0: f64, celda_w: f64, y: f64) -> Pu
         // `[` en el inicio (incluido) y `)` en el fin (excluido); vacío si coinciden.
         c.linea(xa, ym, xb.max(xa), ym, "strokeMain", 1.4, None, "");
         c.t(xa, ym + 5.0, "[", 15.0, 700, "textMain", "middle", MONO);
-        c.t(xb + if xa == xb { 7.0 } else { 0.0 }, ym + 5.0, ")", 15.0, 700, "textMain", "middle", MONO);
+        c.t(
+            xb + if xa == xb { 7.0 } else { 0.0 },
+            ym + 5.0,
+            ")",
+            15.0,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
     }
     let rotulo = match (&r.rotulo, r.inicio == r.fin && !r.en_blanco) {
         _ if r.en_blanco => r.rotulo.clone().unwrap_or_default(),
@@ -422,16 +545,37 @@ fn dibujar_rango(c: &mut Lienzo, r: &Rango, x0: f64, celda_w: f64, y: f64) -> Pu
         (None, true) => format!("[{}, {}) vacío", r.inicio, r.fin),
         (None, false) => format!("[{}, {})", r.inicio, r.fin),
     };
-    let centro = if r.en_blanco { x0 + celda_w } else { (xa + xb) / 2.0 };
-    c.t(centro, ym + 22.0, &rotulo, 10.0, 600, "textSub", "middle", MONO);
-    (ym + 30.0, (centro + ancho_texto(&rotulo, 10.0) / 2.0).max(xb + 8.0) + 8.0)
+    let centro = if r.en_blanco {
+        x0 + celda_w
+    } else {
+        (xa + xb) / 2.0
+    };
+    c.t(
+        centro,
+        ym + 22.0,
+        &rotulo,
+        10.0,
+        600,
+        "textSub",
+        "middle",
+        MONO,
+    );
+    (
+        ym + 30.0,
+        (centro + ancho_texto(&rotulo, 10.0) / 2.0).max(xb + 8.0) + 8.0,
+    )
 }
 
 // ---------------------------------------------------------------------------
 // Matriz (`matrix`: static, dynamic, pointers, jagged, flat)
 // ---------------------------------------------------------------------------
 
-fn dimension(b: &Bloque, clave: &str, defecto: usize, maximo: usize) -> Result<usize, ErrorDiagrama> {
+fn dimension(
+    b: &Bloque,
+    clave: &str,
+    defecto: usize,
+    maximo: usize,
+) -> Result<usize, ErrorDiagrama> {
     let Some(valor) = b.get(clave).filter(|v| !v.is_null()) else {
         let n = defecto as i64;
         if !(1..=maximo as i64).contains(&n) {
@@ -476,7 +620,12 @@ fn dimension(b: &Bloque, clave: &str, defecto: usize, maximo: usize) -> Result<u
         }
         Value::String(s) => match s.trim().parse::<i64>() {
             Ok(i) => i,
-            Err(e) if matches!(e.kind(), IntErrorKind::PosOverflow | IntErrorKind::NegOverflow) => {
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    IntErrorKind::PosOverflow | IntErrorKind::NegOverflow
+                ) =>
+            {
                 return Err(ErrorDiagrama::new(format!(
                     "'{clave}' de una matriz tiene que estar entre 1 y {maximo}: {}",
                     s.trim()
@@ -570,7 +719,9 @@ fn filas_matriz(b: &Bloque) -> Result<Vec<Option<Vec<String>>>, ErrorDiagrama> {
 
 fn parse_int_par(v: &Value) -> Option<i64> {
     match v {
-        Value::Number(n) => n.as_i64().or_else(|| n.as_u64().and_then(|u| i64::try_from(u).ok())),
+        Value::Number(n) => n
+            .as_i64()
+            .or_else(|| n.as_u64().and_then(|u| i64::try_from(u).ok())),
         Value::String(s) => s.trim().parse::<i64>().ok(),
         _ => None,
     }
@@ -711,10 +862,24 @@ fn filas_matriz_java(b: &Bloque) -> Result<Vec<Option<Vec<String>>>, ErrorDiagra
 /// índice `i * C` del bloque. Son dos reservas, y se liberan las dos.
 fn render_matrix_punteros_bloque(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let filas = filas_matriz(b)?;
-    let nf = dimension(b, "rows", if filas.is_empty() { 2 } else { filas.len() }, MAX_FILAS)?;
+    let nf = dimension(
+        b,
+        "rows",
+        if filas.is_empty() { 2 } else { filas.len() },
+        MAX_FILAS,
+    )?;
     let nc_datos = filas.iter().flatten().map(Vec::len).max().unwrap_or(0);
-    let nc = dimension(b, "cols", if nc_datos == 0 { 3 } else { nc_datos }, MAX_COLUMNAS)?;
-    if let Some((i, f)) = filas.iter().enumerate().find(|(_, f)| f.as_ref().is_some_and(|f| f.len() > nc)) {
+    let nc = dimension(
+        b,
+        "cols",
+        if nc_datos == 0 { 3 } else { nc_datos },
+        MAX_COLUMNAS,
+    )?;
+    if let Some((i, f)) = filas
+        .iter()
+        .enumerate()
+        .find(|(_, f)| f.as_ref().is_some_and(|f| f.len() > nc))
+    {
         return Err(ErrorDiagrama::new(format!(
             "la fila {i} tiene {} valores y la matriz {nc} columnas",
             f.as_ref().map_or(0, Vec::len)
@@ -731,7 +896,11 @@ fn render_matrix_punteros_bloque(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
     let sin_valores = flag_f(b, "blankValues");
     let sin_punteros = flag_f(b, "blankPointers");
     let resaltadas = pares_highlight(b)?;
-    let top = encabezado(c, b, &format!("{tipo} **{nombre}: {nf} punteros a filas y un bloque de {nf} × {nc}"));
+    let top = encabezado(
+        c,
+        b,
+        &format!("{tipo} **{nombre}: {nf} punteros a filas y un bloque de {nf} × {nc}"),
+    );
 
     let x0 = 20.0_f64;
     let celda_w = 44.0_f64;
@@ -739,20 +908,51 @@ fn render_matrix_punteros_bloque(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
     let ptr_w = 64.0_f64;
     // La variable, la tabla de punteros (reserva 1) y el bloque de datos (reserva 2).
     let y_var = top + 10.0;
-    c.t(x0, y_var + 16.0, &format!("{tipo} **{nombre}"), 11.0, 700, "textMain", "start", MONO);
+    c.t(
+        x0,
+        y_var + 16.0,
+        &format!("{tipo} **{nombre}"),
+        11.0,
+        700,
+        "textMain",
+        "start",
+        MONO,
+    );
     let x_var = x0 + ancho_texto(&format!("{tipo} **{nombre}"), 11.0) + 10.0;
     c.r(x_var, y_var, 30.0, 24.0, "fillPointerBox", 1.4, 2.0);
     let y_ptr = y_var + 62.0;
     let x_ptr = x0 + 120.0;
     c.punto(x_var + 15.0, y_var + 12.0, "accentPrimary", 3.2);
-    c.ruta(&[(x_var + 15.0, y_var + 12.0), (x_var + 15.0, y_ptr + celda_h / 2.0), (x_ptr - 3.0, y_ptr + celda_h / 2.0)]);
-    c.t(x_ptr, y_ptr - 22.0, &format!("reserva 1: {nf} × sizeof({tipo} *)"), 9.5, 700, "textSub", "start", SANS);
+    c.ruta(&[
+        (x_var + 15.0, y_var + 12.0),
+        (x_var + 15.0, y_ptr + celda_h / 2.0),
+        (x_ptr - 3.0, y_ptr + celda_h / 2.0),
+    ]);
+    c.t(
+        x_ptr,
+        y_ptr - 22.0,
+        &format!("reserva 1: {nf} × sizeof({tipo} *)"),
+        9.5,
+        700,
+        "textSub",
+        "start",
+        SANS,
+    );
     let y_dat = y_ptr + celda_h + 74.0;
     let x_dat = x0;
     for i in 0..nf {
         let x = x_ptr + i as f64 * ptr_w;
         c.r(x, y_ptr, ptr_w, celda_h, "fillPointerBox", 1.5, 0.0);
-        c.t(x + ptr_w / 2.0, y_ptr - 6.0, &format!("{nombre}[{i}]"), 9.5, 700, "textSub", "middle", MONO);
+        c.t(
+            x + ptr_w / 2.0,
+            y_ptr - 6.0,
+            &format!("{nombre}[{i}]"),
+            9.5,
+            700,
+            "textSub",
+            "middle",
+            MONO,
+        );
         if sin_punteros {
             c.vacio(x + 8.0, x + ptr_w - 8.0, y_ptr + celda_h - 9.0);
             continue;
@@ -760,7 +960,12 @@ fn render_matrix_punteros_bloque(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
         let desde = (x + ptr_w / 2.0, y_ptr + celda_h / 2.0);
         c.punto(desde.0, desde.1, "accentPrimary", 3.2);
         let hasta = x_dat + (i * nc) as f64 * celda_w + 6.0;
-        c.ruta(&[desde, (desde.0, y_ptr + celda_h + 16.0 + i as f64 * 6.0), (hasta, y_ptr + celda_h + 16.0 + i as f64 * 6.0), (hasta, y_dat - 3.0)]);
+        c.ruta(&[
+            desde,
+            (desde.0, y_ptr + celda_h + 16.0 + i as f64 * 6.0),
+            (hasta, y_ptr + celda_h + 16.0 + i as f64 * 6.0),
+            (hasta, y_dat - 3.0),
+        ]);
     }
     let rotulo_datos = format!("reserva 2: {nf} × {nc} × sizeof({tipo}), contiguos");
     for i in 0..nf {
@@ -768,14 +973,45 @@ fn render_matrix_punteros_bloque(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
             let k = i * nc + j;
             let x = x_dat + k as f64 * celda_w;
             let marcada = resaltadas.contains(&(i as i64, j as i64));
-            c.r(x, y_dat, celda_w, celda_h, if marcada { "fillBadge" } else { "fillCell" }, if j == 0 { 2.0 } else { 1.3 }, 0.0);
-            let valor = filas.get(i).and_then(|f| f.as_ref()).and_then(|f| f.get(j)).map(String::as_str).unwrap_or("");
+            c.r(
+                x,
+                y_dat,
+                celda_w,
+                celda_h,
+                if marcada { "fillBadge" } else { "fillCell" },
+                if j == 0 { 2.0 } else { 1.3 },
+                0.0,
+            );
+            let valor = filas
+                .get(i)
+                .and_then(|f| f.as_ref())
+                .and_then(|f| f.get(j))
+                .map(String::as_str)
+                .unwrap_or("");
             if sin_valores || valor.is_empty() {
                 c.vacio(x + 8.0, x + celda_w - 8.0, y_dat + celda_h - 9.0);
             } else {
-                c.t(x + celda_w / 2.0, y_dat + celda_h / 2.0 + 5.0, valor, 13.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x + celda_w / 2.0,
+                    y_dat + celda_h / 2.0 + 5.0,
+                    valor,
+                    13.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
-            c.t(x + celda_w / 2.0, y_dat + celda_h + 13.0, &format!("[{k}]"), 9.0, 400, "textMuted", "middle", MONO);
+            c.t(
+                x + celda_w / 2.0,
+                y_dat + celda_h + 13.0,
+                &format!("[{k}]"),
+                9.0,
+                400,
+                "textMuted",
+                "middle",
+                MONO,
+            );
         }
         // La fila i ocupa del índice i*C al (i+1)*C - 1 del bloque.
         let xa = x_dat + (i * nc) as f64 * celda_w + 3.0;
@@ -784,9 +1020,27 @@ fn render_matrix_punteros_bloque(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
         c.linea(xa, yb, xa, yb + 5.0, "strokeSub", 1.1, None, "");
         c.linea(xz, yb, xz, yb + 5.0, "strokeSub", 1.1, None, "");
         c.linea(xa, yb + 5.0, xz, yb + 5.0, "strokeSub", 1.1, None, "");
-        c.t((xa + xz) / 2.0, yb + 18.0, &format!("fila {i}: desde [{}]", i * nc), 9.0, 600, "textSub", "middle", SANS);
+        c.t(
+            (xa + xz) / 2.0,
+            yb + 18.0,
+            &format!("fila {i}: desde [{}]", i * nc),
+            9.0,
+            600,
+            "textSub",
+            "middle",
+            SANS,
+        );
     }
-    c.t(x_dat, y_dat + celda_h + 60.0, &rotulo_datos, 9.5, 700, "textSub", "start", SANS);
+    c.t(
+        x_dat,
+        y_dat + celda_h + 60.0,
+        &rotulo_datos,
+        9.5,
+        700,
+        "textSub",
+        "start",
+        SANS,
+    );
     let y_pie = y_dat + celda_h + 84.0;
     let pie = format!("liberar las dos reservas: free({nombre}[0]); free({nombre});");
     c.t(x0, y_pie, &pie, 10.5, 700, "textMain", "start", MONO);
@@ -821,16 +1075,45 @@ fn render_matrix_java(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
 
     // La variable, en el stack.
     let var_w = 56.0_f64.max((nombre.chars().count() as f64 * 8.5 + 14.0).ceil());
-    c.t(var_w / 2.0, y0 - 8.0, &nombre, 12.0, 700, "textMain", "middle", MONO);
+    c.t(
+        var_w / 2.0,
+        y0 - 8.0,
+        &nombre,
+        12.0,
+        700,
+        "textMain",
+        "middle",
+        MONO,
+    );
     c.r(0.0, y0, var_w, celda_h, "fillPointerBox", 1.75, 3.0);
     c.punto(var_w / 2.0, y0 + celda_h / 2.0, "accentPrimary", 3.2);
 
     // El arreglo exterior: una referencia por fila.
     let x_ext = var_w + if zonas.is_some() { 76.0 } else { 56.0 };
     let ext_w = 52.0_f64;
-    let ext_rotulo = format!("{tipo}[][] · length {}", if sin_largos { "__".to_string() } else { nf.to_string() });
-    c.t(x_ext, y0 - 8.0, &ext_rotulo, 10.0, 700, "textSub", "start", MONO);
-    let alto_ext = if nf == 0 { celda_h } else { nf as f64 * celda_h };
+    let ext_rotulo = format!(
+        "{tipo}[][] · length {}",
+        if sin_largos {
+            "__".to_string()
+        } else {
+            nf.to_string()
+        }
+    );
+    c.t(
+        x_ext,
+        y0 - 8.0,
+        &ext_rotulo,
+        10.0,
+        700,
+        "textSub",
+        "start",
+        MONO,
+    );
+    let alto_ext = if nf == 0 {
+        celda_h
+    } else {
+        nf as f64 * celda_h
+    };
     c.linea(
         var_w / 2.0,
         y0 + celda_h / 2.0,
@@ -868,9 +1151,27 @@ fn render_matrix_java(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         let y = y0 + i as f64 * celda_h;
         let cy = y + celda_h / 2.0;
         c.r(x_ext, y, ext_w, celda_h, "fillPointerBox", 1.5, 0.0);
-        c.t(x_ext + 6.0, y + 12.0, &format!("[{i}]"), 9.0, 400, "textSub", "start", MONO);
+        c.t(
+            x_ext + 6.0,
+            y + 12.0,
+            &format!("[{i}]"),
+            9.0,
+            400,
+            "textSub",
+            "start",
+            MONO,
+        );
         let Some(fila) = fila else {
-            c.t(x_ext + ext_w / 2.0, cy + 7.0, "null", 10.5, 700, "textMuted", "middle", MONO);
+            c.t(
+                x_ext + ext_w / 2.0,
+                cy + 7.0,
+                "null",
+                10.5,
+                700,
+                "textMuted",
+                "middle",
+                MONO,
+            );
             continue;
         };
         // Cada fila es un objeto aparte: la posición en el dibujo no es la de la memoria.
@@ -894,14 +1195,36 @@ fn render_matrix_java(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         for (j, v) in fila.iter().enumerate() {
             let x = x_filas + j as f64 * celda_w;
             let marcada = resaltadas.contains(&(i as i64, j as i64));
-            c.r(x, yf, celda_w, celda_h, if marcada { "fillHighlight" } else { "fillCell" }, 1.5, 0.0);
+            c.r(
+                x,
+                yf,
+                celda_w,
+                celda_h,
+                if marcada { "fillHighlight" } else { "fillCell" },
+                1.5,
+                0.0,
+            );
             if !v.is_empty() && !sin_valores {
-                c.t(x + celda_w / 2.0, cyf + 5.0, v, 14.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x + celda_w / 2.0,
+                    cyf + 5.0,
+                    v,
+                    14.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             } else {
                 c.vacio(x + 9.0, x + celda_w - 9.0, yf + celda_h - 9.0);
             }
         }
-        let fin = x_filas + if largo == 0 { vacio_w } else { largo as f64 * celda_w };
+        let fin = x_filas
+            + if largo == 0 {
+                vacio_w
+            } else {
+                largo as f64 * celda_w
+            };
         if largo > 0 {
             c.add(format!(
                 r#"<rect x="{}" y="{yf:.1}" width="{}" height="{}" fill="none" stroke="{}" stroke-width="2"/>"#,
@@ -911,8 +1234,24 @@ fn render_matrix_java(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
                 c.pal.stroke_main
             ));
         }
-        let rotulo = format!("{tipo}[] · length {}", if sin_largos { "__".to_string() } else { largo.to_string() });
-        c.t(fin + 8.0, cyf + 4.0, &rotulo, 9.5, 400, "textSub", "start", MONO);
+        let rotulo = format!(
+            "{tipo}[] · length {}",
+            if sin_largos {
+                "__".to_string()
+            } else {
+                largo.to_string()
+            }
+        );
+        c.t(
+            fin + 8.0,
+            cyf + 4.0,
+            &rotulo,
+            9.5,
+            400,
+            "textSub",
+            "start",
+            MONO,
+        );
         ancho = ancho.max(fin + 8.0 + rotulo.chars().count() as f64 * 6.0 + 10.0);
     }
     if nf > 0 {
@@ -925,7 +1264,10 @@ fn render_matrix_java(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         ));
     }
 
-    let ultima_fila = filas.iter().rposition(Option::is_some).map_or(0.0, |i| i as f64 * paso_fila + celda_h);
+    let ultima_fila = filas
+        .iter()
+        .rposition(Option::is_some)
+        .map_or(0.0, |i| i as f64 * paso_fila + celda_h);
     let mut alto = y0 + alto_ext.max(celda_h).max(ultima_fila) + 10.0;
     if let Some((z_stack, z_heap)) = zonas {
         zona(c, -6.0, var_w + 10.0, inicio + 2.0, alto + 4.0, &z_stack);
@@ -1078,7 +1420,9 @@ fn render_matrix_estatica(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         c.t(
             0.0,
             y - 22.0,
-            &format!("En memoria (fila por fila): {nombre}[i][j] = *(&{nombre}[0][0] + i*{nc} + j)"),
+            &format!(
+                "En memoria (fila por fila): {nombre}[i][j] = *(&{nombre}[0][0] + i*{nc} + j)"
+            ),
             10.0,
             400,
             "textMuted",
@@ -1146,7 +1490,16 @@ fn render_matrix_estatica(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         }
         for i in 1..nf {
             let sep_x = i as f64 * nc as f64 * lw;
-            c.linea(sep_x, y - 3.0, sep_x, y + lh + 3.0, "strokeMain", 2.5, None, "");
+            c.linea(
+                sep_x,
+                y - 3.0,
+                sep_x,
+                y + lh + 3.0,
+                "strokeMain",
+                2.5,
+                None,
+                "",
+            );
         }
         ancho = ancho.max((nf * nc) as f64 * lw + 4.0);
         alto = y + lh + if direcciones { 20.0 } else { 6.0 };
@@ -1198,7 +1551,16 @@ fn render_matrix_plana(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     let lh = 40.0_f64;
     let y = top + 32.0;
 
-    c.t(m_w / 2.0, y - 8.0, &nombre, 12.0, 700, "textMain", "middle", MONO);
+    c.t(
+        m_w / 2.0,
+        y - 8.0,
+        &nombre,
+        12.0,
+        700,
+        "textMain",
+        "middle",
+        MONO,
+    );
     c.r(0.0, y, m_w, lh, "fillPointerBox", 1.75, 3.0);
     c.punto(m_w / 2.0, y + lh / 2.0, "accentPrimary", 3.2);
     c.linea(
@@ -1299,14 +1661,20 @@ fn render_matrix_plana(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     ));
     for i in 1..nf {
         let sep_x = x0 + i as f64 * nc as f64 * lw;
-        c.linea(sep_x, y - 3.0, sep_x, y + lh + 3.0, "strokeMain", 2.5, None, "");
+        c.linea(
+            sep_x,
+            y - 3.0,
+            sep_x,
+            y + lh + 3.0,
+            "strokeMain",
+            2.5,
+            None,
+            "",
+        );
     }
 
-    let mut alto = y
-        + lh
-        + if coordenadas { 13.0 } else { 0.0 }
-        + if direcciones { 13.0 } else { 0.0 }
-        + 18.0;
+    let mut alto =
+        y + lh + if coordenadas { 13.0 } else { 0.0 } + if direcciones { 13.0 } else { 0.0 } + 18.0;
     let mut ancho = x0 + (nf * nc) as f64 * lw + 6.0;
 
     if flag_t(b, "showFormula") {
@@ -2276,9 +2644,7 @@ fn render_matrix_dinamica(
                 MONO,
             );
         }
-        ancho = ancho.max(
-            x_filas + total as f64 * celda_w + if direcciones { 70.0 } else { 16.0 },
-        );
+        ancho = ancho.max(x_filas + total as f64 * celda_w + if direcciones { 70.0 } else { 16.0 });
     }
 
     let mut alto = y0 + (nf - 1) as f64 * paso_y + celda_h + 10.0;
@@ -2310,7 +2676,10 @@ fn repr_python(v: &Value) -> String {
         Value::Bool(true) => "True".to_string(),
         Value::Bool(false) => "False".to_string(),
         Value::String(s) => repr_cadena_python(s),
-        Value::Array(a) => format!("[{}]", a.iter().map(repr_python).collect::<Vec<_>>().join(", ")),
+        Value::Array(a) => format!(
+            "[{}]",
+            a.iter().map(repr_python).collect::<Vec<_>>().join(", ")
+        ),
         otro => texto(otro),
     }
 }
@@ -2324,16 +2693,19 @@ fn repr_cadena_python(s: &str) -> String {
 }
 
 /// Un límite de un corte: entero o ausente (`null`).
-fn limite_corte(corte: &serde_json::Map<String, Value>, clave: &str) -> Result<Option<i64>, ErrorDiagrama> {
+fn limite_corte(
+    corte: &serde_json::Map<String, Value>,
+    clave: &str,
+) -> Result<Option<i64>, ErrorDiagrama> {
     match corte.get(clave) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Number(n)) if n.as_i64().is_some() => Ok(n.as_i64()),
         Some(Value::String(t)) if t.trim().is_empty() => Ok(None),
-        Some(Value::String(t)) => t
-            .trim()
-            .parse::<i64>()
-            .map(Some)
-            .map_err(|_| ErrorDiagrama::new(format!("'{clave}' del corte tiene que ser un entero: '{t}'"))),
+        Some(Value::String(t)) => t.trim().parse::<i64>().map(Some).map_err(|_| {
+            ErrorDiagrama::new(format!(
+                "'{clave}' del corte tiene que ser un entero: '{t}'"
+            ))
+        }),
         Some(otro) => Err(ErrorDiagrama::new(format!(
             "'{clave}' del corte tiene que ser un entero: {}",
             repr_val(otro)
@@ -2385,7 +2757,9 @@ fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
     // Los elementos, como Value; en una cadena, cada punto de código es un elemento.
     let elementos: Vec<Value> = match b.get("values") {
         None | Some(Value::Null) => Vec::new(),
-        Some(Value::String(t)) if tipo == "str" => t.chars().map(|ch| Value::String(ch.to_string())).collect(),
+        Some(Value::String(t)) if tipo == "str" => {
+            t.chars().map(|ch| Value::String(ch.to_string())).collect()
+        }
         Some(Value::Array(a)) => a.clone(),
         Some(otro) => {
             return Err(ErrorDiagrama::new(format!(
@@ -2422,18 +2796,30 @@ fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             repr_cadena_python(&t)
         } else {
             let partes: Vec<&str> = seleccion.iter().map(|&i| celdas[i].as_str()).collect();
-            let coma = if tipo == "tuple" && partes.len() == 1 { "," } else { "" };
+            let coma = if tipo == "tuple" && partes.len() == 1 {
+                ","
+            } else {
+                ""
+            };
             format!("{abre}{}{coma}{cierra}", partes.join(", "))
         }
     };
     let todos: Vec<usize> = (0..n).collect();
-    let declaracion = if sin_valores { String::new() } else { format!("{nombre} = {}", literal(&todos)) };
+    let declaracion = if sin_valores {
+        String::new()
+    } else {
+        format!("{nombre} = {}", literal(&todos))
+    };
 
     // El corte, si hay.
     let corte = match b.get("slice") {
         None | Some(Value::Null) => None,
         Some(Value::Object(obj)) => {
-            let (inicio, fin, paso) = (limite_corte(obj, "start")?, limite_corte(obj, "stop")?, limite_corte(obj, "step")?);
+            let (inicio, fin, paso) = (
+                limite_corte(obj, "start")?,
+                limite_corte(obj, "stop")?,
+                limite_corte(obj, "step")?,
+            );
             let (i0, i1, p, elegidos) = indices_corte(n, inicio, fin, paso)?;
             let fmt = |v: Option<i64>| v.map(|v| v.to_string()).unwrap_or_default();
             let mut expr = format!("{nombre}[{}:{}", fmt(inicio), fmt(fin));
@@ -2441,7 +2827,14 @@ fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
                 expr.push_str(&format!(":{}", fmt(paso)));
             }
             expr.push(']');
-            Some((expr, i0, i1, p, elegidos, obj.get("blankSelection").is_some_and(es_truthy)))
+            Some((
+                expr,
+                i0,
+                i1,
+                p,
+                elegidos,
+                obj.get("blankSelection").is_some_and(es_truthy),
+            ))
         }
         Some(otro) => {
             return Err(ErrorDiagrama::new(format!(
@@ -2461,33 +2854,101 @@ fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
         _ => HashSet::new(),
     };
     let orden: HashMap<usize, usize> = match &corte {
-        Some((_, _, _, p, el, false)) if *p != 1 => el.iter().enumerate().map(|(k, &i)| (i, k + 1)).collect(),
+        Some((_, _, _, p, el, false)) if *p != 1 => {
+            el.iter().enumerate().map(|(k, &i)| (i, k + 1)).collect()
+        }
         _ => HashMap::new(),
     };
 
     if indices {
-        c.t(x0 - 10.0, y_c - 9.0, "índice", 9.5, 400, "textSub", "end", SANS);
+        c.t(
+            x0 - 10.0,
+            y_c - 9.0,
+            "índice",
+            9.5,
+            400,
+            "textSub",
+            "end",
+            SANS,
+        );
     }
     if n == 0 {
         c.r(x0, y_c, 16.0, ch, "fillCell", 2.0, 0.0);
-        c.t(x0 + 26.0, y_c + ch / 2.0 + 4.0, &format!("{abre}{cierra} · len 0"), 10.0, 400, "textSub", "start", MONO);
+        c.t(
+            x0 + 26.0,
+            y_c + ch / 2.0 + 4.0,
+            &format!("{abre}{cierra} · len 0"),
+            10.0,
+            400,
+            "textSub",
+            "start",
+            MONO,
+        );
     }
     for (i, celda) in celdas.iter().enumerate() {
         let x = x0 + i as f64 * cw;
-        c.r(x, y_c, cw, ch, if elegidas.contains(&i) { "fillHighlight" } else { "fillCell" }, 1.5, 0.0);
+        c.r(
+            x,
+            y_c,
+            cw,
+            ch,
+            if elegidas.contains(&i) {
+                "fillHighlight"
+            } else {
+                "fillCell"
+            },
+            1.5,
+            0.0,
+        );
         if indices {
-            c.t(x + cw / 2.0, y_c - 9.0, &i.to_string(), 10.5, 700, "textSub", "middle", MONO);
+            c.t(
+                x + cw / 2.0,
+                y_c - 9.0,
+                &i.to_string(),
+                10.5,
+                700,
+                "textSub",
+                "middle",
+                MONO,
+            );
         }
         if sin_valores {
             c.vacio(x + 8.0, x + cw - 8.0, y_c + ch - 9.0);
         } else if tipo == "str" && celda == " " {
             // Un espacio se ve: no se confunde con una celda para completar.
-            c.t(x + cw / 2.0, y_c + ch / 2.0 + 5.0, "␣", 14.0, 700, "textMuted", "middle", MONO);
+            c.t(
+                x + cw / 2.0,
+                y_c + ch / 2.0 + 5.0,
+                "␣",
+                14.0,
+                700,
+                "textMuted",
+                "middle",
+                MONO,
+            );
         } else {
-            c.t(x + cw / 2.0, y_c + ch / 2.0 + 5.0, celda, 13.0, 700, "textMain", "middle", MONO);
+            c.t(
+                x + cw / 2.0,
+                y_c + ch / 2.0 + 5.0,
+                celda,
+                13.0,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
         }
         if let Some(k) = orden.get(&i) {
-            c.t(x + cw - 4.0, y_c + 11.0, &format!("{k}º"), 8.5, 700, "accentPrimary", "end", SANS);
+            c.t(
+                x + cw - 4.0,
+                y_c + 11.0,
+                &format!("{k}º"),
+                8.5,
+                700,
+                "accentPrimary",
+                "end",
+                SANS,
+            );
         }
     }
     if n > 0 {
@@ -2499,17 +2960,53 @@ fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
     }
     let mut y = y_c + ch;
     if negativos && n > 0 {
-        c.t(x0 - 10.0, y + 14.0, "negativo", 9.5, 400, "textSub", "end", SANS);
+        c.t(
+            x0 - 10.0,
+            y + 14.0,
+            "negativo",
+            9.5,
+            400,
+            "textSub",
+            "end",
+            SANS,
+        );
         for i in 0..n {
-            c.t(x0 + i as f64 * cw + cw / 2.0, y + 14.0, &format!("-{}", n - i), 10.5, 700, "textMuted", "middle", MONO);
+            c.t(
+                x0 + i as f64 * cw + cw / 2.0,
+                y + 14.0,
+                &format!("-{}", n - i),
+                10.5,
+                700,
+                "textMuted",
+                "middle",
+                MONO,
+            );
         }
         y += 18.0;
     }
     let mut y_fronteras = None;
     if fronteras {
         y += 6.0;
-        c.t(x0 - 10.0, y + 18.0, "frontera", 9.5, 400, "textSub", "end", SANS);
-        c.linea(x0, y + 4.0, x0 + n as f64 * cw, y + 4.0, "strokeMuted", 1.0, None, "");
+        c.t(
+            x0 - 10.0,
+            y + 18.0,
+            "frontera",
+            9.5,
+            400,
+            "textSub",
+            "end",
+            SANS,
+        );
+        c.linea(
+            x0,
+            y + 4.0,
+            x0 + n as f64 * cw,
+            y + 4.0,
+            "strokeMuted",
+            1.0,
+            None,
+            "",
+        );
         for k in 0..=n {
             let x = x0 + k as f64 * cw;
             c.linea(x, y, x, y + 8.0, "strokeMain", 1.4, None, "");
@@ -2527,13 +3024,40 @@ fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
         if !en_blanco {
             let (xa, xb) = (frontera(*i0), frontera(*i1));
             // El fin es el límite excluido: una línea punteada atraviesa las celdas.
-            c.linea(xb, y_c - 4.0, xb, y + 4.0, "accentPrimary", 1.4, None, "4 3");
+            c.linea(
+                xb,
+                y_c - 4.0,
+                xb,
+                y + 4.0,
+                "accentPrimary",
+                1.4,
+                None,
+                "4 3",
+            );
             c.linea(xa, y_c + ch, xa, y + 4.0, "strokeSub", 1.0, None, "2 2");
             if (xa - xb).abs() > 1.0 {
-                c.linea(xa, y + 4.0, xb + if *p > 0 { -3.0 } else { 3.0 }, y + 4.0, "accentPrimary", 1.6, Some("main"), "");
+                c.linea(
+                    xa,
+                    y + 4.0,
+                    xb + if *p > 0 { -3.0 } else { 3.0 },
+                    y + 4.0,
+                    "accentPrimary",
+                    1.6,
+                    Some("main"),
+                    "",
+                );
             }
             c.t(xa, y + 18.0, "inicio", 9.5, 700, "textSub", "middle", SANS);
-            c.t(xb, y + if (xa - xb).abs() > 1.0 { 18.0 } else { 30.0 }, "fin (excluido)", 9.5, 700, "accentPrimary", "middle", SANS);
+            c.t(
+                xb,
+                y + if (xa - xb).abs() > 1.0 { 18.0 } else { 30.0 },
+                "fin (excluido)",
+                9.5,
+                700,
+                "accentPrimary",
+                "middle",
+                SANS,
+            );
             ancho = ancho.max(xb.max(xa) + 50.0);
             y += 30.0;
         }
@@ -2546,7 +3070,16 @@ fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             ancho = ancho.max(x_res + 130.0);
         } else {
             let resultado = literal(elegidos);
-            c.t(x_res + 18.0, y + 4.0, &resultado, 12.0, 700, "accentPrimary", "start", MONO);
+            c.t(
+                x_res + 18.0,
+                y + 4.0,
+                &resultado,
+                12.0,
+                700,
+                "accentPrimary",
+                "start",
+                MONO,
+            );
             ancho = ancho.max(x_res + 18.0 + ancho_texto(&resultado, 12.0) + 12.0);
         }
         y += 12.0;
@@ -2596,10 +3129,15 @@ fn byte_c(v: &Value, i: usize) -> Result<ByteC, ErrorDiagrama> {
         Value::Null => Ok(ByteC::SinDato),
         Value::Number(n) => match n.as_u64() {
             Some(k) if k <= 255 => Ok(caracter(k as u32)),
-            _ => Err(ErrorDiagrama::new(format!("'bytes[{i}]': un byte va de 0 a 255, no {n}"))),
+            _ => Err(ErrorDiagrama::new(format!(
+                "'bytes[{i}]': un byte va de 0 a 255, no {n}"
+            ))),
         },
         Value::String(t) => {
-            let t = t.strip_prefix('\'').and_then(|r| r.strip_suffix('\'')).unwrap_or(t);
+            let t = t
+                .strip_prefix('\'')
+                .and_then(|r| r.strip_suffix('\''))
+                .unwrap_or(t);
             match t {
                 "\\0" | "\0" => Ok(ByteC::Nul),
                 "\\n" | "\n" => Ok(caracter(0x0a)),
@@ -2616,12 +3154,18 @@ fn byte_c(v: &Value, i: usize) -> Result<ByteC, ErrorDiagrama> {
                 }
             }
         }
-        otro => Err(ErrorDiagrama::new(format!("'bytes[{i}]': se espera un carácter, no {}", texto(otro)))),
+        otro => Err(ErrorDiagrama::new(format!(
+            "'bytes[{i}]': se espera un carácter, no {}",
+            texto(otro)
+        ))),
     }
 }
 
 fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
-    let mut bytes: Vec<ByteC> = match (b.get("text").filter(|v| !v.is_null()), b.get("bytes").filter(|v| !v.is_null())) {
+    let mut bytes: Vec<ByteC> = match (
+        b.get("text").filter(|v| !v.is_null()),
+        b.get("bytes").filter(|v| !v.is_null()),
+    ) {
         (Some(_), Some(_)) => return Err(ErrorDiagrama::new("usar 'text' o 'bytes', no los dos")),
         (Some(t), None) => {
             let t = texto(t);
@@ -2630,13 +3174,24 @@ fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                     "'text' admite caracteres ASCII imprimibles; para {ch:?}, usar 'bytes'"
                 )));
             }
-            let mut v: Vec<ByteC> = t.chars().map(|ch| ByteC::Caracter(ch.to_string())).collect();
+            let mut v: Vec<ByteC> = t
+                .chars()
+                .map(|ch| ByteC::Caracter(ch.to_string()))
+                .collect();
             v.push(ByteC::Nul);
             v
         }
-        (None, Some(Value::Array(lista))) => lista.iter().enumerate().map(|(i, v)| byte_c(v, i)).collect::<Result<_, _>>()?,
+        (None, Some(Value::Array(lista))) => lista
+            .iter()
+            .enumerate()
+            .map(|(i, v)| byte_c(v, i))
+            .collect::<Result<_, _>>()?,
         (None, Some(_)) => return Err(ErrorDiagrama::new("'bytes' tiene que ser una lista")),
-        (None, None) => return Err(ErrorDiagrama::new("falta 'text' (la cadena) o 'bytes' (los bytes del arreglo)")),
+        (None, None) => {
+            return Err(ErrorDiagrama::new(
+                "falta 'text' (la cadena) o 'bytes' (los bytes del arreglo)",
+            ))
+        }
     };
     let texto_dado = b.contains_key("text");
     let cap = match b.get("capacity").filter(|v| !v.is_null()) {
@@ -2659,15 +3214,24 @@ fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         return Err(ErrorDiagrama::new(format!(
             "hay {} bytes y la capacidad es {cap}{}",
             bytes.len(),
-            if texto_dado { " (el texto más su terminador no entran)" } else { "" }
+            if texto_dado {
+                " (el texto más su terminador no entran)"
+            } else {
+                ""
+            }
         )));
     }
     if cap > MAX_CADENA_C {
-        return Err(ErrorDiagrama::new(format!("hasta {MAX_CADENA_C} bytes; hay {cap}")));
+        return Err(ErrorDiagrama::new(format!(
+            "hasta {MAX_CADENA_C} bytes; hay {cap}"
+        )));
     }
     bytes.resize(cap, ByteC::SinDato);
     // Hasta el último byte con dato: lo que sigue es capacidad sin datos declarados.
-    let declarados = bytes.iter().rposition(|x| *x != ByteC::SinDato).map_or(0, |k| k + 1);
+    let declarados = bytes
+        .iter()
+        .rposition(|x| *x != ByteC::SinDato)
+        .map_or(0, |k| k + 1);
     let nul = bytes.iter().position(|x| *x == ByteC::Nul);
     let nombre = str_o(b, "name", "s");
     let en_blanco = enteros_set(b, "blank")?;
@@ -2690,7 +3254,16 @@ fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             insignia_puntero(c, centro, y, &etiquetas.join(", "));
         }
         if indices {
-            c.t(centro, y - 7.0, &format!("[{i}]"), 10.0, 700, "textSub", "middle", MONO);
+            c.t(
+                centro,
+                y - 7.0,
+                &format!("[{i}]"),
+                10.0,
+                700,
+                "textSub",
+                "middle",
+                MONO,
+            );
         }
         let despues = nul.is_some_and(|k| i > k);
         let oculto = sin_valores || en_blanco.contains(&(i as i64));
@@ -2705,25 +3278,55 @@ fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 }
             }
             _ => {
-                let relleno = if *byte == ByteC::Nul && !oculto { "fillBadge" } else { "fillCell" };
-                c.r(cx, y, celda_w, celda_h, relleno, if despues { 1.1 } else { 1.6 }, 0.0);
+                let relleno = if *byte == ByteC::Nul && !oculto {
+                    "fillBadge"
+                } else {
+                    "fillCell"
+                };
+                c.r(
+                    cx,
+                    y,
+                    celda_w,
+                    celda_h,
+                    relleno,
+                    if despues { 1.1 } else { 1.6 },
+                    0.0,
+                );
                 if oculto {
                     c.vacio(cx + 8.0, cx + celda_w - 8.0, y + celda_h - 10.0);
                 } else {
                     let (txt, color) = match byte {
                         ByteC::Nul => ("'\\0'".to_string(), "textMain"),
-                        ByteC::Caracter(ch) => (format!("'{ch}'"), if despues { "textMuted" } else { "textMain" }),
+                        ByteC::Caracter(ch) => (
+                            format!("'{ch}'"),
+                            if despues { "textMuted" } else { "textMain" },
+                        ),
                         ByteC::SinDato => unreachable!(),
                     };
                     let tam = if txt.chars().count() > 4 { 10.5 } else { 13.0 };
-                    c.t(centro, y + celda_h / 2.0 + 4.5, &txt, tam, 700, color, "middle", MONO);
+                    c.t(
+                        centro,
+                        y + celda_h / 2.0 + 4.5,
+                        &txt,
+                        tam,
+                        700,
+                        color,
+                        "middle",
+                        MONO,
+                    );
                 }
             }
         }
     }
     let mut ancho = x0 + cap as f64 * celda_w + 20.0;
     if let Some(etiquetas) = ptrs.get(&cap) {
-        ancho = ancho.max(limite_excluido(c, x0 + cap as f64 * celda_w, y, celda_h, &etiquetas.join(", ")));
+        ancho = ancho.max(limite_excluido(
+            c,
+            x0 + cap as f64 * celda_w,
+            y,
+            celda_h,
+            &etiquetas.join(", "),
+        ));
     }
 
     // Las bandas: la cadena, el terminador, lo que sigue después y la capacidad sin datos.
@@ -2752,8 +3355,21 @@ fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         c.linea(xa, yb + 5.0, xz, yb + 5.0, "strokeSub", 1.1, None, "");
         let ancho_rotulo = ancho_texto(rotulo, 9.0);
         // Un rótulo que no entra en su banda baja un renglón.
-        let dy = if ancho_rotulo > xz - xa + 6.0 { 30.0 } else { 18.0 };
-        c.t((xa + xz) / 2.0, yb + dy, rotulo, 9.0, 600, "textSub", "middle", SANS);
+        let dy = if ancho_rotulo > xz - xa + 6.0 {
+            30.0
+        } else {
+            18.0
+        };
+        c.t(
+            (xa + xz) / 2.0,
+            yb + dy,
+            rotulo,
+            9.0,
+            600,
+            "textSub",
+            "middle",
+            SANS,
+        );
         ancho = ancho.max((xa + xz) / 2.0 + ancho_rotulo / 2.0 + 6.0);
     }
     let mut y_fin = yb + if bandas.is_empty() { 4.0 } else { 36.0 };
@@ -2924,7 +3540,16 @@ fn render_linked_list_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
             1.2,
             3.0,
         );
-        c.t(centro, y - 37.0, &txt, 10.0, 700, "textMain", "middle", MONO);
+        c.t(
+            centro,
+            y - 37.0,
+            &txt,
+            10.0,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
         c.linea(
             centro,
             y - 32.0,
@@ -3293,7 +3918,10 @@ fn render_linked_list_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         c.t(
             x0 + (n as f64 * (nodo_w + gap)) / 2.0,
             y + alto_nodo + 42.0,
-            &format!("Enlace circular: el último apunta a HEAD ({})", direcciones[0]),
+            &format!(
+                "Enlace circular: el último apunta a HEAD ({})",
+                direcciones[0]
+            ),
             9.0,
             600,
             "textSub",
@@ -3305,9 +3933,7 @@ fn render_linked_list_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
     let ancho = x0 + n as f64 * (nodo_w + gap) - gap + if circular { 30.0 } else { 80.0 };
     let mut alto = y + alto_nodo + if circular { 50.0 } else { 24.0 };
     if cabecera_val.is_some() {
-        alto = alto.max(
-            y + 27.0 - FILA_CABECERA / 2.0 + campos.len() as f64 * FILA_CABECERA + 6.0,
-        );
+        alto = alto.max(y + 27.0 - FILA_CABECERA / 2.0 + campos.len() as f64 * FILA_CABECERA + 6.0);
         if campos.iter().skip(1).any(|campo| campo.destino.is_some()) {
             alto = alto.max(abajo);
         }
@@ -3520,7 +4146,11 @@ fn render_queue_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         let r_texto = (r_ext + r_int) / 2.0;
         let r_indice = r_int - 13.0;
         let pt = |radio: f64, ang: f64| -> String {
-            format!("{:.2} {:.2}", cx + radio * ang.cos(), cy + radio * ang.sin())
+            format!(
+                "{:.2} {:.2}",
+                cx + radio * ang.cos(),
+                cy + radio * ang.sin()
+            )
         };
 
         for i in 0..cap {
@@ -3870,14 +4500,25 @@ const BLANCOS_ANILLO: [&str; 6] = ["front", "last", "count", "next", "values", "
 fn render_cola_anillo(c: &mut Lienzo, b: &Bloque, deque: bool) -> Result<Punto, ErrorDiagrama> {
     let vals = valores(b)?;
     let Some(cap) = b.get("capacity").filter(|v| !v.is_null()) else {
-        return Err(ErrorDiagrama::new("falta 'capacity' (la cantidad de celdas del arreglo)"));
+        return Err(ErrorDiagrama::new(
+            "falta 'capacity' (la cantidad de celdas del arreglo)",
+        ));
     };
     let cap = match cap.as_u64() {
         Some(k) if (1..=12).contains(&k) => k as usize,
-        _ => return Err(ErrorDiagrama::new(format!("'capacity' tiene que estar entre 1 y 12: {}", texto(cap)))),
+        _ => {
+            return Err(ErrorDiagrama::new(format!(
+                "'capacity' tiene que estar entre 1 y 12: {}",
+                texto(cap)
+            )))
+        }
     };
     let frente = match b.get("frontIndex").filter(|v| !v.is_null()) {
-        None => return Err(ErrorDiagrama::new("falta 'frontIndex' (el índice del primer elemento)")),
+        None => {
+            return Err(ErrorDiagrama::new(
+                "falta 'frontIndex' (el índice del primer elemento)",
+            ))
+        }
         Some(v) => match v.as_u64() {
             Some(k) if (k as usize) < cap => k as usize,
             _ => {
@@ -3916,7 +4557,11 @@ fn render_cola_anillo(c: &mut Lienzo, b: &Bloque, deque: bool) -> Result<Punto, 
         fisico[(frente + k) % cap] = Some((k, v.as_str()));
     }
 
-    let nombre = if deque { "Deque circular" } else { "Cola circular" };
+    let nombre = if deque {
+        "Deque circular"
+    } else {
+        "Cola circular"
+    };
     let top = encabezado(c, b, &format!("{nombre}: N = {cap}"));
     let x0 = 30.0_f64;
     let celda_w = 58.0_f64;
@@ -3938,22 +4583,58 @@ fn render_cola_anillo(c: &mut Lienzo, b: &Bloque, deque: bool) -> Result<Punto, 
         c.pal.stroke_sub,
         c.sufijo
     ));
-    c.t((x0 + fin_x) / 2.0, y - 58.0, &format!("índice siguiente: (i + 1) % {cap}"), 9.5, 400, "textMuted", "middle", MONO);
+    c.t(
+        (x0 + fin_x) / 2.0,
+        y - 58.0,
+        &format!("índice siguiente: (i + 1) % {cap}"),
+        9.5,
+        400,
+        "textMuted",
+        "middle",
+        MONO,
+    );
 
     for (i, celda) in fisico.iter().enumerate() {
         let cx = x0 + i as f64 * celda_w;
         let centro = cx + celda_w / 2.0;
-        c.t(centro, y - 8.0, &format!("[{i}]"), 10.5, 700, "textSub", "middle", MONO);
+        c.t(
+            centro,
+            y - 8.0,
+            &format!("[{i}]"),
+            10.5,
+            700,
+            "textSub",
+            "middle",
+            MONO,
+        );
         match celda {
             Some((k, v)) => {
                 c.r(cx, y, celda_w, celda_h, "fillCell", 1.6, 0.0);
                 if oculto("values") || v.is_empty() {
                     c.vacio(cx + 10.0, cx + celda_w - 10.0, y + celda_h - 12.0);
                 } else {
-                    c.t(centro, y + celda_h / 2.0 + 3.0, v, 14.0, 700, "textMain", "middle", MONO);
+                    c.t(
+                        centro,
+                        y + celda_h / 2.0 + 3.0,
+                        v,
+                        14.0,
+                        700,
+                        "textMain",
+                        "middle",
+                        MONO,
+                    );
                 }
                 if !oculto("order") {
-                    c.t(cx + celda_w - 5.0, y + celda_h - 5.0, &format!("{}º", k + 1), 8.5, 600, "textMuted", "end", SANS);
+                    c.t(
+                        cx + celda_w - 5.0,
+                        y + celda_h - 5.0,
+                        &format!("{}º", k + 1),
+                        8.5,
+                        600,
+                        "textMuted",
+                        "end",
+                        SANS,
+                    );
                 }
             }
             None => {
@@ -3964,7 +4645,16 @@ fn render_cola_anillo(c: &mut Lienzo, b: &Bloque, deque: bool) -> Result<Punto, 
                 if oculto("values") || oculto("order") {
                     c.vacio(cx + 10.0, cx + celda_w - 10.0, y + celda_h - 12.0);
                 } else {
-                    c.t(centro, y + celda_h / 2.0 + 3.0, "libre", 9.5, 400, "textMuted", "middle", SANS);
+                    c.t(
+                        centro,
+                        y + celda_h / 2.0 + 3.0,
+                        "libre",
+                        9.5,
+                        400,
+                        "textMuted",
+                        "middle",
+                        SANS,
+                    );
                 }
             }
         }
@@ -3987,7 +4677,16 @@ fn render_cola_anillo(c: &mut Lienzo, b: &Bloque, deque: bool) -> Result<Punto, 
             continue;
         }
         let centro = x0 + i as f64 * celda_w + celda_w / 2.0;
-        c.linea(centro, y + celda_h + 22.0, centro, y + celda_h + 5.0, "accentPrimary", 1.6, Some("main"), "");
+        c.linea(
+            centro,
+            y + celda_h + 22.0,
+            centro,
+            y + celda_h + 5.0,
+            "accentPrimary",
+            1.6,
+            Some("main"),
+            "",
+        );
         for (k, rotulo) in m.iter().enumerate() {
             let yy = y + celda_h + 36.0 + k as f64 * 14.0;
             c.t(centro, yy, rotulo, 10.0, 700, "textMain", "middle", MONO);
@@ -4000,7 +4699,9 @@ fn render_cola_anillo(c: &mut Lienzo, b: &Bloque, deque: bool) -> Result<Punto, 
         if oculto(clave) {
             "____".to_string()
         } else {
-            valor.map(|v| v.to_string()).unwrap_or_else(|| sin.to_string())
+            valor
+                .map(|v| v.to_string())
+                .unwrap_or_else(|| sin.to_string())
         }
     };
     let mut lineas = vec![
@@ -4011,7 +4712,11 @@ fn render_cola_anillo(c: &mut Lienzo, b: &Bloque, deque: bool) -> Result<Punto, 
         format!(
             "siguiente = {}{}",
             dato("next", Some(siguiente), ""),
-            if llena && !oculto("next") && !oculto("count") { " (= frente, pero llena: no hay lugar)" } else { "" }
+            if llena && !oculto("next") && !oculto("count") {
+                " (= frente, pero llena: no hay lugar)"
+            } else {
+                ""
+            }
         ),
     ];
     lineas.push(String::new());
@@ -4025,14 +4730,30 @@ fn render_cola_anillo(c: &mut Lienzo, b: &Bloque, deque: bool) -> Result<Punto, 
         lineas.push("desencolar: frente = (frente + 1) % N; cantidad--".to_string());
     }
     let py = y_marcas + 22.0;
-    let ancho_panel = lineas.iter().map(|l| ancho_texto(l, 10.0)).fold(0.0, f64::max) + 28.0;
+    let ancho_panel = lineas
+        .iter()
+        .map(|l| ancho_texto(l, 10.0))
+        .fold(0.0, f64::max)
+        + 28.0;
     let alto_panel = lineas.len() as f64 * 16.0 + 14.0;
     c.r(x0, py, ancho_panel, alto_panel, "fillHeader", 1.2, 4.0);
     for (k, l) in lineas.iter().enumerate() {
         let color = if k >= 5 { "textMuted" } else { "textMain" };
-        c.t(x0 + 14.0, py + 20.0 + k as f64 * 16.0, l, 10.0, if k < 5 { 700 } else { 400 }, color, "start", MONO);
+        c.t(
+            x0 + 14.0,
+            py + 20.0 + k as f64 * 16.0,
+            l,
+            10.0,
+            if k < 5 { 700 } else { 400 },
+            color,
+            "start",
+            MONO,
+        );
     }
-    Ok(((fin_x + 20.0).max(x0 + ancho_panel + 10.0), py + alto_panel + 8.0))
+    Ok((
+        (fin_x + 20.0).max(x0 + ancho_panel + 10.0),
+        py + alto_panel + 8.0,
+    ))
 }
 
 #[cfg(test)]
@@ -4504,26 +5225,52 @@ mod tests {
 
     #[test]
     fn matrix_todos_los_errores_de_referencia() {
-        assert!(render_err(json!({"type": "matrix", "variant": "triangular"})).contains("variante de matriz"));
+        assert!(
+            render_err(json!({"type": "matrix", "variant": "triangular"}))
+                .contains("variante de matriz")
+        );
         assert!(render_err(json!({"type": "matrix", "values": "1 2 3"})).contains("lista de filas"));
         assert!(render_err(json!({"type": "matrix", "highlight": "a,b"})).contains("highlight"));
-        assert!(render_err(json!({"type": "matrix", "values": vec![vec![1]; 11]})).contains("11 filas; el máximo es 10"));
-        assert!(render_err(json!({"type": "matrix", "values": [vec![1, 2], (0..11).collect::<Vec<i32>>()]})).contains("fila 1 de la matriz tiene 11 columnas"));
-        assert!(render_err(json!({"type": "matrix", "values": (0..30).collect::<Vec<i32>>(), "cols": 2})).contains("15 filas"));
-        assert!(render_err(json!({"type": "matrix", "values": [[1], 5]})).contains("cada fila de una matriz"));
-        assert!(render_err(json!({"type": "matrix", "rows": 11})).contains("'rows' de una matriz tiene que estar entre 1 y 10: 11"));
-        assert!(render_err(json!({"type": "matrix", "cols": 12})).contains("'cols' de una matriz tiene que estar entre 1 y 10: 12"));
+        assert!(
+            render_err(json!({"type": "matrix", "values": vec![vec![1]; 11]}))
+                .contains("11 filas; el máximo es 10")
+        );
+        assert!(render_err(
+            json!({"type": "matrix", "values": [vec![1, 2], (0..11).collect::<Vec<i32>>()]})
+        )
+        .contains("fila 1 de la matriz tiene 11 columnas"));
+        assert!(render_err(
+            json!({"type": "matrix", "values": (0..30).collect::<Vec<i32>>(), "cols": 2})
+        )
+        .contains("15 filas"));
+        assert!(render_err(json!({"type": "matrix", "values": [[1], 5]}))
+            .contains("cada fila de una matriz"));
+        assert!(render_err(json!({"type": "matrix", "rows": 11}))
+            .contains("'rows' de una matriz tiene que estar entre 1 y 10: 11"));
+        assert!(render_err(json!({"type": "matrix", "cols": 12}))
+            .contains("'cols' de una matriz tiene que estar entre 1 y 10: 12"));
         assert!(render_err(json!({"type": "matrix", "cols": 0})).contains("'cols'"));
-        assert!(render_err(json!({"type": "matrix", "rows": "muchas"})).contains("tiene que ser un entero"));
-        assert!(render_err(json!({"type": "matrix", "variant": "dynamic", "values": vec![vec![1]; 11]})).contains("11 filas"));
-        assert!(render_err(json!({"type": "matrix", "variant": "dynamic", "cols": 11})).contains("'cols'"));
-        assert!(render_err(json!({"type": "matrix", "variant": "flat", "rows": 5, "cols": 5})).contains("máximo"));
+        assert!(render_err(json!({"type": "matrix", "rows": "muchas"}))
+            .contains("tiene que ser un entero"));
+        assert!(render_err(
+            json!({"type": "matrix", "variant": "dynamic", "values": vec![vec![1]; 11]})
+        )
+        .contains("11 filas"));
+        assert!(
+            render_err(json!({"type": "matrix", "variant": "dynamic", "cols": 11}))
+                .contains("'cols'")
+        );
+        assert!(
+            render_err(json!({"type": "matrix", "variant": "flat", "rows": 5, "cols": 5}))
+                .contains("máximo")
+        );
         assert!(render_err(json!({
             "type": "matrix",
             "variant": "jagged",
             "values": [[1]],
             "owner": {"name": "d", "fields": ["x -> otra"]}
-        })).contains("se espera rows"));
+        }))
+        .contains("se espera rows"));
     }
 
     #[test]
@@ -4534,7 +5281,10 @@ mod tests {
             ("circular", json!([1, 2, 3])),
             ("circular_doubly", json!([1, 2, 3])),
         ] {
-            let svg = render(json!({"type": "linked_list", "variant": variante, "values": vals}), true);
+            let svg = render(
+                json!({"type": "linked_list", "variant": variante, "values": vals}),
+                true,
+            );
             assert!(svg.starts_with("<svg "));
             assert!(attr_int(&svg, "width") > 50);
             assert!(attr_int(&svg, "height") > 50);
@@ -4547,12 +5297,18 @@ mod tests {
         assert!(color.contains("#1d4ed8"));
 
         // Direcciones hex desde YAML/JSON
-        let hex_svg = render(json!({"type": "linked_list", "values": [1, 2], "addresses": [0x3B20, 0x7E10]}), true);
+        let hex_svg = render(
+            json!({"type": "linked_list", "values": [1, 2], "addresses": [0x3B20, 0x7E10]}),
+            true,
+        );
         assert!(hex_svg.contains("0x3B20"));
         assert!(!hex_svg.contains("15136"));
 
         // Lista vacía
-        let vacia = render(json!({"type": "linked_list", "headLabel": "cabeza", "values": []}), true);
+        let vacia = render(
+            json!({"type": "linked_list", "headLabel": "cabeza", "values": []}),
+            true,
+        );
         let ts_v = textos_svg(&vacia);
         assert!(ts_v.contains(&"cabeza".to_string()));
         assert!(ts_v.contains(&"NULL".to_string()));
@@ -4608,7 +5364,15 @@ mod tests {
         let ts_cab = textos_svg(&svg_cab);
         assert!(ts_cab.contains(&"mi_lista (lista_t)".to_string()));
         assert!(!ts_cab.contains(&"HEAD".to_string()));
-        for x in ["primero", "ultimo", "cant", "3", "@N1 (nodo_t)", "Stack: main", "Heap"] {
+        for x in [
+            "primero",
+            "ultimo",
+            "cant",
+            "3",
+            "@N1 (nodo_t)",
+            "Stack: main",
+            "Heap",
+        ] {
             assert!(ts_cab.contains(&x.to_string()), "falta {x}");
         }
         assert_eq!(ts_cab.iter().filter(|t| t.as_str() == "@N3").count(), 1);
@@ -4661,7 +5425,12 @@ mod tests {
         assert!(ts_m.contains(&"Inicio".to_string()));
         assert!(ts_m.contains(&"push(2)".to_string()));
         assert!(ts_m.contains(&"pop()".to_string()));
-        assert_eq!(ts_m.iter().filter(|t| t.as_str() == "BASE | tope = ___").count(), 2);
+        assert_eq!(
+            ts_m.iter()
+                .filter(|t| t.as_str() == "BASE | tope = ___")
+                .count(),
+            2
+        );
 
         let s_blank = render(
             json!({
@@ -4688,7 +5457,10 @@ mod tests {
 
         // Errores y tipos inválidos
         assert!(render_err(json!({"type": "stack", "values": 5})).contains("values"));
-        assert!(render_err(json!({"type": "stack", "layout": "vertical_multi", "traceLabels": 5})).contains("traceLabels"));
+        assert!(
+            render_err(json!({"type": "stack", "layout": "vertical_multi", "traceLabels": 5}))
+                .contains("traceLabels")
+        );
     }
 
     #[test]
@@ -4851,10 +5623,22 @@ mod tests {
             true,
         );
         let textos = textos_svg(&svg);
-        assert!(svg.contains("int[][] matriz"), "declaración con sintaxis de Java");
-        assert!(textos.iter().any(|t| t == "null"), "la tercera fila es null");
-        assert!(textos.iter().any(|t| t == "int[] · length 0"), "la cuarta es un arreglo de largo 0");
-        assert!(textos.iter().any(|t| t == "int[] · length 3") && textos.iter().any(|t| t == "int[] · length 1"));
+        assert!(
+            svg.contains("int[][] matriz"),
+            "declaración con sintaxis de Java"
+        );
+        assert!(
+            textos.iter().any(|t| t == "null"),
+            "la tercera fila es null"
+        );
+        assert!(
+            textos.iter().any(|t| t == "int[] · length 0"),
+            "la cuarta es un arreglo de largo 0"
+        );
+        assert!(
+            textos.iter().any(|t| t == "int[] · length 3")
+                && textos.iter().any(|t| t == "int[] · length 1")
+        );
         assert!(textos.iter().any(|t| t == "int[][] · length 4"));
         // La variable y las tres filas no nulas: null no tiene flecha.
         assert_eq!(flechas(&svg), 4);
@@ -4863,19 +5647,41 @@ mod tests {
 
     #[test]
     fn matriz_java_rectangular_y_exterior_vacio() {
-        let svg = render(json!({"type": "matrix", "variant": "java", "values": [[1, 2], [3, 4], [5, 6]]}), true);
+        let svg = render(
+            json!({"type": "matrix", "variant": "java", "values": [[1, 2], [3, 4], [5, 6]]}),
+            true,
+        );
         assert_eq!(flechas(&svg), 4);
-        assert_eq!(textos_svg(&svg).iter().filter(|t| *t == "int[] · length 2").count(), 3);
-        let vacia = render(json!({"type": "matrix", "variant": "java", "name": "v", "values": []}), true);
+        assert_eq!(
+            textos_svg(&svg)
+                .iter()
+                .filter(|t| *t == "int[] · length 2")
+                .count(),
+            3
+        );
+        let vacia = render(
+            json!({"type": "matrix", "variant": "java", "name": "v", "values": []}),
+            true,
+        );
         assert!(textos_svg(&vacia).iter().any(|t| t == "int[][] · length 0"));
-        assert_eq!(flechas(&vacia), 1, "sólo la variable refiere al arreglo vacío");
-        let sin_valores = render(json!({"type": "matrix", "variant": "java", "rows": 2, "cols": 3}), true);
+        assert_eq!(
+            flechas(&vacia),
+            1,
+            "sólo la variable refiere al arreglo vacío"
+        );
+        let sin_valores = render(
+            json!({"type": "matrix", "variant": "java", "rows": 2, "cols": 3}),
+            true,
+        );
         assert_eq!(flechas(&sin_valores), 3);
     }
 
     #[test]
     fn matriz_java_enlaces_salen_de_su_indice() {
-        let svg = render(json!({"type": "matrix", "variant": "java", "values": [[1], null, [2]]}), true);
+        let svg = render(
+            json!({"type": "matrix", "variant": "java", "values": [[1], null, [2]]}),
+            true,
+        );
         // Las flechas de las filas salen de la celda [0] y de la [2] del arreglo exterior.
         let ys: Vec<f64> = svg
             .split("<line ")
@@ -4887,13 +5693,22 @@ mod tests {
             })
             .collect();
         assert_eq!(ys.len(), 3);
-        assert!(ys[2] - ys[1] > 70.0, "la fila 1 es null: no sale nada de su celda");
+        assert!(
+            ys[2] - ys[1] > 70.0,
+            "la fila 1 es null: no sale nada de su celda"
+        );
     }
 
     #[test]
     fn matriz_java_errores_y_ejercicio() {
-        assert!(render_err(json!({"type": "matrix", "variant": "java", "values": [1, 2]})).contains("tiene que ser una lista (o null)"));
-        let svg = render(json!({"type": "matrix", "variant": "java", "values": [[1, 2]], "blankValues": true, "blankLengths": true}), true);
+        assert!(
+            render_err(json!({"type": "matrix", "variant": "java", "values": [1, 2]}))
+                .contains("tiene que ser una lista (o null)")
+        );
+        let svg = render(
+            json!({"type": "matrix", "variant": "java", "values": [[1, 2]], "blankValues": true, "blankLengths": true}),
+            true,
+        );
         let textos = textos_svg(&svg);
         assert!(!textos.iter().any(|t| t == "1"));
         assert!(textos.iter().any(|t| t == "int[] · length __"));
@@ -4914,7 +5729,10 @@ mod tests {
         assert_eq!(corte(5, Some(10), Some(-10), Some(-2)), [4, 2, 0]);
         assert_eq!(corte(5, Some(3), Some(0), Some(-1)), [3, 2, 1]);
         assert_eq!(corte(0, None, None, Some(-1)), Vec::<usize>::new());
-        assert!(indices_corte(5, None, None, Some(0)).unwrap_err().0.contains("no puede ser 0"));
+        assert!(indices_corte(5, None, None, Some(0))
+            .unwrap_err()
+            .0
+            .contains("no puede ser 0"));
     }
 
     #[test]
@@ -4926,7 +5744,16 @@ mod tests {
             true,
         );
         let textos = textos_svg(&svg);
-        for t in ["a = [2, 4, 7, 1, 8]", "a[-4:-1:2]", "[4, 1]", "fin (excluido)", "inicio", "-5", "1º", "2º"] {
+        for t in [
+            "a = [2, 4, 7, 1, 8]",
+            "a[-4:-1:2]",
+            "[4, 1]",
+            "fin (excluido)",
+            "inicio",
+            "-5",
+            "1º",
+            "2º",
+        ] {
             assert!(textos.iter().any(|x| x == t), "falta {t:?}: {textos:?}");
         }
         assert!(svg.contains(r#">5</text>"#), "la frontera n queda visible");
@@ -4942,84 +5769,181 @@ mod tests {
         let textos = textos_svg(&svg);
         assert!(textos.iter().any(|t| t == "a[-4:-1:2]"));
         for pista in ["[4, 1]", "fin (excluido)", "inicio", "1º"] {
-            assert!(!textos.iter().any(|t| t == pista), "pista {pista:?} en el ejercicio");
+            assert!(
+                !textos.iter().any(|t| t == pista),
+                "pista {pista:?} en el ejercicio"
+            );
         }
-        let resuelto = render(json!({"type": "array", "variant": "python_sequence", "values": [2, 4], "slice": {"stop": 1}}), true);
-        assert!(resuelto.matches(PALETA_TINTA.fill_highlight.as_ref()).count() > svg.matches(PALETA_TINTA.fill_highlight.as_ref()).count());
+        let resuelto = render(
+            json!({"type": "array", "variant": "python_sequence", "values": [2, 4], "slice": {"stop": 1}}),
+            true,
+        );
+        assert!(
+            resuelto
+                .matches(PALETA_TINTA.fill_highlight.as_ref())
+                .count()
+                > svg.matches(PALETA_TINTA.fill_highlight.as_ref()).count()
+        );
     }
 
     #[test]
     fn secuencia_python_cadenas_tuplas_y_errores() {
-        let s = render(json!({"type": "array", "variant": "python_sequence", "kind": "str", "values": "a b", "slice": {"step": -1}}), true);
+        let s = render(
+            json!({"type": "array", "variant": "python_sequence", "kind": "str", "values": "a b", "slice": {"step": -1}}),
+            true,
+        );
         let textos = textos_svg(&s);
         assert!(textos.iter().any(|t| t == "␣"), "el espacio se ve");
         assert!(textos.iter().any(|t| t == "&#x27;b a&#x27;"));
-        let t = render(json!({"type": "array", "variant": "python_sequence", "kind": "tuple", "values": [3, 4], "slice": {"start": 1}}), true);
+        let t = render(
+            json!({"type": "array", "variant": "python_sequence", "kind": "tuple", "values": [3, 4], "slice": {"start": 1}}),
+            true,
+        );
         assert!(textos_svg(&t).iter().any(|x| x == "(4,)"));
-        let vacia = render(json!({"type": "array", "variant": "python_sequence", "values": [], "slice": {"step": -1}}), true);
+        let vacia = render(
+            json!({"type": "array", "variant": "python_sequence", "values": [], "slice": {"step": -1}}),
+            true,
+        );
         assert!(textos_svg(&vacia).iter().any(|x| x == "[]"));
         assert!(render_err(json!({"type": "array", "variant": "python_sequence", "values": [1], "slice": {"step": 0}})).contains("no puede ser 0"));
-        assert!(render_err(json!({"type": "array", "variant": "python_sequence", "kind": "set"})).contains("list, tuple o str"));
+        assert!(
+            render_err(json!({"type": "array", "variant": "python_sequence", "kind": "set"}))
+                .contains("list, tuple o str")
+        );
         assert!(render_err(json!({"type": "array", "variant": "otra"})).contains("python_sequence"));
     }
 
     #[test]
     fn array_limite_excluido_e_intervalo() {
-        let s = render(json!({"type": "array", "values": [1, 2, 3], "pointers": "p:0, fin:3", "range": {"start": 1, "stop": 3, "order": "reverse"}}), true);
-        assert!(s.contains(">fin<"), "el puntero al límite ya no se descarta");
+        let s = render(
+            json!({"type": "array", "values": [1, 2, 3], "pointers": "p:0, fin:3", "range": {"start": 1, "stop": 3, "order": "reverse"}}),
+            true,
+        );
+        assert!(
+            s.contains(">fin<"),
+            "el puntero al límite ya no se descarta"
+        );
         assert_eq!(s.matches(">[3]<").count(), 0, "sin una celda a[3]");
         assert!(s.contains(">[1, 3)<") && s.contains(">2<"));
-        let vacio = render(json!({"type": "array", "values": [1, 2], "range": {"start": 2, "stop": 2}}), true);
+        let vacio = render(
+            json!({"type": "array", "values": [1, 2], "range": {"start": 2, "stop": 2}}),
+            true,
+        );
         assert!(vacio.contains("vacío"));
-        let oculto = render(json!({"type": "array", "values": [1, 2], "range": {"start": 0, "stop": 1, "blank": true}}), true);
+        let oculto = render(
+            json!({"type": "array", "values": [1, 2], "range": {"start": 0, "stop": 1, "blank": true}}),
+            true,
+        );
         assert!(!oculto.contains(">[0, 1)<"));
-        assert!(render_err(json!({"type": "array", "values": [1], "range": {"stop": 2}})).contains("entre 0 y 1"));
+        assert!(
+            render_err(json!({"type": "array", "values": [1], "range": {"stop": 2}}))
+                .contains("entre 0 y 1")
+        );
     }
 
     #[test]
     fn cadena_c_terminador_y_capacidad() {
-        let s = render(json!({"type": "array", "variant": "c_string", "bytes": ["a", "\\0", "b", 0], "capacity": 6}), true);
-        assert!(s.contains("strlen(s) = 1 · capacidad = 6"), "el primer NUL fija la longitud");
-        assert_eq!(s.matches("&#x27;\\0&#x27;").count(), 2, "los dos NUL se ven");
+        let s = render(
+            json!({"type": "array", "variant": "c_string", "bytes": ["a", "\\0", "b", 0], "capacity": 6}),
+            true,
+        );
+        assert!(
+            s.contains("strlen(s) = 1 · capacidad = 6"),
+            "el primer NUL fija la longitud"
+        );
+        assert_eq!(
+            s.matches("&#x27;\\0&#x27;").count(),
+            2,
+            "los dos NUL se ven"
+        );
         assert!(s.contains(">después del terminador<") && s.contains(">sin datos<"));
-        let sin = render(json!({"type": "array", "variant": "c_string", "text": "hola", "capacity": 4}), true);
+        let sin = render(
+            json!({"type": "array", "variant": "c_string", "text": "hola", "capacity": 4}),
+            true,
+        );
         assert!(sin.contains("sin terminador") && !sin.contains("strlen(s) ="));
-        let blanco = render(json!({"type": "array", "variant": "c_string", "text": "ab", "blankLength": true}), true);
+        let blanco = render(
+            json!({"type": "array", "variant": "c_string", "text": "ab", "blankLength": true}),
+            true,
+        );
         assert!(blanco.contains("strlen(s) = ______") && !blanco.contains("strlen = 2"));
-        assert!(render_err(json!({"type": "array", "variant": "c_string", "text": "hola", "capacity": 3})).contains("no entran"));
+        assert!(render_err(
+            json!({"type": "array", "variant": "c_string", "text": "hola", "capacity": 3})
+        )
+        .contains("no entran"));
     }
 
     #[test]
     fn cola_circular_por_frente_y_cantidad() {
-        let s = render(json!({"type": "queue", "variant": "ring", "capacity": 5, "frontIndex": 4, "values": [7, 9]}), true);
+        let s = render(
+            json!({"type": "queue", "variant": "ring", "capacity": 5, "frontIndex": 4, "values": [7, 9]}),
+            true,
+        );
         // El 7 en la celda 4 y el 9 en la 0: el 9 se dibuja antes (más a la izquierda).
         assert!(s.find(">9<").unwrap() < s.find(">7<").unwrap());
-        assert!(s.contains(">último = 0<") && s.contains(">siguiente = 1<") && s.contains(">cantidad = 2<"));
-        let llena = render(json!({"type": "queue", "variant": "deque", "capacity": 3, "frontIndex": 1, "values": [1, 2, 3], "blank": ["count", "last"]}), true);
-        assert!(llena.contains(">cantidad = ____<") && llena.contains(">último = ____<") && llena.contains("quitar del final"));
-        let vacia = render(json!({"type": "queue", "variant": "ring", "capacity": 3, "frontIndex": 2, "values": []}), true);
+        assert!(
+            s.contains(">último = 0<")
+                && s.contains(">siguiente = 1<")
+                && s.contains(">cantidad = 2<")
+        );
+        let llena = render(
+            json!({"type": "queue", "variant": "deque", "capacity": 3, "frontIndex": 1, "values": [1, 2, 3], "blank": ["count", "last"]}),
+            true,
+        );
+        assert!(
+            llena.contains(">cantidad = ____<")
+                && llena.contains(">último = ____<")
+                && llena.contains("quitar del final")
+        );
+        let vacia = render(
+            json!({"type": "queue", "variant": "ring", "capacity": 3, "frontIndex": 2, "values": []}),
+            true,
+        );
         assert!(vacia.contains("— (vacía)"));
         assert!(render_err(json!({"type": "queue", "variant": "ring", "capacity": 2, "frontIndex": 0, "values": [1, 2, 3]})).contains("no entran"));
     }
 
     #[test]
     fn matriz_con_punteros_a_un_bloque() {
-        let s = render(json!({"type": "matrix", "variant": "row_pointers", "values": [[1, 2, 3], [4, 5, 6]]}), true);
+        let s = render(
+            json!({"type": "matrix", "variant": "row_pointers", "values": [[1, 2, 3], [4, 5, 6]]}),
+            true,
+        );
         assert!(s.contains("fila 1: desde [3]") && s.contains("free(m[0]); free(m);"));
-        let blanco = render(json!({"type": "matrix", "variant": "row_pointers", "rows": 2, "cols": 2, "blankPointers": true}), true);
-        assert_eq!(blanco.split("</defs>").nth(1).unwrap().matches("<path d=\"M ").count(), 1, "sólo m → la tabla");
+        let blanco = render(
+            json!({"type": "matrix", "variant": "row_pointers", "rows": 2, "cols": 2, "blankPointers": true}),
+            true,
+        );
+        assert_eq!(
+            blanco
+                .split("</defs>")
+                .nth(1)
+                .unwrap()
+                .matches("<path d=\"M ")
+                .count(),
+            1,
+            "sólo m → la tabla"
+        );
     }
 
     #[test]
     fn array_con_cabecera_y_vuelta_circular() {
-        let s = render(json!({"type": "array", "values": [10, 20, 30, "", ""], "circular": true,
-            "header": {"name": "struct pila", "fields": ["elementos -> 0", "tope = 3", "datos2 -> 2"]}}), true);
+        let s = render(
+            json!({"type": "array", "values": [10, 20, 30, "", ""], "circular": true,
+            "header": {"name": "struct pila", "fields": ["elementos -> 0", "tope = 3", "datos2 -> 2"]}}),
+            true,
+        );
         let t = textos_svg(&s);
         assert!(t.contains(&"struct pila".to_string()) && t.contains(&"tope".to_string()));
         assert!(t.contains(&"[4] → [0]: índice % 5".to_string()));
-        assert!(!t.contains(&"Valor:".to_string()), "con cabecera, sin los rótulos de fila");
+        assert!(
+            !t.contains(&"Valor:".to_string()),
+            "con cabecera, sin los rótulos de fila"
+        );
         assert!(s.matches("flecha-main").count() >= 3);
-        let e = render_err(json!({"type": "array", "values": [1, 2], "header": {"fields": ["p -> 5"]}}));
+        let e = render_err(
+            json!({"type": "array", "values": [1, 2], "header": {"fields": ["p -> 5"]}}),
+        );
         assert!(e.contains("apunta a la celda '5'"), "{e}");
         let e = render_err(json!({"type": "array", "values": [1], "header": "mal"}));
         assert!(e.contains("fields"), "{e}");

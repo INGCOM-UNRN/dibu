@@ -487,7 +487,10 @@ impl Equipo {
                 con("inlet", lado('w', 0.5));
                 con("gas_out", lado('n', 0.75));
                 con("oil_out", lado('e', 0.65));
-                con("water_out", ((x + w * 0.28, y + h / 2.0 + h * 0.35), (0.0, 1.0)));
+                con(
+                    "water_out",
+                    ((x + w * 0.28, y + h / 2.0 + h * 0.35), (0.0, 1.0)),
+                );
             }
             "column" => {
                 con("overhead", lado('n', 0.5));
@@ -515,7 +518,10 @@ impl Equipo {
                 if self.kind == "vessel" && bool_opt(&self.datos, "boot", false) {
                     con("gas_out", lado('n', 0.75));
                     con("oil_out", lado('e', 0.65));
-                    con("water_out", ((x + w * 0.28, y + h / 2.0 + h * 0.35), (0.0, 1.0)));
+                    con(
+                        "water_out",
+                        ((x + w * 0.28, y + h / 2.0 + h * 0.35), (0.0, 1.0)),
+                    );
                 }
                 if self.kind == "reactor" {
                     con("jacket_in", ((x + w / 2.0 + 6.0, y + h * 0.3), (1.0, 0.0)));
@@ -1134,7 +1140,16 @@ fn dibujar_actuador(c: &mut Lienzo, e: &Equipo, a: f64, p: &Pluma) {
                 (bx, by - r)
             };
             circulo(c, cx, cy, r, p);
-            c.t(cx, cy + r * 0.4, "M", r * 1.15, 700, "textMain", "middle", SANS);
+            c.t(
+                cx,
+                cy + r * 0.4,
+                "M",
+                r * 1.15,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+            );
         }
         "solenoid" => {
             let s = a * 1.1;
@@ -1174,14 +1189,24 @@ fn dibujar_actuador(c: &mut Lienzo, e: &Equipo, a: f64, p: &Pluma) {
             if e.vertical {
                 camino(
                     c,
-                    &format!("M {:.1} {ry:.1} L {:.1} {:.1}", rx + rw * 0.5, rx + rw * 0.5, ry + rh),
+                    &format!(
+                        "M {:.1} {ry:.1} L {:.1} {:.1}",
+                        rx + rw * 0.5,
+                        rx + rw * 0.5,
+                        ry + rh
+                    ),
                     "none",
                     p,
                 );
             } else {
                 camino(
                     c,
-                    &format!("M {rx:.1} {:.1} L {:.1} {:.1}", ry + rh * 0.5, rx + rw, ry + rh * 0.5),
+                    &format!(
+                        "M {rx:.1} {:.1} L {:.1} {:.1}",
+                        ry + rh * 0.5,
+                        rx + rw,
+                        ry + rh * 0.5
+                    ),
                     "none",
                     p,
                 );
@@ -1528,11 +1553,22 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
             let x_baffle = izq + w * 0.14;
             camino(
                 c,
-                &format!("M {x_baffle:.1} {:.1} L {x_baffle:.1} {:.1}", y - h * 0.28, y + h * 0.28),
+                &format!(
+                    "M {x_baffle:.1} {:.1} L {x_baffle:.1} {:.1}",
+                    y - h * 0.28,
+                    y + h * 0.28
+                ),
                 "none",
                 &fino,
             );
-            nivel(c, e, izq + rx * 0.3, x_weir - 3.0, arr + ry * 0.3, aba - 2.0)?;
+            nivel(
+                c,
+                e,
+                izq + rx * 0.3,
+                x_weir - 3.0,
+                arr + ry * 0.3,
+                aba - 2.0,
+            )?;
         }
         "cooling_tower" => {
             // Perfil de torre con ventilador arriba y relleno en cruz.
@@ -1565,7 +1601,13 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
             // Aspas del ventilador arriba.
             camino(
                 c,
-                &format!("M {:.1} {:.1} L {:.1} {:.1}", izq + top_in + 4.0, arr + h * 0.12, der - top_in - 4.0, arr + h * 0.12),
+                &format!(
+                    "M {:.1} {:.1} L {:.1} {:.1}",
+                    izq + top_in + 4.0,
+                    arr + h * 0.12,
+                    der - top_in - 4.0,
+                    arr + h * 0.12
+                ),
                 "none",
                 &fino,
             );
@@ -1776,7 +1818,20 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
             if estilo == "thermosiphon" {
                 let rr = h / 2.0;
                 camino(c, &format!("M {izq:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 1 {:.1} {aba:.1} L {izq:.1} {aba:.1} Z", der - rr, der - rr), &p.fondo, &p);
-                camino(c, &format!("M {:.1} {y:.1} L {:.1} {y:.1} M {:.1} {:.1} L {:.1} {:.1}", izq + w * 0.18, der - rr * 0.8, izq + w * 0.18, y - h * 0.22, der - rr * 0.8, y - h * 0.22), "none", &fino);
+                camino(
+                    c,
+                    &format!(
+                        "M {:.1} {y:.1} L {:.1} {y:.1} M {:.1} {:.1} L {:.1} {:.1}",
+                        izq + w * 0.18,
+                        der - rr * 0.8,
+                        izq + w * 0.18,
+                        y - h * 0.22,
+                        der - rr * 0.8,
+                        y - h * 0.22
+                    ),
+                    "none",
+                    &fino,
+                );
             } else {
                 // Kettle reboiler: cuello angosto a la izquierda expandido a cuerpo mayor con vertedero.
                 let cuello_h = h * 0.56;
@@ -1809,7 +1864,12 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
                     &fino,
                 );
                 let x_weir = der - w * 0.22;
-                camino(c, &format!("M {x_weir:.1} {aba:.1} L {x_weir:.1} {:.1}", y - h * 0.05), "none", &fino);
+                camino(
+                    c,
+                    &format!("M {x_weir:.1} {aba:.1} L {x_weir:.1} {:.1}", y - h * 0.05),
+                    "none",
+                    &fino,
+                );
             }
         }
         "exchanger" => {
@@ -2037,7 +2097,17 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
                     circulo(c, x, y, r * 0.65, &fino);
                     camino(
                         c,
-                        &format!("M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}", x - r * 0.45, y - r * 0.45, x + r * 0.45, y + r * 0.45, x - r * 0.45, y + r * 0.45, x + r * 0.45, y - r * 0.45),
+                        &format!(
+                            "M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}",
+                            x - r * 0.45,
+                            y - r * 0.45,
+                            x + r * 0.45,
+                            y + r * 0.45,
+                            x - r * 0.45,
+                            y + r * 0.45,
+                            x + r * 0.45,
+                            y - r * 0.45
+                        ),
                         "none",
                         &fino,
                     );
@@ -2045,7 +2115,14 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
                 "vortex" => {
                     camino(
                         c,
-                        &format!("M {:.1} {:.1} L {:.1} {:.1} L {:.1} {y:.1} Z", x - r * 0.4, y - r * 0.45, x - r * 0.4, y + r * 0.45, x + r * 0.2),
+                        &format!(
+                            "M {:.1} {:.1} L {:.1} {:.1} L {:.1} {y:.1} Z",
+                            x - r * 0.4,
+                            y - r * 0.45,
+                            x - r * 0.4,
+                            y + r * 0.45,
+                            x + r * 0.2
+                        ),
                         &p.fondo,
                         &fino,
                     );
@@ -2054,7 +2131,17 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
                     // ultrasonic (por defecto): dos haces diagonales cruzados.
                     camino(
                         c,
-                        &format!("M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}", izq + 3.0, arr + 3.0, der - 3.0, aba - 3.0, izq + 3.0, aba - 3.0, der - 3.0, arr + 3.0),
+                        &format!(
+                            "M {:.1} {:.1} L {:.1} {:.1} M {:.1} {:.1} L {:.1} {:.1}",
+                            izq + 3.0,
+                            arr + 3.0,
+                            der - 3.0,
+                            aba - 3.0,
+                            izq + 3.0,
+                            aba - 3.0,
+                            der - 3.0,
+                            arr + 3.0
+                        ),
                         "none",
                         &fino,
                     );
@@ -2071,7 +2158,16 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
         "steam_trap" => {
             let r = w / 2.0;
             circulo(c, x, y, r, &p);
-            c.t(x, y + r * 0.4, "T", r * 1.1, 700, "textMain", "middle", SANS);
+            c.t(
+                x,
+                y + r * 0.4,
+                "T",
+                r * 1.1,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+            );
         }
         "rupture_disk" => {
             camino(
@@ -2104,9 +2200,22 @@ fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
             } else {
                 (negro.as_str(), p.fondo.as_str())
             };
-            c.add(format!(r#"<circle cx="{x:.1}" cy="{:.1}" r="{r:.1}" fill="{fill_top}" {}/>"#, y - r * 1.15, p.trazo));
-            c.add(format!(r#"<circle cx="{x:.1}" cy="{:.1}" r="{r:.1}" fill="{fill_bot}" {}/>"#, y + r * 1.15, p.trazo));
-            camino(c, &format!("M {x:.1} {:.1} L {x:.1} {:.1}", y - r * 0.15, y + r * 0.15), "none", &p);
+            c.add(format!(
+                r#"<circle cx="{x:.1}" cy="{:.1}" r="{r:.1}" fill="{fill_top}" {}/>"#,
+                y - r * 1.15,
+                p.trazo
+            ));
+            c.add(format!(
+                r#"<circle cx="{x:.1}" cy="{:.1}" r="{r:.1}" fill="{fill_bot}" {}/>"#,
+                y + r * 1.15,
+                p.trazo
+            ));
+            camino(
+                c,
+                &format!("M {x:.1} {:.1} L {x:.1} {:.1}", y - r * 0.15, y + r * 0.15),
+                "none",
+                &p,
+            );
         }
         "offpage" | "offpage_in" | "offpage_out" => {
             let izquierda = e.datos.get("direction").map(texto_plano).as_deref() == Some("left");
@@ -2255,13 +2364,30 @@ fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
         c.vacio(x - r * 0.6, x + r * 0.6, y + r * 0.62);
     } else if i.ubicacion == "interlock" {
         if num.is_empty() {
-            let tam = if letras.chars().count() >= 4 { 7.5 } else { 9.0 };
+            let tam = if letras.chars().count() >= 4 {
+                7.5
+            } else {
+                9.0
+            };
             c.t(x, y + 3.0, &letras, tam, 700, "textMain", "middle", SANS);
         } else {
-            let tam_l = if letras.chars().count() >= 4 { 7.2 } else { 8.5 };
+            let tam_l = if letras.chars().count() >= 4 {
+                7.2
+            } else {
+                8.5
+            };
             let tam_n = (tam_num(&num) - 0.5).max(5.5);
             c.t(x, y - 1.8, &letras, tam_l, 700, "textMain", "middle", SANS);
-            c.t(x, y + r * 0.58, &num, tam_n, 400, "textMain", "middle", SANS);
+            c.t(
+                x,
+                y + r * 0.58,
+                &num,
+                tam_n,
+                400,
+                "textMain",
+                "middle",
+                SANS,
+            );
         }
     } else {
         let tam = if letras.chars().count() > 3 { 7.5 } else { 9.0 };
@@ -3077,11 +3203,7 @@ fn leer_tabla(b: &Bloque) -> Result<Option<Tabla>, ErrorDiagrama> {
             // Transpuesta: corrientes como columnas, propiedades como filas.
             let mut cols_t = vec![columnas[0].clone()];
             for (i, f) in filas.iter().enumerate() {
-                cols_t.push(
-                    f.first()
-                        .cloned()
-                        .unwrap_or_else(|| format!("{}", i + 1)),
-                );
+                cols_t.push(f.first().cloned().unwrap_or_else(|| format!("{}", i + 1)));
             }
             let mut filas_t = Vec::with_capacity(columnas.len().saturating_sub(1));
             for (j, col) in columnas.iter().enumerate().skip(1) {
@@ -3723,7 +3845,16 @@ fn dibujar_proceso(
                 let nx = mx + 14.0;
                 let ny = my - 18.0;
                 c.linea(mx, my, nx, ny + 4.0, "strokeMuted", 0.9, None, "3 2");
-                c.t(nx + 2.0, ny + 4.0, &nota, 8.0, 400, "textSub", "start", SANS);
+                c.t(
+                    nx + 2.0,
+                    ny + 4.0,
+                    &nota,
+                    8.0,
+                    400,
+                    "textSub",
+                    "start",
+                    SANS,
+                );
             }
         }
         if let Some(n) = l.get("stream").filter(|v| !v.is_null()).map(valor_str) {
@@ -3796,7 +3927,16 @@ fn dibujar_proceso(
                 let nx = ax + 14.0;
                 let ny = ay - 12.0;
                 c.linea(ax, ay, nx, ny, "strokeMuted", 0.9, None, "3 2");
-                c.t(nx + 2.0, ny + 3.0, &nota, 8.0, 400, "textSub", "start", SANS);
+                c.t(
+                    nx + 2.0,
+                    ny + 3.0,
+                    &nota,
+                    8.0,
+                    400,
+                    "textSub",
+                    "start",
+                    SANS,
+                );
             }
         }
         if es_de_linea(e.kind) {

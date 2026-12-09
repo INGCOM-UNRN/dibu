@@ -200,7 +200,9 @@ pub fn validar_fuente(valor: &str) -> Result<String, ErrorDiagrama> {
             "theme: la familia tipográfica debe tener entre 1 y 256 bytes",
         ));
     }
-    if s.chars().any(|c| c.is_control() || matches!(c, '"' | '<' | '>' | '&')) {
+    if s.chars()
+        .any(|c| c.is_control() || matches!(c, '"' | '<' | '>' | '&'))
+    {
         return Err(ErrorDiagrama::new(format!(
             "theme: familia tipográfica con caracteres inválidos: {valor:?}"
         )));
@@ -392,7 +394,10 @@ mod tests {
         for p in PRESETS {
             assert!(Theme::preset(p).is_ok(), "falló preset {p}");
         }
-        assert_eq!(Theme::preset("tinta").unwrap(), Theme::preset("ink").unwrap());
+        assert_eq!(
+            Theme::preset("tinta").unwrap(),
+            Theme::preset("ink").unwrap()
+        );
         assert_eq!(
             Theme::preset("alto-contraste").unwrap(),
             Theme::preset("high-contrast").unwrap()
@@ -443,4 +448,3 @@ typography:
         assert!(Theme::from_value(&campo_extra, &base).is_err());
     }
 }
-

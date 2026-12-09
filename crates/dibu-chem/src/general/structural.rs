@@ -2,12 +2,12 @@
 //! `molecule`, `reaction`, `vsepr`, `orbitals`, `energy_profile`, `galvanic_cell`, `unit_cell`.
 
 use crate::chem;
-use crate::general::disposicion::{self, grados, AnilloDado, Entrada, Plantilla, Relativo};
 use crate::common::{
     ancho_formula, booleano, caja_vacia, cajas, carga_sup, coma, encabezado_q, entero,
     envolver_error, es_bool_true, flecha_doble, geometria, incrustar, num, opt_lista, opt_num,
     opt_texto, por_pares, rotulo_q, tq, GEOMETRIAS,
 };
+use crate::general::disposicion::{self, grados, AnilloDado, Entrada, Plantilla, Relativo};
 use dibu_core::{fmt_num_clean, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, Registro, SANS};
 use dibu_plot::{fmt_g, GUIONES};
 use serde_json::Value;
@@ -302,7 +302,8 @@ impl Molecula {
             return idx;
         }
         let idx = self.atomos.len();
-        self.atomos.push(Atomo::new(id.to_string(), f64::NAN, f64::NAN));
+        self.atomos
+            .push(Atomo::new(id.to_string(), f64::NAN, f64::NAN));
         self.indices.insert(id.to_string(), idx);
         idx
     }
@@ -362,8 +363,8 @@ impl Molecula {
             None | Some(Value::Null) => (0.0, 0.0),
             Some(v) => par_coords(v, &format!("{}.rings[{i}].center", self.donde))?,
         };
-        let inicio = opt_num(map, "start", &format!("{}.rings[{i}].start", self.donde))?
-            .unwrap_or(90.0);
+        let inicio =
+            opt_num(map, "start", &format!("{}.rings[{i}].start", self.donde))?.unwrap_or(90.0);
         let sentido = if booleano(map, "clockwise", false) {
             -1.0
         } else {
@@ -762,7 +763,11 @@ fn dibujar_molecula(c: &mut Lienzo, b: &Bloque, donde: &str) -> Result<Punto, Er
             "{donde}.fontSize: tiene que ser positivo y como máximo {MAX_FONT_SIZE_MOL}"
         )));
     }
-    let pos: Vec<Punto> = m.atomos.iter().map(|a| (a.x * largo, -a.y * largo)).collect();
+    let pos: Vec<Punto> = m
+        .atomos
+        .iter()
+        .map(|a| (a.x * largo, -a.y * largo))
+        .collect();
     if pos.iter().any(|&(x, y)| {
         !x.is_finite() || !y.is_finite() || x.abs() > MAX_COORD_MOL || y.abs() > MAX_COORD_MOL
     }) {
@@ -868,7 +873,12 @@ fn dibujar_molecula(c: &mut Lienzo, b: &Bloque, donde: &str) -> Result<Punto, Er
             continue;
         }
 
-        let emitir_linea = |lienzo: &mut Lienzo, lx1: f64, ly1: f64, lx2: f64, ly2: f64, extra: &str| {
+        let emitir_linea = |lienzo: &mut Lienzo,
+                            lx1: f64,
+                            ly1: f64,
+                            lx2: f64,
+                            ly2: f64,
+                            extra: &str| {
             lienzo.add(format!(
                 r#"<line x1="{lx1:.1}" y1="{ly1:.1}" x2="{lx2:.1}" y2="{ly2:.1}" stroke="{trazo}" stroke-width="1.5" stroke-linecap="round"{extra}/>"#
             ));
@@ -1009,16 +1019,7 @@ fn dibujar_molecula(c: &mut Lienzo, b: &Bloque, donde: &str) -> Result<Punto, Er
                     "{donde}: posición de nota fuera de rango"
                 )));
             }
-            sub.t(
-                x,
-                ny,
-                &a.nota,
-                size * 0.7,
-                400,
-                "textSub",
-                "middle",
-                SANS,
-            );
+            sub.t(x, ny, &a.nota, size * 0.7, 400, "textSub", "middle", SANS);
             puntos_extra.push((x, py_n));
         }
         let mut enlaces_ang: Vec<f64> = a
@@ -1386,11 +1387,7 @@ fn flecha_reaccion(s: &str) -> Option<&'static str> {
     }
 }
 
-fn pieza_reaccion(
-    c: &Lienzo,
-    dato: &Value,
-    i: usize,
-) -> Result<(Lienzo, f64, f64), ErrorDiagrama> {
+fn pieza_reaccion(c: &Lienzo, dato: &Value, i: usize) -> Result<(Lienzo, f64, f64), ErrorDiagrama> {
     let mut sub = c.sub_lienzo();
     let texto_opt = match dato {
         Value::Number(n) => Some(n.to_string()),
@@ -1403,16 +1400,7 @@ fn pieza_reaccion(
             return Ok((sub, 18.0, 0.0));
         }
         let w = tq(
-            &mut sub,
-            0.0,
-            5.0,
-            &texto,
-            13.0,
-            400,
-            "textMain",
-            "start",
-            SANS,
-            false,
+            &mut sub, 0.0, 5.0, &texto, 13.0, 400, "textMain", "start", SANS, false,
         );
         return Ok((sub, w, 0.0));
     }
@@ -1524,16 +1512,7 @@ fn pieza_reaccion(
     if let Some(f_val) = map.get("formula") {
         let f_str = valor_str(f_val);
         let w = tq(
-            &mut sub,
-            0.0,
-            5.0,
-            &f_str,
-            13.0,
-            400,
-            "textMain",
-            "start",
-            SANS,
-            false,
+            &mut sub, 0.0, 5.0, &f_str, 13.0, 400, "textMain", "start", SANS, false,
         );
         return Ok((sub, w, 0.0));
     }
@@ -1871,7 +1850,11 @@ fn orbitales_atomicos(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         .ocupacion
         .iter()
         .copied()
-        .filter(|(nl, _)| nucleo.as_ref().is_none_or(|(_, llenos)| !llenos.contains(nl)))
+        .filter(|(nl, _)| {
+            nucleo
+                .as_ref()
+                .is_none_or(|(_, llenos)| !llenos.contains(nl))
+        })
         .collect();
     let top = encabezado_q(c, b);
     let mut x = 0.0_f64;
@@ -2275,10 +2258,7 @@ fn render_energy_profile(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
     let (x0, y0, w, h) = (50.0_f64, top + 16.0, 480.0_f64, 250.0_f64);
     let mut lo = f64::INFINITY;
     let mut hi = f64::NEG_INFINITY;
-    for e in estados
-        .iter()
-        .chain(catal.as_deref().unwrap_or(&[]).iter())
-    {
+    for e in estados.iter().chain(catal.as_deref().unwrap_or(&[]).iter()) {
         lo = lo.min(e.energy);
         hi = hi.max(e.energy);
     }
@@ -2350,7 +2330,12 @@ fn render_energy_profile(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
             .map(|i| x0 + 30.0 + (w - 60.0) * i as f64 / n as f64)
             .collect();
         let mut puntos_str = String::new();
-        let _ = write!(&mut puntos_str, "{:.1},{:.1}", xs[0] - 22.0, py(lista[0].energy));
+        let _ = write!(
+            &mut puntos_str,
+            "{:.1},{:.1}",
+            xs[0] - 22.0,
+            py(lista[0].energy)
+        );
         for i in 0..n {
             for k in 0..=24 {
                 let t = k as f64 / 24.0;
@@ -2520,7 +2505,16 @@ fn render_energy_profile(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
         let ei = estados[0].energy;
         let ef = estados[estados.len() - 1].energy;
         let x = xs[xs.len() - 1] + 36.0;
-        c.linea(xs[0], py(ei), x + 6.0, py(ei), "strokeSub", 0.9, None, "4 3");
+        c.linea(
+            xs[0],
+            py(ei),
+            x + 6.0,
+            py(ei),
+            "strokeSub",
+            0.9,
+            None,
+            "4 3",
+        );
         flecha_doble(c, x, py(ei), py(ef), "strokeSub");
         let signo = if ef < ei {
             "exotérmica"
@@ -2530,7 +2524,16 @@ fn render_energy_profile(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
         let texto = format!("{} {unidad}", fmt_g(Some(ef - ei), 3));
         let y_texto = (py(ei) + py(ef)) / 2.0 + 4.0;
         if blanco {
-            c.t(x + 6.0, y_texto, "ΔH =", 10.0, 700, "textMain", "start", SANS);
+            c.t(
+                x + 6.0,
+                y_texto,
+                "ΔH =",
+                10.0,
+                700,
+                "textMain",
+                "start",
+                SANS,
+            );
             c.vacio(x + 38.0, x + 100.0, y_texto + 2.0);
         } else {
             c.t(
@@ -2626,7 +2629,10 @@ fn render_galvanic_cell(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
     let top = encabezado_q(c, b);
     let trazo = c.pal.stroke_main.clone();
     let (y_cable, y_boca, y_fondo, y_liq) = (top + 34.0, top + 110.0, top + 240.0, top + 140.0);
-    let vasos = [(50.0_f64, 200.0_f64, &p.anodo), (350.0_f64, 500.0_f64, &p.catodo)];
+    let vasos = [
+        (50.0_f64, 200.0_f64, &p.anodo),
+        (350.0_f64, 500.0_f64, &p.catodo),
+    ];
     for &(xa, xb, _) in &vasos {
         c.add(format!(
             r#"<rect x="{xa:.1}" y="{y_liq:.1}" width="{:.1}" height="{:.1}" fill="{}" opacity="0.6"/><path d="M {xa:.1} {y_boca:.1} L {xa:.1} {y_fondo:.1} L {xb:.1} {y_fondo:.1} L {xb:.1} {y_boca:.1}" fill="none" stroke="{trazo}" stroke-width="1.8"/>"#,
@@ -2681,7 +2687,16 @@ fn render_galvanic_cell(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
         y_cable + 8.0,
         c.pal.fill_cell
     ));
-    c.t(xv, y_cable + 5.0, "V", 13.0, 700, "textMain", "middle", SANS);
+    c.t(
+        xv,
+        y_cable + 5.0,
+        "V",
+        13.0,
+        700,
+        "textMain",
+        "middle",
+        SANS,
+    );
     let blanco_e = booleano(b, "blankPotential", false);
     rotulo_q(
         c,
@@ -2840,7 +2855,16 @@ fn render_galvanic_cell(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
             c.vacio(xm - 80.0, xm + 80.0, y + 34.0);
         } else {
             tq(
-                c, xm, y + 32.0, &reaccion, 10.0, 400, "textMain", "middle", SANS, false,
+                c,
+                xm,
+                y + 32.0,
+                &reaccion,
+                10.0,
+                400,
+                "textMain",
+                "middle",
+                SANS,
+                false,
             );
         }
         tq(
@@ -2955,7 +2979,10 @@ fn render_unit_cell(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
     let (ox, oy) = (30.0_f64, top + 30.0 + a + a * k * 0.5);
     let (cos30, sin30) = (30.0_f64.to_radians().cos(), 30.0_f64.to_radians().sin());
     let proy = |x: f64, y: f64, z: f64| -> Punto {
-        (ox + a * x + a * k * z * cos30, oy - a * y - a * k * z * sin30)
+        (
+            ox + a * x + a * k * z * cos30,
+            oy - a * y - a * k * z * sin30,
+        )
     };
 
     let mut vertices = Vec::with_capacity(8);
@@ -3225,7 +3252,9 @@ mod tests {
             resto = &resto[ini..];
             let Some(gt) = resto.find('>') else { break };
             resto = &resto[gt + 1..];
-            let Some(fin) = resto.find("</text>") else { break };
+            let Some(fin) = resto.find("</text>") else {
+                break;
+            };
             let contenido = &resto[..fin];
             let mut en_tag = false;
             for ch in contenido.chars() {
@@ -3274,8 +3303,14 @@ mod tests {
         assert!(svg.starts_with("<svg "), "no empieza con <svg");
         assert!(svg.ends_with("</svg>"), "no termina con </svg>");
         let lower = svg.to_lowercase();
-        assert!(!contiene_palabra_no_finita(&lower, "nan"), "contiene NaN: {svg}");
-        assert!(!contiene_palabra_no_finita(&lower, "inf"), "contiene inf: {svg}");
+        assert!(
+            !contiene_palabra_no_finita(&lower, "nan"),
+            "contiene NaN: {svg}"
+        );
+        assert!(
+            !contiene_palabra_no_finita(&lower, "inf"),
+            "contiene inf: {svg}"
+        );
     }
 
     #[test]
@@ -3352,13 +3387,12 @@ arrows:
         assert_svg_valido(&self_mol);
 
         // Errores adicionales de molecule, orbitals y unit_cell
-        assert!(render_yaml(
-            "type: molecule\nrings:\n  - {size: 6, ids: [a, b]}",
-            true
-        )
-        .unwrap_err()
-        .0
-        .contains("tienen que ser 6"));
+        assert!(
+            render_yaml("type: molecule\nrings:\n  - {size: 6, ids: [a, b]}", true)
+                .unwrap_err()
+                .0
+                .contains("tienen que ser 6")
+        );
         // Sin `at` ni `from`, un átomo suelto va a la derecha de lo anterior.
         assert_svg_valido(
             &render_yaml(
@@ -3409,7 +3443,12 @@ bonds: [[r1, a0], [a0, a1], [a1, a2], [a1, a3], [r4, a4], [a4, a5], [a4, a6],
         sin_superposiciones(&m);
         for e in &m.enlaces {
             let (a, z) = (&m.atomos[e.a], &m.atomos[e.b]);
-            assert!(((a.x - z.x).hypot(a.y - z.y) - 1.0).abs() < 1e-9, "{} {}", a.id, z.id);
+            assert!(
+                ((a.x - z.x).hypot(a.y - z.y) - 1.0).abs() < 1e-9,
+                "{} {}",
+                a.id,
+                z.id
+            );
         }
         // Un anillo sin `center` fusionado por dos ids, del otro lado del enlace compartido.
         let m = molecula(
@@ -3469,7 +3508,10 @@ bonds: [[c1, c2], [c2, o, 2]]",
         assert_eq!(ids, ["c2", "o", "na"]);
         assert_eq!(ajustes[0].claves[0], ("from", Valor::Texto("c1".into())));
         assert_eq!(ajustes[1].claves.len(), 1, "sólo angle: el from ya estaba");
-        assert_eq!(ajustes[2].claves[0].0, "at", "suelto: no tiene de dónde salir");
+        assert_eq!(
+            ajustes[2].claves[0].0, "at",
+            "suelto: no tiene de dónde salir"
+        );
         // Con todo ubicado no hay nada que escribir.
         let b = dibu_core::leer_bloques(
             "type: molecule\natoms:\n  - {id: c, at: [0, 0]}\n  - {id: o, from: c, angle: 0}",
@@ -3477,7 +3519,11 @@ bonds: [[c1, c2], [c2, o, 2]]",
         .unwrap()
         .remove(0);
         assert!(disponer(&b, false).unwrap().is_empty());
-        assert_eq!(disponer(&b, true).unwrap().len(), 1, "con todas, recalcula el angle");
+        assert_eq!(
+            disponer(&b, true).unwrap().len(),
+            1,
+            "con todas, recalcula el angle"
+        );
     }
 
     #[test]
@@ -3497,7 +3543,9 @@ atoms:
         assert_svg_valido(&agua);
         assert!(agua.contains("<circle"));
         let txt = extraer_texto_svg(&agua);
-        assert!(txt.contains("Estructura de Lewis del agua") && txt.contains('O') && txt.contains('H'));
+        assert!(
+            txt.contains("Estructura de Lewis del agua") && txt.contains('O') && txt.contains('H')
+        );
 
         let nitrato = render_yaml(
             r#"
@@ -3532,10 +3580,7 @@ bonds:
         let m_naf = Molecula::from_bloque(&bloques_naf[0], "molecule").unwrap();
         assert_eq!(m_naf.atomos.len(), 10);
         assert_eq!(m_naf.enlaces.len(), 11);
-        assert_eq!(
-            m_naf.enlaces.iter().filter(|e| e.orden == 2.0).count(),
-            5
-        );
+        assert_eq!(m_naf.enlaces.iter().filter(|e| e.orden == 2.0).count(), 5);
 
         let estereo = render_yaml(
             r#"
@@ -3725,10 +3770,12 @@ steps: ["CH4", "+", "2 O2", {arrow: "->"}, "CO2", "+", "2 H2O"]
             .unwrap_err()
             .0
             .contains("una fórmula, '+'"));
-        assert!(render_yaml("type: reaction\nsteps:\n  - {arrow: \"~>\"}", true)
-            .unwrap_err()
-            .0
-            .contains("steps[0].arrow"));
+        assert!(
+            render_yaml("type: reaction\nsteps:\n  - {arrow: \"~>\"}", true)
+                .unwrap_err()
+                .0
+                .contains("steps[0].arrow")
+        );
         assert!(render_yaml(
             "type: reaction\nsteps:\n  - atoms:\n      - {id: a, el: C}\n      - {id: b, from: x}",
             true
@@ -3814,20 +3861,23 @@ ligands: [Cl, Cl]
         assert!(!lin.contains(" A 26 26 "));
 
         // Errores esperados
-        assert!(render_yaml("type: vsepr\nligands: [F, F, F, F, F, F, F]", true)
-            .unwrap_err()
-            .0
-            .contains("geometría conocida"));
+        assert!(
+            render_yaml("type: vsepr\nligands: [F, F, F, F, F, F, F]", true)
+                .unwrap_err()
+                .0
+                .contains("geometría conocida")
+        );
         assert!(render_yaml("type: vsepr\ngeometry: pentagonal", true)
             .unwrap_err()
             .0
             .contains("geometry 'pentagonal'"));
-        assert!(
-            render_yaml("type: vsepr\ngeometry: tetrahedral\nligands: [H, H, H]", true)
-                .unwrap_err()
-                .0
-                .contains("lleva 4 ligandos")
-        );
+        assert!(render_yaml(
+            "type: vsepr\ngeometry: tetrahedral\nligands: [H, H, H]",
+            true
+        )
+        .unwrap_err()
+        .0
+        .contains("lleva 4 ligandos"));
     }
 
     // --- 4. orbitals ---
@@ -4166,7 +4216,8 @@ blank: true
         // vsepr: bent sin ligands, blank: true
         let bent = render_yaml("type: vsepr\ngeometry: bent\ncentral: O", false).unwrap();
         assert!(texto_plano(&bent).contains("AX2E2") && extraer_texto_svg(&bent).contains('X'));
-        let vsepr_b = render_yaml("type: vsepr\ngeometry: bent_trigonal\nblank: true", true).unwrap();
+        let vsepr_b =
+            render_yaml("type: vsepr\ngeometry: bent_trigonal\nblank: true", true).unwrap();
         assert!(!extraer_texto_svg(&vsepr_b).contains("AX2E"));
 
         // orbitals: Fe^2+, Cl- por Z=17, mezcla s-p N2 vs O2
@@ -4181,7 +4232,9 @@ blank: true
             true,
         )
         .unwrap();
-        assert!(texto_plano(&cl).contains("Cl−") && extraer_texto_svg(&cl).contains("[Ne] 3s² 3p⁶"));
+        assert!(
+            texto_plano(&cl).contains("Cl−") && extraer_texto_svg(&cl).contains("[Ne] 3s² 3p⁶")
+        );
         let n2 = render_yaml("type: orbitals\nkind: molecular\natoms: [N, N]", true).unwrap();
         let o2 = render_yaml("type: orbitals\nkind: molecular\natoms: [O, O]", true).unwrap();
         assert!(extraer_texto_svg(&n2).contains("Orden de enlace = 3"));
@@ -4236,7 +4289,11 @@ saltBridge: {name: NaCl, cation: "Na^+", anion: "Cl^-"}
         )
         .unwrap();
         let t_nd = texto_plano(&n_dist);
-        assert!(t_nd.contains("E°=0,46V") && t_nd.contains("0,401V") && t_nd.contains("puentesalino(NaCl)"));
+        assert!(
+            t_nd.contains("E°=0,46V")
+                && t_nd.contains("0,401V")
+                && t_nd.contains("puentesalino(NaCl)")
+        );
         let pt = render_yaml(
             r#"
 type: galvanic_cell
@@ -4259,17 +4316,36 @@ cathode: {couple: "Fe^3+/Fe^2+", E0: 0.77, n: 1, electrode: Pt, solution: "Fe^3+
             true,
         )
         .unwrap();
-        assert!(!extraer_texto_svg(&una_conc).contains("Nernst") && !extraer_texto_svg(&una_conc).contains("Notación:"));
+        assert!(
+            !extraer_texto_svg(&una_conc).contains("Nernst")
+                && !extraer_texto_svg(&una_conc).contains("Notación:")
+        );
 
         // unit_cell: sc, cscl custom, blank selectivo, solo a
         let sc = render_yaml("type: unit_cell\nlattice: sc\nelement: Po", true).unwrap();
         assert!(texto_plano(&sc).contains("8×1/8=1") && extraer_texto_svg(&sc).contains("52,4 %"));
-        let cscl = render_yaml("type: unit_cell\nlattice: cscl\nspecies: [\"Br^-\", \"Cs^+\"]", true).unwrap();
+        let cscl = render_yaml(
+            "type: unit_cell\nlattice: cscl\nspecies: [\"Br^-\", \"Cs^+\"]",
+            true,
+        )
+        .unwrap();
         assert!(texto_plano(&cscl).contains("Br−:") && texto_plano(&cscl).contains("Cs+:"));
-        let sel = render_yaml("type: unit_cell\nlattice: fcc\nelement: Ag\nblank: [packing, z]", true).unwrap();
+        let sel = render_yaml(
+            "type: unit_cell\nlattice: fcc\nelement: Ag\nblank: [packing, z]",
+            true,
+        )
+        .unwrap();
         let t_sel = extraer_texto_svg(&sel);
-        assert!(t_sel.contains("Número de coordinación = 12") && !t_sel.contains("74 %") && !t_sel.contains("8 × 1/8"));
-        let solo_a = render_yaml("type: unit_cell\nlattice: fcc\nelement: Al\na: 405\ninkSaver: true", false).unwrap();
+        assert!(
+            t_sel.contains("Número de coordinación = 12")
+                && !t_sel.contains("74 %")
+                && !t_sel.contains("8 × 1/8")
+        );
+        let solo_a = render_yaml(
+            "type: unit_cell\nlattice: fcc\nelement: Al\na: 405\ninkSaver: true",
+            false,
+        )
+        .unwrap();
         assert!(!extraer_texto_svg(&solo_a).contains("ρ =") && !solo_a.contains("#1d4ed8"));
     }
 

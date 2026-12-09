@@ -115,9 +115,7 @@ fn electrones_y_espin(b: &Bloque, donde: &str) -> Result<(i32, bool, String), Er
     };
 
     if espin != "high" && espin != "low" {
-        return Err(ErrorDiagrama::new(format!(
-            "{donde}: spin vale high o low"
-        )));
+        return Err(ErrorDiagrama::new(format!("{donde}: spin vale high o low")));
     }
     Ok((n, espin == "high", origen))
 }
@@ -653,10 +651,10 @@ fn render_latimer(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 ErrorDiagrama::new(format!("compute[{k}]: faltan dos índices")),
             ));
         }
-        let ii = entero(&par[0], &format!("compute[{k}][0]"))
-            .map_err(|e| mal_formado("latimer", e))?;
-        let jj = entero(&par[1], &format!("compute[{k}][1]"))
-            .map_err(|e| mal_formado("latimer", e))?;
+        let ii =
+            entero(&par[0], &format!("compute[{k}][0]")).map_err(|e| mal_formado("latimer", e))?;
+        let jj =
+            entero(&par[1], &format!("compute[{k}][1]")).map_err(|e| mal_formado("latimer", e))?;
         if ii < 0 || ii >= n_esp || jj < 0 || jj >= n_esp || ii == jj {
             return Err(ErrorDiagrama::new(format!(
                 "latimer: compute[{k}] son dos índices distintos de species"
@@ -1040,14 +1038,7 @@ fn render_born_haber(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
         r#"<line x1="{x_red:.1}" y1="{y_iones:.1}" x2="{x_red:.1}" y2="{y_form:.1}" stroke="{acento}" stroke-width="2" marker-end="url(#flecha-main-{})"/>"#,
         c.sufijo
     ));
-    nivel_bh(
-        c,
-        x_inicio - 20.0,
-        x_red + 20.0,
-        y_form,
-        &bh.producto,
-        true,
-    );
+    nivel_bh(c, x_inicio - 20.0, x_red + 20.0, y_form, &bh.producto, true);
     let u_str = format!("{} kJ/mol", fmt_g(Some(energia_red), 4));
     rotulo_q(
         c,
@@ -1470,7 +1461,11 @@ mod tests {
             )
             .unwrap(),
         );
-        assert!(txt_tet.contains("[FeCl4]−") && txt_tet.contains("Fe(III)") && !txt_tet.contains("Isómero:"));
+        assert!(
+            txt_tet.contains("[FeCl4]−")
+                && txt_tet.contains("Fe(III)")
+                && !txt_tet.contains("Isómero:")
+        );
 
         // oxidation 0 con PF3
         let txt_ni0 = texto_plano(
@@ -1487,7 +1482,9 @@ mod tests {
             )
             .unwrap(),
         );
-        assert!(txt_ni0.contains("[Ni(PF3)4]") && txt_ni0.contains("Ni(0)") && txt_ni0.contains("d10"));
+        assert!(
+            txt_ni0.contains("[Ni(PF3)4]") && txt_ni0.contains("Ni(0)") && txt_ni0.contains("d10")
+        );
 
         // Al omite Electrones d
         let txt_al = texto_plano(
@@ -1557,7 +1554,9 @@ mod tests {
         let reg = reg_inorganica();
         let e1 = reg
             .renderizar(
-                &bloque_de(json!({"type": "complex", "geometry": "linear", "ligands": ["Cl", "Cl"]})),
+                &bloque_de(
+                    json!({"type": "complex", "geometry": "linear", "ligands": ["Cl", "Cl"]}),
+                ),
                 true,
             )
             .unwrap_err()
@@ -1833,7 +1832,10 @@ mod tests {
             )
             .unwrap_err()
             .to_string();
-        assert!(e.starts_with("frost:") && e.contains("tienen que bajar"), "{e}");
+        assert!(
+            e.starts_with("frost:") && e.contains("tienen que bajar"),
+            "{e}"
+        );
     }
 
     #[test]

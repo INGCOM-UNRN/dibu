@@ -2,9 +2,7 @@
 //! barras, transformadores, interruptores, motores, UPS, generadores, relés y cargas.
 
 use crate::math::numero;
-use dibu_core::{
-    encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
-};
+use dibu_core::{encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -58,7 +56,9 @@ pub fn render_single_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
     };
 
     let Some(el_v) = b.get("elements").and_then(Value::as_array) else {
-        return Err(err("falta 'elements' (lista de {id, kind, label, at, ...})"));
+        return Err(err(
+            "falta 'elements' (lista de {id, kind, label, at, ...})",
+        ));
     };
     if el_v.is_empty() {
         return Err(err("'elements' no puede estar vacía"));
@@ -109,7 +109,11 @@ pub fn render_single_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         };
         let label = {
             let l = texto_opt(m, "label");
-            if l.is_empty() { id.clone() } else { l }
+            if l.is_empty() {
+                id.clone()
+            } else {
+                l
+            }
         };
         por_id.insert(id.clone(), i);
         elems.push(Elem {
@@ -130,19 +134,27 @@ pub fn render_single_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
     let mut conns = Vec::new();
     if let Some(cv) = b.get("connections").filter(|v| !v.is_null()) {
         let Some(arr) = cv.as_array() else {
-            return Err(err("'connections' tiene que ser una lista de {from, to, label?}"));
+            return Err(err(
+                "'connections' tiene que ser una lista de {from, to, label?}",
+            ));
         };
         for (i, v) in arr.iter().enumerate() {
             let Some(m) = v.as_object() else {
-                return Err(err(format!("connections[{i}] tiene que ser un diccionario")));
+                return Err(err(format!(
+                    "connections[{i}] tiene que ser un diccionario"
+                )));
             };
             let from = texto_opt(m, "from");
             let to = texto_opt(m, "to");
             if !por_id.contains_key(&from) {
-                return Err(err(format!("connections[{i}].from: elemento desconocido {from:?}")));
+                return Err(err(format!(
+                    "connections[{i}].from: elemento desconocido {from:?}"
+                )));
             }
             if !por_id.contains_key(&to) {
-                return Err(err(format!("connections[{i}].to: elemento desconocido {to:?}")));
+                return Err(err(format!(
+                    "connections[{i}].to: elemento desconocido {to:?}"
+                )));
             }
             conns.push(Conex {
                 from,
@@ -157,7 +169,10 @@ pub fn render_single_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         .iter()
         .map(|e| e.u.0 - if e.kind == "bus" { e.length / 2.0 } else { 0.8 })
         .fold(f64::INFINITY, f64::min);
-    let min_y = elems.iter().map(|e| e.u.1 - 0.8).fold(f64::INFINITY, f64::min);
+    let min_y = elems
+        .iter()
+        .map(|e| e.u.1 - 0.8)
+        .fold(f64::INFINITY, f64::min);
     let ox = 28.0 - min_x * g;
     let oy = top + 24.0 - min_y * g;
 
@@ -231,53 +246,186 @@ pub fn render_single_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
                 } else {
                     format!("{} ({})", e.label, e.voltage)
                 };
-                c.t(x + e.hw + 8.0, y + 3.5, &titulo, 9.5, 700, "textMain", "start", MONO);
+                c.t(
+                    x + e.hw + 8.0,
+                    y + 3.5,
+                    &titulo,
+                    9.5,
+                    700,
+                    "textMain",
+                    "start",
+                    MONO,
+                );
                 max_x = max_x.max(x + e.hw + 90.0);
             }
             "transformer" => {
                 let r = 13.0;
                 c.add(format!(r#"<circle cx="{x:.1}" cy="{:.1}" r="{r}" fill="{bg}" stroke="{st}" stroke-width="1.8"/>"#, y - 8.0));
                 c.add(format!(r#"<circle cx="{x:.1}" cy="{:.1}" r="{r}" fill="none" stroke="{st}" stroke-width="1.8"/>"#, y + 8.0));
-                c.t(x + 20.0, y - 2.0, &e.label, 9.0, 700, "textMain", "start", MONO);
+                c.t(
+                    x + 20.0,
+                    y - 2.0,
+                    &e.label,
+                    9.0,
+                    700,
+                    "textMain",
+                    "start",
+                    MONO,
+                );
                 if !e.specs.is_empty() {
-                    c.t(x + 20.0, y + 10.0, &e.specs, 8.0, 400, "textSub", "start", SANS);
+                    c.t(
+                        x + 20.0,
+                        y + 10.0,
+                        &e.specs,
+                        8.0,
+                        400,
+                        "textSub",
+                        "start",
+                        SANS,
+                    );
                 }
             }
             "breaker" => {
                 let s = 9.0;
-                let fill: &str = if e.state == "open" { &bg } else { &c.pal.fill_header };
+                let fill: &str = if e.state == "open" {
+                    &bg
+                } else {
+                    &c.pal.fill_header
+                };
                 c.add(format!(
                     r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{fill}" stroke="{st}" stroke-width="1.6"/>"#,
                     x - s, y - s, 2.0 * s, 2.0 * s
                 ));
-                c.linea(x - s * 0.65, y - s * 0.65, x + s * 0.65, y + s * 0.65, "strokeMain", 1.2, None, "");
-                c.linea(x - s * 0.65, y + s * 0.65, x + s * 0.65, y - s * 0.65, "strokeMain", 1.2, None, "");
-                c.t(x + s + 5.0, y + 3.5, &e.label, 8.5, 700, "textMain", "start", MONO);
+                c.linea(
+                    x - s * 0.65,
+                    y - s * 0.65,
+                    x + s * 0.65,
+                    y + s * 0.65,
+                    "strokeMain",
+                    1.2,
+                    None,
+                    "",
+                );
+                c.linea(
+                    x - s * 0.65,
+                    y + s * 0.65,
+                    x + s * 0.65,
+                    y - s * 0.65,
+                    "strokeMain",
+                    1.2,
+                    None,
+                    "",
+                );
+                c.t(
+                    x + s + 5.0,
+                    y + 3.5,
+                    &e.label,
+                    8.5,
+                    700,
+                    "textMain",
+                    "start",
+                    MONO,
+                );
             }
             "motor" | "generator" => {
                 let r = 17.0;
                 let letra = if e.kind == "motor" { "M" } else { "G" };
                 c.add(format!(r#"<circle cx="{x:.1}" cy="{y:.1}" r="{r}" fill="{bg}" stroke="{st}" stroke-width="1.8"/>"#));
                 c.t(x, y + 5.0, letra, 13.0, 700, "textMain", "middle", SANS);
-                c.t(x, y + r + 13.0, &e.label, 9.0, 700, "textMain", "middle", MONO);
+                c.t(
+                    x,
+                    y + r + 13.0,
+                    &e.label,
+                    9.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
                 if !e.specs.is_empty() {
-                    c.t(x, y + r + 24.0, &e.specs, 8.0, 400, "textSub", "middle", SANS);
+                    c.t(
+                        x,
+                        y + r + 24.0,
+                        &e.specs,
+                        8.0,
+                        400,
+                        "textSub",
+                        "middle",
+                        SANS,
+                    );
                 }
             }
             "ups" => {
-                c.r(x - e.hw, y - e.hh, 2.0 * e.hw, 2.0 * e.hh, "fillCell", 1.6, 2.0);
-                c.linea(x - e.hw, y + e.hh, x + e.hw, y - e.hh, "strokeMain", 1.2, None, "");
-                c.t(x - e.hw + 6.0, y - 2.0, "~", 10.0, 700, "textMain", "start", MONO);
-                c.t(x + e.hw - 6.0, y + 10.0, "=", 10.0, 700, "textMain", "end", MONO);
-                c.t(x, y + e.hh + 13.0, &e.label, 9.0, 700, "textMain", "middle", MONO);
+                c.r(
+                    x - e.hw,
+                    y - e.hh,
+                    2.0 * e.hw,
+                    2.0 * e.hh,
+                    "fillCell",
+                    1.6,
+                    2.0,
+                );
+                c.linea(
+                    x - e.hw,
+                    y + e.hh,
+                    x + e.hw,
+                    y - e.hh,
+                    "strokeMain",
+                    1.2,
+                    None,
+                    "",
+                );
+                c.t(
+                    x - e.hw + 6.0,
+                    y - 2.0,
+                    "~",
+                    10.0,
+                    700,
+                    "textMain",
+                    "start",
+                    MONO,
+                );
+                c.t(
+                    x + e.hw - 6.0,
+                    y + 10.0,
+                    "=",
+                    10.0,
+                    700,
+                    "textMain",
+                    "end",
+                    MONO,
+                );
+                c.t(
+                    x,
+                    y + e.hh + 13.0,
+                    &e.label,
+                    9.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
                 if !e.specs.is_empty() {
-                    c.t(x, y + e.hh + 24.0, &e.specs, 8.0, 400, "textSub", "middle", SANS);
+                    c.t(
+                        x,
+                        y + e.hh + 24.0,
+                        &e.specs,
+                        8.0,
+                        400,
+                        "textSub",
+                        "middle",
+                        SANS,
+                    );
                 }
             }
             "relay" => {
                 let r = 12.0;
                 c.add(format!(r#"<circle cx="{x:.1}" cy="{y:.1}" r="{r}" fill="{bg}" stroke="{st}" stroke-width="1.4"/>"#));
-                let cod = if e.specs.is_empty() { &e.label } else { &e.specs };
+                let cod = if e.specs.is_empty() {
+                    &e.label
+                } else {
+                    &e.specs
+                };
                 c.t(x, y + 3.5, cod, 8.0, 700, "textMain", "middle", MONO);
             }
             _ => {
@@ -334,6 +482,8 @@ mod tests {
             ]
         });
         let svg = reg.renderizar(b.as_object().unwrap(), true).unwrap();
-        assert!(svg.contains("CCM-01 (400 V)") && svg.contains("C-051A") && svg.contains("UPS-ESD"));
+        assert!(
+            svg.contains("CCM-01 (400 V)") && svg.contains("C-051A") && svg.contains("UPS-ESD")
+        );
     }
 }

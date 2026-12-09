@@ -210,7 +210,10 @@ fn ubicar_ref(ref_s: &str, marcos: &[Marco], donde: &str) -> Result<(usize, usiz
         )));
     }
     let im = if marco.chars().all(|c| c.is_ascii_digit()) {
-        marco.parse::<usize>().ok().filter(|&idx| idx < marcos.len())
+        marco
+            .parse::<usize>()
+            .ok()
+            .filter(|&idx| idx < marcos.len())
     } else {
         marcos.iter().rposition(|m| m.funcion == marco)
     };
@@ -461,10 +464,28 @@ fn pila_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             } else {
                 "strokeMain"
             };
-            c.linea(x0, y + cab_h, x0 + marco_w, y + cab_h, div_color, 1.0, None, "");
+            c.linea(
+                x0,
+                y + cab_h,
+                x0 + marco_w,
+                y + cab_h,
+                div_color,
+                1.0,
+                None,
+                "",
+            );
             let color_txt = if m.terminado { "textMuted" } else { "textMain" };
             let titulo = titulo_marco(m);
-            c.t(x0 + 8.0, y + 16.0, &titulo, 11.5, 700, color_txt, "start", MONO);
+            c.t(
+                x0 + 8.0,
+                y + 16.0,
+                &titulo,
+                11.5,
+                700,
+                color_txt,
+                "start",
+                MONO,
+            );
             let nota = nota_marco(m);
             if !nota.is_empty() {
                 let peso_nota = if m.retorno.is_some() { 700 } else { 400 };
@@ -494,9 +515,9 @@ fn pila_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             for (iv, v) in m.variables.iter().enumerate() {
                 let fy = y + cab_h + 3.0 + iv as f64 * fila_h;
                 if direcciones {
-                    let tam = v
-                        .tamano
-                        .unwrap_or_else(|| if v.tipo.contains('*') { 8 } else { paso_dir });
+                    let tam =
+                        v.tamano
+                            .unwrap_or_else(|| if v.tipo.contains('*') { 8 } else { paso_dir });
                     let siguiente = match dir_actual {
                         None => base,
                         Some(d) => d.saturating_sub(tam),
@@ -508,7 +529,16 @@ fn pila_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                     } else {
                         fmt_hex(val_dir)
                     };
-                    c.t(x0 + 8.0, fy + 16.0, &dir_str, 8.5, 400, "textSub", "start", MONO);
+                    c.t(
+                        x0 + 8.0,
+                        fy + 16.0,
+                        &dir_str,
+                        8.5,
+                        400,
+                        "textSub",
+                        "start",
+                        MONO,
+                    );
                 }
                 let rot = rotulo_var(v, con_tipos);
                 let peso_var = if v.param { 600 } else { 400 };
@@ -523,7 +553,15 @@ fn pila_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                     MONO,
                 );
                 let vx = x0 + dir_w + nombre_w;
-                c.r(vx, fy + 2.0, valor_w - 8.0, fila_h - 6.0, "fillCell", 1.2, 2.0);
+                c.r(
+                    vx,
+                    fy + 2.0,
+                    valor_w - 8.0,
+                    fila_h - 6.0,
+                    "fillCell",
+                    1.2,
+                    2.0,
+                );
                 if !v.valor.is_empty() && !(sin_valores || v.en_blanco) {
                     c.t(
                         vx + (valor_w - 8.0) / 2.0,
@@ -608,20 +646,29 @@ thread_local! {
 }
 const ALTO_CELDA_NODO: f64 = 22.0;
 
-fn lista_nodo(obj: &serde_json::Map<String, Value>, clave: &str) -> Result<Option<Vec<String>>, ErrorDiagrama> {
+fn lista_nodo(
+    obj: &serde_json::Map<String, Value>,
+    clave: &str,
+) -> Result<Option<Vec<String>>, ErrorDiagrama> {
     match obj.get(clave) {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::Array(l)) if l.len() <= MAX_CELDAS_NODO => Ok(Some(l.iter().map(texto).collect())),
+        Some(Value::Array(l)) if l.len() <= MAX_CELDAS_NODO => {
+            Ok(Some(l.iter().map(texto).collect()))
+        }
         Some(Value::Array(l)) => Err(ErrorDiagrama::new(format!(
             "'{clave}' de un nodo tiene {} valores; el máximo es {MAX_CELDAS_NODO}",
             l.len()
         ))),
-        Some(_) => Err(ErrorDiagrama::new(format!("'{clave}' de un nodo tiene que ser una lista"))),
+        Some(_) => Err(ErrorDiagrama::new(format!(
+            "'{clave}' de un nodo tiene que ser una lista"
+        ))),
     }
 }
 
 fn ancho_celda_nodo(vals: &[String]) -> f64 {
-    vals.iter().map(|v| ancho_texto(v, 11.0) + 12.0).fold(24.0, f64::max)
+    vals.iter()
+        .map(|v| ancho_texto(v, 11.0) + 12.0)
+        .fold(24.0, f64::max)
 }
 
 fn ancho_celdas_nodo(vals: &[String]) -> f64 {
@@ -629,7 +676,14 @@ fn ancho_celdas_nodo(vals: &[String]) -> f64 {
 }
 
 /// Una fila de celdas centrada en `cx`; una lista vacía es una celda vacía (`[]`).
-fn dibujar_celdas_nodo(c: &mut Lienzo, cx: f64, y: f64, vals: &[String], relleno: &str, en_blanco: bool) {
+fn dibujar_celdas_nodo(
+    c: &mut Lienzo,
+    cx: f64,
+    y: f64,
+    vals: &[String],
+    relleno: &str,
+    en_blanco: bool,
+) {
     let w = ancho_celda_nodo(vals);
     let x0 = cx - w * vals.len().max(1) as f64 / 2.0;
     if vals.is_empty() {
@@ -642,7 +696,16 @@ fn dibujar_celdas_nodo(c: &mut Lienzo, cx: f64, y: f64, vals: &[String], relleno
         if en_blanco || v.is_empty() {
             c.vacio(x + 4.0, x + w - 4.0, y + ALTO_CELDA_NODO - 5.0);
         } else {
-            c.t(x + w / 2.0, y + 15.5, v, 11.0, 700, "textMain", "middle", MONO);
+            c.t(
+                x + w / 2.0,
+                y + 15.5,
+                v,
+                11.0,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
         }
     }
 }
@@ -668,7 +731,11 @@ fn completar_fusion(n: &mut Llamada) {
         n.fusion = if n.hijos.is_empty() {
             n.valores.clone()
         } else {
-            let partes: Vec<Vec<String>> = n.hijos.iter().map(|h| h.fusion.clone().unwrap_or_default()).collect();
+            let partes: Vec<Vec<String>> = n
+                .hijos
+                .iter()
+                .map(|h| h.fusion.clone().unwrap_or_default())
+                .collect();
             Some(fusionar(&partes))
         };
     }
@@ -755,7 +822,11 @@ fn numerar_preorden(
 
 fn ancho_nodo_llamada(n: &Llamada) -> f64 {
     let ret = format!("→ {}", n.retorno);
-    let celdas = n.valores.as_deref().map(|v| ancho_celdas_nodo(v) + 16.0).unwrap_or(0.0);
+    let celdas = n
+        .valores
+        .as_deref()
+        .map(|v| ancho_celdas_nodo(v) + 16.0)
+        .unwrap_or(0.0);
     58.0_f64
         .max(ancho_texto(&n.texto, 11.0) + 18.0)
         .max(ancho_texto(&ret, 10.0) + 16.0)
@@ -840,15 +911,37 @@ fn dibujar_nodos_llamada(
             if sin_llamadas || n.en_blanco {
                 c.vacio(n.x - w / 2.0 + 8.0, n.x + w / 2.0 - 8.0, y + 18.0);
             } else {
-                c.t(n.x, y + 16.0, &n.texto, 10.5, 700, "textMain", "middle", MONO);
+                c.t(
+                    n.x,
+                    y + 16.0,
+                    &n.texto,
+                    10.5,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
         }
-        let yc = y + if con_llamada { 23.0 } else { (alto_nodo - ALTO_CELDA_NODO) / 2.0 - if con_retorno { 8.0 } else { 0.0 } };
+        let yc = y + if con_llamada {
+            23.0
+        } else {
+            (alto_nodo - ALTO_CELDA_NODO) / 2.0 - if con_retorno { 8.0 } else { 0.0 }
+        };
         dibujar_celdas_nodo(c, n.x, yc, vals, "fillCell", n.en_blanco);
     } else if sin_llamadas || n.en_blanco {
         c.vacio(n.x - w / 2.0 + 8.0, n.x + w / 2.0 - 8.0, y + 20.0);
     } else {
-        c.t(n.x, y + 18.0, &n.texto, 11.0, 700, "textMain", "middle", MONO);
+        c.t(
+            n.x,
+            y + 18.0,
+            &n.texto,
+            11.0,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
     }
     if con_retorno {
         if sin_retornos || n.retorno.is_empty() {
@@ -862,7 +955,11 @@ fn dibujar_nodos_llamada(
                 "start",
                 MONO,
             );
-            c.vacio(n.x - w / 2.0 + 22.0, n.x + w / 2.0 - 8.0, y + alto_nodo - 5.0);
+            c.vacio(
+                n.x - w / 2.0 + 22.0,
+                n.x + w / 2.0 - 8.0,
+                y + alto_nodo - 5.0,
+            );
         } else {
             c.t(
                 n.x,
@@ -921,18 +1018,30 @@ fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let mut total_nodos = 0usize;
     let mut profundidad = 0usize;
     let mut hay_retorno = false;
-    numerar_preorden(&mut raiz, &mut total_nodos, &mut profundidad, &mut hay_retorno);
+    numerar_preorden(
+        &mut raiz,
+        &mut total_nodos,
+        &mut profundidad,
+        &mut hay_retorno,
+    );
     if total_nodos > MAX_LLAMADAS {
         return Err(ErrorDiagrama::new(format!(
             "el árbol tiene {total_nodos} llamadas; el máximo es {MAX_LLAMADAS}"
         )));
     }
 
-    let partido = match b.get("layout").filter(|v| !v.is_null()).map(texto).as_deref() {
+    let partido = match b
+        .get("layout")
+        .filter(|v| !v.is_null())
+        .map(texto)
+        .as_deref()
+    {
         None | Some("tree") => false,
         Some("split_merge") => true,
         Some(otro) => {
-            return Err(ErrorDiagrama::new(format!("layout '{otro}' no existe (tree o split_merge)")));
+            return Err(ErrorDiagrama::new(format!(
+                "layout '{otro}' no existe (tree o split_merge)"
+            )));
         }
     };
     fn con_valores(n: &Llamada) -> bool {
@@ -943,7 +1052,9 @@ fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     }
     if partido {
         if !con_valores(&raiz) {
-            return Err(ErrorDiagrama::new("con layout: split_merge, cada nodo necesita 'values', su arreglo"));
+            return Err(ErrorDiagrama::new(
+                "con layout: split_merge, cada nodo necesita 'values', su arreglo",
+            ));
         }
         completar_fusion(&mut raiz);
     } else {
@@ -951,12 +1062,17 @@ fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         // fusiones, una hoja (el caso base) devuelve su propio arreglo.
         fn fusion_como_retorno(n: &mut Llamada, hojas: bool) {
             if n.retorno.is_empty() {
-                let f = n.fusion.as_ref().or(n.valores.as_ref().filter(|_| hojas && n.hijos.is_empty()));
+                let f = n
+                    .fusion
+                    .as_ref()
+                    .or(n.valores.as_ref().filter(|_| hojas && n.hijos.is_empty()));
                 if let Some(f) = f {
                     n.retorno = format!("[{}]", f.join(", "));
                 }
             }
-            n.hijos.iter_mut().for_each(|h| fusion_como_retorno(h, hojas));
+            n.hijos
+                .iter_mut()
+                .for_each(|h| fusion_como_retorno(h, hojas));
         }
         let hay_fusion = alguna(&raiz, &|n| n.fusion.is_some());
         fusion_como_retorno(&mut raiz, hay_fusion);
@@ -972,19 +1088,32 @@ fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let con_retorno = !partido && (sin_retornos || hay_retorno);
     let top = encabezado(c, b, "");
     let alto_nodo = if hay_celdas {
-        (if hay_llamadas { 23.0 } else { 6.0 }) + ALTO_CELDA_NODO + 6.0 + if con_retorno { 16.0 } else { 0.0 }
+        (if hay_llamadas { 23.0 } else { 6.0 })
+            + ALTO_CELDA_NODO
+            + 6.0
+            + if con_retorno { 16.0 } else { 0.0 }
     } else if con_retorno {
         42.0
     } else {
         28.0
     };
-    let nivel_h = if hay_celdas { (alto_nodo + 34.0).max(76.0) } else { 76.0_f64 };
+    let nivel_h = if hay_celdas {
+        (alto_nodo + 34.0).max(76.0)
+    } else {
+        76.0_f64
+    };
     let sep = 14.0_f64;
 
     PARTIDO.with(|p| p.set(partido));
     medir_llamada(&mut raiz, sep);
     PARTIDO.with(|p| p.set(false));
-    let margen = if partido { 74.0 } else if con_orden { 10.0 } else { 0.0 };
+    let margen = if partido {
+        74.0
+    } else if con_orden {
+        10.0
+    } else {
+        0.0
+    };
     ubicar_llamada(&mut raiz, margen, sep);
     let y0 = top + if partido { 20.0 } else { 12.0 };
 
@@ -1006,11 +1135,47 @@ fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let mut alto = y0 + profundidad as f64 * nivel_h + alto_nodo + 8.0;
     if partido {
         alto = dibujar_fusion(c, &raiz, y0, nivel_h, alto_nodo, profundidad, sin_fusion);
-        c.t(0.0, y0 + 14.0, "dividir", 10.5, 700, "textSub", "start", SANS);
-        c.linea(24.0, y0 + 22.0, 24.0, y0 + profundidad as f64 * nivel_h, "strokeSub", 1.2, Some("sub"), "");
+        c.t(
+            0.0,
+            y0 + 14.0,
+            "dividir",
+            10.5,
+            700,
+            "textSub",
+            "start",
+            SANS,
+        );
+        c.linea(
+            24.0,
+            y0 + 22.0,
+            24.0,
+            y0 + profundidad as f64 * nivel_h,
+            "strokeSub",
+            1.2,
+            Some("sub"),
+            "",
+        );
         let y_comb = y0 + (profundidad + 1) as f64 * nivel_h;
-        c.t(0.0, y_comb + 14.0, "combinar", 10.5, 700, "textSub", "start", SANS);
-        c.linea(24.0, y_comb + 22.0, 24.0, alto - 12.0, "strokeSub", 1.2, Some("sub"), "");
+        c.t(
+            0.0,
+            y_comb + 14.0,
+            "combinar",
+            10.5,
+            700,
+            "textSub",
+            "start",
+            SANS,
+        );
+        c.linea(
+            24.0,
+            y_comb + 22.0,
+            24.0,
+            alto - 12.0,
+            "strokeSub",
+            1.2,
+            Some("sub"),
+            "",
+        );
     }
 
     let blank_level_costs = b.get("blankLevelCosts").is_some_and(es_truthy);
@@ -1089,7 +1254,8 @@ fn dibujar_fusion(
 ) -> f64 {
     let alto_fusion = ALTO_CELDA_NODO + 12.0;
     // Fila de la fusión de un nodo de profundidad d: la profundidad máxima es la de las hojas.
-    let y_fusion = |d: usize| y0 + (2 * prof_max - d) as f64 * nivel_h + (alto_nodo - alto_fusion) / 2.0;
+    let y_fusion =
+        |d: usize| y0 + (2 * prof_max - d) as f64 * nivel_h + (alto_nodo - alto_fusion) / 2.0;
     let mut fondo = y0 + prof_max as f64 * nivel_h + alto_nodo;
     #[allow(clippy::too_many_arguments)]
     fn recorrer(
@@ -1110,19 +1276,48 @@ fn dibujar_fusion(
         let vals = n.fusion.as_deref().unwrap_or_default();
         let w = ancho_celdas_nodo(vals) + 16.0;
         for h in &n.hijos {
-            recorrer(c, h, y0, nivel_h, alto_nodo, alto_fusion, y_fusion, sin_fusion, fondo);
+            recorrer(
+                c,
+                h,
+                y0,
+                nivel_h,
+                alto_nodo,
+                alto_fusion,
+                y_fusion,
+                sin_fusion,
+                fondo,
+            );
             let desde = if h.hijos.is_empty() {
                 y0 + h.prof as f64 * nivel_h + alto_nodo
             } else {
                 y_fusion(h.prof) + alto_fusion
             };
-            c.linea(h.x, desde, n.x, yf - 3.0, "accentPrimary", 1.5, Some("main"), "");
+            c.linea(
+                h.x,
+                desde,
+                n.x,
+                yf - 3.0,
+                "accentPrimary",
+                1.5,
+                Some("main"),
+                "",
+            );
         }
         c.r(n.x - w / 2.0, yf, w, alto_fusion, "fillHighlight", 1.8, 4.0);
         dibujar_celdas_nodo(c, n.x, yf + 6.0, vals, "fillCell", sin_fusion);
         *fondo = fondo.max(yf + alto_fusion);
     }
-    recorrer(c, raiz, y0, nivel_h, alto_nodo, alto_fusion, &y_fusion, sin_fusion, &mut fondo);
+    recorrer(
+        c,
+        raiz,
+        y0,
+        nivel_h,
+        alto_nodo,
+        alto_fusion,
+        &y_fusion,
+        sin_fusion,
+        &mut fondo,
+    );
     fondo + 8.0
 }
 
@@ -1283,10 +1478,7 @@ fn desde_niveles(
     })))
 }
 
-fn desde_anidado(
-    dato: &Value,
-    contador: &mut usize,
-) -> Result<Option<Box<Nodo>>, ErrorDiagrama> {
+fn desde_anidado(dato: &Value, contador: &mut usize) -> Result<Option<Box<Nodo>>, ErrorDiagrama> {
     match dato {
         Value::Null => Ok(None),
         Value::Object(obj) => {
@@ -1582,7 +1774,11 @@ fn arbol(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     for n in &nodos {
         let (x, y) = (n.x, n.y);
         let resaltado = resaltados.contains(&n.valor);
-        let relleno = if resaltado { "fillHighlight" } else { "fillCell" };
+        let relleno = if resaltado {
+            "fillHighlight"
+        } else {
+            "fillCell"
+        };
         let trazo = if resaltado { 2.6 } else { 1.6 };
 
         if estructura {
@@ -1629,7 +1825,11 @@ fn arbol(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             );
             for (lado_izq, hijo_opt) in [(true, n.izq), (false, n.der)] {
                 if hijo_opt.is_none() {
-                    let cx0 = if lado_izq { izq_x } else { izq_x + nodo_w - cel };
+                    let cx0 = if lado_izq {
+                        izq_x
+                    } else {
+                        izq_x + nodo_w - cel
+                    };
                     c.linea(
                         cx0 + 4.0,
                         y + nodo_h / 2.0 - 4.0,
@@ -1863,7 +2063,10 @@ mod tests {
             .into_iter()
             .filter(|t| t.starts_with("0x"))
             .collect();
-        assert_eq!(addrs, vec!["0x7FFC", "0x7FF8", "0x7FF0", "0x7FE8", "0x7FE4"]);
+        assert_eq!(
+            addrs,
+            vec!["0x7FFC", "0x7FF8", "0x7FF0", "0x7FE8", "0x7FE4"]
+        );
         assert_eq!(svg.matches("marker-end").count(), 2);
     }
 
@@ -1950,7 +2153,10 @@ mod tests {
     fn pila_de_llamadas_errores_exactos() {
         let casos = [
             (json!({"type": "call_stack"}), "lista de marcos"),
-            (json!({"type": "call_stack", "frames": []}), "lista de marcos"),
+            (
+                json!({"type": "call_stack", "frames": []}),
+                "lista de marcos",
+            ),
             (
                 json!({"type": "call_stack", "frames": [123]}),
                 "el marco 0 necesita 'function'",
@@ -1979,10 +2185,7 @@ mod tests {
                 json!({"type": "call_stack", "frames": false}),
                 "lista de marcos",
             ),
-            (
-                json!({"type": "call_stack", "steps": false}),
-                "'steps'",
-            ),
+            (json!({"type": "call_stack", "steps": false}), "'steps'"),
             (
                 json!({"type": "call_stack", "steps": 5}),
                 "'steps' tiene que ser una lista",
@@ -2204,7 +2407,10 @@ mod tests {
                 err.starts_with("call_tree: "),
                 "error '{err}' no empieza con 'call_tree: '"
             );
-            assert!(err.contains(esperado), "error '{err}' no contiene '{esperado}'");
+            assert!(
+                err.contains(esperado),
+                "error '{err}' no contiene '{esperado}'"
+            );
         }
     }
 
@@ -2243,10 +2449,7 @@ mod tests {
         }));
         let raiz = construir_arbol(&b).unwrap().unwrap();
         assert_eq!(raiz.valor, "50");
-        assert_eq!(
-            en_orden(&Some(raiz)),
-            vec!["20", "30", "40", "50", "70"]
-        );
+        assert_eq!(en_orden(&Some(raiz)), vec!["20", "30", "40", "50", "70"]);
     }
 
     #[test]
@@ -2368,10 +2571,22 @@ mod tests {
     fn tree_errores_y_envolver_tipo_idempotente() {
         let casos = [
             (json!({"type": "tree"}), "el árbol no tiene nodos"),
-            (json!({"type": "tree", "values": []}), "el árbol no tiene nodos"),
-            (json!({"type": "tree", "values": ["null"]}), "el árbol no tiene nodos"),
-            (json!({"type": "tree", "values": 5}), "'values' tiene que ser una lista"),
-            (json!({"type": "tree", "insert": 5}), "'insert' tiene que ser una lista"),
+            (
+                json!({"type": "tree", "values": []}),
+                "el árbol no tiene nodos",
+            ),
+            (
+                json!({"type": "tree", "values": ["null"]}),
+                "el árbol no tiene nodos",
+            ),
+            (
+                json!({"type": "tree", "values": 5}),
+                "'values' tiene que ser una lista",
+            ),
+            (
+                json!({"type": "tree", "insert": 5}),
+                "'insert' tiene que ser una lista",
+            ),
             (
                 json!({"type": "tree", "values": ["A"], "highlight": 5}),
                 "'highlight' tiene que ser una lista",
@@ -2387,16 +2602,22 @@ mod tests {
                 err.starts_with("tree: "),
                 "error '{err}' no empieza con 'tree: '"
             );
-            assert!(err.contains(esperado), "error '{err}' no contiene '{esperado}'");
+            assert!(
+                err.contains(esperado),
+                "error '{err}' no contiene '{esperado}'"
+            );
         }
 
         assert_eq!(
             envolver_tipo("tree", Ok((12.0, 34.0))).unwrap(),
             (12.0, 34.0)
         );
-        let ya = envolver_tipo("tree", Err(ErrorDiagrama::new("tree: mensaje ya prefijado")))
-            .unwrap_err()
-            .to_string();
+        let ya = envolver_tipo(
+            "tree",
+            Err(ErrorDiagrama::new("tree: mensaje ya prefijado")),
+        )
+        .unwrap_err()
+        .to_string();
         assert_eq!(ya, "tree: mensaje ya prefijado");
 
         let falso_prefijo = envolver_tipo("tree", Err(ErrorDiagrama::new("tree_extra: otro")))
@@ -2434,7 +2655,7 @@ mod tests {
         // call_tree con > 40 nodos corta en parsear_llamada
         let mut hijos = Vec::new();
         for i in 0..45 {
-            hijos.push(json!({"call": format!("f({i})")}) );
+            hijos.push(json!({"call": format!("f({i})")}));
         }
         let err_ct = render_val(
             json!({"type": "call_tree", "root": {"call": "root", "children": hijos}}),
@@ -2447,29 +2668,45 @@ mod tests {
 
     #[test]
     fn call_tree_con_arreglos_y_split_merge() {
-        let s = render_val(json!({"type": "call_tree", "layout": "split_merge", "root": {
-            "values": [38, 27, 43, 3],
-            "children": [
-                {"values": [38, 27], "children": [{"values": [38]}, {"values": [27]}]},
-                {"values": [43, 3], "children": [{"values": [43]}, {"values": [3]}]}
-            ]
-        }}), true).unwrap();
+        let s = render_val(
+            json!({"type": "call_tree", "layout": "split_merge", "root": {
+                "values": [38, 27, 43, 3],
+                "children": [
+                    {"values": [38, 27], "children": [{"values": [38]}, {"values": [27]}]},
+                    {"values": [43, 3], "children": [{"values": [43]}, {"values": [3]}]}
+                ]
+            }}),
+            true,
+        )
+        .unwrap();
         let t = extraer_textos(&s);
         // La fusión se calcula: el resultado final es el arreglo ordenado, abajo de todo.
         assert!(t.contains(&"dividir".to_string()) && t.contains(&"combinar".to_string()));
-        assert_eq!(t.iter().filter(|v| *v == "38").count(), 5, "38: raíz, mitad, hoja, fusión de la mitad y final");
+        assert_eq!(
+            t.iter().filter(|v| *v == "38").count(),
+            5,
+            "38: raíz, mitad, hoja, fusión de la mitad y final"
+        );
         // El último arreglo dibujado es el resultado ordenado.
         assert_eq!(t[t.len() - 6..t.len() - 2], ["3", "27", "38", "43"]);
         // Con blankMerged, las fusiones quedan para completar: 38 sólo en la división.
-        let b = render_val(json!({"type": "call_tree", "layout": "split_merge", "blankMerged": true, "root": {
-            "values": [2, 1], "children": [{"values": [2]}, {"values": [1]}]
-        }}), true).unwrap();
+        let b = render_val(
+            json!({"type": "call_tree", "layout": "split_merge", "blankMerged": true, "root": {
+                "values": [2, 1], "children": [{"values": [2]}, {"values": [1]}]
+            }}),
+            true,
+        )
+        .unwrap();
         assert_eq!(extraer_textos(&b).iter().filter(|v| *v == "2").count(), 2);
         assert!(b.contains(r#"stroke-dasharray="3 2""#));
         // merged explícito gana sobre el calculado.
-        let m = render_val(json!({"type": "call_tree", "layout": "split_merge", "root": {
-            "values": [2, 1], "merged": [9, 9], "children": [{"values": [2]}, {"values": [1]}]
-        }}), true).unwrap();
+        let m = render_val(
+            json!({"type": "call_tree", "layout": "split_merge", "root": {
+                "values": [2, 1], "merged": [9, 9], "children": [{"values": [2]}, {"values": [1]}]
+            }}),
+            true,
+        )
+        .unwrap();
         assert_eq!(extraer_textos(&m).iter().filter(|v| *v == "9").count(), 2);
     }
 
@@ -2481,12 +2718,27 @@ mod tests {
         }}), true).unwrap();
         let t = extraer_textos(&s);
         assert!(t.contains(&"→ [2, 5]".to_string()));
-        assert!(t.contains(&"→ [5]".to_string()), "el caso base devuelve su arreglo");
+        assert!(
+            t.contains(&"→ [5]".to_string()),
+            "el caso base devuelve su arreglo"
+        );
         for (b, msj) in [
-            (json!({"type": "call_tree", "layout": "otro", "root": {"call": "f"}}), "tree o split_merge"),
-            (json!({"type": "call_tree", "layout": "split_merge", "root": {"call": "f"}}), "'values'"),
-            (json!({"type": "call_tree", "root": {"values": 3}}), "una lista"),
-            (json!({"type": "call_tree", "root": {"returns": 1}}), "'call'"),
+            (
+                json!({"type": "call_tree", "layout": "otro", "root": {"call": "f"}}),
+                "tree o split_merge",
+            ),
+            (
+                json!({"type": "call_tree", "layout": "split_merge", "root": {"call": "f"}}),
+                "'values'",
+            ),
+            (
+                json!({"type": "call_tree", "root": {"values": 3}}),
+                "una lista",
+            ),
+            (
+                json!({"type": "call_tree", "root": {"returns": 1}}),
+                "'call'",
+            ),
         ] {
             let e = render_val(b, true).unwrap_err().0;
             assert!(e.contains(msj), "{e}");

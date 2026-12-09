@@ -159,8 +159,16 @@ fn render_newman(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         );
     }
     let filas = [
-        ("Diedro", diedro_txt.as_str(), blanco || booleano(b, "blankDihedral", false)),
-        ("Conformación", nombre.as_str(), blanco || booleano(b, "blankName", false)),
+        (
+            "Diedro",
+            diedro_txt.as_str(),
+            blanco || booleano(b, "blankDihedral", false),
+        ),
+        (
+            "Conformación",
+            nombre.as_str(),
+            blanco || booleano(b, "blankName", false),
+        ),
     ];
     y = info(c, 270.0, y, &filas);
     Ok((500.0, (top + 210.0).max(y)))
@@ -259,7 +267,11 @@ fn dibujar_silla(
         ));
         let norma = {
             let h = dx.hypot(dy);
-            if h == 0.0 { 1.0 } else { h }
+            if h == 0.0 {
+                1.0
+            } else {
+                h
+            }
         };
         let ex = x + dx + dx / norma * 12.0;
         let ey = y + dy + dy / norma * 10.0;
@@ -351,8 +363,7 @@ fn render_chair(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
 
     if show_relation {
         if let Some(rel) = chem::relacion_cis_trans(&sust) {
-            let nombres: Vec<&SustituyenteSilla> =
-                sust.iter().filter(|s| s.group != "H").collect();
+            let nombres: Vec<&SustituyenteSilla> = sust.iter().filter(|s| s.group != "H").collect();
             if let (Some(n0), Some(n1)) = (nombres.first(), nombres.get(1)) {
                 filas.push((
                     "Relación",
@@ -363,10 +374,7 @@ fn render_chair(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         }
     }
 
-    if flip
-        && show_stability
-        && sust.iter().all(|s| chem::valor_a(&s.group).is_some())
-    {
+    if flip && show_stability && sust.iter().all(|s| chem::valor_a(&s.group).is_some()) {
         let a1 = envolver_error("chair", chem::costo_axial(&sust))?;
         let a2 = envolver_error("chair", chem::costo_axial(&invertidos))?;
         let texto = if (a1 - a2).abs() < 1e-9 {
@@ -449,7 +457,10 @@ fn render_fischer(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         let left_str = valor_str(left_val);
         let right_str = valor_str(right_val);
 
-        for (lado, signo, texto) in [("left", -1.0_f64, &left_str), ("right", 1.0_f64, &right_str)] {
+        for (lado, signo, texto) in [
+            ("left", -1.0_f64, &left_str),
+            ("right", 1.0_f64, &right_str),
+        ] {
             if es_blank_bool || blank_str == Some(lado) {
                 caja_vacia(c, cx + signo * (brazo + 18.0), yc, 30.0, 15.0);
             } else {
@@ -982,7 +993,10 @@ mod tests {
             )
             .unwrap_err()
             .to_string();
-        assert!(e_tipo.contains("mal formado") && e_tipo.contains("chair"), "{e_tipo}");
+        assert!(
+            e_tipo.contains("mal formado") && e_tipo.contains("chair"),
+            "{e_tipo}"
+        );
     }
 
     #[test]
@@ -1002,7 +1016,10 @@ mod tests {
             )
             .unwrap(),
         );
-        assert!(txt_d.contains("(R)") && txt_d.contains("Serie=D"), "{txt_d}");
+        assert!(
+            txt_d.contains("(R)") && txt_d.contains("Serie=D"),
+            "{txt_d}"
+        );
 
         // L-alanina NH3^+
         let txt_l = texto_plano(
@@ -1017,7 +1034,10 @@ mod tests {
             )
             .unwrap(),
         );
-        assert!(txt_l.contains("(S)") && txt_l.contains("Serie=L"), "{txt_l}");
+        assert!(
+            txt_l.contains("(S)") && txt_l.contains("Serie=L"),
+            "{txt_l}"
+        );
 
         // Menor prioridad arriba sin serie
         let txt_top_h = texto_plano(
@@ -1172,7 +1192,10 @@ mod tests {
             )
             .unwrap_err()
             .to_string();
-        assert!(e3.contains("priorities son top, right, bottom y left"), "{e3}");
+        assert!(
+            e3.contains("priorities son top, right, bottom y left"),
+            "{e3}"
+        );
 
         let e4 = reg
             .renderizar(

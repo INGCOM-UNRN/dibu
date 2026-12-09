@@ -263,7 +263,12 @@ print(json.dumps(resultados, ensure_ascii=False))
         {
             diferencias.push(format!(
                 "[{id} tinta={tinta}] dimensiones distintas: py=({}, {}, {}) vs rust=({}, {}, {})",
-                py["width"], py["height"], py["viewBox"], rust["width"], rust["height"], rust["viewBox"]
+                py["width"],
+                py["height"],
+                py["viewBox"],
+                rust["width"],
+                rust["height"],
+                rust["viewBox"]
             ));
         }
 
@@ -324,81 +329,301 @@ fn errores_controlados_en_14_tipos_con_prefijo_unico() {
 
     let casos_error: Vec<(&str, &str, &str)> = vec![
         // array (3)
-        ("array", r#"{"type":"array","values":"1 2 3"}"#, "'values' tiene que ser una lista"),
-        ("array", r#"{"type":"array","values":5}"#, "'values' tiene que ser una lista"),
-        ("array", r#"{"type":"array","values":{"a":1}}"#, "'values' tiene que ser una lista"),
+        (
+            "array",
+            r#"{"type":"array","values":"1 2 3"}"#,
+            "'values' tiene que ser una lista",
+        ),
+        (
+            "array",
+            r#"{"type":"array","values":5}"#,
+            "'values' tiene que ser una lista",
+        ),
+        (
+            "array",
+            r#"{"type":"array","values":{"a":1}}"#,
+            "'values' tiene que ser una lista",
+        ),
         // matrix (14)
-        ("matrix", r#"{"type":"matrix","variant":"triangular","values":[[1]]}"#, "variante de matriz"),
-        ("matrix", r#"{"type":"matrix","values":"1 2 3"}"#, "lista de filas"),
-        ("matrix", r#"{"type":"matrix","values":[[1]],"highlight":"a,b"}"#, "highlight"),
-        ("matrix", r#"{"type":"matrix","values":[[1],[1],[1],[1],[1],[1],[1],[1],[1],[1],[1]]}"#, "11 filas; el máximo es 10"),
-        ("matrix", r#"{"type":"matrix","values":[[1,2],[0,1,2,3,4,5,6,7,8,9,10]]}"#, "fila 1 de la matriz tiene 11 columnas"),
-        ("matrix", r#"{"type":"matrix","values":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29],"cols":2}"#, "15 filas"),
-        ("matrix", r#"{"type":"matrix","values":[[1]],"rows":11}"#, "'rows' de una matriz tiene que estar entre 1 y 10: 11"),
-        ("matrix", r#"{"type":"matrix","values":[[1]],"cols":12}"#, "'cols' de una matriz tiene que estar entre 1 y 10: 12"),
-        ("matrix", r#"{"type":"matrix","values":[[1]],"cols":0}"#, "'cols'"),
-        ("matrix", r#"{"type":"matrix","values":[[1]],"rows":"muchas"}"#, "tiene que ser un entero"),
-        ("matrix", r#"{"type":"matrix","variant":"dynamic","values":[[1],[1],[1],[1],[1],[1],[1],[1],[1],[1],[1]]}"#, "11 filas"),
-        ("matrix", r#"{"type":"matrix","variant":"dynamic","values":[[1]],"cols":11}"#, "'cols'"),
-        ("matrix", r#"{"type":"matrix","variant":"flat","rows":5,"cols":5}"#, "máximo"),
-        ("matrix", r#"{"type":"matrix","variant":"jagged","name":"filas","values":[[4,8],[9]],"owner":{"name":"d","fields":["x -> otra"]}}"#, "se espera rows"),
+        (
+            "matrix",
+            r#"{"type":"matrix","variant":"triangular","values":[[1]]}"#,
+            "variante de matriz",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","values":"1 2 3"}"#,
+            "lista de filas",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","values":[[1]],"highlight":"a,b"}"#,
+            "highlight",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","values":[[1],[1],[1],[1],[1],[1],[1],[1],[1],[1],[1]]}"#,
+            "11 filas; el máximo es 10",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","values":[[1,2],[0,1,2,3,4,5,6,7,8,9,10]]}"#,
+            "fila 1 de la matriz tiene 11 columnas",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","values":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29],"cols":2}"#,
+            "15 filas",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","values":[[1]],"rows":11}"#,
+            "'rows' de una matriz tiene que estar entre 1 y 10: 11",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","values":[[1]],"cols":12}"#,
+            "'cols' de una matriz tiene que estar entre 1 y 10: 12",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","values":[[1]],"cols":0}"#,
+            "'cols'",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","values":[[1]],"rows":"muchas"}"#,
+            "tiene que ser un entero",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","variant":"dynamic","values":[[1],[1],[1],[1],[1],[1],[1],[1],[1],[1],[1]]}"#,
+            "11 filas",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","variant":"dynamic","values":[[1]],"cols":11}"#,
+            "'cols'",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","variant":"flat","rows":5,"cols":5}"#,
+            "máximo",
+        ),
+        (
+            "matrix",
+            r#"{"type":"matrix","variant":"jagged","name":"filas","values":[[4,8],[9]],"owner":{"name":"d","fields":["x -> otra"]}}"#,
+            "se espera rows",
+        ),
         // linked_list (7)
-        ("linked_list", r#"{"type":"linked_list","values":5}"#, "'values' tiene que ser una lista"),
-        ("linked_list", r#"{"type":"linked_list","values":[1,2],"addresses":"0x1000"}"#, "'addresses' tiene que ser una lista"),
-        ("linked_list", r#"{"type":"linked_list","values":[1,2],"header":{"name":"l"}}"#, "necesita 'fields'"),
-        ("linked_list", r#"{"type":"linked_list","values":[1,2],"header":{"fields":[]}}"#, "necesita 'fields'"),
-        ("linked_list", r#"{"type":"linked_list","values":[1,2],"header":"texto"}"#, "necesita 'fields'"),
-        ("linked_list", r#"{"type":"linked_list","values":[1,2],"header":{"name":"l","fields":["ultimo -> 3"]}}"#, "apunta al nodo"),
-        ("linked_list", r#"{"type":"linked_list","values":[1,2],"header":{"fields":["sin separador"]}}"#, "campo inválido"),
+        (
+            "linked_list",
+            r#"{"type":"linked_list","values":5}"#,
+            "'values' tiene que ser una lista",
+        ),
+        (
+            "linked_list",
+            r#"{"type":"linked_list","values":[1,2],"addresses":"0x1000"}"#,
+            "'addresses' tiene que ser una lista",
+        ),
+        (
+            "linked_list",
+            r#"{"type":"linked_list","values":[1,2],"header":{"name":"l"}}"#,
+            "necesita 'fields'",
+        ),
+        (
+            "linked_list",
+            r#"{"type":"linked_list","values":[1,2],"header":{"fields":[]}}"#,
+            "necesita 'fields'",
+        ),
+        (
+            "linked_list",
+            r#"{"type":"linked_list","values":[1,2],"header":"texto"}"#,
+            "necesita 'fields'",
+        ),
+        (
+            "linked_list",
+            r#"{"type":"linked_list","values":[1,2],"header":{"name":"l","fields":["ultimo -> 3"]}}"#,
+            "apunta al nodo",
+        ),
+        (
+            "linked_list",
+            r#"{"type":"linked_list","values":[1,2],"header":{"fields":["sin separador"]}}"#,
+            "campo inválido",
+        ),
         // stack (2)
-        ("stack", r#"{"type":"stack","values":5}"#, "'values' tiene que ser una lista"),
-        ("stack", r#"{"type":"stack","layout":"vertical_multi","values":[1],"traceLabels":"mal"}"#, "'traceLabels' tiene que ser una lista"),
+        (
+            "stack",
+            r#"{"type":"stack","values":5}"#,
+            "'values' tiene que ser una lista",
+        ),
+        (
+            "stack",
+            r#"{"type":"stack","layout":"vertical_multi","values":[1],"traceLabels":"mal"}"#,
+            "'traceLabels' tiene que ser una lista",
+        ),
         // call_stack (6)
-        ("call_stack", r#"{"type":"call_stack","frames":[]}"#, "lista de marcos"),
-        ("call_stack", r#"{"type":"call_stack","frames":[{"vars":{"x":1}}]}"#, "necesita 'function'"),
-        ("call_stack", r#"{"type":"call_stack","frames":[{"function":"main","vars":{"x":1}}],"pointers":"0.x -> 0.z"}"#, "no tiene la variable 'z'"),
-        ("call_stack", r#"{"type":"call_stack","frames":[{"function":"main","vars":{"x":1}}],"pointers":"0.x"}"#, "flecha"),
-        ("call_stack", r#"{"type":"call_stack","frames":[{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"}]}"#, "el máximo es 10"),
-        ("call_stack", r#"{"type":"call_stack","steps":[{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]}]}"#, "el máximo es 8"),
+        (
+            "call_stack",
+            r#"{"type":"call_stack","frames":[]}"#,
+            "lista de marcos",
+        ),
+        (
+            "call_stack",
+            r#"{"type":"call_stack","frames":[{"vars":{"x":1}}]}"#,
+            "necesita 'function'",
+        ),
+        (
+            "call_stack",
+            r#"{"type":"call_stack","frames":[{"function":"main","vars":{"x":1}}],"pointers":"0.x -> 0.z"}"#,
+            "no tiene la variable 'z'",
+        ),
+        (
+            "call_stack",
+            r#"{"type":"call_stack","frames":[{"function":"main","vars":{"x":1}}],"pointers":"0.x"}"#,
+            "flecha",
+        ),
+        (
+            "call_stack",
+            r#"{"type":"call_stack","frames":[{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"},{"function":"f"}]}"#,
+            "el máximo es 10",
+        ),
+        (
+            "call_stack",
+            r#"{"type":"call_stack","steps":[{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]},{"frames":[{"function":"m"}]}]}"#,
+            "el máximo es 8",
+        ),
         // call_tree (4)
         ("call_tree", r#"{"type":"call_tree"}"#, "root"),
-        ("call_tree", r#"{"type":"call_tree","root":{"returns":1}}"#, "call"),
-        ("call_tree", r#"{"type":"call_tree","root":{"call":"f","children":["g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g"]}}"#, "máximo"),
-        ("call_tree", r#"{"type":"call_tree","root":{"call":"f"},"levelCosts":5}"#, "'levelCosts'"),
+        (
+            "call_tree",
+            r#"{"type":"call_tree","root":{"returns":1}}"#,
+            "call",
+        ),
+        (
+            "call_tree",
+            r#"{"type":"call_tree","root":{"call":"f","children":["g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g","g"]}}"#,
+            "máximo",
+        ),
+        (
+            "call_tree",
+            r#"{"type":"call_tree","root":{"call":"f"},"levelCosts":5}"#,
+            "'levelCosts'",
+        ),
         // queue (2)
-        ("queue", r#"{"type":"queue","values":5}"#, "'values' tiene que ser una lista"),
-        ("queue", r#"{"type":"queue","values":"abc"}"#, "'values' tiene que ser una lista"),
+        (
+            "queue",
+            r#"{"type":"queue","values":5}"#,
+            "'values' tiene que ser una lista",
+        ),
+        (
+            "queue",
+            r#"{"type":"queue","values":"abc"}"#,
+            "'values' tiene que ser una lista",
+        ),
         // tree (2)
         ("tree", r#"{"type":"tree","values":[]}"#, "no tiene nodos"),
-        ("tree", r#"{"type":"tree","insert":"no_lista"}"#, "'insert' tiene que ser una lista"),
+        (
+            "tree",
+            r#"{"type":"tree","insert":"no_lista"}"#,
+            "'insert' tiene que ser una lista",
+        ),
         // struct (6)
         ("struct", r#"{"type":"struct"}"#, "fields"),
-        ("struct", r#"{"type":"struct","fields":["punto_t p"]}"#, "tamaño"),
-        ("struct", r#"{"type":"struct","fields":["?"]}"#, "no entiendo"),
-        ("struct", r#"{"type":"struct","fields":[{"name":"x"}]}"#, "'type'"),
-        ("struct", r#"{"type":"struct","variant":"otra","fields":["int a"]}"#, "variante"),
-        ("struct", r#"{"type":"struct","fields":["int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a"]}"#, "máximo"),
+        (
+            "struct",
+            r#"{"type":"struct","fields":["punto_t p"]}"#,
+            "tamaño",
+        ),
+        (
+            "struct",
+            r#"{"type":"struct","fields":["?"]}"#,
+            "no entiendo",
+        ),
+        (
+            "struct",
+            r#"{"type":"struct","fields":[{"name":"x"}]}"#,
+            "'type'",
+        ),
+        (
+            "struct",
+            r#"{"type":"struct","variant":"otra","fields":["int a"]}"#,
+            "variante",
+        ),
+        (
+            "struct",
+            r#"{"type":"struct","fields":["int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a","int a"]}"#,
+            "máximo",
+        ),
         // adt (2)
         ("adt", r#"{"type":"adt"}"#, "operations"),
-        ("adt", r#"{"type":"adt","operations":[{"kind":"x"}]}"#, "signature"),
+        (
+            "adt",
+            r#"{"type":"adt","operations":[{"kind":"x"}]}"#,
+            "signature",
+        ),
         // complexity (6)
-        ("complexity", r#"{"type":"complexity","curves":["n^4"]}"#, "desconocido"),
-        ("complexity", r#"{"type":"complexity","curves":[{"label":"x"}]}"#, "points"),
-        ("complexity", r#"{"type":"complexity","curves":[{"points":[[1]]}]}"#, "points"),
-        ("complexity", r#"{"type":"complexity","curves":5}"#, "curves"),
-        ("complexity", r#"{"type":"complexity","variant":"otra"}"#, "variante"),
-        ("complexity", r#"{"type":"complexity","variant":"classes","classes":["P"],"items":{"NP":["SAT"]}}"#, "NP"),
+        (
+            "complexity",
+            r#"{"type":"complexity","curves":["n^4"]}"#,
+            "desconocido",
+        ),
+        (
+            "complexity",
+            r#"{"type":"complexity","curves":[{"label":"x"}]}"#,
+            "points",
+        ),
+        (
+            "complexity",
+            r#"{"type":"complexity","curves":[{"points":[[1]]}]}"#,
+            "points",
+        ),
+        (
+            "complexity",
+            r#"{"type":"complexity","curves":5}"#,
+            "curves",
+        ),
+        (
+            "complexity",
+            r#"{"type":"complexity","variant":"otra"}"#,
+            "variante",
+        ),
+        (
+            "complexity",
+            r#"{"type":"complexity","variant":"classes","classes":["P"],"items":{"NP":["SAT"]}}"#,
+            "NP",
+        ),
         // flowchart (3)
         ("flowchart", r#"{"type":"flowchart"}"#, "steps"),
-        ("flowchart", r#"{"type":"flowchart","steps":[{"x":1}]}"#, "paso 0"),
-        ("flowchart", r#"{"type":"flowchart","steps":[{"while":"a"}]}"#, "cuerpo"),
+        (
+            "flowchart",
+            r#"{"type":"flowchart","steps":[{"x":1}]}"#,
+            "paso 0",
+        ),
+        (
+            "flowchart",
+            r#"{"type":"flowchart","steps":[{"while":"a"}]}"#,
+            "cuerpo",
+        ),
         // cost_table (2)
         ("cost_table", r#"{"type":"cost_table"}"#, "lines"),
-        ("cost_table", r#"{"type":"cost_table","lines":"mal"}"#, "lines"),
+        (
+            "cost_table",
+            r#"{"type":"cost_table","lines":"mal"}"#,
+            "lines",
+        ),
         // trace_table (3)
         ("trace_table", r#"{"type":"trace_table"}"#, "filas"),
-        ("trace_table", r#"{"type":"trace_table","columns":["a"]}"#, "filas"),
-        ("trace_table", r#"{"type":"trace_table","columns":["a"],"rows":[[1,2]]}"#, "columnas"),
+        (
+            "trace_table",
+            r#"{"type":"trace_table","columns":["a"]}"#,
+            "filas",
+        ),
+        (
+            "trace_table",
+            r#"{"type":"trace_table","columns":["a"],"rows":[[1,2]]}"#,
+            "columnas",
+        ),
     ];
 
     assert!(
@@ -447,9 +672,18 @@ fn errores_controlados_en_14_tipos_con_prefijo_unico() {
 
     // Casos de resiliencia (sin duplicar los de `casos_error`): no producen panic, o renderizan SVG válido o dan ErrorDiagrama prefijado
     let resiliencia = [
-        ("adt", r#"{"type":"adt","operations":[1,2],"representations":5}"#),
-        ("call_tree", r#"{"type":"call_tree","root":{"call":"f"},"total":5}"#),
-        ("complexity", r#"{"type":"complexity","variant":"classes","classes":["P"],"items":{"P":3},"maxN":[]}"#),
+        (
+            "adt",
+            r#"{"type":"adt","operations":[1,2],"representations":5}"#,
+        ),
+        (
+            "call_tree",
+            r#"{"type":"call_tree","root":{"call":"f"},"total":5}"#,
+        ),
+        (
+            "complexity",
+            r#"{"type":"complexity","variant":"classes","classes":["P"],"items":{"P":3},"maxN":[]}"#,
+        ),
         ("array", r#"{"type":"array","values":[1],"pointers":123}"#),
     ];
     let casos_error_jsons: BTreeSet<&str> = casos_error.iter().map(|(_, j, _)| *j).collect();
@@ -615,7 +849,9 @@ fn struct_lp64_coincide_con_gcc_y_svg() {
         esperados_rust.push(fila);
     }
 
-    fuente.push_str(&format!("\nint main(void) {{\n{main_body}    return 0;\n}}\n"));
+    fuente.push_str(&format!(
+        "\nint main(void) {{\n{main_body}    return 0;\n}}\n"
+    ));
     let src_path = tmp.path().join("lp64.c");
     let bin_path = tmp.path().join("lp64");
     fs::write(&src_path, fuente).expect("no se pudo escribir lp64.c");
@@ -709,18 +945,9 @@ fn dibu_sync_md_sobre_los_14_tipos_cs_y_paridad_nombre_svg() {
             "```estructura",
             "type: array\nvalues: [3, 1, 4]\npointers: \"p:0, q:2\"\n",
         ),
-        (
-            "~~~estructura",
-            "type: matrix\nvalues: [[1, 2], [3, 4]]\n",
-        ),
-        (
-            "```statics",
-            "type: linked_list\nvalues: [10, 20, 30]\n",
-        ),
-        (
-            "~~~statics",
-            "type: stack\nvalues: [5, 9]\ncapacity: 4\n",
-        ),
+        ("~~~estructura", "type: matrix\nvalues: [[1, 2], [3, 4]]\n"),
+        ("```statics", "type: linked_list\nvalues: [10, 20, 30]\n"),
+        ("~~~statics", "type: stack\nvalues: [5, 9]\ncapacity: 4\n"),
         (
             "```estructura",
             "type: call_stack\nframes:\n  - function: main\n    vars: {a: 3}\n",
@@ -749,10 +976,7 @@ fn dibu_sync_md_sobre_los_14_tipos_cs_y_paridad_nombre_svg() {
             "```estructura",
             "type: complexity\ncurves: [\"n\", \"n^2\"]\n",
         ),
-        (
-            "~~~estructura",
-            "type: flowchart\nsteps:\n  - \"x = 1\"\n",
-        ),
+        ("~~~estructura", "type: flowchart\nsteps:\n  - \"x = 1\"\n"),
         (
             "```statics",
             "type: cost_table\nlines:\n  - [\"int s = 0;\", \"c1\", 1]\ntotal: c1\n",
@@ -793,8 +1017,7 @@ from generador_examenes.diagramas import nombre_svg
 cuerpos = json.load(sys.stdin)
 print(json.dumps([nombre_svg(c) for c in cuerpos]))
 "#;
-    let py_nombres_val =
-        ejecutar_python_json(py_script, &serde_json::to_string(&cuerpos).unwrap());
+    let py_nombres_val = ejecutar_python_json(py_script, &serde_json::to_string(&cuerpos).unwrap());
     let mut nombres_esperados: Vec<String> = py_nombres_val
         .as_array()
         .unwrap()

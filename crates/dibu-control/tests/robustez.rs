@@ -27,7 +27,10 @@ fn ejemplos() -> Vec<Bloque> {
         include_str!("../../../fixtures/kitchen_sink/kitchen_sink.yaml"),
     ] {
         for b in leer_bloques(texto).expect("fixture YAML válido") {
-            if b.get("type").and_then(Value::as_str).is_some_and(|t| TIPOS.contains(&t)) {
+            if b.get("type")
+                .and_then(Value::as_str)
+                .is_some_and(|t| TIPOS.contains(&t))
+            {
                 salida.push(b);
             }
         }
@@ -75,7 +78,14 @@ fn reemplazos(v: &Value) -> Vec<Value> {
             json!(u64::MAX),
             json!(i64::MIN),
         ]),
-        Value::String(_) => r.extend([json!(""), json!("0"), json!("1/0"), json!("-1e308"), json!("s/0"), json!(0)]),
+        Value::String(_) => r.extend([
+            json!(""),
+            json!("0"),
+            json!("1/0"),
+            json!("-1e308"),
+            json!("s/0"),
+            json!(0),
+        ]),
         Value::Array(l) => {
             r.extend([json!([]), json!({}), json!(0)]);
             if let Some(x) = l.first() {
@@ -124,7 +134,14 @@ fn valores_imposibles_no_rompen_los_diagramas_de_control() {
                 let res = catch_unwind(AssertUnwindSafe(|| reg.renderizar(&b, true)));
                 let dt = t0.elapsed();
                 renders += 1;
-                let donde = format!("{tipo} {ruta} = {}", serde_json::to_string(&nuevo).unwrap().chars().take(40).collect::<String>());
+                let donde = format!(
+                    "{tipo} {ruta} = {}",
+                    serde_json::to_string(&nuevo)
+                        .unwrap()
+                        .chars()
+                        .take(40)
+                        .collect::<String>()
+                );
                 match res {
                     Err(p) => {
                         let msj = p
@@ -194,7 +211,8 @@ fn sistemas_imposibles_dan_un_error_o_un_dibujo_finito() {
     let mut bloques: Vec<Value> = Vec::new();
     for s in &sistemas {
         bloques.push(json!({"type": "time_response", "system": s, "annotations": "all"}));
-        bloques.push(json!({"type": "time_response", "system": s, "input": "impulse", "tEnd": 1e6}));
+        bloques
+            .push(json!({"type": "time_response", "system": s, "input": "impulse", "tEnd": 1e6}));
         bloques.push(json!({"type": "time_response", "system": s, "input": "ramp", "tEnd": 1e-300, "settlingBand": 2}));
         bloques.push(json!({"type": "time_response", "systems": [{"label": "a", "num": [1], "den": [1, 1]}, s]}));
         bloques.push(json!({"type": "time_response", "closedLoop": {"plant": s, "controller": {"kp": 1e300}}, "annotations": "all"}));
@@ -209,7 +227,13 @@ fn sistemas_imposibles_dan_un_error_o_un_dibujo_finito() {
     }
     // Un lazo con 1 + G·H = 0: el denominador del lazo cerrado se anula.
     let nulo = json!({"plant": {"num": [-1], "den": [1]}, "feedback": {"num": [1], "den": [1]}, "sign": "-"});
-    for t in ["time_response", "bode", "nyquist", "pole_zero", "root_locus"] {
+    for t in [
+        "time_response",
+        "bode",
+        "nyquist",
+        "pole_zero",
+        "root_locus",
+    ] {
         bloques.push(json!({"type": t, "closedLoop": nulo}));
     }
     bloques.extend([
@@ -248,7 +272,9 @@ fn sistemas_imposibles_dan_un_error_o_un_dibujo_finito() {
                     fallas.push(format!("NO FINITO {donde}: …{trozo}…"));
                 }
             }
-            Ok(Err(e)) if e.0.trim().is_empty() => fallas.push(format!("ERROR SIN MENSAJE {donde}")),
+            Ok(Err(e)) if e.0.trim().is_empty() => {
+                fallas.push(format!("ERROR SIN MENSAJE {donde}"))
+            }
             Ok(Err(_)) => {}
         }
         if dt > Duration::from_secs(2) {
@@ -256,5 +282,11 @@ fn sistemas_imposibles_dan_un_error_o_un_dibujo_finito() {
         }
     }
     std::panic::set_hook(previo);
-    assert!(fallas.is_empty(), "{} problemas en {} bloques:\n{}", fallas.len(), bloques.len(), fallas.join("\n"));
+    assert!(
+        fallas.is_empty(),
+        "{} problemas en {} bloques:\n{}",
+        fallas.len(),
+        bloques.len(),
+        fallas.join("\n")
+    );
 }

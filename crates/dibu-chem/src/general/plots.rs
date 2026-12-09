@@ -151,9 +151,9 @@ fn render_titration(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
     );
 
     if let Some(ind_val) = b.get("indicator").filter(|v| !v.is_null()) {
-        let ind = ind_val
-            .as_object()
-            .ok_or_else(|| ErrorDiagrama::new("titration.indicator: tiene que ser un diccionario"))?;
+        let ind = ind_val.as_object().ok_or_else(|| {
+            ErrorDiagrama::new("titration.indicator: tiene que ser un diccionario")
+        })?;
         if let Some(rango_val) = ind.get("range").filter(|v| !v.is_null()) {
             let (raw_a, raw_z) = extraer_rango(rango_val, "titration.indicator.range")?;
             let (a, z) = if raw_a <= raw_z {
@@ -325,7 +325,9 @@ fn render_titration(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
             if !(x_txt.is_finite() && y_txt.is_finite()) {
                 continue;
             }
-            tq(c, x_txt, y_txt, &texto, 9.5, 700, "textMain", ancla, SANS, true);
+            tq(
+                c, x_txt, y_txt, &texto, 9.5, 700, "textMain", ancla, SANS, true,
+            );
             if blanco {
                 let inicio = if ancla == "end" {
                     x_txt + 3.0
@@ -531,7 +533,12 @@ fn render_speciation(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
 
 // --- 3. Cinética -----------------------------------------------------------------------------------------
 
-fn chem_pos_o_def(b: &Bloque, clave: &str, donde: &str, defecto: f64) -> Result<f64, ErrorDiagrama> {
+fn chem_pos_o_def(
+    b: &Bloque,
+    clave: &str,
+    donde: &str,
+    defecto: f64,
+) -> Result<f64, ErrorDiagrama> {
     let def_val = json!(defecto);
     let val = b.get(clave).filter(|v| !v.is_null()).unwrap_or(&def_val);
     envolver_error("kinetics", chem::num(val, donde, true, None))
@@ -672,11 +679,15 @@ fn render_kinetics(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         let t_fin = leer_t_end(b, 5.0 / k1.min(k2))?;
         let y_top = a0 * 1.08;
         if !rango_ejes_valido(0.0, t_fin) || !rango_ejes_valido(0.0, y_top) || y_top <= 0.0 {
-            return Err(ErrorDiagrama::new("kinetics: parámetros fuera de rango finito"));
+            return Err(ErrorDiagrama::new(
+                "kinetics: parámetros fuera de rango finito",
+            ));
         }
         let ts: Vec<f64> = (0..=300).map(|i| t_fin * (i as f64 / 300.0)).collect();
-        let valores: Vec<(f64, f64, f64)> =
-            ts.iter().map(|&t| chem::consecutiva(k1, k2, a0, t)).collect();
+        let valores: Vec<(f64, f64, f64)> = ts
+            .iter()
+            .map(|&t| chem::consecutiva(k1, k2, a0, t))
+            .collect();
         let xlabel = opt_texto(b, "xLabel").unwrap_or_else(|| "t (s)".to_string());
         let ylabel = opt_texto(b, "yLabel").unwrap_or_else(|| "concentración (M)".to_string());
         let ejes = Ejes::dibujar(
@@ -755,10 +766,15 @@ fn render_kinetics(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         let t_fin = leer_t_end(b, 5.0 / (kf + kb))?;
         let y_top = a0 * 1.08;
         if !rango_ejes_valido(0.0, t_fin) || !rango_ejes_valido(0.0, y_top) || y_top <= 0.0 {
-            return Err(ErrorDiagrama::new("kinetics: parámetros fuera de rango finito"));
+            return Err(ErrorDiagrama::new(
+                "kinetics: parámetros fuera de rango finito",
+            ));
         }
         let ts: Vec<f64> = (0..=300).map(|i| t_fin * (i as f64 / 300.0)).collect();
-        let valores: Vec<(f64, f64)> = ts.iter().map(|&t| chem::reversible(kf, kb, a0, t)).collect();
+        let valores: Vec<(f64, f64)> = ts
+            .iter()
+            .map(|&t| chem::reversible(kf, kb, a0, t))
+            .collect();
         let xlabel = opt_texto(b, "xLabel").unwrap_or_else(|| "t (s)".to_string());
         let ylabel = opt_texto(b, "yLabel").unwrap_or_else(|| "concentración (M)".to_string());
         let ejes = Ejes::dibujar(
@@ -817,10 +833,9 @@ fn render_kinetics(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         Some(arr) if !arr.is_empty() => {
             let mut v = Vec::with_capacity(arr.len());
             for (i, item) in arr.iter().enumerate() {
-                v.push(
-                    item.as_object()
-                        .ok_or_else(|| ErrorDiagrama::new(format!("kinetics.curves[{i}]: un diccionario")))?,
-                );
+                v.push(item.as_object().ok_or_else(|| {
+                    ErrorDiagrama::new(format!("kinetics.curves[{i}]: un diccionario"))
+                })?);
             }
             v
         }
@@ -1006,7 +1021,10 @@ fn render_kinetics(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     for (j, &(orden, k, a0, _)) in datos.iter().enumerate() {
         let mut pts = Vec::with_capacity(ts.len());
         for &t in &ts {
-            pts.push((t, envolver_error("kinetics", chem::concentracion(orden, k, a0, t))?));
+            pts.push((
+                t,
+                envolver_error("kinetics", chem::concentracion(orden, k, a0, t))?,
+            ));
         }
         curva_segura(c, &ejes, &pts, j, 1.8, "strokeMain");
     }
@@ -1121,7 +1139,12 @@ fn recortar_y_emitir_polilinea(
     let recortar = |a: Punto, b: Punto| -> Option<(Punto, Punto)> {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
-        for (p, q) in [(-dx, a.0 - x0), (dx, x1 - a.0), (-dy, a.1 - y0), (dy, y1 - a.1)] {
+        for (p, q) in [
+            (-dx, a.0 - x0),
+            (dx, x1 - a.0),
+            (-dy, a.1 - y0),
+            (dy, y1 - a.1),
+        ] {
             if p == 0.0 {
                 if q < 0.0 {
                     return None;
@@ -1138,7 +1161,10 @@ fn recortar_y_emitir_polilinea(
                 return None;
             }
         }
-        Some(((a.0 + t0 * dx, a.1 + t0 * dy), (a.0 + t1 * dx, a.1 + t1 * dy)))
+        Some((
+            (a.0 + t0 * dx, a.1 + t0 * dy),
+            (a.0 + t1 * dx, a.1 + t1 * dy),
+        ))
     };
 
     let mut tramos: Vec<Vec<Punto>> = Vec::new();
@@ -1331,7 +1357,16 @@ fn render_phase_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
     if booleano(b, "atm", true) && p_min < 1.0 && 1.0 < p_max {
         let y1 = py(1.0);
         c.linea(x0, y1, x0 + w, y1, "strokeSub", 0.9, None, "5 3");
-        c.t(x0 + 4.0, y1 - 4.0, "1 atm", 9.0, 400, "textSub", "start", SANS);
+        c.t(
+            x0 + 4.0,
+            y1 - 4.0,
+            "1 atm",
+            9.0,
+            400,
+            "textSub",
+            "start",
+            SANS,
+        );
         let mut cortes: Vec<(&str, f64, f64)> = Vec::new();
         if pt < 1.0 {
             let tf = f
@@ -1404,9 +1439,8 @@ fn render_phase_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
 
     if let Some(pts) = opt_lista(b, "points", "phase_diagram.points")? {
         for (i, punto_val) in pts.iter().enumerate() {
-            let err_punto = || {
-                ErrorDiagrama::new(format!("phase_diagram.points[{i}]: {{T, P, label}}"))
-            };
+            let err_punto =
+                || ErrorDiagrama::new(format!("phase_diagram.points[{i}]: {{T, P, label}}"));
             let punto = punto_val.as_object().ok_or_else(err_punto)?;
             let t_val = punto.get("T").ok_or_else(err_punto)?;
             let p_val = punto.get("P").ok_or_else(err_punto)?;
@@ -1471,10 +1505,8 @@ fn render_eutectico(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
             "phase_diagram: el eutéctico necesita meltingA, meltingB y eutectic: [x %, T]",
         )
     };
-    let ta = num(b.get("meltingA").ok_or_else(err_falta)?, "meltingA")
-        .map_err(|_| err_falta())?;
-    let tb = num(b.get("meltingB").ok_or_else(err_falta)?, "meltingB")
-        .map_err(|_| err_falta())?;
+    let ta = num(b.get("meltingA").ok_or_else(err_falta)?, "meltingA").map_err(|_| err_falta())?;
+    let tb = num(b.get("meltingB").ok_or_else(err_falta)?, "meltingB").map_err(|_| err_falta())?;
     let eut_val = b.get("eutectic").ok_or_else(err_falta)?;
     let (xe, te) = extraer_rango(eut_val, "eutectic").map_err(|_| err_falta())?;
 
@@ -1545,7 +1577,14 @@ fn render_eutectico(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
     curva_segura(c, &ejes, &liq_pts, 0, 2.0, "strokeMain");
     curva_segura(c, &ejes, &[(0.0, te), (100.0, te)], 0, 2.0, "strokeMain");
     curva_segura(c, &ejes, &[(0.0, t_lo), (0.0, ta)], 0, 2.0, "strokeMain");
-    curva_segura(c, &ejes, &[(100.0, t_lo), (100.0, tb)], 0, 2.0, "strokeMain");
+    curva_segura(
+        c,
+        &ejes,
+        &[(100.0, t_lo), (100.0, tb)],
+        0,
+        2.0,
+        "strokeMain",
+    );
 
     c.punto(ejes.px(xe), ejes.py(te), "strokeMain", 3.6);
     let blancos = booleano(b, "blankPoints", false);
@@ -1592,16 +1631,7 @@ fn render_eutectico(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
             caja_vacia(c, rx, ry - 4.0, 64.0, 16.0);
         } else {
             tq(
-                c,
-                rx,
-                ry,
-                &nombre,
-                10.5,
-                700,
-                "textSub",
-                "middle",
-                SANS,
-                false,
+                c, rx, ry, &nombre, 10.5, 700, "textSub", "middle", SANS, false,
             );
         }
     }
@@ -1851,9 +1881,9 @@ fn leer_picos<'a>(b: &'a Bloque, clave: &str) -> Result<Vec<&'a Bloque>, ErrorDi
     }
     let mut salida = Vec::with_capacity(arr.len());
     for (i, item) in arr.iter().enumerate() {
-        let obj = item.as_object().ok_or_else(|| {
-            ErrorDiagrama::new(format!("spectrum.{clave}[{i}]: un diccionario"))
-        })?;
+        let obj = item
+            .as_object()
+            .ok_or_else(|| ErrorDiagrama::new(format!("spectrum.{clave}[{i}]: un diccionario")))?;
         salida.push(obj);
     }
     Ok(salida)
@@ -1889,9 +1919,7 @@ impl Rotulador {
         let mut iter = 0;
         while iter < 50
             && self.puestos.iter().any(|&(a, z, yy)| {
-                a < x + ancho / 2.0 + 3.0
-                    && x - ancho / 2.0 - 3.0 < z
-                    && (yy - y).abs() < 11.0
+                a < x + ancho / 2.0 + 3.0 && x - ancho / 2.0 - 3.0 < z && (yy - y).abs() < 11.0
             })
         {
             y -= 12.0;
@@ -2014,9 +2042,7 @@ fn render_spectrum(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             let picos_raw = leer_picos(b, "signals")?;
             let mhz = opt_num(b, "MHz", "spectrum.MHz")?.unwrap_or(400.0);
             if mhz <= 0.0 {
-                return Err(ErrorDiagrama::new(
-                    "spectrum: MHz tiene que ser positivo",
-                ));
+                return Err(ErrorDiagrama::new("spectrum: MHz tiene que ser positivo"));
             }
             let separacion = opt_num(b, "lineSpacing", "spectrum.lineSpacing")?.unwrap_or(5.0);
             if separacion < 0.0 {
@@ -2091,9 +2117,12 @@ fn render_spectrum(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                     }
                 };
                 let j_hz = opt_num(p, "J", &format!("spectrum.signals[{i}].J"))?.unwrap_or(7.0);
-                let integracion =
-                    opt_num(p, "integration", &format!("spectrum.signals[{i}].integration"))?
-                        .unwrap_or(1.0);
+                let integracion = opt_num(
+                    p,
+                    "integration",
+                    &format!("spectrum.signals[{i}].integration"),
+                )?
+                .unwrap_or(1.0);
                 if integracion < 0.0 {
                     return Err(ErrorDiagrama::new(format!(
                         "spectrum.signals[{i}].integration: no puede ser negativo"
@@ -2126,18 +2155,13 @@ fn render_spectrum(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 if !es_nmr {
                     lineas.push((sig.shift, sig.intensity, idx));
                 } else {
-                    for (delta_l, rel) in
-                        chem::multiplete(sig.shift, sig.vecinos, sig.j_hz, mhz)
-                    {
+                    for (delta_l, rel) in chem::multiplete(sig.shift, sig.vecinos, sig.j_hz, mhz) {
                         lineas.push((delta_l, rel * sig.integracion, idx));
                     }
                 }
             }
 
-            let tope = lineas
-                .iter()
-                .map(|l| l.1)
-                .fold(f64::NEG_INFINITY, f64::max);
+            let tope = lineas.iter().map(|l| l.1).fold(f64::NEG_INFINITY, f64::max);
             if es_nmr && (!tope.is_finite() || tope <= 0.0) {
                 return Err(ErrorDiagrama::new(
                     "spectrum: la intensidad máxima de RMN tiene que ser positiva",
@@ -2163,11 +2187,7 @@ fn render_spectrum(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             );
 
             for &(delta, v, idx) in &lineas {
-                let altura = if es_nmr {
-                    0.95 * v / tope
-                } else {
-                    v.min(1.0)
-                };
+                let altura = if es_nmr { 0.95 * v / tope } else { v.min(1.0) };
                 let mut x = ejes.px(delta);
                 if es_nmr {
                     let centro = ejes.px(signals[idx].shift);
@@ -2185,16 +2205,7 @@ fn render_spectrum(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                     && x >= x0 - 2.0
                     && x <= x0 + w + 2.0
                 {
-                    c.linea(
-                        x,
-                        y_base,
-                        x,
-                        y_top,
-                        "strokeMain",
-                        1.3,
-                        None,
-                        "",
-                    );
+                    c.linea(x, y_base, x, y_top, "strokeMain", 1.3, None, "");
                 }
             }
 
@@ -2233,16 +2244,7 @@ fn render_spectrum(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             if booleano(b, "tms", false) {
                 let (x_tms, y_tms0, y_tms1) = (ejes.px(0.0), ejes.py(0.0), ejes.py(0.35));
                 if x_tms.is_finite() && y_tms0.is_finite() && y_tms1.is_finite() {
-                    c.linea(
-                        x_tms,
-                        y_tms0,
-                        x_tms,
-                        y_tms1,
-                        "strokeSub",
-                        1.2,
-                        None,
-                        "",
-                    );
+                    c.linea(x_tms, y_tms0, x_tms, y_tms1, "strokeSub", 1.2, None, "");
                     c.t(
                         x_tms,
                         y_tms1 - 4.0,
@@ -2391,9 +2393,8 @@ fn render_spectrum(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                         "spectrum.peaks[{i}].mz: no puede ser negativo"
                     )));
                 }
-                let intensity =
-                    opt_num(p, "intensity", &format!("spectrum.peaks[{i}].intensity"))?
-                        .unwrap_or(100.0);
+                let intensity = opt_num(p, "intensity", &format!("spectrum.peaks[{i}].intensity"))?
+                    .unwrap_or(100.0);
                 if intensity < 0.0 {
                     return Err(ErrorDiagrama::new(format!(
                         "spectrum.peaks[{i}].intensity: no puede ser negativo"
@@ -2411,10 +2412,7 @@ fn render_spectrum(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 });
             }
 
-            let max_mz = picos
-                .iter()
-                .map(|p| p.mz)
-                .fold(f64::NEG_INFINITY, f64::max);
+            let max_mz = picos.iter().map(|p| p.mz).fold(f64::NEG_INFINITY, f64::max);
             if !rango_ejes_valido(0.0, max_mz * 1.1) || max_mz <= 0.0 {
                 return Err(ErrorDiagrama::new(
                     "spectrum: el máximo m/z tiene que ser positivo y finito",
@@ -2456,16 +2454,7 @@ fn render_spectrum(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                         "spectrum: coordenadas de MS fuera de rango finito",
                     ));
                 }
-                c.linea(
-                    x,
-                    y0_px,
-                    x,
-                    y1_px,
-                    "strokeMain",
-                    2.2,
-                    None,
-                    "",
-                );
+                c.linea(x, y0_px, x, y1_px, "strokeMain", 2.2, None, "");
                 let texto = match &p.label {
                     Some(l) => format!("{} {l}", fmt_g(Some(p.mz), 4)),
                     None => fmt_g(Some(p.mz), 4),
@@ -2751,13 +2740,12 @@ blankPKa: true
             .unwrap_err()
             .0
             .contains("falta pKa"));
-        assert!(render_yaml(
-            "type: speciation\npKa: [2, 7]\nspecies: [A, B]",
-            true
-        )
-        .unwrap_err()
-        .0
-        .contains("3 especies"));
+        assert!(
+            render_yaml("type: speciation\npKa: [2, 7]\nspecies: [A, B]", true)
+                .unwrap_err()
+                .0
+                .contains("3 especies")
+        );
     }
 
     #[test]
@@ -2902,10 +2890,12 @@ cooling: 30
         assert!(te.contains("E=61,9%,183°C") && te.contains("Tliq=270°C"));
 
         // Errores
-        assert!(render_yaml("type: phase_diagram\nsubstance: mercurio", true)
-            .unwrap_err()
-            .0
-            .contains("sustancia"));
+        assert!(
+            render_yaml("type: phase_diagram\nsubstance: mercurio", true)
+                .unwrap_err()
+                .0
+                .contains("sustancia")
+        );
         assert!(render_yaml(
             "type: phase_diagram\ntriple: [300, 1]\ncritical: [200, 50]",
             true
@@ -2920,13 +2910,12 @@ cooling: 30
         .unwrap_err()
         .0
         .contains("meltingSlope no puede ser 0"));
-        assert!(render_yaml(
-            "type: phase_diagram\nkind: eutectic\nmeltingA: 300",
-            true
-        )
-        .unwrap_err()
-        .0
-        .contains("eutéctico"));
+        assert!(
+            render_yaml("type: phase_diagram\nkind: eutectic\nmeltingA: 300", true)
+                .unwrap_err()
+                .0
+                .contains("eutéctico")
+        );
         assert!(render_yaml(
             "type: phase_diagram\nkind: eutectic\nmeltingA: 327\nmeltingB: 232\neutectic: [60, 250]",
             true
@@ -2980,13 +2969,12 @@ cooling: 30
             .unwrap_err()
             .0
             .contains("from < to"));
-        assert!(render_yaml(
-            "type: heating_curve\nmelting: 120\nboiling: 100",
-            true
-        )
-        .unwrap_err()
-        .0
-        .contains("melting < boiling"));
+        assert!(
+            render_yaml("type: heating_curve\nmelting: 120\nboiling: 100", true)
+                .unwrap_err()
+                .0
+                .contains("melting < boiling")
+        );
         assert!(render_yaml("type: heating_curve\nsubstance: benceno", true)
             .unwrap_err()
             .0
@@ -3060,13 +3048,12 @@ signals:
         assert!(extraer_texto_svg(&ms).contains("31 pico base"));
 
         // Errores y guardrails obligatorios
-        assert!(render_yaml(
-            "type: spectrum\nkind: raman\npeaks:\n  - {at: 1}",
-            true
-        )
-        .unwrap_err()
-        .0
-        .contains("kind 'raman'"));
+        assert!(
+            render_yaml("type: spectrum\nkind: raman\npeaks:\n  - {at: 1}", true)
+                .unwrap_err()
+                .0
+                .contains("kind 'raman'")
+        );
         assert!(render_yaml(
             "type: spectrum\nkind: nmr\nsignals:\n  - {shift: 1, multiplicity: x}",
             true
@@ -3129,11 +3116,7 @@ signals:
             true
         )
         .is_err());
-        assert!(render_yaml(
-            "type: spectrum\nkind: ir\npeaks:\n  - {at: .nan}",
-            true
-        )
-        .is_err());
+        assert!(render_yaml("type: spectrum\nkind: ir\npeaks:\n  - {at: .nan}", true).is_err());
 
         // Variantes adicionales: strong_base, carbonato diprótico con data, extremos finitos 1e308
         let sb = render_yaml(
@@ -3148,7 +3131,11 @@ annotations: [equivalence, initial]
         .unwrap();
         assert_svg_valido(&sb);
         let t_sb = texto_plano(&sb);
-        assert!(t_sb.contains("pHinicial=13,00") && t_sb.contains("Veq=25mL") && t_sb.contains("pH=7,00"));
+        assert!(
+            t_sb.contains("pHinicial=13,00")
+                && t_sb.contains("Veq=25mL")
+                && t_sb.contains("pH=7,00")
+        );
 
         let carb = render_yaml(
             r#"
@@ -3215,10 +3202,7 @@ annotations: [equivalence, half, initial]
         for (idx, yaml) in casos.iter().enumerate() {
             match render_yaml(yaml, true) {
                 Ok(svg) => assert_svg_valido(&svg),
-                Err(e) => assert!(
-                    !e.0.is_empty(),
-                    "caso {idx} devolvió error vacío: {yaml}"
-                ),
+                Err(e) => assert!(!e.0.is_empty(), "caso {idx} devolvió error vacío: {yaml}"),
             }
         }
 
@@ -3229,8 +3213,10 @@ annotations: [equivalence, half, initial]
         )
         .unwrap();
         assert_svg_valido(&ind_valido);
-        assert!(extraer_texto_svg(&ind_valido).contains("amplio (−1,0–15,0)")
-            || extraer_texto_svg(&ind_valido).contains("amplio (-1,0–15,0)"));
+        assert!(
+            extraer_texto_svg(&ind_valido).contains("amplio (−1,0–15,0)")
+                || extraer_texto_svg(&ind_valido).contains("amplio (-1,0–15,0)")
+        );
 
         // Verificar que spectrum ms con intensity: 1e307 único devuelve SVG válido (sin overflow 100*intensity)
         let ms_grande = render_yaml(
@@ -3277,7 +3263,10 @@ annotations: [equivalence, half, initial]
         )
         .unwrap();
         assert_svg_valido(&svg_c13_shift);
-        assert!(svg_c13_shift.len() < 10_000, "no debía emitir coordenadas gigantes");
+        assert!(
+            svg_c13_shift.len() < 10_000,
+            "no debía emitir coordenadas gigantes"
+        );
         assert!(render_yaml(
             "type: phase_diagram\nsubstance: water\npoints:\n  - {T: 1e305, P: 1.0, label: X}",
             true
@@ -3305,7 +3294,10 @@ annotations: [equivalence, half, initial]
                 let mut nums = par.split(',');
                 let x = nums.next().unwrap().parse::<f64>().unwrap();
                 let y = nums.next().unwrap().parse::<f64>().unwrap();
-                assert!(x.abs() < 1e4 && y.abs() < 1e4, "coordenada fuera de cota: {x},{y}");
+                assert!(
+                    x.abs() < 1e4 && y.abs() < 1e4,
+                    "coordenada fuera de cota: {x},{y}"
+                );
             }
         }
 
@@ -3317,7 +3309,11 @@ annotations: [equivalence, half, initial]
         .unwrap();
         assert_svg_valido(&svg_ir);
         assert!(!extraer_texto_svg(&svg_ir).contains('X'));
-        assert!(svg_ir.len() < 25_000, "spectrum.ir demasiado largo: {}", svg_ir.len());
+        assert!(
+            svg_ir.len() < 25_000,
+            "spectrum.ir demasiado largo: {}",
+            svg_ir.len()
+        );
 
         let svg_ind_out = render_yaml(
             "type: titration\nanalyte: {kind: weak_acid, pKa: 4.76}\nindicator: {name: X, range: [1e305, 1e305]}",
@@ -3325,7 +3321,10 @@ annotations: [equivalence, half, initial]
         )
         .unwrap();
         assert_svg_valido(&svg_ind_out);
-        assert!(svg_ind_out.len() < 15_000, "indicator fuera de [0,14] emitió coords gigantes");
+        assert!(
+            svg_ind_out.len() < 15_000,
+            "indicator fuera de [0,14] emitió coords gigantes"
+        );
 
         let svg_ind_wide = render_yaml(
             "type: titration\nanalyte: {kind: strong_acid}\nindicator: {name: X, range: [-1e307, 1e307]}",
@@ -3339,7 +3338,10 @@ annotations: [equivalence, half, initial]
             let y = format!(
                 "type: phase_diagram\nkind: eutectic\nmeltingA: 800\nmeltingB: 600\neutectic: [40, 300]\ncooling: {bad_cool}"
             );
-            assert!(render_yaml(&y, true).is_err(), "cooling={bad_cool} debía fallar");
+            assert!(
+                render_yaml(&y, true).is_err(),
+                "cooling={bad_cool} debía fallar"
+            );
         }
         for good_cool in [0.0, 100.0] {
             let y = format!(

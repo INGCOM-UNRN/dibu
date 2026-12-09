@@ -165,7 +165,10 @@ fn sync_md_bloques_apilados_en_unico_svg() {
     let out = run_dibu(tmp.path(), &["sync-md", "apilado.md"]);
     assert_eq!(out.status.code(), Some(1));
 
-    let svg_path = tmp.path().join("diagramas").join(nombre_svg(BLOQUE_APILADO));
+    let svg_path = tmp
+        .path()
+        .join("diagramas")
+        .join(nombre_svg(BLOQUE_APILADO));
     let svg = fs::read_to_string(&svg_path).unwrap();
     // N = 3 bloques => 1 contenedor exterior + 3 hijos = 4 tags `<svg`
     assert_eq!(svg.matches("<svg").count(), 4);
@@ -197,7 +200,10 @@ fn sync_md_paleta_color_vs_tinta() {
     assert!(svg_color.contains("#0f172a"));
 
     // Idempotente en modo --color
-    let out_ver = run_dibu(tmp.path(), &["sync-md", "--color", "--verificar", "paleta.md"]);
+    let out_ver = run_dibu(
+        tmp.path(),
+        &["sync-md", "--color", "--verificar", "paleta.md"],
+    );
     assert_eq!(out_ver.status.code(), Some(0));
 }
 
@@ -211,7 +217,10 @@ fn sync_md_limpia_obsoletos_remueve_dir_vacio_y_preserva_ajenos() {
     )
     .unwrap();
 
-    assert_eq!(run_dibu(tmp.path(), &["sync-md", "."]).status.code(), Some(1));
+    assert_eq!(
+        run_dibu(tmp.path(), &["sync-md", "."]).status.code(),
+        Some(1)
+    );
     let diagramas = tmp.path().join("diagramas");
     assert!(diagramas.join(nombre_svg(BLOQUE_SIMPLE)).is_file());
     assert!(diagramas.join(nombre_svg(BLOQUE_REALIM)).is_file());
@@ -225,7 +234,10 @@ fn sync_md_limpia_obsoletos_remueve_dir_vacio_y_preserva_ajenos() {
 
     // Ahora probamos preservación de archivo ajeno dentro de diagramas/
     fs::write(&md_path, format!("```estructura\n{BLOQUE_SIMPLE}```\n")).unwrap();
-    assert_eq!(run_dibu(tmp.path(), &["sync-md", "."]).status.code(), Some(1));
+    assert_eq!(
+        run_dibu(tmp.path(), &["sync-md", "."]).status.code(),
+        Some(1)
+    );
     let nota = diagramas.join("nota.txt");
     fs::write(&nota, "conservar").unwrap();
 
@@ -233,15 +245,26 @@ fn sync_md_limpia_obsoletos_remueve_dir_vacio_y_preserva_ajenos() {
     let out_ajeno = run_dibu(tmp.path(), &["sync-md", "."]);
     assert_eq!(out_ajeno.status.code(), Some(1));
     assert!(!diagramas.join(nombre_svg(BLOQUE_SIMPLE)).exists());
-    assert!(diagramas.is_dir(), "diagramas/ con nota.txt debe seguir existiendo");
+    assert!(
+        diagramas.is_dir(),
+        "diagramas/ con nota.txt debe seguir existiendo"
+    );
     assert_eq!(fs::read_to_string(&nota).unwrap(), "conservar");
 }
 
 #[test]
 fn sync_md_errores_controlados_bloques_invalidos_y_rutas_inexistentes() {
     let casos_bloque = [
-        ("tipo_invalido", "```estructura\ntype: grafo\nvalues: [1, 2]\n```\n", "grafo"),
-        ("yaml_roto", "```estructura\ntype: [sin cerrar\n```\n", "Error:"),
+        (
+            "tipo_invalido",
+            "```estructura\ntype: grafo\nvalues: [1, 2]\n```\n",
+            "grafo",
+        ),
+        (
+            "yaml_roto",
+            "```estructura\ntype: [sin cerrar\n```\n",
+            "Error:",
+        ),
         ("bloque_vacio", "```estructura\n```\n", "Error:"),
     ];
 
@@ -308,10 +331,19 @@ fn cli_hardening_traversal_io_bom_utf8_batch_y_no_md() {
     let tmp_trav = TempDir::new("traversal");
     let out_dir = tmp_trav.path().join("sub").join("out");
     let trav_yaml = tmp_trav.path().join("trav.yaml");
-    fs::write(&trav_yaml, "type: array\nid: \"../escaped_svg\"\nvalues: [1, 2]\n").unwrap();
+    fs::write(
+        &trav_yaml,
+        "type: array\nid: \"../escaped_svg\"\nvalues: [1, 2]\n",
+    )
+    .unwrap();
     let out_trav = run_dibu(
         tmp_trav.path(),
-        &["render", trav_yaml.to_str().unwrap(), "-o", out_dir.to_str().unwrap()],
+        &[
+            "render",
+            trav_yaml.to_str().unwrap(),
+            "-o",
+            out_dir.to_str().unwrap(),
+        ],
     );
     assert_ne!(out_trav.status.code(), Some(0));
     assert!(!tmp_trav.path().join("sub").join("escaped_svg.svg").exists());
@@ -319,7 +351,11 @@ fn cli_hardening_traversal_io_bom_utf8_batch_y_no_md() {
 
     // G5: Error de I/O en `sync-md` (colisión con archivo regular `diagramas`) no miente "✓ Escrito:"
     let tmp_io = TempDir::new("io_err");
-    fs::write(tmp_io.path().join("doc.md"), format!("```estructura\n{BLOQUE_SIMPLE}```\n")).unwrap();
+    fs::write(
+        tmp_io.path().join("doc.md"),
+        format!("```estructura\n{BLOQUE_SIMPLE}```\n"),
+    )
+    .unwrap();
     fs::write(tmp_io.path().join("diagramas"), "no soy dir").unwrap();
     let out_io = run_dibu(tmp_io.path(), &["sync-md", "."]);
     assert_eq!(out_io.status.code(), Some(1));
@@ -357,16 +393,29 @@ fn cli_hardening_traversal_io_bom_utf8_batch_y_no_md() {
     fs::write(&bom_yaml, "\u{feff}type: array\nvalues: [1, 2]\n").unwrap();
     let out_bom_r = run_dibu(
         tmp_bom.path(),
-        &["render", bom_yaml.to_str().unwrap(), "-o", tmp_bom.path().join("out").to_str().unwrap()],
+        &[
+            "render",
+            bom_yaml.to_str().unwrap(),
+            "-o",
+            tmp_bom.path().join("out").to_str().unwrap(),
+        ],
     );
     assert_eq!(out_bom_r.status.code(), Some(0));
     assert!(tmp_bom.path().join("out").join("bom_1.svg").is_file());
 
     let bom_md = tmp_bom.path().join("bom.md");
-    fs::write(&bom_md, format!("\u{feff}```estructura\n{BLOQUE_SIMPLE}```\n")).unwrap();
+    fs::write(
+        &bom_md,
+        format!("\u{feff}```estructura\n{BLOQUE_SIMPLE}```\n"),
+    )
+    .unwrap();
     let out_bom_s = run_dibu(tmp_bom.path(), &["sync-md", "bom.md"]);
     assert_eq!(out_bom_s.status.code(), Some(1));
-    assert!(tmp_bom.path().join("diagramas").join(nombre_svg(BLOQUE_SIMPLE)).is_file());
+    assert!(tmp_bom
+        .path()
+        .join("diagramas")
+        .join(nombre_svg(BLOQUE_SIMPLE))
+        .is_file());
 
     // G10: archivo existente sin extensión `.md` emite aviso y no falla
     let tmp_txt = TempDir::new("non_md");

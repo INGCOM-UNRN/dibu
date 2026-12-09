@@ -294,7 +294,12 @@ print(json.dumps(resultados, ensure_ascii=False))
         {
             diferencias.push(format!(
                 "[{id} tinta={tinta}] dimensiones distintas: py=({}, {}, {}) vs rust=({}, {}, {})",
-                py["width"], py["height"], py["viewBox"], rust["width"], rust["height"], rust["viewBox"]
+                py["width"],
+                py["height"],
+                py["viewBox"],
+                rust["width"],
+                rust["height"],
+                rust["viewBox"]
             ));
         }
 
@@ -364,9 +369,9 @@ fn aserciones_semanticas_fixtures_test_diagramas_quimica() {
         .collect();
 
     let render_id = |id: &str| -> String {
-        let b = por_id
-            .get(id)
-            .unwrap_or_else(|| panic!("falta el fixture {id:?} en fixtures/diagramas_quimica.yaml"));
+        let b = por_id.get(id).unwrap_or_else(|| {
+            panic!("falta el fixture {id:?} en fixtures/diagramas_quimica.yaml")
+        });
         reg.renderizar(b, true)
             .unwrap_or_else(|e| panic!("falló renderizar {id}: {e}"))
     };
@@ -585,11 +590,7 @@ fn errores_controlados_test_diagramas_quimica_y_21_tipos() {
             r#"{"type":"chair","substituents":[{"position":7,"group":"CH3"}]}"#,
             "de 1 a 6",
         ),
-        (
-            "fischer",
-            r#"{"type":"fischer","centers":[]}"#,
-            "centers",
-        ),
+        ("fischer", r#"{"type":"fischer","centers":[]}"#, "centers"),
         (
             "fischer",
             r#"{"type":"fischer","top":"tBu","bottom":"Ph","centers":[{"left":"H","right":"OH"}]}"#,

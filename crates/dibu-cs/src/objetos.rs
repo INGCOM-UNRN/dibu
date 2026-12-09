@@ -175,19 +175,30 @@ fn error(msg: impl Into<String>) -> ErrorDiagrama {
 
 /// Una variable, un campo o una celda: `{name, type, value | ref, blank}`; en las celdas, también
 /// un valor suelto (`3`, `"x"`). En C, además `id` e `indeterminate`.
-fn leer_ranura(dato: &Value, nombre_por_omision: &str, donde: &str) -> Result<Ranura, ErrorDiagrama> {
+fn leer_ranura(
+    dato: &Value,
+    nombre_por_omision: &str,
+    donde: &str,
+) -> Result<Ranura, ErrorDiagrama> {
     let Some(obj) = dato.as_object() else {
         return Ok(Ranura {
             nombre: nombre_por_omision.to_string(),
             tipo: None,
-            valor: Valor::Dato(if dato.is_null() { dato_nulo() } else { mostrar_celda(dato) }),
+            valor: Valor::Dato(if dato.is_null() {
+                dato_nulo()
+            } else {
+                mostrar_celda(dato)
+            }),
             en_blanco: false,
             id: None,
             indeterminado: false,
             direccion: None,
         });
     };
-    let nombre = obj.get("name").map(texto).unwrap_or_else(|| nombre_por_omision.to_string());
+    let nombre = obj
+        .get("name")
+        .map(texto)
+        .unwrap_or_else(|| nombre_por_omision.to_string());
     if nombre.is_empty() {
         return Err(error(format!("{donde}: falta 'name'")));
     }
@@ -209,10 +220,21 @@ fn leer_ranura(dato: &Value, nombre_por_omision: &str, donde: &str) -> Result<Ra
             Some(Value::Null) | None => Valor::Ref(None),
             Some(r) => Valor::Ref(Some(texto(r))),
         },
-        (Some(v), false) => Valor::Dato(if v.is_null() { dato_nulo() } else { mostrar_dato(v) }),
+        (Some(v), false) => Valor::Dato(if v.is_null() {
+            dato_nulo()
+        } else {
+            mostrar_dato(v)
+        }),
         (None, false) => Valor::Dato(String::new()),
     };
-    let id = if c { obj.get("id").filter(|v| !v.is_null()).map(texto).filter(|s| !s.is_empty()) } else { None };
+    let id = if c {
+        obj.get("id")
+            .filter(|v| !v.is_null())
+            .map(texto)
+            .filter(|s| !s.is_empty())
+    } else {
+        None
+    };
     Ok(Ranura {
         nombre,
         tipo,
@@ -220,7 +242,14 @@ fn leer_ranura(dato: &Value, nombre_por_omision: &str, donde: &str) -> Result<Ra
         en_blanco: obj.get("blank").is_some_and(es_truthy),
         id,
         indeterminado,
-        direccion: if c { obj.get("address").filter(|v| !v.is_null()).map(texto).filter(|s| !s.is_empty()) } else { None },
+        direccion: if c {
+            obj.get("address")
+                .filter(|v| !v.is_null())
+                .map(texto)
+                .filter(|s| !s.is_empty())
+        } else {
+            None
+        },
     })
 }
 
@@ -260,7 +289,11 @@ fn mostrar_dato(v: &Value) -> String {
 
 /// Un valor suelto de una celda (`elements: [1, "a"]`): tal cual en Java y C, como `repr` en Python.
 fn mostrar_celda(v: &Value) -> String {
-    if es_python() { mostrar_dato(v) } else { texto(v) }
+    if es_python() {
+        mostrar_dato(v)
+    } else {
+        texto(v)
+    }
 }
 
 /// Una referencia nula: `null` en Java, `None` en Python, `NULL` en C.
@@ -274,10 +307,18 @@ fn nulo() -> &'static str {
 
 /// Un valor `null` declarado como dato: vacío en Java y C, `None` en Python.
 fn dato_nulo() -> String {
-    if es_python() { "None".to_string() } else { String::new() }
+    if es_python() {
+        "None".to_string()
+    } else {
+        String::new()
+    }
 }
 
-fn leer_ranuras(dato: Option<&Value>, donde: &str, celdas: bool) -> Result<Vec<Ranura>, ErrorDiagrama> {
+fn leer_ranuras(
+    dato: Option<&Value>,
+    donde: &str,
+    celdas: bool,
+) -> Result<Vec<Ranura>, ErrorDiagrama> {
     let Some(v) = dato.filter(|v| !v.is_null()) else {
         return Ok(Vec::new());
     };
@@ -285,7 +326,17 @@ fn leer_ranuras(dato: Option<&Value>, donde: &str, celdas: bool) -> Result<Vec<R
         Value::Array(lista) => lista
             .iter()
             .enumerate()
-            .map(|(i, d)| leer_ranura(d, &if celdas { format!("[{i}]") } else { String::new() }, donde))
+            .map(|(i, d)| {
+                leer_ranura(
+                    d,
+                    &if celdas {
+                        format!("[{i}]")
+                    } else {
+                        String::new()
+                    },
+                    donde,
+                )
+            })
             .collect::<Result<_, _>>()?,
         // `vars: {a: 3, b: 4}`: sólo valores, como en call_stack.
         Value::Object(mapa) if !celdas => mapa
@@ -294,7 +345,11 @@ fn leer_ranuras(dato: Option<&Value>, donde: &str, celdas: bool) -> Result<Vec<R
                 Ok(Ranura {
                     nombre: k.clone(),
                     tipo: None,
-                    valor: Valor::Dato(if val.is_null() { dato_nulo() } else { mostrar_dato(val) }),
+                    valor: Valor::Dato(if val.is_null() {
+                        dato_nulo()
+                    } else {
+                        mostrar_dato(val)
+                    }),
                     en_blanco: false,
                     id: None,
                     indeterminado: false,
@@ -305,12 +360,19 @@ fn leer_ranuras(dato: Option<&Value>, donde: &str, celdas: bool) -> Result<Vec<R
         _ => {
             return Err(error(format!(
                 "{donde}: se espera una lista{}",
-                if celdas { "" } else { " de {name, value | ref}" }
+                if celdas {
+                    ""
+                } else {
+                    " de {name, value | ref}"
+                }
             )));
         }
     };
     if ranuras.len() > MAX_RANURAS {
-        return Err(error(format!("{donde}: hay {} entradas; el máximo es {MAX_RANURAS}", ranuras.len())));
+        return Err(error(format!(
+            "{donde}: hay {} entradas; el máximo es {MAX_RANURAS}",
+            ranuras.len()
+        )));
     }
     Ok(ranuras)
 }
@@ -320,17 +382,24 @@ fn leer_marcos(dato: Option<&Value>, donde: &str) -> Result<Vec<Marco>, ErrorDia
         return Ok(Vec::new());
     };
     let Some(lista) = v.as_array() else {
-        return Err(error(format!("{donde}: 'frames' tiene que ser una lista de marcos (de main al tope)")));
+        return Err(error(format!(
+            "{donde}: 'frames' tiene que ser una lista de marcos (de main al tope)"
+        )));
     };
     if lista.len() > MAX_MARCOS {
-        return Err(error(format!("{donde}: hay {} marcos; el máximo es {MAX_MARCOS}", lista.len())));
+        return Err(error(format!(
+            "{donde}: hay {} marcos; el máximo es {MAX_MARCOS}",
+            lista.len()
+        )));
     }
     lista
         .iter()
         .enumerate()
         .map(|(i, m)| {
             let Some(obj) = m.as_object() else {
-                return Err(error(format!("{donde}: el marco {i} tiene que ser un objeto con 'function'")));
+                return Err(error(format!(
+                    "{donde}: el marco {i} tiene que ser un objeto con 'function'"
+                )));
             };
             let funcion = obj.get("function").map(texto).unwrap_or_default();
             if funcion.is_empty() {
@@ -340,7 +409,10 @@ fn leer_marcos(dato: Option<&Value>, donde: &str) -> Result<Vec<Marco>, ErrorDia
             let mut ranuras = leer_ranuras(obj.get("params"), &lugar, false)?;
             ranuras.extend(leer_ranuras(obj.get("vars"), &lugar, false)?);
             if ranuras.len() > MAX_RANURAS {
-                return Err(error(format!("{lugar}: hay {} variables; el máximo es {MAX_RANURAS}", ranuras.len())));
+                return Err(error(format!(
+                    "{lugar}: hay {} variables; el máximo es {MAX_RANURAS}",
+                    ranuras.len()
+                )));
             }
             Ok(Marco { funcion, ranuras })
         })
@@ -349,24 +421,35 @@ fn leer_marcos(dato: Option<&Value>, donde: &str) -> Result<Vec<Marco>, ErrorDia
 
 /// `storage` y `frame` de un objeto de C. El marco se busca por su índice (0 es `main`) o por el
 /// nombre de la función; un marco que no está es uno que ya terminó.
-fn leer_almacen(obj: &serde_json::Map<String, Value>, marcos: &[Marco], lugar: &str) -> Result<Almacen, ErrorDiagrama> {
+fn leer_almacen(
+    obj: &serde_json::Map<String, Value>,
+    marcos: &[Marco],
+    lugar: &str,
+) -> Result<Almacen, ErrorDiagrama> {
     let almacen = obj.get("storage").filter(|v| !v.is_null()).map(texto);
     match almacen.as_deref() {
         None | Some("heap") => {
             if obj.contains_key("frame") {
-                return Err(error(format!("{lugar}: 'frame' es sólo para 'storage: auto'")));
+                return Err(error(format!(
+                    "{lugar}: 'frame' es sólo para 'storage: auto'"
+                )));
             }
             Ok(Almacen::Heap)
         }
         Some("static") => Ok(Almacen::Estatico),
         Some("auto") => {
             let Some(m) = obj.get("frame").filter(|v| !v.is_null()) else {
-                return Err(error(format!("{lugar}: un objeto 'storage: auto' necesita 'frame' (la función o su índice)")));
+                return Err(error(format!(
+                    "{lugar}: un objeto 'storage: auto' necesita 'frame' (la función o su índice)"
+                )));
             };
             if let Some(i) = m.as_u64() {
                 let i = i as usize;
                 if i >= marcos.len() {
-                    return Err(error(format!("{lugar}: no hay un marco {i} (hay {})", marcos.len())));
+                    return Err(error(format!(
+                        "{lugar}: no hay un marco {i} (hay {})",
+                        marcos.len()
+                    )));
                 }
                 return Ok(Almacen::Automatico(Some(i), marcos[i].funcion.clone()));
             }
@@ -375,43 +458,73 @@ fn leer_almacen(obj: &serde_json::Map<String, Value>, marcos: &[Marco], lugar: &
             let indice = marcos.iter().rposition(|mc| mc.funcion == nombre);
             Ok(Almacen::Automatico(indice, nombre))
         }
-        Some(otro) => Err(error(format!("{lugar}: 'storage' es heap, static o auto, no '{otro}'"))),
+        Some(otro) => Err(error(format!(
+            "{lugar}: 'storage' es heap, static o auto, no '{otro}'"
+        ))),
     }
 }
 
-fn leer_objetos(dato: Option<&Value>, marcos: &[Marco], donde: &str) -> Result<Vec<Objeto>, ErrorDiagrama> {
+fn leer_objetos(
+    dato: Option<&Value>,
+    marcos: &[Marco],
+    donde: &str,
+) -> Result<Vec<Objeto>, ErrorDiagrama> {
     let Some(v) = dato.filter(|v| !v.is_null()) else {
         return Ok(Vec::new());
     };
     let Some(lista) = v.as_array() else {
-        return Err(error(format!("{donde}: 'objects' tiene que ser una lista de objetos con 'id'")));
+        return Err(error(format!(
+            "{donde}: 'objects' tiene que ser una lista de objetos con 'id'"
+        )));
     };
     if lista.len() > MAX_OBJETOS {
-        return Err(error(format!("{donde}: hay {} objetos; el máximo es {MAX_OBJETOS}", lista.len())));
+        return Err(error(format!(
+            "{donde}: hay {} objetos; el máximo es {MAX_OBJETOS}",
+            lista.len()
+        )));
     }
     let c = lenguaje() == Lenguaje::C;
     let mut objetos = Vec::with_capacity(lista.len());
     for (i, o) in lista.iter().enumerate() {
         let Some(obj) = o.as_object() else {
-            return Err(error(format!("{donde}: el objeto {i} tiene que tener 'id'")));
+            return Err(error(format!(
+                "{donde}: el objeto {i} tiene que tener 'id'"
+            )));
         };
-        let id = obj.get("id").filter(|v| !v.is_null()).map(texto).unwrap_or_default();
+        let id = obj
+            .get("id")
+            .filter(|v| !v.is_null())
+            .map(texto)
+            .unwrap_or_default();
         if id.is_empty() {
             return Err(error(format!("{donde}: el objeto {i} no tiene 'id'")));
         }
         let lugar = format!("{donde}, objeto {id}");
-        let claves = ["fields", "elements", "value"].iter().filter(|k| obj.contains_key(**k)).count();
+        let claves = ["fields", "elements", "value"]
+            .iter()
+            .filter(|k| obj.contains_key(**k))
+            .count();
         if claves > 1 {
-            return Err(error(format!("{lugar}: usar sólo uno de 'fields', 'elements' o 'value'")));
+            return Err(error(format!(
+                "{lugar}: usar sólo uno de 'fields', 'elements' o 'value'"
+            )));
         }
         let contenido = if obj.contains_key("elements") {
             Contenido::Elementos(leer_ranuras(obj.get("elements"), &lugar, true)?)
         } else if let Some(v) = obj.get("value") {
-            Contenido::Texto(if v.is_null() { dato_nulo() } else { mostrar_dato(v) })
+            Contenido::Texto(if v.is_null() {
+                dato_nulo()
+            } else {
+                mostrar_dato(v)
+            })
         } else {
             Contenido::Campos(leer_ranuras(obj.get("fields"), &lugar, false)?)
         };
-        let almacen = if c { leer_almacen(obj, marcos, &lugar)? } else { Almacen::Heap };
+        let almacen = if c {
+            leer_almacen(obj, marcos, &lugar)?
+        } else {
+            Almacen::Heap
+        };
         let terminado = c && obj.get("ended").is_some_and(es_truthy);
         if let Almacen::Automatico(None, f) = &almacen {
             if !terminado {
@@ -423,12 +536,24 @@ fn leer_objetos(dato: Option<&Value>, marcos: &[Marco], donde: &str) -> Result<V
         let grupo = obj.get("group").filter(|v| es_truthy(v)).map(texto);
         objetos.push(Objeto {
             id,
-            tipo: obj.get("type").filter(|v| !v.is_null()).map(texto).unwrap_or_default(),
+            tipo: obj
+                .get("type")
+                .filter(|v| !v.is_null())
+                .map(texto)
+                .unwrap_or_default(),
             contenido,
-            grupo: if almacen == Almacen::Estatico { grupo.or_else(|| Some(ESTATICO.to_string())) } else { grupo },
+            grupo: if almacen == Almacen::Estatico {
+                grupo.or_else(|| Some(ESTATICO.to_string()))
+            } else {
+                grupo
+            },
             almacen,
             terminado,
-            direccion: if c { obj.get("address").filter(|v| !v.is_null()).map(texto) } else { None },
+            direccion: if c {
+                obj.get("address").filter(|v| !v.is_null()).map(texto)
+            } else {
+                None
+            },
         });
     }
     Ok(objetos)
@@ -470,7 +595,10 @@ enum Parte {
 /// `B`, `B.sig` o `A[2]`.
 fn partir_destino(destino: &str) -> (&str, Option<Parte>) {
     if let Some((base, resto)) = destino.split_once('[') {
-        if let Some(n) = resto.strip_suffix(']').and_then(|n| n.trim().parse::<usize>().ok()) {
+        if let Some(n) = resto
+            .strip_suffix(']')
+            .and_then(|n| n.trim().parse::<usize>().ok())
+        {
             return (base.trim(), Some(Parte::Celda(n)));
         }
         return (destino, None);
@@ -518,21 +646,33 @@ fn validar(v: &Vista, donde: &str) -> Result<(), ErrorDiagrama> {
     let ranuras = v
         .marcos
         .iter()
-        .flat_map(|m| m.ranuras.iter().map(move |r| (format!("{}.{}", m.funcion, r.nombre), r)))
-        .chain(v.objetos.iter().flat_map(|o| o.ranuras().iter().map(move |r| (format!("{}.{}", o.id, r.nombre), r))));
+        .flat_map(|m| {
+            m.ranuras
+                .iter()
+                .map(move |r| (format!("{}.{}", m.funcion, r.nombre), r))
+        })
+        .chain(v.objetos.iter().flat_map(|o| {
+            o.ranuras()
+                .iter()
+                .map(move |r| (format!("{}.{}", o.id, r.nombre), r))
+        }));
     for (lugar, r) in ranuras {
         let Valor::Ref(Some(destino)) = &r.valor else {
             continue;
         };
         if !c {
             if !por_id.contains_key(destino.as_str()) {
-                return Err(error(format!("{donde}: {lugar} refiere a '{destino}', que no está en 'objects'")));
+                return Err(error(format!(
+                    "{donde}: {lugar} refiere a '{destino}', que no está en 'objects'"
+                )));
             }
             continue;
         }
         let (base, parte) = partir_destino(destino);
         let Some(parte) = parte else {
-            return Err(error(format!("{donde}: {lugar} apunta a '{destino}': se espera ID, ID.campo o ID[i]")));
+            return Err(error(format!(
+                "{donde}: {lugar} apunta a '{destino}': se espera ID, ID.campo o ID[i]"
+            )));
         };
         if variables.contains(base) {
             if parte != Parte::Entero {
@@ -564,10 +704,14 @@ fn validar(v: &Vista, donde: &str) -> Result<(), ErrorDiagrama> {
                 }
             }
             (Parte::Campo(_), _) => {
-                return Err(error(format!("{donde}: {lugar} apunta a '{destino}', pero '{base}' no tiene campos")));
+                return Err(error(format!(
+                    "{donde}: {lugar} apunta a '{destino}', pero '{base}' no tiene campos"
+                )));
             }
             (Parte::Celda(_), _) => {
-                return Err(error(format!("{donde}: {lugar} apunta a '{destino}', pero '{base}' no es un arreglo")));
+                return Err(error(format!(
+                    "{donde}: {lugar} apunta a '{destino}', pero '{base}' no es un arreglo"
+                )));
             }
         }
     }
@@ -584,7 +728,12 @@ fn alcanzables(v: &Vista) -> HashSet<String> {
         .marcos
         .iter()
         .flat_map(|m| &m.ranuras)
-        .chain(v.objetos.iter().filter(|o| o.almacen != Almacen::Heap && !o.terminado).flat_map(|o| o.ranuras()))
+        .chain(
+            v.objetos
+                .iter()
+                .filter(|o| o.almacen != Almacen::Heap && !o.terminado)
+                .flat_map(|o| o.ranuras()),
+        )
         .filter_map(|r| match &r.valor {
             Valor::Ref(Some(d)) => Some(base(d)),
             _ => None,
@@ -629,7 +778,15 @@ fn ancho_valor(r: &Ranura) -> f64 {
 }
 
 /// Dibuja el contenido de una caja de valor; devuelve el punto de salida de la referencia, si hay.
-fn dibujar_valor(c: &mut Lienzo, r: &Ranura, x: f64, y: f64, w: f64, h: f64, op: &Opciones) -> Option<(Punto, String)> {
+fn dibujar_valor(
+    c: &mut Lienzo,
+    r: &Ranura,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    op: &Opciones,
+) -> Option<(Punto, String)> {
     let cx = x + w / 2.0;
     let cy = y + h / 2.0;
     if r.indeterminado {
@@ -637,7 +794,11 @@ fn dibujar_valor(c: &mut Lienzo, r: &Ranura, x: f64, y: f64, w: f64, h: f64, op:
             c.vacio(x + 6.0, x + w - 6.0, y + h - 6.0);
         } else {
             // En una celda angosta no entra la palabra entera.
-            let rotulo = if ancho_texto(INDETERMINADO, 9.5) + 8.0 > w { "indet." } else { INDETERMINADO };
+            let rotulo = if ancho_texto(INDETERMINADO, 9.5) + 8.0 > w {
+                "indet."
+            } else {
+                INDETERMINADO
+            };
             c.t(cx, cy + 3.5, rotulo, 9.5, 400, "textMuted", "middle", SANS);
         }
         return None;
@@ -694,10 +855,18 @@ fn medir_marco(m: &Marco) -> (f64, f64) {
     let rotulos = m
         .ranuras
         .iter()
-        .map(|r| ancho_texto(&r.rotulo(), 10.5) + r.direccion.as_ref().map(|d| ancho_texto(d, 9.0) + 12.0).unwrap_or(0.0))
+        .map(|r| {
+            ancho_texto(&r.rotulo(), 10.5)
+                + r.direccion
+                    .as_ref()
+                    .map(|d| ancho_texto(d, 9.0) + 12.0)
+                    .unwrap_or(0.0)
+        })
         .fold(0.0, f64::max);
     let valores = m.ranuras.iter().map(ancho_valor).fold(36.0, f64::max);
-    let w = (rotulos + valores + 34.0).max(ancho_texto(&nombre, 11.0) + 20.0).max(110.0);
+    let w = (rotulos + valores + 34.0)
+        .max(ancho_texto(&nombre, 11.0) + 20.0)
+        .max(110.0);
     (w, valores)
 }
 
@@ -711,18 +880,30 @@ fn titulo_marco(funcion: &str) -> String {
 }
 
 fn medir_objeto(o: &Objeto) -> (f64, f64) {
-    let direccion = o.direccion.as_ref().map(|d| ancho_texto(d, 9.5) + 12.0).unwrap_or(0.0);
+    let direccion = o
+        .direccion
+        .as_ref()
+        .map(|d| ancho_texto(d, 9.5) + 12.0)
+        .unwrap_or(0.0);
     let cabecera = ancho_texto(&o.rotulo(), 10.5) + 20.0 + direccion;
     match &o.contenido {
         Contenido::Elementos(e) => {
-            let w = (e.len().max(1) as f64 * ANCHO_CELDA + 16.0).max(cabecera).max(70.0);
+            let w = (e.len().max(1) as f64 * ANCHO_CELDA + 16.0)
+                .max(cabecera)
+                .max(70.0);
             (w, ALTO_CABECERA + 18.0 + ALTO_CELDA + 8.0)
         }
         Contenido::Campos(campos) => {
-            let rotulos = campos.iter().map(|r| ancho_texto(&r.rotulo(), 10.5)).fold(0.0, f64::max);
+            let rotulos = campos
+                .iter()
+                .map(|r| ancho_texto(&r.rotulo(), 10.5))
+                .fold(0.0, f64::max);
             let valores = campos.iter().map(ancho_valor).fold(36.0, f64::max);
             let w = (rotulos + valores + 34.0).max(cabecera).max(90.0);
-            (w, ALTO_CABECERA + campos.len().max(1) as f64 * ALTO_FILA + 4.0)
+            (
+                w,
+                ALTO_CABECERA + campos.len().max(1) as f64 * ALTO_FILA + 4.0,
+            )
         }
         Contenido::Texto(t) => {
             let w = (ancho_texto(t, 11.5) + 28.0).max(cabecera).max(70.0);
@@ -740,7 +921,13 @@ fn orden_objetos(objetos: &[&Objeto]) -> Vec<usize> {
             None => orden.push(i),
             Some(g) => {
                 if grupos_vistos.insert(g.clone()) {
-                    orden.extend(objetos.iter().enumerate().filter(|(_, p)| p.grupo.as_ref() == Some(g)).map(|(j, _)| j));
+                    orden.extend(
+                        objetos
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, p)| p.grupo.as_ref() == Some(g))
+                            .map(|(j, _)| j),
+                    );
                 }
             }
         }
@@ -760,10 +947,16 @@ struct Disposicion {
 
 /// Lo que ocupan en un marco sus objetos automáticos.
 fn alto_automaticos<'a>(objetos: impl Iterator<Item = &'a Objeto>) -> f64 {
-    objetos.map(|o| medir_objeto(o).1 + BAJO_AUTOMATICO + 6.0).sum()
+    objetos
+        .map(|o| medir_objeto(o).1 + BAJO_AUTOMATICO + 6.0)
+        .sum()
 }
 
-fn automaticos_de<'a>(v: &'a Vista, marco: Option<usize>, nombre: &'a str) -> impl Iterator<Item = &'a Objeto> + 'a {
+fn automaticos_de<'a>(
+    v: &'a Vista,
+    marco: Option<usize>,
+    nombre: &'a str,
+) -> impl Iterator<Item = &'a Objeto> + 'a {
     v.objetos.iter().filter(move |o| match &o.almacen {
         Almacen::Automatico(Some(i), _) => marco == Some(*i),
         Almacen::Automatico(None, f) => marco.is_none() && f == nombre,
@@ -786,7 +979,11 @@ fn disponer(vistas: &[Vista]) -> Disposicion {
     for o in vistas.iter().flat_map(|v| &v.objetos) {
         let (w, h) = medir_objeto(o);
         if o.en_stack() {
-            let estado = if o.terminado { ancho_texto(VIDA_TERMINADA, 9.5) + 12.0 } else { 0.0 };
+            let estado = if o.terminado {
+                ancho_texto(VIDA_TERMINADA, 9.5) + 12.0
+            } else {
+                0.0
+            };
             ancho_stack = ancho_stack.max(w + estado + 16.0);
             continue;
         }
@@ -834,7 +1031,12 @@ fn rotulo_terminado(funcion: &str) -> String {
 }
 
 /// Qué se dibuja junto a la cabecera de un objeto: su estado, si tiene uno.
-fn estado_objeto(o: &Objeto, vivos: &HashSet<String>, v: &Vista, op: &Opciones) -> Option<&'static str> {
+fn estado_objeto(
+    o: &Objeto,
+    vivos: &HashSet<String>,
+    v: &Vista,
+    op: &Opciones,
+) -> Option<&'static str> {
     let c = lenguaje() == Lenguaje::C;
     if o.terminado {
         return Some(VIDA_TERMINADA);
@@ -885,15 +1087,37 @@ fn dibujar_objeto(
         c.r(x, y, w, h, "fillCell", 1.6, 3.0);
         c.r(x, y, w, ALTO_CABECERA, "fillHeader", 1.6, 3.0);
     }
-    let color_rotulo = if estilo_terminado { "textMuted" } else { "textMain" };
-    c.t(x + 8.0, y + 15.5, &o.rotulo(), 10.5, 700, color_rotulo, "start", MONO);
+    let color_rotulo = if estilo_terminado {
+        "textMuted"
+    } else {
+        "textMain"
+    };
+    c.t(
+        x + 8.0,
+        y + 15.5,
+        &o.rotulo(),
+        10.5,
+        700,
+        color_rotulo,
+        "start",
+        MONO,
+    );
     if let Some(d) = &o.direccion {
         c.t(x + w - 8.0, y + 15.0, d, 9.5, 400, "textSub", "end", MONO);
     }
     if op.sin_estados && lenguaje() == Lenguaje::C {
         // Para completar: un renglón de estado en cada objeto fuera del stack.
         if !en_stack {
-            c.t(x + w + 8.0, y + 15.0, "estado:", 9.5, 700, "textMuted", "start", SANS);
+            c.t(
+                x + w + 8.0,
+                y + 15.0,
+                "estado:",
+                9.5,
+                700,
+                "textMuted",
+                "start",
+                SANS,
+            );
             let x0 = x + w + 12.0 + ancho_texto("estado:", 9.5);
             c.vacio(x0, x0 + 52.0, y + 17.0);
         }
@@ -910,10 +1134,24 @@ fn dibujar_objeto(
         }
         if en_stack {
             // Dentro del marco no hay lugar a la derecha: el estado va en la cabecera.
-            let xr = x + w - 8.0 - o.direccion.as_ref().map(|d| ancho_texto(d, 9.5) + 8.0).unwrap_or(0.0);
+            let xr = x + w
+                - 8.0
+                - o.direccion
+                    .as_ref()
+                    .map(|d| ancho_texto(d, 9.5) + 8.0)
+                    .unwrap_or(0.0);
             c.t(xr, y + 15.0, e, 9.5, 700, "textMuted", "end", SANS);
         } else {
-            c.t(x + w + 8.0, y + 15.0, e, 9.5, 700, "textMuted", "start", SANS);
+            c.t(
+                x + w + 8.0,
+                y + 15.0,
+                e,
+                9.5,
+                700,
+                "textMuted",
+                "start",
+                SANS,
+            );
         }
     }
     // Una caja sin datos legibles: la memoria terminada no tiene un valor que leer.
@@ -932,25 +1170,56 @@ fn dibujar_objeto(
             // Los índices van arriba: abajo salen las referencias de las celdas.
             let cy = y + ALTO_CABECERA + 18.0;
             if e.is_empty() {
-                c.t(x + 10.0, cy + 19.0, "length 0", 10.0, 400, "textSub", "start", MONO);
+                c.t(
+                    x + 10.0,
+                    cy + 19.0,
+                    "length 0",
+                    10.0,
+                    400,
+                    "textSub",
+                    "start",
+                    MONO,
+                );
             }
             for (k, r) in e.iter().enumerate() {
                 let cx = x + 8.0 + k as f64 * ANCHO_CELDA;
-                destinos.insert(format!("{}[{k}]", o.id), destino(Parte::Celda(k), (cx, cy, ANCHO_CELDA, ALTO_CELDA)));
+                destinos.insert(
+                    format!("{}[{k}]", o.id),
+                    destino(Parte::Celda(k), (cx, cy, ANCHO_CELDA, ALTO_CELDA)),
+                );
                 vacia(c, cx, cy, ANCHO_CELDA, ALTO_CELDA, 0.0);
-                c.t(cx + ANCHO_CELDA / 2.0, cy - 5.0, &format!("[{k}]"), 9.0, 400, "textSub", "middle", MONO);
+                c.t(
+                    cx + ANCHO_CELDA / 2.0,
+                    cy - 5.0,
+                    &format!("[{k}]"),
+                    9.0,
+                    400,
+                    "textSub",
+                    "middle",
+                    MONO,
+                );
                 if terminado {
                     continue;
                 }
-                if let Some((desde, destino)) = dibujar_valor(c, r, cx, cy, ANCHO_CELDA, ALTO_CELDA, op) {
+                if let Some((desde, destino)) =
+                    dibujar_valor(c, r, cx, cy, ANCHO_CELDA, ALTO_CELDA, op)
+                {
                     let n = carriles_bajo.entry(o.id.clone()).or_insert(0);
                     *n += 1;
                     let bajo = fondo + 2.0 + *n as f64 * 4.0;
-                    flechas.push(Flecha { desde, destino, del_stack: en_stack, bajo: Some(bajo) });
+                    flechas.push(Flecha {
+                        desde,
+                        destino,
+                        del_stack: en_stack,
+                        bajo: Some(bajo),
+                    });
                 }
             }
             let fin = x + 8.0 + e.len() as f64 * ANCHO_CELDA;
-            destinos.insert(format!("{}[{}]", o.id, e.len()), destino(Parte::Celda(e.len()), (fin, cy, 0.0, ALTO_CELDA)));
+            destinos.insert(
+                format!("{}[{}]", o.id, e.len()),
+                destino(Parte::Celda(e.len()), (fin, cy, 0.0, ALTO_CELDA)),
+            );
         }
         Contenido::Campos(campos) => {
             let ancho_valores = campos.iter().map(ancho_valor).fold(36.0, f64::max);
@@ -960,14 +1229,30 @@ fn dibujar_objeto(
                     format!("{}.{}", o.id, r.nombre),
                     destino(Parte::Campo(r.nombre.clone()), (x, fy, w, ALTO_CAJA)),
                 );
-                c.t(x + 8.0, fy + ALTO_CAJA / 2.0 + 4.0, &r.rotulo(), 10.5, 400, color_rotulo, "start", MONO);
+                c.t(
+                    x + 8.0,
+                    fy + ALTO_CAJA / 2.0 + 4.0,
+                    &r.rotulo(),
+                    10.5,
+                    400,
+                    color_rotulo,
+                    "start",
+                    MONO,
+                );
                 let vx = x + w - ancho_valores - 8.0;
                 vacia(c, vx, fy, ancho_valores, ALTO_CAJA, 2.0);
                 if terminado {
                     continue;
                 }
-                if let Some((desde, destino)) = dibujar_valor(c, r, vx, fy, ancho_valores, ALTO_CAJA, op) {
-                    flechas.push(Flecha { desde, destino, del_stack: en_stack, bajo: None });
+                if let Some((desde, destino)) =
+                    dibujar_valor(c, r, vx, fy, ancho_valores, ALTO_CAJA, op)
+                {
+                    flechas.push(Flecha {
+                        desde,
+                        destino,
+                        del_stack: en_stack,
+                        bajo: None,
+                    });
                 }
             }
         }
@@ -977,7 +1262,16 @@ fn dibujar_objeto(
             } else if t.is_empty() || op.sin_valores {
                 c.vacio(x + 12.0, x + w - 12.0, fy + ALTO_CAJA - 4.0);
             } else {
-                c.t(x + w / 2.0, fy + ALTO_CAJA / 2.0 + 4.0, t, 11.5, 700, "textMain", "middle", MONO);
+                c.t(
+                    x + w / 2.0,
+                    fy + ALTO_CAJA / 2.0 + 4.0,
+                    t,
+                    11.5,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
             }
         }
     }
@@ -985,7 +1279,12 @@ fn dibujar_objeto(
 
 /// Lleva una flecha hasta una celda (o el límite de un arreglo) por debajo de su objeto, desde
 /// la columna `gx`.
-fn entrar_por_abajo(puntos: &mut Vec<Punto>, gx: f64, d: &Destino, carriles_bajo: &mut HashMap<String, usize>) {
+fn entrar_por_abajo(
+    puntos: &mut Vec<Punto>,
+    gx: f64,
+    d: &Destino,
+    carriles_bajo: &mut HashMap<String, usize>,
+) {
     let n = carriles_bajo.entry(d.base.clone()).or_insert(0);
     *n += 1;
     let yb = d.fondo + 2.0 + *n as f64 * 4.0;
@@ -1006,13 +1305,26 @@ fn trazar(c: &mut Lienzo, puntos: &[Punto], colgante: bool) {
     }
     if !colgante {
         if puntos.len() == 2 {
-            c.linea(puntos[0].0, puntos[0].1, puntos[1].0, puntos[1].1, "accentPrimary", 1.6, Some("main"), "");
+            c.linea(
+                puntos[0].0,
+                puntos[0].1,
+                puntos[1].0,
+                puntos[1].1,
+                "accentPrimary",
+                1.6,
+                Some("main"),
+                "",
+            );
         } else {
             c.ruta(puntos);
         }
         return;
     }
-    let camino: String = puntos.iter().map(|(x, y)| format!("{x:.1} {y:.1}")).collect::<Vec<_>>().join(" L ");
+    let camino: String = puntos
+        .iter()
+        .map(|(x, y)| format!("{x:.1} {y:.1}"))
+        .collect::<Vec<_>>()
+        .join(" L ");
     c.add(format!(
         r#"<path d="M {camino}" fill="none" stroke="{}" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#flecha-sub-{})" data-colgante="1"/>"#,
         c.pal.stroke_sub, c.sufijo
@@ -1026,9 +1338,27 @@ fn trazar(c: &mut Lienzo, puntos: &[Punto], colgante: bool) {
         })
         .unwrap();
     if a.0 == b.0 {
-        c.t(a.0 + 4.0, (a.1 + b.1) / 2.0 + 3.0, COLGANTE, 9.0, 700, "textMuted", "start", SANS);
+        c.t(
+            a.0 + 4.0,
+            (a.1 + b.1) / 2.0 + 3.0,
+            COLGANTE,
+            9.0,
+            700,
+            "textMuted",
+            "start",
+            SANS,
+        );
     } else {
-        c.t((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0 - 4.0, COLGANTE, 9.0, 700, "textMuted", "middle", SANS);
+        c.t(
+            (a.0 + b.0) / 2.0,
+            (a.1 + b.1) / 2.0 - 4.0,
+            COLGANTE,
+            9.0,
+            700,
+            "textMuted",
+            "middle",
+            SANS,
+        );
     }
 }
 
@@ -1051,30 +1381,93 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
             r#"<rect x="0" y="{y:.1}" width="{ancho_stack:.1}" height="{alto:.1}" rx="4" fill="none" stroke="{}" stroke-width="1.4" stroke-dasharray="6 3"/>"#,
             c.pal.stroke_muted
         ));
-        c.t(8.0, y + 15.5, &rotulo_terminado(f), 11.0, 700, "textMuted", "start", MONO);
+        c.t(
+            8.0,
+            y + 15.5,
+            &rotulo_terminado(f),
+            11.0,
+            700,
+            "textMuted",
+            "start",
+            MONO,
+        );
         let mut oy = y + ALTO_CABECERA + 6.0;
         for o in automaticos_de(v, None, f) {
             let (_, h) = medir_objeto(o);
             let estado = estado_objeto(o, &vivos, v, op);
-            dibujar_objeto(c, o, (8.0, oy, ancho_stack - 16.0, h), estado, op, &mut destinos, &mut flechas, &mut carriles_bajo);
+            dibujar_objeto(
+                c,
+                o,
+                (8.0, oy, ancho_stack - 16.0, h),
+                estado,
+                op,
+                &mut destinos,
+                &mut flechas,
+                &mut carriles_bajo,
+            );
             oy += h + BAJO_AUTOMATICO + 6.0;
         }
         y += alto + SEP_MARCOS;
     }
     for (i, m) in v.marcos.iter().enumerate().rev() {
         let ancho_valores = medir_marco(m).1;
-        let alto_filas = ALTO_CABECERA + m.ranuras.len().max(if es_c { 0 } else { 1 }) as f64 * ALTO_FILA + 4.0;
-        let alto = (alto_filas + alto_automaticos(automaticos_de(v, Some(i), &m.funcion))).max(ALTO_CABECERA + ALTO_FILA + 4.0);
+        let alto_filas =
+            ALTO_CABECERA + m.ranuras.len().max(if es_c { 0 } else { 1 }) as f64 * ALTO_FILA + 4.0;
+        let alto = (alto_filas + alto_automaticos(automaticos_de(v, Some(i), &m.funcion)))
+            .max(ALTO_CABECERA + ALTO_FILA + 4.0);
         let tope = i + 1 == v.marcos.len();
-        c.r(0.0, y, ancho_stack, alto, "fillCell", if tope { 2.2 } else { 1.5 }, 4.0);
-        c.r(0.0, y, ancho_stack, ALTO_CABECERA, "fillHeader", if tope { 2.2 } else { 1.5 }, 4.0);
-        c.t(8.0, y + 15.5, &titulo_marco(&m.funcion), 11.0, 700, "textMain", "start", MONO);
+        c.r(
+            0.0,
+            y,
+            ancho_stack,
+            alto,
+            "fillCell",
+            if tope { 2.2 } else { 1.5 },
+            4.0,
+        );
+        c.r(
+            0.0,
+            y,
+            ancho_stack,
+            ALTO_CABECERA,
+            "fillHeader",
+            if tope { 2.2 } else { 1.5 },
+            4.0,
+        );
+        c.t(
+            8.0,
+            y + 15.5,
+            &titulo_marco(&m.funcion),
+            11.0,
+            700,
+            "textMain",
+            "start",
+            MONO,
+        );
         for (k, r) in m.ranuras.iter().enumerate() {
             let fy = y + ALTO_CABECERA + k as f64 * ALTO_FILA + (ALTO_FILA - ALTO_CAJA) / 2.0;
-            c.t(8.0, fy + ALTO_CAJA / 2.0 + 4.0, &r.rotulo(), 10.5, 400, "textMain", "start", MONO);
+            c.t(
+                8.0,
+                fy + ALTO_CAJA / 2.0 + 4.0,
+                &r.rotulo(),
+                10.5,
+                400,
+                "textMain",
+                "start",
+                MONO,
+            );
             let vx = ancho_stack - ancho_valores - 8.0;
             if let Some(d) = &r.direccion {
-                c.t(vx - 6.0, fy + ALTO_CAJA / 2.0 + 3.5, d, 9.0, 400, "textMuted", "end", MONO);
+                c.t(
+                    vx - 6.0,
+                    fy + ALTO_CAJA / 2.0 + 3.5,
+                    d,
+                    9.0,
+                    400,
+                    "textMuted",
+                    "end",
+                    MONO,
+                );
             }
             c.r(vx, fy, ancho_valores, ALTO_CAJA, "fillPointerBox", 1.4, 2.0);
             if let Some(id) = &r.id {
@@ -1092,24 +1485,48 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
                     },
                 );
             }
-            if let Some((desde, destino)) = dibujar_valor(c, r, vx, fy, ancho_valores, ALTO_CAJA, op) {
-                flechas.push(Flecha { desde, destino, del_stack: true, bajo: None });
+            if let Some((desde, destino)) =
+                dibujar_valor(c, r, vx, fy, ancho_valores, ALTO_CAJA, op)
+            {
+                flechas.push(Flecha {
+                    desde,
+                    destino,
+                    del_stack: true,
+                    bajo: None,
+                });
             }
         }
         let mut oy = y + alto_filas + 2.0;
         for o in automaticos_de(v, Some(i), &m.funcion) {
             let (_, h) = medir_objeto(o);
             let estado = estado_objeto(o, &vivos, v, op);
-            dibujar_objeto(c, o, (8.0, oy, ancho_stack - 16.0, h), estado, op, &mut destinos, &mut flechas, &mut carriles_bajo);
+            dibujar_objeto(
+                c,
+                o,
+                (8.0, oy, ancho_stack - 16.0, h),
+                estado,
+                op,
+                &mut destinos,
+                &mut flechas,
+                &mut carriles_bajo,
+            );
             oy += h + BAJO_AUTOMATICO + 6.0;
         }
         y += alto + SEP_MARCOS;
     }
-    let fin_stack = if v.marcos.is_empty() && v.terminados.is_empty() { y_inicio } else { y - SEP_MARCOS };
+    let fin_stack = if v.marcos.is_empty() && v.terminados.is_empty() {
+        y_inicio
+    } else {
+        y - SEP_MARCOS
+    };
 
     // Heap: los objetos en una columna; los de un grupo, dentro de un recuadro.
     let hueco = if op.zonas.is_some() { 110.0 } else { 90.0 };
-    let x_heap = if d.ancho_stack == 0.0 { 14.0 } else { ancho_stack + hueco };
+    let x_heap = if d.ancho_stack == 0.0 {
+        14.0
+    } else {
+        ancho_stack + hueco
+    };
     let ancho_objetos = d.ancho_objetos;
     let mut fin_heap = y_inicio;
     let hay_grupos = !d.grupos.is_empty();
@@ -1130,9 +1547,19 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
         let estado = estado_objeto(o, &vivos, v, op);
         if estado.is_some() || (op.sin_estados && es_c) {
             let rotulo = if es_c { VIDA_TERMINADA } else { "inalcanzable" };
-            ancho_marcas = ancho_marcas.max(x_heap + ancho_objetos + 8.0 + ancho_texto(rotulo, 9.5) + 6.0);
+            ancho_marcas =
+                ancho_marcas.max(x_heap + ancho_objetos + 8.0 + ancho_texto(rotulo, 9.5) + 6.0);
         }
-        dibujar_objeto(c, o, (x, y, w, h), estado, op, &mut destinos, &mut flechas, &mut carriles_bajo);
+        dibujar_objeto(
+            c,
+            o,
+            (x, y, w, h),
+            estado,
+            op,
+            &mut destinos,
+            &mut flechas,
+            &mut carriles_bajo,
+        );
     }
 
     // Flechas: del stack, al borde izquierdo del objeto; entre objetos, por un canal a la derecha
@@ -1146,7 +1573,12 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
     let borde_canal = borde_heap + 14.0;
     let mut max_x = 0.0_f64;
     let mut max_y = 0.0_f64;
-    let terminados: HashSet<&str> = v.objetos.iter().filter(|o| o.terminado).map(|o| o.id.as_str()).collect();
+    let terminados: HashSet<&str> = v
+        .objetos
+        .iter()
+        .filter(|o| o.terminado)
+        .map(|o| o.id.as_str())
+        .collect();
     for f in &flechas {
         let d = &destinos[&f.destino];
         let colgante = terminados.contains(d.base.as_str()) && !op.sin_estados;
@@ -1231,8 +1663,26 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
         let d = &destinos[&f.destino];
         if let Parte::Celda(k) = d.parte {
             if d.w == 0.0 {
-                c.linea(d.x, d.y - 12.0, d.x, d.y + d.h + 4.0, "strokeMain", 1.6, None, "4 2");
-                c.t(d.x + 3.0, d.y - 5.0, &format!("[{k}]"), 9.0, 700, "textMuted", "start", MONO);
+                c.linea(
+                    d.x,
+                    d.y - 12.0,
+                    d.x,
+                    d.y + d.h + 4.0,
+                    "strokeMain",
+                    1.6,
+                    None,
+                    "4 2",
+                );
+                c.t(
+                    d.x + 3.0,
+                    d.y - 5.0,
+                    &format!("[{k}]"),
+                    9.0,
+                    700,
+                    "textMuted",
+                    "start",
+                    MONO,
+                );
                 max_x = max_x.max(d.x + 3.0 + ancho_texto(&format!("[{k}]"), 9.0));
             }
         }
@@ -1255,8 +1705,19 @@ fn dibujar_vista(c: &mut Lienzo, v: &Vista, top: f64, op: &Opciones, d: &Disposi
             zona(c, -6.0, ancho_stack + 10.0, top + 2.0, alto + 4.0, z_stack);
         }
         let hay_estaticos = v.objetos.iter().any(|o| o.almacen == Almacen::Estatico);
-        let titulo = if hay_estaticos && z_heap == "Heap" { "Heap y estático".to_string() } else { z_heap.clone() };
-        zona(c, x_heap - 16.0, ancho + 6.0, top + 2.0, alto + 4.0, &titulo);
+        let titulo = if hay_estaticos && z_heap == "Heap" {
+            "Heap y estático".to_string()
+        } else {
+            z_heap.clone()
+        };
+        zona(
+            c,
+            x_heap - 16.0,
+            ancho + 6.0,
+            top + 2.0,
+            alto + 4.0,
+            &titulo,
+        );
         ancho += 6.0;
         alto += 8.0;
     }
@@ -1279,7 +1740,12 @@ fn render(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         Some(Value::String(v)) if v == "java" => Lenguaje::Java,
         Some(Value::String(v)) if v == "python" => Lenguaje::Python,
         Some(Value::String(v)) if v == "c" => Lenguaje::C,
-        Some(otro) => return Err(error(format!("variante no soportada: {} (java, python o c)", texto(otro)))),
+        Some(otro) => {
+            return Err(error(format!(
+                "variante no soportada: {} (java, python o c)",
+                texto(otro)
+            )))
+        }
     };
     LENGUAJE.with(|p| p.set(lenguaje));
     let resultado = render_con_estilo(c, b);
@@ -1307,14 +1773,19 @@ fn render_con_estilo(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
             return Err(error("'snapshots' tiene que ser una lista de instantes, cada uno con 'frames' y 'objects'"));
         };
         if lista.len() > MAX_VISTAS {
-            return Err(error(format!("hay {} instantes; el máximo es {MAX_VISTAS}", lista.len())));
+            return Err(error(format!(
+                "hay {} instantes; el máximo es {MAX_VISTAS}",
+                lista.len()
+            )));
         }
         lista
             .iter()
             .enumerate()
             .map(|(i, s)| {
                 let Some(obj) = s.as_object() else {
-                    return Err(error(format!("el instante {i} tiene que ser un objeto con 'frames' y 'objects'")));
+                    return Err(error(format!(
+                        "el instante {i} tiene que ser un objeto con 'frames' y 'objects'"
+                    )));
                 };
                 leer_vista(obj, &format!("instante {}", i + 1))
             })
@@ -1333,7 +1804,10 @@ fn render_con_estilo(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
     let (mut ancho, mut alto) = (0.0_f64, top);
     for (i, v) in vistas.iter().enumerate() {
         let mut sub = sub_lienzo(c);
-        let rotulo = v.rotulo.clone().unwrap_or_else(|| format!("Instante {}", i + 1));
+        let rotulo = v
+            .rotulo
+            .clone()
+            .unwrap_or_else(|| format!("Instante {}", i + 1));
         sub.t(0.0, 14.0, &rotulo, 11.5, 700, "textMain", "start", SANS);
         let (w, h) = dibujar_vista(&mut sub, v, 20.0, &op, &d);
         agregar_sub_lienzo(c, x, y, sub);
@@ -1426,7 +1900,11 @@ mod tests {
         // p → N1, N1.sig → N2, y N2.sig → N2 (a sí mismo).
         assert_eq!(flechas(&s), 3);
         let dibujo = s.split("</defs>").nth(1).unwrap();
-        assert_eq!(dibujo.matches("<path d=\"M ").count(), 2, "las referencias entre objetos van por el canal");
+        assert_eq!(
+            dibujo.matches("<path d=\"M ").count(),
+            2,
+            "las referencias entre objetos van por el canal"
+        );
     }
 
     #[test]
@@ -1438,7 +1916,10 @@ mod tests {
         }))
         .unwrap();
         assert!(s.contains("inalcanzable"));
-        assert!(s.contains("&quot;Ana&quot;"), "los textos van entre comillas");
+        assert!(
+            s.contains("&quot;Ana&quot;"),
+            "los textos van entre comillas"
+        );
         let sin = svg(json!({
             "type": "object_heap", "markUnreachable": false,
             "frames": [{"function": "main", "vars": [{"name": "p", "ref": null}]}],
@@ -1488,7 +1969,11 @@ mod tests {
         .unwrap();
         assert!(s.contains(">Al llamar<"));
         assert_eq!(flechas(&s), 4);
-        assert_eq!(s.matches("A : int[]").count(), 2, "el mismo objeto en los dos instantes");
+        assert_eq!(
+            s.matches("A : int[]").count(),
+            2,
+            "el mismo objeto en los dos instantes"
+        );
     }
 
     #[test]
@@ -1505,7 +1990,10 @@ mod tests {
     #[test]
     fn errores() {
         let casos = [
-            (json!({"type": "object_heap"}), "no hay 'frames' ni 'objects'"),
+            (
+                json!({"type": "object_heap"}),
+                "no hay 'frames' ni 'objects'",
+            ),
             (
                 json!({"type": "object_heap", "objects": [{"id": "A"}, {"id": "A"}]}),
                 "el ID 'A' está repetido",
@@ -1522,7 +2010,10 @@ mod tests {
                 json!({"type": "object_heap", "objects": [{"id": "A", "fields": [], "elements": []}]}),
                 "sólo uno de",
             ),
-            (json!({"type": "object_heap", "objects": [{"type": "X"}]}), "no tiene 'id'"),
+            (
+                json!({"type": "object_heap", "objects": [{"type": "X"}]}),
+                "no tiene 'id'",
+            ),
             (
                 json!({"type": "object_heap", "snapshots": [], "frames": []}),
                 "no los dos",
@@ -1547,9 +2038,19 @@ mod tests {
         for caso in casos {
             let b = caso.as_object().unwrap();
             let tinta = reg.renderizar(b, true).unwrap();
-            assert_eq!(tinta, reg.renderizar(b, true).unwrap(), "no determinista: {caso}");
-            assert_ne!(tinta, reg.renderizar(b, false).unwrap(), "tinta y color iguales: {caso}");
-            assert!(tinta.starts_with("<svg ") && tinta.ends_with("</svg>") && !tinta.contains("NaN"));
+            assert_eq!(
+                tinta,
+                reg.renderizar(b, true).unwrap(),
+                "no determinista: {caso}"
+            );
+            assert_ne!(
+                tinta,
+                reg.renderizar(b, false).unwrap(),
+                "tinta y color iguales: {caso}"
+            );
+            assert!(
+                tinta.starts_with("<svg ") && tinta.ends_with("</svg>") && !tinta.contains("NaN")
+            );
         }
     }
 
@@ -1565,16 +2066,30 @@ mod tests {
             ]
         }))
         .unwrap();
-        assert!(s.contains("><módulo><") || s.contains(">&lt;módulo&gt;<"), "el ámbito queda sin paréntesis");
+        assert!(
+            s.contains("><módulo><") || s.contains(">&lt;módulo&gt;<"),
+            "el ámbito queda sin paréntesis"
+        );
         assert!(s.contains(">None<"), "None como valor rotulado");
-        assert!(s.contains(">&#x27;siete&#x27;<"), "los textos como en Python");
+        assert!(
+            s.contains(">&#x27;siete&#x27;<"),
+            "los textos como en Python"
+        );
         assert_eq!(flechas(&s), 4);
         // Las dos referencias a I entran por su borde derecho, en el mismo x.
         let dibujo = s.split("</defs>").nth(1).unwrap();
         let finales: Vec<&str> = dibujo
             .split("<path d=\"M ")
             .skip(1)
-            .map(|p| p[..p.find('"').unwrap()].rsplit(" L ").next().unwrap().split(' ').next().unwrap())
+            .map(|p| {
+                p[..p.find('"').unwrap()]
+                    .rsplit(" L ")
+                    .next()
+                    .unwrap()
+                    .split(' ')
+                    .next()
+                    .unwrap()
+            })
             .collect();
         assert_eq!(finales.len(), 2);
         assert_eq!(finales[0], finales[1]);
@@ -1608,7 +2123,10 @@ mod tests {
             Valor::Ref(Some(d)) => d.clone(),
             otro => panic!("{otro:?}"),
         };
-        assert_eq!((destino(&vistas[1], 0), destino(&vistas[1], 1)), ("A".to_string(), "B".to_string()));
+        assert_eq!(
+            (destino(&vistas[1], 0), destino(&vistas[1], 1)),
+            ("A".to_string(), "B".to_string())
+        );
         // A queda en el mismo lugar en los dos instantes, aunque B se declare antes.
         let s = svg(b).unwrap();
         let ys: Vec<&str> = s
@@ -1621,7 +2139,10 @@ mod tests {
             .collect();
         assert_eq!(ys.len(), 2);
         assert_eq!(ys[0], ys[1]);
-        assert!(error_de(json!({"type": "object_heap", "variant": "cobol", "objects": [{"id": "A"}]})).contains("java, python o c"));
+        assert!(error_de(
+            json!({"type": "object_heap", "variant": "cobol", "objects": [{"id": "A"}]})
+        )
+        .contains("java, python o c"));
     }
 
     fn colgantes(svg: &str) -> usize {
@@ -1640,10 +2161,20 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(flechas(&s), 2, "pp → q y q → B1");
-        assert!(s.contains(">int **pp<") && s.contains(">int *q<"), "declaraciones de C");
+        assert!(
+            s.contains(">int **pp<") && s.contains(">int *q<"),
+            "declaraciones de C"
+        );
         assert!(s.contains(">indeterminado<") && s.contains(">0x5000<"));
         // pp entra a la caja de q por la derecha, desde el canal entre el stack y el heap.
-        assert_eq!(s.split("</defs>").nth(1).unwrap().matches("<path d=\"M ").count(), 1);
+        assert_eq!(
+            s.split("</defs>")
+                .nth(1)
+                .unwrap()
+                .matches("<path d=\"M ")
+                .count(),
+            1
+        );
     }
 
     #[test]
@@ -1663,7 +2194,10 @@ mod tests {
         assert_eq!(flechas(&s), 3);
         assert!(s.contains(">struct vec a<") && s.contains(">int cuenta<"));
         assert!(s.contains(">estático<") && s.contains(">Heap y estático<"));
-        assert!(s.contains("stroke-dasharray=\"4 2\""), "el límite excluido se marca sin una celda");
+        assert!(
+            s.contains("stroke-dasharray=\"4 2\""),
+            "el límite excluido se marca sin una celda"
+        );
         assert!(!s.contains(">fuga<"), "D es alcanzable desde los locales");
     }
 
@@ -1681,8 +2215,14 @@ mod tests {
         assert_eq!(colgantes(&s), 2, "p y q quedan colgantes");
         assert_eq!(flechas(&s), 1, "sólo r es una referencia válida");
         assert!(s.contains(">vida terminada<") && s.matches(">colgante<").count() == 2);
-        assert!(!s.contains(">41<") && !s.contains(">42<"), "la memoria liberada no muestra valores");
-        assert!(s.contains(">B : int[2]<") && s.contains(">N : int[2]<"), "dos objetos aunque compartan la dirección");
+        assert!(
+            !s.contains(">41<") && !s.contains(">42<"),
+            "la memoria liberada no muestra valores"
+        );
+        assert!(
+            s.contains(">B : int[2]<") && s.contains(">N : int[2]<"),
+            "dos objetos aunque compartan la dirección"
+        );
         // Para completar: sin rótulos ni guiones que delaten el estado.
         let mut b = bloque;
         b["blankStates"] = json!(true);
@@ -1714,18 +2254,51 @@ mod tests {
         let base = |objetos: Value, vars: Value| json!({"type": "object_heap", "variant": "c", "frames": [{"function": "main", "vars": vars}], "objects": objetos});
         let a = json!([{"id": "A", "type": "int[2]", "elements": [1, 2]}]);
         let casos = [
-            (base(a.clone(), json!([{"name": "p", "ref": "A[3]"}])), "fuera de 'A'"),
-            (base(a.clone(), json!([{"name": "p", "ref": "A.x"}])), "no tiene campos"),
-            (base(a.clone(), json!([{"name": "p", "ref": "Z"}])), "no es un objeto ni una variable"),
-            (base(a.clone(), json!([{"name": "p", "ref": "A[x"}])), "ID.campo o ID[i]"),
-            (base(a.clone(), json!([{"name": "p", "indeterminate": true, "value": 3}])), "no lleva 'value'"),
-            (base(json!([{"id": "x", "type": "int", "storage": "auto", "frame": "f", "value": 1}]), json!([])), "si ya terminó"),
-            (base(json!([{"id": "x", "storage": "pila"}]), json!([])), "'storage'"),
             (
-                base(json!([{"id": "A", "address": "0x1"}, {"id": "B", "address": "0x1"}]), json!([])),
+                base(a.clone(), json!([{"name": "p", "ref": "A[3]"}])),
+                "fuera de 'A'",
+            ),
+            (
+                base(a.clone(), json!([{"name": "p", "ref": "A.x"}])),
+                "no tiene campos",
+            ),
+            (
+                base(a.clone(), json!([{"name": "p", "ref": "Z"}])),
+                "no es un objeto ni una variable",
+            ),
+            (
+                base(a.clone(), json!([{"name": "p", "ref": "A[x"}])),
+                "ID.campo o ID[i]",
+            ),
+            (
+                base(
+                    a.clone(),
+                    json!([{"name": "p", "indeterminate": true, "value": 3}]),
+                ),
+                "no lleva 'value'",
+            ),
+            (
+                base(
+                    json!([{"id": "x", "type": "int", "storage": "auto", "frame": "f", "value": 1}]),
+                    json!([]),
+                ),
+                "si ya terminó",
+            ),
+            (
+                base(json!([{"id": "x", "storage": "pila"}]), json!([])),
+                "'storage'",
+            ),
+            (
+                base(
+                    json!([{"id": "A", "address": "0x1"}, {"id": "B", "address": "0x1"}]),
+                    json!([]),
+                ),
                 "vivos en la misma dirección",
             ),
-            (base(a.clone(), json!([{"name": "p", "id": "A"}])), "repetido"),
+            (
+                base(a.clone(), json!([{"name": "p", "id": "A"}])),
+                "repetido",
+            ),
         ];
         for (bloque, esperado) in casos {
             let e = error_de(bloque.clone());

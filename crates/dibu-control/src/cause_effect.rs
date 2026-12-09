@@ -38,7 +38,9 @@ fn texto_opt(m: &serde_json::Map<String, Value>, k: &str) -> String {
 
 pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let Some(causes_v) = b.get("causes").and_then(Value::as_array) else {
-        return Err(err("falta 'causes' (lista de {id, tag, description, voting, sil})"));
+        return Err(err(
+            "falta 'causes' (lista de {id, tag, description, voting, sil})",
+        ));
     };
     let Some(effects_v) = b.get("effects").and_then(Value::as_array) else {
         return Err(err("falta 'effects' (lista de {id, tag, action, time})"));
@@ -113,12 +115,16 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
 
     if let Some(mat_v) = b.get("matrix").filter(|v| !v.is_null()) {
         let Some(mat) = mat_v.as_array() else {
-            return Err(err("'matrix' tiene que ser una lista de [cause, effect] o {cause, effect, mark}"));
+            return Err(err(
+                "'matrix' tiene que ser una lista de [cause, effect] o {cause, effect, mark}",
+            ));
         };
         for (i, item) in mat.iter().enumerate() {
             let (cid, eid, marca, blanco) = if let Some(arr) = item.as_array() {
                 if arr.len() < 2 || arr.len() > 3 {
-                    return Err(err(format!("matrix[{i}]: se espera [cause, effect] o [cause, effect, mark]")));
+                    return Err(err(format!(
+                        "matrix[{i}]: se espera [cause, effect] o [cause, effect, mark]"
+                    )));
                 }
                 let m = arr
                     .get(2)
@@ -131,7 +137,11 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
                 let eid = texto_opt(m, "effect");
                 let mk = {
                     let s = texto_opt(m, "mark");
-                    if s.is_empty() { "X".into() } else { s }
+                    if s.is_empty() {
+                        "X".into()
+                    } else {
+                        s
+                    }
                 };
                 (cid, eid, mk, bool_opt(m, "blank", false))
             } else {
@@ -232,7 +242,16 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
     let mut xc = x0;
     let mut dib_cab = |titulo: &str, w: f64| {
         if w > 0.0 {
-            c.t(xc + w / 2.0, y_grid - 6.5, titulo, 9.0, 700, "textMain", "middle", SANS);
+            c.t(
+                xc + w / 2.0,
+                y_grid - 6.5,
+                titulo,
+                9.0,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+            );
             xc += w;
         }
     };
@@ -276,18 +295,54 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             ));
         }
         let mut xcol = x0;
-        c.t(xcol + 6.0, yf + row_h * 0.68, &causa.tag, 9.0, 700, "textMain", "start", MONO);
+        c.t(
+            xcol + 6.0,
+            yf + row_h * 0.68,
+            &causa.tag,
+            9.0,
+            700,
+            "textMain",
+            "start",
+            MONO,
+        );
         xcol += w_tag;
         if hay_desc {
-            c.t(xcol + 6.0, yf + row_h * 0.68, &causa.desc, 8.5, 400, "textMain", "start", SANS);
+            c.t(
+                xcol + 6.0,
+                yf + row_h * 0.68,
+                &causa.desc,
+                8.5,
+                400,
+                "textMain",
+                "start",
+                SANS,
+            );
             xcol += w_desc;
         }
         if hay_voting {
-            c.t(xcol + w_vot / 2.0, yf + row_h * 0.68, &causa.voting, 8.5, 600, "textSub", "middle", MONO);
+            c.t(
+                xcol + w_vot / 2.0,
+                yf + row_h * 0.68,
+                &causa.voting,
+                8.5,
+                600,
+                "textSub",
+                "middle",
+                MONO,
+            );
             xcol += w_vot;
         }
         if hay_sil {
-            c.t(xcol + w_sil / 2.0, yf + row_h * 0.68, &causa.sil, 8.5, 700, "textMain", "middle", MONO);
+            c.t(
+                xcol + w_sil / 2.0,
+                yf + row_h * 0.68,
+                &causa.sil,
+                8.5,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
         }
 
         // Celdas de la matriz para esta fila.
@@ -319,18 +374,54 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
         c.linea(x0, yf, x0 + w_izq + grid_w, yf, "strokeSub", 0.7, None, "");
     }
     let mut xsep = x0 + w_tag;
-    c.linea(xsep, y_grid - 20.0, xsep, y_grid + grid_h, "strokeSub", 0.7, None, "");
+    c.linea(
+        xsep,
+        y_grid - 20.0,
+        xsep,
+        y_grid + grid_h,
+        "strokeSub",
+        0.7,
+        None,
+        "",
+    );
     if hay_desc {
         xsep += w_desc;
-        c.linea(xsep, y_grid - 20.0, xsep, y_grid + grid_h, "strokeSub", 0.7, None, "");
+        c.linea(
+            xsep,
+            y_grid - 20.0,
+            xsep,
+            y_grid + grid_h,
+            "strokeSub",
+            0.7,
+            None,
+            "",
+        );
     }
     if hay_voting {
         xsep += w_vot;
-        c.linea(xsep, y_grid - 20.0, xsep, y_grid + grid_h, "strokeSub", 0.7, None, "");
+        c.linea(
+            xsep,
+            y_grid - 20.0,
+            xsep,
+            y_grid + grid_h,
+            "strokeSub",
+            0.7,
+            None,
+            "",
+        );
     }
     if hay_sil {
         xsep += w_sil;
-        c.linea(xsep, y_grid - 20.0, xsep, y_grid + grid_h, "strokeSub", 0.7, None, "");
+        c.linea(
+            xsep,
+            y_grid - 20.0,
+            xsep,
+            y_grid + grid_h,
+            "strokeSub",
+            0.7,
+            None,
+            "",
+        );
     }
     for j in 0..=n_e {
         let ex = x0 + w_izq + j as f64 * col_w;
@@ -342,7 +433,16 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
         w_izq + grid_w,
         c.pal.stroke_main
     ));
-    c.linea(x0 + w_izq, y_grid, x0 + w_izq, y_grid + grid_h, "strokeMain", 1.4, None, "");
+    c.linea(
+        x0 + w_izq,
+        y_grid,
+        x0 + w_izq,
+        y_grid + grid_h,
+        "strokeMain",
+        1.4,
+        None,
+        "",
+    );
 
     let mut alto_total = y_grid + grid_h + 12.0;
     let mostrar_leyenda = bool_opt(b, "legend", !marcas_usadas.is_empty());
@@ -359,7 +459,16 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
         }
         if !items.is_empty() {
             let txt = format!("Leyenda: {}", items.join("   |   "));
-            c.t(x0, alto_total + 6.0, &txt, 8.5, 400, "textSub", "start", SANS);
+            c.t(
+                x0,
+                alto_total + 6.0,
+                &txt,
+                8.5,
+                400,
+                "textSub",
+                "start",
+                SANS,
+            );
             alto_total += 18.0;
         }
     }
@@ -400,7 +509,10 @@ mod tests {
         assert!(svg.contains(">X<") && svg.contains(">T<") && svg.contains(">A<"));
 
         let mut b_blank = b.clone();
-        b_blank.as_object_mut().unwrap().insert("blank".into(), json!(true));
+        b_blank
+            .as_object_mut()
+            .unwrap()
+            .insert("blank".into(), json!(true));
         let svg_blank = reg.renderizar(b_blank.as_object().unwrap(), true).unwrap();
         assert!(svg_blank.contains("stroke-dasharray=\"2 2\""));
     }

@@ -9,10 +9,7 @@ use std::fmt::Write as _;
 // --- Fórmulas químicas y texto con sub/superíndices ------------------------------------------------------
 
 fn es_carga(ch: char) -> bool {
-    matches!(
-        ch,
-        '0'..='9' | '+' | '-' | '−' | '*' | '•' | '·' | '‡'
-    )
+    matches!(ch, '0'..='9' | '+' | '-' | '−' | '*' | '•' | '·' | '‡')
 }
 
 fn es_sub_simple(ch: char) -> bool {
@@ -205,20 +202,9 @@ pub fn encabezado_q(c: &mut Lienzo, bloque: &Bloque) -> f64 {
     }
     if let Some(ref s) = subtitulo {
         let y = if titulo.is_some() { 32.0 } else { 14.0 };
-        c.ancho_min = c.ancho_min.max(
-            tq(
-                c,
-                0.0,
-                y,
-                s,
-                10.5,
-                400,
-                "textMuted",
-                "start",
-                SANS,
-                false,
-            ) + 4.0,
-        );
+        c.ancho_min = c
+            .ancho_min
+            .max(tq(c, 0.0, y, s, 10.5, 400, "textMuted", "start", SANS, false) + 4.0);
     }
     if titulo.is_some() {
         40.0
@@ -626,8 +612,9 @@ pub fn entero(val: &Value, donde: &str) -> Result<i64, ErrorDiagrama> {
             if let Some(i) = n.as_i64() {
                 Ok(i)
             } else if let Some(u) = n.as_u64() {
-                i64::try_from(u)
-                    .map_err(|_| ErrorDiagrama::new(format!("{donde}: {val} fuera de rango entero")))
+                i64::try_from(u).map_err(|_| {
+                    ErrorDiagrama::new(format!("{donde}: {val} fuera de rango entero"))
+                })
             } else if let Some(f) = n.as_f64() {
                 if f.is_finite()
                     && (f - f.round()).abs() < 1e-12

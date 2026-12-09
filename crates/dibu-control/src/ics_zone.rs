@@ -95,7 +95,9 @@ fn validar_conducto(a: &ZonaIcs, b: &ZonaIcs, firewall: bool) -> Option<String> 
 
 pub fn render_ics_zone(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let Some(zv) = b.get("zones").and_then(Value::as_array) else {
-        return Err(err("falta 'zones' (lista de {id, level, label, sl_t?, assets?})"));
+        return Err(err(
+            "falta 'zones' (lista de {id, level, label, sl_t?, assets?})",
+        ));
     };
     if zv.is_empty() {
         return Err(err("'zones' no puede estar vacía"));
@@ -117,7 +119,11 @@ pub fn render_ics_zone(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
             .and_then(|lv| parse_nivel(lv, &format!("zones[{i}].level")))?;
         let label = {
             let l = texto_opt(m, "label");
-            if l.is_empty() { id.clone() } else { l }
+            if l.is_empty() {
+                id.clone()
+            } else {
+                l
+            }
         };
         let sl_t = texto_opt(m, "sl_t");
         let activos = m
@@ -151,7 +157,9 @@ pub fn render_ics_zone(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
             let from = texto_opt(m, "from");
             let to = texto_opt(m, "to");
             let Some(&ia) = por_id.get(&from) else {
-                return Err(err(format!("conduits[{i}].from: zona desconocida {from:?}")));
+                return Err(err(format!(
+                    "conduits[{i}].from: zona desconocida {from:?}"
+                )));
             };
             let Some(&ib) = por_id.get(&to) else {
                 return Err(err(format!("conduits[{i}].to: zona desconocida {to:?}")));
@@ -226,8 +234,16 @@ pub fn render_ics_zone(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     for &nk in &niveles_visibles {
         y_banda.insert(nk, cur_y);
         let es_dmz = nk == 2;
-        let fill = if es_dmz { &c.pal.fill_header } else { &c.pal.background };
-        let dash = if es_dmz { " stroke-dasharray=\"6 3\"" } else { "" };
+        let fill = if es_dmz {
+            &c.pal.fill_header
+        } else {
+            &c.pal.background
+        };
+        let dash = if es_dmz {
+            " stroke-dasharray=\"6 3\""
+        } else {
+            ""
+        };
         c.add(format!(
             r#"<rect x="{x0:.1}" y="{cur_y:.1}" width="{total_w:.1}" height="{banda_h:.1}" fill="{fill}" stroke="{}" stroke-width="1.0"{dash}/>"#,
             c.pal.stroke_sub
@@ -269,10 +285,20 @@ pub fn render_ics_zone(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     for (ci, con) in conductos.iter().enumerate() {
         let a = &zonas[por_id[&con.from]];
         let z = &zonas[por_id[&con.to]];
-        let (ax, ay) = (a.x + a.w / 2.0 + (ci as f64 % 3.0 - 1.0) * 8.0, a.y + if z.y >= a.y { a.h } else { 0.0 });
-        let (zx, zy) = (z.x + z.w / 2.0 + (ci as f64 % 3.0 - 1.0) * 8.0, z.y + if a.y <= z.y { 0.0 } else { z.h });
+        let (ax, ay) = (
+            a.x + a.w / 2.0 + (ci as f64 % 3.0 - 1.0) * 8.0,
+            a.y + if z.y >= a.y { a.h } else { 0.0 },
+        );
+        let (zx, zy) = (
+            z.x + z.w / 2.0 + (ci as f64 % 3.0 - 1.0) * 8.0,
+            z.y + if a.y <= z.y { 0.0 } else { z.h },
+        );
         let es_viol = con.violacion.is_some();
-        let col = if es_viol { "accentPrimary" } else { "strokeMain" };
+        let col = if es_viol {
+            "accentPrimary"
+        } else {
+            "strokeMain"
+        };
         let dash = if es_viol { "5 3" } else { "" };
         let sw = if es_viol { 2.0 } else { 1.4 };
         c.linea(ax, ay, zx, zy, col, sw, Some("main"), dash);
@@ -283,22 +309,66 @@ pub fn render_ics_zone(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
             c.t(mx, my + 3.2, "FW", 7.2, 700, "textMain", "middle", MONO);
         }
         if !con.label.is_empty() {
-            c.t(mx + 16.0, my + 3.0, &con.label, 7.5, 600, "textSub", "start", MONO);
+            c.t(
+                mx + 16.0,
+                my + 3.0,
+                &con.label,
+                7.5,
+                600,
+                "textSub",
+                "start",
+                MONO,
+            );
         }
     }
 
     // Dibujar zonas por encima de los conductos.
     for z in &zonas {
         c.r(z.x, z.y, z.w, z.h, "fillCell", 1.5, 4.0);
-        c.t(z.x + 8.0, z.y + 16.0, &z.label, 8.8, 700, "textMain", "start", SANS);
+        c.t(
+            z.x + 8.0,
+            z.y + 16.0,
+            &z.label,
+            8.8,
+            700,
+            "textMain",
+            "start",
+            SANS,
+        );
         if !z.sl_t.is_empty() {
             let bw = ancho_texto(&z.sl_t, 7.2) + 8.0;
-            c.r(z.x + z.w - bw - 5.0, z.y + 5.0, bw, 13.0, "fillHeader", 0.9, 2.0);
-            c.t(z.x + z.w - bw / 2.0 - 5.0, z.y + 14.0, &z.sl_t, 7.2, 700, "textMain", "middle", MONO);
+            c.r(
+                z.x + z.w - bw - 5.0,
+                z.y + 5.0,
+                bw,
+                13.0,
+                "fillHeader",
+                0.9,
+                2.0,
+            );
+            c.t(
+                z.x + z.w - bw / 2.0 - 5.0,
+                z.y + 14.0,
+                &z.sl_t,
+                7.2,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
         }
         if !z.activos.is_empty() {
             let sub = z.activos.join(", ");
-            c.t(z.x + 8.0, z.y + 33.0, &sub, 7.6, 400, "textSub", "start", MONO);
+            c.t(
+                z.x + 8.0,
+                z.y + 33.0,
+                &sub,
+                7.6,
+                400,
+                "textSub",
+                "start",
+                MONO,
+            );
         }
     }
 
@@ -326,7 +396,10 @@ pub fn render_ics_zone(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
         c.t(
             x0 + 10.0,
             y_audit + 16.0,
-            &format!("Auditoría Purdue / IEC 62443: {} violación(es) detectada(s)", violaciones.len()),
+            &format!(
+                "Auditoría Purdue / IEC 62443: {} violación(es) detectada(s)",
+                violaciones.len()
+            ),
             8.6,
             700,
             "accentPrimary",

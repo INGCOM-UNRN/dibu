@@ -48,7 +48,11 @@ fn render_con_preset_dark_y_archivo_yaml() {
         .arg(&diag)
         .output()
         .unwrap();
-    assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+    assert!(
+        st.status.success(),
+        "{}",
+        String::from_utf8_lossy(&st.stderr)
+    );
     let svg_dark = std::fs::read_to_string(out_dark.join("arr.svg")).unwrap();
     assert!(svg_dark.contains(r##"fill="#0f172a""##));
     assert!(svg_dark.contains(r##"fill="#f8fafc""##));
@@ -68,7 +72,11 @@ fn render_con_preset_dark_y_archivo_yaml() {
         .arg(&diag)
         .output()
         .unwrap();
-    assert!(st2.status.success(), "{}", String::from_utf8_lossy(&st2.stderr));
+    assert!(
+        st2.status.success(),
+        "{}",
+        String::from_utf8_lossy(&st2.stderr)
+    );
     let svg_custom = std::fs::read_to_string(out_custom.join("arr.svg")).unwrap();
     assert!(svg_custom.contains(r##"fill="#fafaf9""##));
     assert!(svg_custom.contains(r##"stroke="#1b365d""##));
@@ -111,7 +119,9 @@ fn batch_soporta_theme_preset_inline_y_error_controlado() {
     assert_eq!(lineas.len(), 3);
 
     let hc_svg = lineas[0]["svg"].as_str().unwrap();
-    assert!(!hc_svg.contains("#334155") && !hc_svg.contains("#475569") && !hc_svg.contains("#64748b"));
+    assert!(
+        !hc_svg.contains("#334155") && !hc_svg.contains("#475569") && !hc_svg.contains("#64748b")
+    );
 
     let custom_svg = lineas[1]["svg"].as_str().unwrap();
     assert!(custom_svg.contains("Fira Code, monospace"));

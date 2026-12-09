@@ -46,7 +46,8 @@ pub struct Pagina {
 /// Lee `page` del bloque y devuelve las medidas de la hoja.
 pub type MedirPaginaFn = fn(&Bloque) -> Result<Pagina, ErrorDiagrama>;
 /// Compone la hoja en `hoja`: el marco, el cajetín y `contenido` (de tamaño `tam`) en el área.
-pub type ComponerPaginaFn = fn(&mut Lienzo, &Bloque, &Pagina, Lienzo, Punto) -> Result<(), ErrorDiagrama>;
+pub type ComponerPaginaFn =
+    fn(&mut Lienzo, &Bloque, &Pagina, Lienzo, Punto) -> Result<(), ErrorDiagrama>;
 
 thread_local! {
     /// El área de dibujo (ancho, alto) de la hoja del render en curso, si es de página completa.
@@ -84,7 +85,10 @@ pub fn con_area_pagina<R>(area: Option<Punto>, f: impl FnOnce() -> R) -> R {
 
 /// ¿El bloque pide el modo de página completa?
 pub fn pide_pagina(bloque: &Bloque) -> bool {
-    !matches!(bloque.get("page"), None | Some(Value::Null) | Some(Value::Bool(false)))
+    !matches!(
+        bloque.get("page"),
+        None | Some(Value::Null) | Some(Value::Bool(false))
+    )
 }
 
 // ---------------------------------------------------------------- valores en blanco
@@ -135,7 +139,9 @@ pub fn plano(v: &Value) -> std::borrow::Cow<'_, Value> {
                 .unwrap_or(Value::String(adentro));
             std::borrow::Cow::Owned(val)
         }
-        (Some(BLANCO_TEXTO), Some(BLANCO_FIN)) => std::borrow::Cow::Owned(Value::String(sin_marcas(s))),
+        (Some(BLANCO_TEXTO), Some(BLANCO_FIN)) => {
+            std::borrow::Cow::Owned(Value::String(sin_marcas(s)))
+        }
         _ => std::borrow::Cow::Borrowed(v),
     }
 }
@@ -160,7 +166,11 @@ pub fn plano_numerico(v: &Value) -> std::borrow::Cow<'_, Value> {
 /// también sale en blanco, así nunca se ve la respuesta.
 pub fn numero_en_blanco(x: f64) -> bool {
     x.is_finite()
-        && NUMEROS_EN_BLANCO.with(|n| n.borrow().iter().any(|y| (x - y).abs() <= 1e-9 * x.abs().max(1.0)))
+        && NUMEROS_EN_BLANCO.with(|n| {
+            n.borrow()
+                .iter()
+                .any(|y| (x - y).abs() <= 1e-9 * x.abs().max(1.0))
+        })
 }
 
 /// `texto` como un valor en blanco (para escribirlo con `Lienzo::t`).
@@ -184,7 +194,9 @@ fn marcar_json(v: &Value) -> Value {
         Value::Bool(b) => Value::String(format!("{BLANCO_ESCALAR}{b}{BLANCO_FIN}")),
         Value::Null => Value::String(format!("{BLANCO_TEXTO}{BLANCO_FIN}")),
         Value::Array(l) => Value::Array(l.iter().map(marcar_json).collect()),
-        Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), marcar_json(x))).collect()),
+        Value::Object(m) => {
+            Value::Object(m.iter().map(|(k, x)| (k.clone(), marcar_json(x))).collect())
+        }
     }
 }
 
@@ -192,7 +204,11 @@ fn marcar_json(v: &Value) -> Value {
 /// número 34). Recorre listas y objetos. Las claves no se tocan.
 pub fn normalizar_blancos(v: Value) -> Value {
     match v {
-        Value::String(s) if s.len() > SUFIJO_BLANCO.len() && s.ends_with(SUFIJO_BLANCO) && !s.chars().any(es_marca) => {
+        Value::String(s)
+            if s.len() > SUFIJO_BLANCO.len()
+                && s.ends_with(SUFIJO_BLANCO)
+                && !s.chars().any(es_marca) =>
+        {
             let adentro = &s[..s.len() - SUFIJO_BLANCO.len()];
             let val = serde_yaml::from_str::<serde_yaml::Value>(adentro)
                 .ok()
@@ -202,7 +218,11 @@ pub fn normalizar_blancos(v: Value) -> Value {
             marcar_json(&val)
         }
         Value::Array(l) => Value::Array(l.into_iter().map(normalizar_blancos).collect()),
-        Value::Object(m) => Value::Object(m.into_iter().map(|(k, x)| (k, normalizar_blancos(x))).collect()),
+        Value::Object(m) => Value::Object(
+            m.into_iter()
+                .map(|(k, x)| (k, normalizar_blancos(x)))
+                .collect(),
+        ),
         otro => otro,
     }
 }
@@ -221,7 +241,11 @@ fn rutas_en_blanco(v: &Value, base: &str, salida: &mut Vec<String>) {
     match v {
         Value::Object(m) => {
             for (k, x) in m {
-                rutas_en_blanco(x, &format!("{base}/{}", k.replace('~', "~0").replace('/', "~1")), salida);
+                rutas_en_blanco(
+                    x,
+                    &format!("{base}/{}", k.replace('~', "~0").replace('/', "~1")),
+                    salida,
+                );
             }
         }
         Value::Array(l) => {
@@ -260,9 +284,9 @@ fn yaml_a_json(y: serde_yaml::Value) -> Result<Value, ErrorDiagrama> {
         Y::Mapping(m) => {
             let mut salida = serde_json::Map::new();
             for (k, x) in m {
-                let k = match serde_json::to_value(k)
-                    .map_err(|e| ErrorDiagrama::new(format!("el bloque no se pudo normalizar a JSON: {e}")))?
-                {
+                let k = match serde_json::to_value(k).map_err(|e| {
+                    ErrorDiagrama::new(format!("el bloque no se pudo normalizar a JSON: {e}"))
+                })? {
                     Value::String(s) => s,
                     otra => otra.to_string(),
                 };
@@ -270,8 +294,9 @@ fn yaml_a_json(y: serde_yaml::Value) -> Result<Value, ErrorDiagrama> {
             }
             Value::Object(salida)
         }
-        otro => serde_json::to_value(otro)
-            .map_err(|e| ErrorDiagrama::new(format!("el bloque no se pudo normalizar a JSON: {e}")))?,
+        otro => serde_json::to_value(otro).map_err(|e| {
+            ErrorDiagrama::new(format!("el bloque no se pudo normalizar a JSON: {e}"))
+        })?,
     })
 }
 
@@ -395,7 +420,9 @@ pub fn bool_opt(b: &Bloque, clave: &str, defecto: bool) -> bool {
 }
 
 pub fn str_opt<'a>(b: &'a Bloque, clave: &str) -> Option<&'a str> {
-    b.get(clave).and_then(Value::as_str).filter(|s| !s.is_empty())
+    b.get(clave)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
 }
 
 pub struct Lienzo {
@@ -518,7 +545,13 @@ impl Lienzo {
         let minimo = ancho_texto("000", size);
         let anchos: Vec<f64> = tramos
             .iter()
-            .map(|(t, b)| if *b { ancho_texto(t, size).max(minimo) } else { ancho_texto(t, size) })
+            .map(|(t, b)| {
+                if *b {
+                    ancho_texto(t, size).max(minimo)
+                } else {
+                    ancho_texto(t, size)
+                }
+            })
             .collect();
         let total: f64 = anchos.iter().sum();
         let mut xi = match ancla {
@@ -541,16 +574,7 @@ impl Lienzo {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn r(
-        &mut self,
-        x: f64,
-        y: f64,
-        w: f64,
-        h: f64,
-        relleno: &str,
-        trazo: f64,
-        rx: f64,
-    ) {
+    pub fn r(&mut self, x: f64, y: f64, w: f64, h: f64, relleno: &str, trazo: f64, rx: f64) {
         self.add(format!(
             r#"<rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="{}" fill="{}" stroke="{}" stroke-width="{}"/>"#,
             fmt_num_clean(rx),
@@ -573,7 +597,9 @@ impl Lienzo {
         guiones: &str,
     ) {
         let marca = match flecha {
-            Some(f) if !f.is_empty() => format!(r#" marker-end="url(#flecha-{f}-{})""#, self.sufijo),
+            Some(f) if !f.is_empty() => {
+                format!(r#" marker-end="url(#flecha-{f}-{})""#, self.sufijo)
+            }
             _ => String::new(),
         };
         let dash = if guiones.is_empty() {
@@ -617,8 +643,26 @@ impl Lienzo {
 
     pub fn null(&mut self, x: f64, y: f64) {
         self.linea(x, y - 10.0, x, y + 10.0, "strokeMain", 2.0, None, "");
-        self.linea(x + 5.0, y - 6.0, x + 5.0, y + 6.0, "strokeMain", 1.5, None, "");
-        self.t(x + 12.0, y + 4.0, "NULL", 10.0, 700, "textMuted", "start", MONO);
+        self.linea(
+            x + 5.0,
+            y - 6.0,
+            x + 5.0,
+            y + 6.0,
+            "strokeMain",
+            1.5,
+            None,
+            "",
+        );
+        self.t(
+            x + 12.0,
+            y + 4.0,
+            "NULL",
+            10.0,
+            700,
+            "textMuted",
+            "start",
+            MONO,
+        );
     }
 }
 
@@ -631,7 +675,9 @@ pub fn encabezado(c: &mut Lienzo, bloque: &Bloque, extra: &str) -> f64 {
     }
     if let Some(t) = titulo {
         c.t(0.0, 16.0, t, 14.0, 700, "textMain", "start", SANS);
-        c.ancho_min = c.ancho_min.max(t.chars().count() as f64 * 8.6 * tipografia_activa().0);
+        c.ancho_min = c
+            .ancho_min
+            .max(t.chars().count() as f64 * 8.6 * tipografia_activa().0);
     }
     let mut partes = Vec::new();
     if let Some(s) = subtitulo {
@@ -644,9 +690,15 @@ pub fn encabezado(c: &mut Lienzo, bloque: &Bloque, extra: &str) -> f64 {
         let texto = partes.join(" | ");
         let y = if titulo.is_some() { 32.0 } else { 14.0 };
         c.t(0.0, y, &texto, 10.5, 400, "textMuted", "start", MONO);
-        c.ancho_min = c.ancho_min.max(texto.chars().count() as f64 * 6.4 * tipografia_activa().0);
+        c.ancho_min = c
+            .ancho_min
+            .max(texto.chars().count() as f64 * 6.4 * tipografia_activa().0);
     }
-    if titulo.is_some() { 40.0 } else { 22.0 }
+    if titulo.is_some() {
+        40.0
+    } else {
+        22.0
+    }
 }
 
 /// Parsea YAML o JSON en una lista de bloques (admite bloque único, lista o `{blocks: [...]}`).
@@ -735,7 +787,9 @@ impl Registro {
         let mut blancos = Vec::new();
         rutas_en_blanco(&raiz, "", &mut blancos);
         if blancos.is_empty() {
-            return self.renderizar_interno(bloque, tema_base, None).map(|(svg, _)| svg);
+            return self
+                .renderizar_interno(bloque, tema_base, None)
+                .map(|(svg, _)| svg);
         }
         // Con valores en blanco, cada uno tiene que cambiar el dibujo: si sin su marca sale igual,
         // el diagrama no lo dibuja en blanco (lo calcula y lo muestra con otro formato, o no lo
@@ -754,7 +808,10 @@ impl Registro {
             Ok(r) => r,
             Err(e) => {
                 for ruta in &blancos {
-                    if self.renderizar_interno(&sin_marca(ruta), tema_base, None).is_ok() {
+                    if self
+                        .renderizar_interno(&sin_marca(ruta), tema_base, None)
+                        .is_ok()
+                    {
                         return Err(ErrorDiagrama::new(format!(
                             "{}: este diagrama no admite un valor en blanco ahí ({})",
                             ruta_legible(ruta),
@@ -766,9 +823,13 @@ impl Registro {
             }
         };
         // Lo que deja un valor en blanco en el SVG: un renglón para completar o `____`.
-        let huellas = |svg: &str| svg.matches(r#"stroke-dasharray="3 2""#).count() + svg.matches("____").count();
+        let huellas = |svg: &str| {
+            svg.matches(r#"stroke-dasharray="3 2""#).count() + svg.matches("____").count()
+        };
         for ruta in &blancos {
-            if let Ok((otro, _)) = self.renderizar_interno(&sin_marca(ruta), tema_base, Some(&sufijo)) {
+            if let Ok((otro, _)) =
+                self.renderizar_interno(&sin_marca(ruta), tema_base, Some(&sufijo))
+            {
                 if otro == svg {
                     return Err(ErrorDiagrama::new(format!(
                         "{}: este diagrama no dibuja ese valor como texto, así que no se puede dejar en blanco",
@@ -912,7 +973,13 @@ impl Registro {
             render_fn(&mut contenido, &interno)?
         };
         let ancho = ancho.max(contenido.ancho_min);
-        if !ancho.is_finite() || !alto.is_finite() || ancho < 0.0 || alto < 0.0 || ancho > MAX_SVG_DIM || alto > MAX_SVG_DIM {
+        if !ancho.is_finite()
+            || !alto.is_finite()
+            || ancho < 0.0
+            || alto < 0.0
+            || ancho > MAX_SVG_DIM
+            || alto > MAX_SVG_DIM
+        {
             return Err(ErrorDiagrama::new(format!(
                 "{tipo}: dimensiones de SVG inválidas ({ancho}×{alto})"
             )));
@@ -931,7 +998,10 @@ impl Registro {
             r#"<defs><marker id="flecha-main-{sufijo}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="{}"/></marker><marker id="flecha-sub-{sufijo}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="{}"/></marker></defs>"#,
             tema.colors.accent_primary, tema.colors.stroke_sub
         );
-        let (w, h) = (fmt_num_clean((pagina.ancho * 100.0).round() / 100.0), fmt_num_clean((pagina.alto * 100.0).round() / 100.0));
+        let (w, h) = (
+            fmt_num_clean((pagina.ancho * 100.0).round() / 100.0),
+            fmt_num_clean((pagina.alto * 100.0).round() / 100.0),
+        );
         let mut svg = String::with_capacity(512 + hoja.partes.len() * 80);
         let _ = write!(
             &mut svg,
@@ -948,7 +1018,11 @@ impl Registro {
         Ok((svg, sufijo))
     }
 
-    pub fn renderizar_bloque_markdown(&self, cuerpo: &str, tinta: bool) -> Result<String, ErrorDiagrama> {
+    pub fn renderizar_bloque_markdown(
+        &self,
+        cuerpo: &str,
+        tinta: bool,
+    ) -> Result<String, ErrorDiagrama> {
         self.renderizar_bloque_markdown_con_tema(cuerpo, &Theme::para_tinta(tinta))
     }
 
@@ -1054,7 +1128,10 @@ mod tests {
 
     #[test]
     fn escape_xml_basico() {
-        assert_eq!(esc("a < b & c > \"d\""), "a &lt; b &amp; c &gt; &quot;d&quot;");
+        assert_eq!(
+            esc("a < b & c > \"d\""),
+            "a &lt; b &amp; c &gt; &quot;d&quot;"
+        );
     }
 
     #[test]
