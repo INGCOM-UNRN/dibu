@@ -951,9 +951,10 @@ fn cajas_de_areas(
                     };
                     c = (c.0.min(x0), c.1.min(y0), c.2.max(x1), c.3.max(y1));
                 }
+                let margen_arriba = if rotulo.is_empty() { 0.7 } else { 1.25 };
                 salida.push((
-                    (c.0 - 0.5, c.1 - 0.9),
-                    (c.2 + 0.5, c.3 + 0.4),
+                    (c.0 - 0.65, c.1 - margen_arriba),
+                    (c.2 + 0.65, c.3 + 0.5),
                     rotulo.clone(),
                 ));
             }
@@ -3049,7 +3050,7 @@ fn leer_tabla(b: &Bloque) -> Result<Option<Tabla>, ErrorDiagrama> {
     let Some(filas_v) = m.get("rows").and_then(Value::as_array) else {
         return Err(error_proceso("streamTable.rows: falta la lista de filas"));
     };
-    let mut filas = Vec::with_capacity(filas_v.len());
+    let mut filas: Vec<Vec<String>> = Vec::with_capacity(filas_v.len());
     for (i, f) in filas_v.iter().enumerate() {
         let Some(celdas) = f.as_array() else {
             return Err(error_proceso(format!(
@@ -3065,6 +3066,40 @@ fn leer_tabla(b: &Bloque) -> Result<Option<Tabla>, ErrorDiagrama> {
         }
         filas.push(celdas.iter().map(valor_str).collect());
     }
+    let layout = m
+        .get("layout")
+        .filter(|v| !v.is_null())
+        .map(texto_plano)
+        .unwrap_or_else(|| "rows".into());
+    let (columnas, filas) = match layout.as_str() {
+        "rows" => (columnas, filas),
+        "columns" => {
+            // Transpuesta: corrientes como columnas, propiedades como filas.
+            let mut cols_t = vec![columnas[0].clone()];
+            for (i, f) in filas.iter().enumerate() {
+                cols_t.push(
+                    f.first()
+                        .cloned()
+                        .unwrap_or_else(|| format!("{}", i + 1)),
+                );
+            }
+            let mut filas_t = Vec::with_capacity(columnas.len().saturating_sub(1));
+            for j in 1..columnas.len() {
+                let mut fila = Vec::with_capacity(filas.len() + 1);
+                fila.push(columnas[j].clone());
+                for f in &filas {
+                    fila.push(f.get(j).cloned().unwrap_or_default());
+                }
+                filas_t.push(fila);
+            }
+            (cols_t, filas_t)
+        }
+        otro => {
+            return Err(error_proceso(format!(
+                "streamTable.layout: {otro:?} (valen rows o columns)"
+            )));
+        }
+    };
     Ok(Some(Tabla {
         columnas,
         filas,

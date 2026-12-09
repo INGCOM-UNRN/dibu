@@ -256,3 +256,28 @@ fn nuevos_equipos_valvulas_y_opciones_industriales() {
     assert!(svg.contains("Operación normal"));
     assert!(svg.contains("Trazado"));
 }
+
+#[test]
+fn stream_table_layout_columns_transpone_corrientes_y_propiedades() {
+    let reg = registro();
+    let v = json!({
+        "type": "process",
+        "page": "A4",
+        "equipment": [
+            {"id": "T1", "kind": "tank", "at": [2, 2]},
+            {"id": "P1", "kind": "pump", "at": [6, 2]}
+        ],
+        "lines": [{"from": "T1.outlet", "to": "P1.suction", "stream": 1}],
+        "streamTable": {
+            "layout": "columns",
+            "columns": ["Propiedad", "T (°C)", "P (bar)", "C1 (%mol)"],
+            "rows": [
+                ["1", "25", "45", "88.5"],
+                ["2", "60", "44", "91.2"]
+            ]
+        }
+    });
+    let svg = reg.renderizar(v.as_object().unwrap(), true).unwrap();
+    assert!(svg.contains(">Propiedad<") && svg.contains(">T (°C)<") && svg.contains(">C1 (%mol)<"));
+    assert!(svg.contains(">88.5<") && svg.contains(">91.2<"));
+}

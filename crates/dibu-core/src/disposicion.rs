@@ -323,8 +323,8 @@ fn disponer_equipos(nodos: &[Nodo], aristas: &[Arista], pos: &mut [Option<Punto>
 
 /// Separación entre bloques (áreas): deja lugar para el borde y el nombre de cada área y, en
 /// vertical, para los instrumentos que van encima de los equipos.
-const SEP_BLOQUES: f64 = 2.6;
-const SEP_BLOQUES_Y: f64 = 4.0;
+const SEP_BLOQUES: f64 = 3.2;
+const SEP_BLOQUES_Y: f64 = 4.6;
 
 /// La disposición en dos niveles: cada bloque (un área, o un grupo de equipos sin área
 /// conectados entre sí) por capas, solo; después, los bloques por capas según las cañerías
