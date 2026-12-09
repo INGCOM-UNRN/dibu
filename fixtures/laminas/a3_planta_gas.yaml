@@ -1,0 +1,55 @@
+id: a3_planta_gas
+type: process
+title: Planta de Gas Natural 50 MMSCFD — Compresión y Servicios
+subtitle: PFD/P&ID ISO 10628 / ISA-5.1 con tabla transpuesta
+page:
+  size: A3
+  titleBlock:
+    company: UNRN Ingeniería
+    project: Planta Gas 50 MMSCFD
+    drawing: PID-050-001
+    revision: "1"
+    date: "2026-12-09"
+    drawnBy: dibu
+    sheet: "1/1"
+equipment:
+  - {id: IN, kind: offpage_in, at: [1, 4], label: Gas Crudo}
+  - {id: FE051, kind: flow_meter, at: [3, 4], style: ultrasonic, tag: FE-051}
+  - {id: V051, kind: separator_3phase, at: [6, 4], name: Separador Trifásico, specs: "45 bar / 35 °C", level: 0.45, note: "Bota de agua"}
+  - {id: XV050, kind: solenoid_valve, at: [9, 3], fail: closed, normal: nc}
+  - {id: C051, kind: compressor, at: [12, 3], subtype: reciprocating, name: Compresor Gas, specs: "250 kW"}
+  - {id: AT051, kind: analyzer, at: [14.5, 3], tag: GC-051}
+  - {id: D101, kind: dryer, at: [17, 3], name: Secador Tamiz}
+  - {id: E101, kind: heat_exchanger, at: [20, 3], tubeSide: right, name: Enfriador Gas}
+  - {id: PSV051, kind: safety_valve, at: [12, 1], direction: left}
+  - {id: FLARE, kind: flare, at: [17, 0.8], name: Antorcha}
+  - {id: CT001, kind: cooling_tower, at: [20, 6.5], name: Torre CW}
+  - {id: V3W, kind: three_way_valve, at: [16, 6.5], actuator: motor}
+  - {id: OUT, kind: offpage_out, at: [23, 3], label: A Gasoducto}
+instruments:
+  - {tag: PSHH 051A, at: [12, 5], location: interlock, sil: 2, voting: 2oo3}
+  - {tag: PI IA-001, at: [6, 1.8], location: field}
+  - {tag: FIC 051, at: [3, 1.8], location: dcs}
+lines:
+  - {from: IN.out, to: FE051.in, stream: 1}
+  - {from: FE051.out, to: V051.inlet, size: '8"', service: PG, number: "051", spec: "600#", insulation: HT}
+  - {from: V051.gas_out, to: XV050.in, stream: 2}
+  - {from: XV050.out, to: C051.suction}
+  - {from: C051.discharge, to: AT051.in, stream: 3}
+  - {from: AT051.out, to: D101.inlet}
+  - {from: D101.outlet, to: E101.tube_in}
+  - {from: E101.tube_out, to: OUT.in, stream: 4}
+  - {from: PSV051.out, to: FLARE.inlet, kind: minor}
+  - {from: CT001.outlet, to: V3W.in, kind: utility}
+  - {from: V3W.out1, to: E101.shell_in, kind: utility}
+  - {from: FE051.sample, to: FIC 051, kind: electric}
+  - {from: PSHH 051A, to: XV050.actuator, kind: electric}
+streamTable:
+  title: Balance de Masa y Composición
+  layout: columns
+  columns: ["Propiedad", "T (°C)", "P (bar)", "C1 (%mol)", "H2O (ppm)"]
+  rows:
+    - ["1", "35", "45.0", "88.2", "420"]
+    - ["2", "35", "44.8", "89.1", "310"]
+    - ["3", "92", "68.0", "89.1", "310"]
+    - ["4", "40", "67.2", "89.4", "< 10"]

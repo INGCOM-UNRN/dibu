@@ -38,7 +38,7 @@ mod tests {
         registrar(&mut reg);
         let yaml = include_str!("../../../fixtures/diagramas_control.yaml");
         let bloques = leer_bloques(yaml).expect("fixture YAML válido");
-        assert_eq!(bloques.len(), 13);
+        assert_eq!(bloques.len(), 16);
         for (i, b) in bloques.iter().enumerate() {
             for tinta in [true, false] {
                 let svg = reg
