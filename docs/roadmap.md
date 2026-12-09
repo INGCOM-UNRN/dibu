@@ -44,7 +44,7 @@ flowchart LR
     end
 
     subgraph H4["Fase 4 — Escala >200 Tipos y Salida Profesional"]
-        I10["4.1 Namespaces dominio/tipo + alias planos\ny bundles WASM por features"]
+        I10["4.1 Namespaces dominio/tipo\n+ tabla de alias planos"]
         I11["4.2 Perfiles de cajetín (ISO/IRAM/IEEE)\ny exportación PDF vectorial"]
     end
 
@@ -52,6 +52,11 @@ flowchart LR
         I12["5.1 Contexto compartido (defaults, defs, $ref, extends)\ny hash SHA-1 sobre bloque expandido"]
         I13["5.2 Proyectores de dominio (1 modelo -> N vistas)\n+ subcomando dibu expand"]
         I14["5.3 Validación cruzada de integridad referencial\nentre diagramas del proyecto"]
+    end
+
+    subgraph H6["Fase 6 — Lazy Load WebAssembly en Bloques"]
+        I15["6.1 Features en dibu-wasm: dibu_core.wasm\n+ shards por familia + monolito Typst"]
+        I16["6.2 manifest.json + router JS streaming\ny composición multi-shard con dibu_stack"]
     end
 
     I1 --> I2
@@ -70,6 +75,10 @@ flowchart LR
     I7 --> I13
     I12 --> I13
     I13 --> I14
+    I2 --> I15
+    I10 --> I15
+    I13 --> I15
+    I15 --> I16
 ```
 
 ---
@@ -164,12 +173,12 @@ flowchart LR
 
 ### Fase 4: Escala >200 Tipos y Salida Profesional (Largo plazo)
 
-#### 4.1 Namespaces por dominio con alias planos y partición de artefactos WASM
-- **Causa raíz:** Con `>200` tipos en `10+` disciplinas, el espacio plano de `type` producirá colisiones semánticas (p. ej. `complex` en química inorgánica vs variable compleja, `network` en redes IP vs grafos eléctricos). Paralelamente, un único `dibu_wasm.wasm` monolítico (hoy `2,3 MB` con `79` tipos) superará los `5,5 MB` sin comprimir.
+#### 4.1 Namespaces por dominio con alias planos retrocompatibles
+- **Causa raíz:** Con `>200` tipos en `10+` disciplinas, el espacio plano de `type` producirá colisiones semánticas (p. ej. `complex` en química inorgánica vs variable compleja, `network` en redes IP vs grafos eléctricos).
 - **Solución:**
-  1. **Resolución dual en `Registro`:** registrar cada tipo bajo su nombre canónico calificado `dominio/tipo` (p. ej. `chem/complex`, `control/fault_tree`, `comp/cache`, `sheet/process`) y mantener una tabla de **alias planos congelados** para los tipos existentes y no ambiguos, conservando compatibilidad total con bloques YAML actuales de `alucarD`, `statics`, MyST y Typst.
-  2. **Features por familia en `dibu-wasm` y bundles bajo demanda:** replicar en `crates/dibu-wasm/Cargo.toml` las features por dominio que ya tiene `dibu-cli`, permitiendo compilar tanto el bundle completo (para `dibu-typst` offline) como módulos `.wasm` particionados por disciplina (`dibu-wasm-core`, `dibu-wasm-chem`, `dibu-wasm-control`, etc.) que el host JS (`dibu-web`) descarga perezosamente al detectar el dominio del bloque.
-- **Checkpoint medible:** Todo bloque existente renderiza idéntico por alias plano y por `dominio/tipo`; el payload WASM inicial en `dibu-web` baja de `2,3 MB` a `< 900 KB` cargando familias adicionales bajo demanda.
+  1. Registrar cada tipo en `Registro` bajo su identificador canónico calificado `dominio/tipo` (p. ej. `chem/complex`, `control/fault_tree`, `comp/cache`, `sheet/process`).
+  2. Mantener una tabla congelada de **alias planos** para los `80` tipos actuales y los no ambiguos, conservando compatibilidad total con bloques YAML existentes de `alucarD`, `statics`, MyST y Typst.
+- **Checkpoint medible:** Todo bloque existente renderiza idéntico tanto por alias plano como por `dominio/tipo`, y `dibu list-types` reporta ambos sin colisiones.
 
 #### 4.2 Perfiles normativos de cajetín (`page`) y exportación profesional a PDF vectorial
 - **Causa raíz:** `crates/dibu-sheet/src/pagina.rs` ya modela los metadatos de ingeniería (`company`, `project`, `drawing`, `revision`, `date`, `drawnBy`, `checkedBy`, `approvedBy`, `scale`, `sheet` y tabla `revisions`), pero su geometría (`180×32 mm`) y sus rótulos en español están fijos en código (`pagina.rs:546-707`), y `dibu-cli` sólo emite `.svg`.
@@ -214,11 +223,37 @@ flowchart LR
 
 ---
 
+### Fase 6: Lazy Load WebAssembly en Bloques (`dibu-web` y `dibu-myst`)
+
+> **Condición de activación y dependencia con Fase 5:** Hoy `dibu_wasm.wasm` completo (`79` tipos) mide `2,3 MB` crudo / `789,3 KB` gzip. En `wasm32-unknown-unknown` stable cada `.wasm` separado incluye su propia memoria lineal y su copia de `std` + `dibu-core` + `serde_json` + parser YAML (`~140–180 KB` gzip de piso fijo por bloque), y `dibu-typst` requiere un único `.wasm` estático sin red. Por eso esta fase se ejecuta **después de las Fases 1.2, 4.1 y 5.2** y se activa en producción para `dibu-web` / `dibu-myst` cuando el monolito supere **`~1,5 MB` gzip** (`~150+` tipos) o se incorpore una familia con solvers pesados.
+
+#### 6.1 Partición de `dibu-wasm` por Cargo features (`dibu_core.wasm` + shards + monolito Typst)
+- **Causa raíz:** `crates/dibu-wasm/Cargo.toml:23-30` enlaza de forma incondicional todas las familias (`dibu-cs`, `dibu-control`, `dibu-chem`, `dibu-comp`, `dibu-math`), impidiendo compilar módulos `.wasm` por dominio o un coordinador liviano sin renderizadores.
+- **Solución:**
+  1. Replicar en `crates/dibu-wasm/Cargo.toml` las features opcionales por familia (`cs`, `comp`, `control`, `chem`, `math`, y futuras disciplinas), manteniendo `default = ["abi-c", "cs", "comp", "control", "chem", "math"]` para que el build estándar de `dibu-typst` siga produciendo el módulo único completo.
+  2. Compilar en el pipeline de release WASM:
+     - **`dibu_core.wasm`** (`--no-default-features --features abi-c`): expone únicamente `dibu_parse`, `dibu_expand` (Fase **5.2**), `dibu_validate` (Fase **2.3**), `dibu_themes` y `dibu_stack` (`crates/dibu-wasm/src/lib.rs:105-114`), sin enlazar ninguna familia gráfica.
+     - **`dibu_<familia>.wasm`** (`--no-default-features --features abi-c,<familia>`): un módulo C-ABI sin imports por dominio (`WebAssembly.Module.imports(m).length == 0`), apoyado en el corte previo `dibu-math` → `dibu-comp` (**1.2**) para que los shards sean ortogonales.
+- **Checkpoint medible:** `dibu_core.wasm` pesa `< 160 KB` gzip, ningún shard `dibu_<familia>.wasm` declara imports WASM externos y el artefacto monolítico por defecto para `dibu-typst` pasa intacto el test de CI (`.github/workflows/ci.yml:98-110`).
+
+#### 6.2 `manifest.json` autogenerado y router JS con carga streaming y apilado multi-shard
+- **Causa raíz:** Un bloque YAML que usa herencia o proyecciones de Fase **5** (`extends`, `fromModel`) puede no revelar su `type` efectivo ni sus datos completos hasta expandirse, y un mismo fence Markdown (```` ```estructura ````) puede apilar verticalmente bloques pertenecientes a shards distintos (p. ej. un `circuit` de `math` seguido de un `bode` de `control`).
+- **Solución:**
+  1. Emitir durante el build un `manifest.json` estático que mapee cada `dominio/tipo` y cada alias plano (**4.1**) al archivo `dibu_<familia>-<hash>.wasm` correspondiente.
+  2. Implementar el cliente JS unificado (compartido por `dibu-web` y `dibu-myst`):
+     - Carga inicialmente sólo `dibu_core.wasm` + `manifest.json`.
+     - Ejecuta `dibu_expand` en `dibu_core.wasm` para resolver `defaults`/`defs`/`$ref`/`fromModel` y obtener la lista de bloques planos con su `type` canónico.
+     - Para cada familia requerida no cargada aún, invoca `WebAssembly.instantiateStreaming(fetch(url))` en paralelo y cachea la `WebAssembly.Instance` en un `Map`.
+     - Despacha cada bloque plano a `dibu_render_theme` en su shard respectivo y, cuando un fence contiene varios bloques, ensambla los SVGs resultantes llamando a `dibu_stack` en `dibu_core.wasm` y calcula el nombre `estructura-<sha1>.svg` sobre el bloque expandido (**5.1**).
+- **Checkpoint medible:** Carga inicial en frío de `dibu-web` `< 250 KB` gzip para renderizar el primer diagrama; un fence Markdown mixto con bloques de `3` familias distintas produce en modo sharded exactamente el mismo SVG byte a byte que el binario monolítico `dibu sync-md`.
+
+---
+
 ## 4. Guardarraíles Arquitectónicos (Propuestas Descartadas o Condicionadas)
 
 Para sostener la expansión sin introducir complejidad accidental, se fijan tres límites explícitos basados en la arquitectura real de Rust/WASM:
 
-1. **No implementar un "lazy registry" en memoria Rust:** `Registro` guarda punteros `fn(&mut Lienzo, &Bloque)` de `8` bytes (`~1,6 KB` para `200` tipos). Diferir la inserción en el `BTreeMap` no evita que el linker incluya el código máquina en el binario nativo ni ahorra un solo byte en `dibu_wasm.wasm`. La carga perezosa real sólo ocurre a nivel de **features de compilación** (CLI) y **carga dinámica de módulos `.wasm` separados en JS** (Iniciativa **4.1**).
+1. **No implementar un "lazy registry" en memoria Rust:** `Registro` guarda punteros `fn(&mut Lienzo, &Bloque)` de `8` bytes (`~1,6 KB` para `200` tipos). Diferir la inserción en el `BTreeMap` no evita que el linker incluya el código máquina en el binario nativo ni ahorra un solo byte en `dibu_wasm.wasm`. La carga perezosa real sólo ocurre a nivel de **features de compilación** (CLI) y **carga dinámica de shards `.wasm` separados en JS** (Fase **6**).
 2. **No pre-construir solvers para dominios con `0` tipos actuales (YAGNI):** Motores específicos como un *integrador de ecuaciones de Bateman* (`decay_chain`, `xenon_transient`, `fuel_burnup`) o un *motor de esquemas relacionales/clausura funcional* (`er_diagram`, `fd_closure`, `rel_algebra`) **no** deben agregarse a `dibu-core` por adelantado. Se implementan primero dentro de su crate de dominio con el patrón de 3 capas (**3.1**) y sólo se extraen como motor compartido al incorporar el segundo tipo que los reutilice (**3.2**).
 3. **No fragmentar el workspace en >12 crates vacíos antes de tiempo:** Crear hoy paquetes vacíos para disciplinas futuras (`nuclear`, `bio`, `geo`, `civil`, `mech`) penaliza la resolución de Cargo y el mantenimiento de CI. Un nuevo crate de familia se abre recién cuando una disciplina supera `~8–10` tipos propios o requiere dependencias matemáticas pesadas aislables por feature.
 4. **No convertir el modelo compartido en un motor de plantillas Turing-completo:** La Fase **5** no debe introducir expresiones arbitrarias, bucles ni scripting (estilo Jinja2/Jsonnet) dentro del YAML. Toda composición debe limitarse a `$ref` acíclicos finitos, `extends` determinístico y proyectores tipados en Rust (`ProyectorFn`) cuya salida siempre pueda materializarse a bloques YAML planos mediante `dibu expand`.
@@ -238,8 +273,10 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | **P2** | **3.1** Partición `< 1.500 L` en 3 capas (`Spec` → `Solver` → `SVG`) | Medio | Bajo (con golden SVGs) | Permite testear solvers sin SVG y acelera compilación incremental. |
 | **P2** | **3.2** Motores comunes (árboles, tablas DP, serie-paralelo, ISA/ISO) | Medio | Bajo | Elimina duplicación real existente (`4` layouts de árboles, `2` motores P&ID). |
 | **P2** | **5.1** Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) + hash expandido | Medio | Bajo | Evita duplicar datos entre ejercicios/vistas y mantiene `sync-md` exacto. |
-| **P2** | **4.1** Namespaces `dominio/tipo` + alias planos + bundles WASM | Medio | Bajo | Evita colisiones a `>200` tipos y reduce payload inicial en `dibu-web`. |
+| **P2** | **4.1** Namespaces `dominio/tipo` + tabla de alias planos | Bajo | Muy bajo | Evita colisiones semánticas al escalar a `>200` tipos manteniendo retrocompatibilidad. |
 | **P3** | **5.2** Proyectores de dominio (`1` modelo → `N` vistas) + `dibu expand` | Medio | Bajo | Genera suites coherentes (control, planta industrial, digital) desde una base única. |
 | **P3** | **5.3** Validación cruzada de integridad referencial inter-diagrama | Bajo | Muy bajo | Detecta deriva de tags, `SIL`, bornes y buses entre planos de un mismo proyecto. |
 | **P3** | **3.3** Índice ortogonal de cruces + paralelismo con `rayon` en CLI | Bajo | Bajo | Acelera láminas A0 densas y generación masiva de apuntes/manual. |
 | **P3** | **4.2** Perfiles de cajetín (`ISO`/`IRAM`/`IEEE`) y salida PDF vectorial | Medio | Bajo | Extiende `page` a normas regionales/bilingües y ploteo profesional directo. |
+| **P3** | **6.1** Partición de `dibu-wasm` (`dibu_core.wasm` + shards + monolito Typst) | Bajo | Bajo | Separa coordinador y familias en artefactos `.wasm` independientes sin imports. |
+| **P3** | **6.2** `manifest.json` + router JS streaming y apilado multi-shard | Medio | Bajo | Baja la carga inicial de `dibu-web` a `< 250 KB` gzip cuando el monolito supere `1,5 MB` gzip. |
