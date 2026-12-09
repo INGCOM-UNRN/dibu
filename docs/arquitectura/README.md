@@ -10,6 +10,7 @@ Esta documentación describe la arquitectura interna, las decisiones de diseño 
 | [nucleo-y-renderizado.md](nucleo-y-renderizado.md) | `dibu-core`, `Registro`, `Lienzo`, themes, mecanismo `!blank`, gancho `page` y `dibu-plot`. |
 | [disposicion-y-ruteo.md](disposicion-y-ruteo.md) | Disposición automática por capas y áreas, ruteo ortogonal con saltos, `dibu layout` y diagramas industriales. |
 | [integraciones-y-extensibilidad.md](integraciones-y-extensibilidad.md) | `dibu-cli`, protocolo `dibu-wasm` (C-ABI y `rlib`), pipeline de documentación/validación y guía para agregar nuevos tipos. |
+| [../roadmap.md](../roadmap.md) | Diagnóstico cuantitativo de deuda técnica y roadmap arquitectónico en 3 fases con checkpoints verificables. |
 
 ---
 
