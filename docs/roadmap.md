@@ -16,6 +16,7 @@
 | **Registro asimétrico de `layout`** | `Cmd::Layout` en `crates/dibu-cli/src/main.rs:13,61` exige `#[cfg(feature = "sheet")]`, aunque `layout.rs` también opera sobre `instrumentation` (`control`) y `molecule` (`chem`). Compilar sólo `--features sheet` deja `dead_code` en `layout.rs:196`. | `dibu layout` desaparece en builds parciales sin `sheet` y no escala mediante `Registro` como `RenderFn`. |
 | **Escala >200 tipos: nombres planos y peso WASM** | Todos los tipos comparten un espacio de nombres global plano (p. ej. `complex` en `dibu-chem` colisionará con matemática) y `dibu_wasm.wasm` pesa hoy `2,3 MB` con `79` tipos (~`5,8 MB` proyectados a `200` tipos). | Riesgo de colisión semántica de nombres entre disciplinas y aumento lineal del payload inicial en `dibu-web` / `dibu-myst`. |
 | **Cajetín único cableado a ISO en español** | `dibu-sheet/src/pagina.rs:38-50,198-218` ya implementa `revision`, `scale`, `drawnBy`, `checkedBy`, `approvedBy`, `drawing` y `revisions`, pero fija una única geometría ISO (`180×32 mm`, `:275-292`) con rótulos fijos en español (`:559-662`) y salida exclusiva SVG. | Limita la adopción en planos bajo normas IRAM, IEEE/ANSI o documentación regulatoria bilingüe y flujos que requieren PDF vectorial directo. |
+| **Bloques aislados sin fuente de verdad común** | `leer_bloques` (`dibu-core/src/lib.rs:658-661`) acepta `{blocks: [...]}`, pero descarta cualquier otra clave del objeto raíz (`obj.remove("blocks")`), y `nombre_svg` hashea sólo el texto crudo de cada bloque aislado. | Obliga a duplicar a mano sistemas dinámicos (`bode`/`nyquist`/`root_locus`), catálogos de planta (`process`/`cause_effect`/`loop_diagram`/`single_line`/`fault_tree`/`ics_zone`) y datasets de examen (clave vs `blank: true`), con riesgo de desincronización silenciosa. |
 | **Compuertas de CI desactivadas** | `.github/workflows/ci.yml:112-133` ejecuta `fmt` y `clippy` sólo en modo informativo. Hoy hay `893` diffs en `cargo fmt --all --check` y warnings activos de manifiesto (`Cargo.toml:20-21`) y `clippy` (`13` en `dibu-control`, `1` en `dibu-plot`, `1` en `dibu-sheet`). | Regresiones de estilo y lints entran a `main` sin bloqueo automático. |
 
 ---
@@ -47,6 +48,12 @@ flowchart LR
         I11["4.2 Perfiles de cajetín (ISO/IRAM/IEEE)\ny exportación PDF vectorial"]
     end
 
+    subgraph H5["Fase 5 — Base Común y Vistas Derivadas"]
+        I12["5.1 Contexto compartido (defaults, defs, $ref, extends)\ny hash SHA-1 sobre bloque expandido"]
+        I13["5.2 Proyectores de dominio (1 modelo -> N vistas)\n+ subcomando dibu expand"]
+        I14["5.3 Validación cruzada de integridad referencial\nentre diagramas del proyecto"]
+    end
+
     I1 --> I2
     I2 --> I4
     I3 --> I6
@@ -58,6 +65,11 @@ flowchart LR
     I6 --> I10
     I8 --> I10
     I4 --> I11
+    I5 --> I12
+    I6 --> I12
+    I7 --> I13
+    I12 --> I13
+    I13 --> I14
 ```
 
 ---
@@ -168,6 +180,40 @@ flowchart LR
 
 ---
 
+### Fase 5: Base Común y Vistas Derivadas ("Single Source of Truth" Multi-Diagrama)
+
+#### 5.1 Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) e invalidación canónica en `sync-md`
+- **Causa raíz:** En `crates/dibu-core/src/lib.rs:658-661`, `leer_bloques` reconoce `{blocks: [...]}`, pero descarta el resto del objeto raíz (`obj.remove("blocks")`). Esto fuerza a copiar y pegar la misma función de transferencia en `5` diagramas de control (`fixtures/diagramas_control.yaml`), el mismo lote de procesos en varios algoritmos de planificación (`fixtures/kitchen_sink/kitchen_sink.yaml:1753-1785`), el mismo `page.titleBlock` en todas las láminas de un proyecto, o el bloque entero para generar la variante `blank: true` de un examen. Además, `nombre_svg` calcula el SHA-1 sobre el texto crudo de cada bloque Markdown aislado, por lo que un cambio en datos compartidos no invalidaría `estructura-<hash>.svg`.
+- **Solución:**
+  1. Preservar en `leer_bloques` las claves de nivel documento `{defaults?, defs?, blocks: [...]}`:
+     - `defaults`: valores base fusionados en todos los bloques del documento (p. ej. `theme`, `page.titleBlock: {company, project, drawnBy}`).
+     - `defs`: diccionario de fragmentos con nombre reutilizables mediante punteros JSON Reference (`$ref: "#/defs/planta_g1"`, RFC 6901) acíclicos y con cota de profundidad.
+     - `extends: <id_bloque>`: hereda un bloque previo del mismo documento aplicando overrides puntuales (p. ej. `{id: ej1_alumno, extends: ej1_clave, blank: true}` o cambiar `algorithm: rr` sobre los mismos `processes`).
+  2. En documentos Markdown/MyST/Typst, admitir bloques declarativos `type: defs` (que acumulan definiciones en la sesión sin emitir SVG) y permitir en el host (`dibu-cli`, plugin Node de `dibu-myst`, `#read()` en `dibu-typst`) pre-cargar archivos externos (`imports: ["modelo.yaml"]`) en `defs` antes de invocar `dibu-core`/`dibu-wasm`, conservando `0` imports de filesystem en `dibu_wasm.wasm`.
+  3. Calcular `nombre_svg` sobre la representación canónica **ya expandida** del bloque para que cualquier edición en `defs` o `defaults` regenere automáticamente los SVGs afectados en `dibu sync-md`.
+- **Checkpoint medible:** Un único archivo `{defaults, defs, blocks}` genera clave docente + versión `blank` + múltiples vistas sin repetir datos; modificar un valor en `defs` actualiza el hash `estructura-<sha1>.svg` detectado por `dibu sync-md --verificar`.
+
+#### 5.2 Proyectores de dominio ("Un Modelo → Múltiples Vistas") y subcomando `dibu expand`
+- **Causa raíz:** Las referencias `$ref` resuelven sub-árboles con idéntica estructura sintáctica, pero distintos tipos de diagrama representan facetas diferentes de una misma entidad real (por ejemplo, en una planta industrial —como los `14` diagramas de `docs/industrial.md:3`— un mismo equipo o instrumento participa con su topología en `process`, sus bornes en `loop_diagram`, sus enclavamientos en `cause_effect`, su tasa $\lambda$ en `fault_tree`, su motor/barra en `single_line` y su zona en `ics_zone`).
+- **Solución:**
+  1. Introducir modelos compartidos tipados en `defs` y funciones puras de proyección registradas en `dibu-core` (`ProyectorFn = fn(&Value, &Bloque) -> Result<Bloque, ErrorDiagrama>`) invocadas mediante `fromModel: {source: "#/defs/...", ...filtro}`, que transforman el modelo común en un `Bloque` estándar antes de pasar a `Spec` → `Solver` → `Renderer` (**3.1**):
+     - **Modelo de Sistema de Control (`control_system`):** una única planta `G(s)`, controlador `C(s)` y sensor `H(s)` proyecta `block_diagram`, `time_response`, `bode`, `nyquist`, `pole_zero` y `root_locus`.
+     - **Modelo de Planta Industrial (`plant_model`):** un catálogo único de `equipment`, `instruments`, `streams`, `interlocks`, `buses` y `zones` proyecta láminas `process` / `instrumentation` filtradas por `area`, matrices `cause_effect`, lazos `loop_diagram` filtrados por `loop`, unifilares `single_line`, árboles `fault_tree` (tomando `lambda`/`voting` del catálogo) y `ics_zone`.
+     - **Modelo Digital / Estructuras (`boolean_fn`, `key_sequence`):** una única función lógica proyecta `truth_table`, `karnaugh` y `logic_circuit`; una misma secuencia de operaciones proyecta `tree`, `avl`, `bplus_tree`, `heap` y `hash_table`.
+  2. Agregar `dibu expand <archivo>` en `dibu-cli` (y `dibu_expand` en `dibu-wasm`) para emitir el YAML/JSON plano ya proyectado y autocontenido de cualquier bloque (habilitando enlaces «Abrir en el editor» independientes e inspección directa).
+- **Checkpoint medible:** A partir de `1` `plant_model` compartido se renderizan sin duplicar tags al menos `5` tipos distintos (`process`, `cause_effect`, `loop_diagram`, `single_line`, `fault_tree`), y `dibu expand` produce bloques planos que renderizan byte a byte el mismo SVG.
+
+#### 5.3 Validación cruzada de integridad referencial inter-diagrama
+- **Causa raíz:** En documentación técnica multi-lámina, el defecto más frecuente es la deriva de identificadores y especificaciones entre planos (un sensor figura como `PSHH-051A` con `SIL 2` en el P&ID, como `PSHH-051` en la Matriz Causa-Efecto, con otra bornera en el Diagrama de Lazo o con distinta potencia en el Unifilar).
+- **Solución:**
+  1. Implementar un pase de auditoría de conjunto (`Registro::validar_conjunto`) sobre todos los bloques que referencian un mismo `defs` / `model`:
+     - Verifica existencia de todo `id`/`tag` referenciado en diagramas satélite contra el catálogo maestro.
+     - Verifica coherencia de atributos compartidos (`sil`, `voting`, `zone`, `bus`, `voltage`, unidades) y reporta entidades huérfanas (declaradas en el modelo pero no cubiertas por ningún plano cuando se pide `--check-coverage`).
+  2. Integrar los hallazgos con los `Span` (`línea:columna`) de **2.2** tanto en `dibu render --strict` como en `dibu-wasm`.
+- **Checkpoint medible:** Suite de tests de integración donde alterar un `tag`, `sil` o `bus` en un diagrama secundario respecto del modelo base hace fallar `dibu render --strict` indicando ambos archivos/líneas en conflicto.
+
+---
+
 ## 4. Guardarraíles Arquitectónicos (Propuestas Descartadas o Condicionadas)
 
 Para sostener la expansión sin introducir complejidad accidental, se fijan tres límites explícitos basados en la arquitectura real de Rust/WASM:
@@ -175,6 +221,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 1. **No implementar un "lazy registry" en memoria Rust:** `Registro` guarda punteros `fn(&mut Lienzo, &Bloque)` de `8` bytes (`~1,6 KB` para `200` tipos). Diferir la inserción en el `BTreeMap` no evita que el linker incluya el código máquina en el binario nativo ni ahorra un solo byte en `dibu_wasm.wasm`. La carga perezosa real sólo ocurre a nivel de **features de compilación** (CLI) y **carga dinámica de módulos `.wasm` separados en JS** (Iniciativa **4.1**).
 2. **No pre-construir solvers para dominios con `0` tipos actuales (YAGNI):** Motores específicos como un *integrador de ecuaciones de Bateman* (`decay_chain`, `xenon_transient`, `fuel_burnup`) o un *motor de esquemas relacionales/clausura funcional* (`er_diagram`, `fd_closure`, `rel_algebra`) **no** deben agregarse a `dibu-core` por adelantado. Se implementan primero dentro de su crate de dominio con el patrón de 3 capas (**3.1**) y sólo se extraen como motor compartido al incorporar el segundo tipo que los reutilice (**3.2**).
 3. **No fragmentar el workspace en >12 crates vacíos antes de tiempo:** Crear hoy paquetes vacíos para disciplinas futuras (`nuclear`, `bio`, `geo`, `civil`, `mech`) penaliza la resolución de Cargo y el mantenimiento de CI. Un nuevo crate de familia se abre recién cuando una disciplina supera `~8–10` tipos propios o requiere dependencias matemáticas pesadas aislables por feature.
+4. **No convertir el modelo compartido en un motor de plantillas Turing-completo:** La Fase **5** no debe introducir expresiones arbitrarias, bucles ni scripting (estilo Jinja2/Jsonnet) dentro del YAML. Toda composición debe limitarse a `$ref` acíclicos finitos, `extends` determinístico y proyectores tipados en Rust (`ProyectorFn`) cuya salida siempre pueda materializarse a bloques YAML planos mediante `dibu expand`.
 
 ---
 
@@ -190,6 +237,9 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | **P1** | **2.3** JSON Schema autogenerado desde Rust + validación en WASM | Medio | Bajo | Autocompletado estándar en web/IDE, agentes IA y fin de regex en `generar.py`. |
 | **P2** | **3.1** Partición `< 1.500 L` en 3 capas (`Spec` → `Solver` → `SVG`) | Medio | Bajo (con golden SVGs) | Permite testear solvers sin SVG y acelera compilación incremental. |
 | **P2** | **3.2** Motores comunes (árboles, tablas DP, serie-paralelo, ISA/ISO) | Medio | Bajo | Elimina duplicación real existente (`4` layouts de árboles, `2` motores P&ID). |
+| **P2** | **5.1** Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) + hash expandido | Medio | Bajo | Evita duplicar datos entre ejercicios/vistas y mantiene `sync-md` exacto. |
 | **P2** | **4.1** Namespaces `dominio/tipo` + alias planos + bundles WASM | Medio | Bajo | Evita colisiones a `>200` tipos y reduce payload inicial en `dibu-web`. |
+| **P3** | **5.2** Proyectores de dominio (`1` modelo → `N` vistas) + `dibu expand` | Medio | Bajo | Genera suites coherentes (control, planta industrial, digital) desde una base única. |
+| **P3** | **5.3** Validación cruzada de integridad referencial inter-diagrama | Bajo | Muy bajo | Detecta deriva de tags, `SIL`, bornes y buses entre planos de un mismo proyecto. |
 | **P3** | **3.3** Índice ortogonal de cruces + paralelismo con `rayon` en CLI | Bajo | Bajo | Acelera láminas A0 densas y generación masiva de apuntes/manual. |
 | **P3** | **4.2** Perfiles de cajetín (`ISO`/`IRAM`/`IEEE`) y salida PDF vectorial | Medio | Bajo | Extiende `page` a normas regionales/bilingües y ploteo profesional directo. |
