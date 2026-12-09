@@ -85,9 +85,9 @@ areas:
         descripcion: Polos y ceros, y lugar de las raíces.
         tipos: [pole_zero, root_locus]
       - clave: automatizacion
-        nombre: Instrumentación y automatización
-        descripcion: P&ID con símbolos ISA-5.1, diagramas escalera de PLC y GRAFCET.
-        tipos: [instrumentation, ladder, grafcet]
+        nombre: Instrumentación, automatización y seguridad
+        descripcion: P&ID con símbolos ISA-5.1, PLC, GRAFCET, matrices causa-efecto, lazos ISA-5.4, unifilares eléctricos, árboles de fallas/ataque y segmentación Purdue / IEC 62443.
+        tipos: [instrumentation, ladder, grafcet, cause_effect, loop_diagram, single_line, fault_tree, attack_tree, ics_zone]
 
   - clave: quimica
     nombre: Química

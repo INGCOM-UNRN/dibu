@@ -1,6 +1,6 @@
 # Manual de dibu
 
-dibu dibuja **74 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
+dibu dibuja **80 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
 
 ## Primeros pasos
 
@@ -37,7 +37,7 @@ dibu dibuja **74 tipos** de diagramas educativos como SVG a partir de bloques YA
 - **[Respuesta temporal](control/respuesta/README.md)**: [`time_response`](control/respuesta/time_response.md)
 - **[Respuesta en frecuencia](control/frecuencia/README.md)**: [`bode`](control/frecuencia/bode.md), [`nyquist`](control/frecuencia/nyquist.md)
 - **[Plano s](control/plano-s/README.md)**: [`pole_zero`](control/plano-s/pole_zero.md), [`root_locus`](control/plano-s/root_locus.md)
-- **[Instrumentación y automatización](control/automatizacion/README.md)**: [`instrumentation`](control/automatizacion/instrumentation.md), [`ladder`](control/automatizacion/ladder.md), [`grafcet`](control/automatizacion/grafcet.md)
+- **[Instrumentación, automatización y seguridad](control/automatizacion/README.md)**: [`instrumentation`](control/automatizacion/instrumentation.md), [`ladder`](control/automatizacion/ladder.md), [`grafcet`](control/automatizacion/grafcet.md), [`cause_effect`](control/automatizacion/cause_effect.md), [`loop_diagram`](control/automatizacion/loop_diagram.md), [`single_line`](control/automatizacion/single_line.md), [`fault_tree`](control/automatizacion/fault_tree.md), [`attack_tree`](control/automatizacion/attack_tree.md), [`ics_zone`](control/automatizacion/ics_zone.md)
 
 ### [Química](quimica/README.md)
 
@@ -65,6 +65,7 @@ dibu dibuja **74 tipos** de diagramas educativos como SVG a partir de bloques YA
 | :--- | :--- | :--- |
 | [`adt`](estructuras/memoria/adt.md) | Tipo abstracto de datos | Estructuras de datos y algoritmos › Memoria, tipos y recursión |
 | [`array`](estructuras/lineales/array.md) | Arreglo | Estructuras de datos y algoritmos › Estructuras lineales |
+| [`attack_tree`](control/automatizacion/attack_tree.md) | Árbol de Ataque | Control de procesos › Instrumentación, automatización y seguridad |
 | [`avl`](estructuras/arboles/avl.md) | Árbol AVL | Estructuras de datos y algoritmos › Árboles y tablas |
 | [`block_diagram`](control/modelado/block_diagram.md) | Diagrama de bloques | Control de procesos › Modelado |
 | [`bode`](control/frecuencia/bode.md) | Diagrama de Bode | Control de procesos › Respuesta en frecuencia |
@@ -74,6 +75,7 @@ dibu dibuja **74 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`cache`](computacion/arquitectura/cache.md) | Memoria caché | Sistemas de computación › Arquitectura de computadoras |
 | [`call_stack`](estructuras/memoria/call_stack.md) | Pila de llamadas | Estructuras de datos y algoritmos › Memoria, tipos y recursión |
 | [`call_tree`](estructuras/memoria/call_tree.md) | Árbol de llamadas | Estructuras de datos y algoritmos › Memoria, tipos y recursión |
+| [`cause_effect`](control/automatizacion/cause_effect.md) | Matriz Causa-Efecto | Control de procesos › Instrumentación, automatización y seguridad |
 | [`chair`](quimica/organica/chair.md) | Silla del ciclohexano | Química › Química orgánica |
 | [`circuit`](matematica/circuitos/circuit.md) | Circuito | Matemática aplicada › Circuitos eléctricos |
 | [`complex`](quimica/inorganica/complex.md) | Complejo de coordinación | Química › Química inorgánica |
@@ -86,23 +88,26 @@ dibu dibuja **74 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`distribution`](matematica/probabilidad/distribution.md) | Distribución | Matemática aplicada › Probabilidad |
 | [`dp_table`](estructuras/algoritmos/dp_table.md) | Tabla de programación dinámica | Estructuras de datos y algoritmos › Análisis de algoritmos |
 | [`energy_profile`](quimica/reacciones/energy_profile.md) | Perfil de energía | Química › Reacciones y cinética |
+| [`fault_tree`](control/automatizacion/fault_tree.md) | Árbol de Fallas (FTA) y de Eventos (ETA) | Control de procesos › Instrumentación, automatización y seguridad |
 | [`fischer`](quimica/organica/fischer.md) | Proyección de Fischer | Química › Química orgánica |
 | [`flowchart`](estructuras/algoritmos/flowchart.md) | Diagrama de flujo | Estructuras de datos y algoritmos › Análisis de algoritmos |
 | [`fourier`](matematica/senales/fourier.md) | Fourier | Matemática aplicada › Señales y sistemas |
 | [`frost`](quimica/electroquimica/frost.md) | Diagrama de Frost | Química › Electroquímica |
 | [`galvanic_cell`](quimica/electroquimica/galvanic_cell.md) | Pila | Química › Electroquímica |
-| [`grafcet`](control/automatizacion/grafcet.md) | GRAFCET | Control de procesos › Instrumentación y automatización |
+| [`grafcet`](control/automatizacion/grafcet.md) | GRAFCET | Control de procesos › Instrumentación, automatización y seguridad |
 | [`hash_table`](estructuras/arboles/hash_table.md) | Tabla de hash | Estructuras de datos y algoritmos › Árboles y tablas |
 | [`heap`](estructuras/arboles/heap.md) | Montículo (heap) | Estructuras de datos y algoritmos › Árboles y tablas |
 | [`heating_curve`](quimica/termodinamica/heating_curve.md) | Curva de calentamiento | Química › Termodinámica |
+| [`ics_zone`](control/automatizacion/ics_zone.md) | Segmentación Purdue / IEC 62443 | Control de procesos › Instrumentación, automatización y seguridad |
 | [`ieee754`](computacion/arquitectura/ieee754.md) | IEEE 754 | Sistemas de computación › Arquitectura de computadoras |
-| [`instrumentation`](control/automatizacion/instrumentation.md) | P&ID | Control de procesos › Instrumentación y automatización |
+| [`instrumentation`](control/automatizacion/instrumentation.md) | P&ID | Control de procesos › Instrumentación, automatización y seguridad |
 | [`karnaugh`](computacion/digital/karnaugh.md) | Mapa de Karnaugh | Sistemas de computación › Sistemas digitales |
 | [`kinetics`](quimica/reacciones/kinetics.md) | Cinética | Química › Reacciones y cinética |
-| [`ladder`](control/automatizacion/ladder.md) | Diagrama escalera | Control de procesos › Instrumentación y automatización |
+| [`ladder`](control/automatizacion/ladder.md) | Diagrama escalera | Control de procesos › Instrumentación, automatización y seguridad |
 | [`latimer`](quimica/electroquimica/latimer.md) | Diagrama de Latimer | Química › Electroquímica |
 | [`linked_list`](estructuras/lineales/linked_list.md) | Lista enlazada | Estructuras de datos y algoritmos › Estructuras lineales |
 | [`logic_circuit`](computacion/digital/logic_circuit.md) | Circuito lógico | Sistemas de computación › Sistemas digitales |
+| [`loop_diagram`](control/automatizacion/loop_diagram.md) | Diagrama de Lazo | Control de procesos › Instrumentación, automatización y seguridad |
 | [`matrix`](estructuras/lineales/matrix.md) | Matriz | Estructuras de datos y algoritmos › Estructuras lineales |
 | [`molecule`](quimica/estructura/molecule.md) | Molécula | Química › Estructura y enlace |
 | [`newman`](quimica/organica/newman.md) | Proyección de Newman | Química › Química orgánica |
@@ -122,6 +127,7 @@ dibu dibuja **74 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`sampling`](matematica/senales/sampling.md) | Muestreo | Matemática aplicada › Señales y sistemas |
 | [`scopes`](estructuras/memoria/scopes.md) | Ámbitos y visibilidad | Estructuras de datos y algoritmos › Memoria, tipos y recursión |
 | [`signal`](matematica/senales/signal.md) | Señal | Matemática aplicada › Señales y sistemas |
+| [`single_line`](control/automatizacion/single_line.md) | Diagrama Unifilar Eléctrico | Control de procesos › Instrumentación, automatización y seguridad |
 | [`speciation`](quimica/equilibrio/speciation.md) | Especiación | Química › Equilibrio y análisis |
 | [`spectrum`](quimica/equilibrio/spectrum.md) | Espectro | Química › Equilibrio y análisis |
 | [`stack`](estructuras/lineales/stack.md) | Pila | Estructuras de datos y algoritmos › Estructuras lineales |

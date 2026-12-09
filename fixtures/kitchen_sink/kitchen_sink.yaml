@@ -2053,3 +2053,126 @@
     - { label: V3, magnitude: 4, angle: 120 }
   sum: true
   unit: V
+
+# === INDUSTRIAL, CONFIABILIDAD Y SEGURIDAD OT (6 tipos) ===
+
+- id: ks_ind_causa_efecto
+  type: cause_effect
+  title: Matriz Causa-Efecto ESD Nivel 1
+  causes:
+    - { id: C1, tag: PSHH-051, description: Alta presión descarga, voting: 2oo3, sil: SIL 2 }
+    - { id: C2, tag: LSHH-201, description: Alto nivel separador, voting: 1oo2, sil: SIL 1 }
+  effects:
+    - { id: E1, tag: SDV-050, action: Cierre entrada, time: 2s }
+    - { id: E2, tag: BDV-050, action: Despresurización, time: 5s }
+    - { id: E3, tag: UA-050, action: Alarma sala }
+  matrix:
+    - { cause: C1, effect: E1, mark: X }
+    - { cause: C1, effect: E2, mark: T }
+    - { cause: C2, effect: E1, mark: X }
+    - { cause: C2, effect: E3, mark: A }
+
+- id: ks_ind_lazo_isa54
+  type: loop_diagram
+  loop: LIC-101
+  devices:
+    - { id: LT101, tag: LT-101, label: Transmisor Nivel, zone: field, terminals: ["+", "-"] }
+    - { id: AI01, tag: AI-01, label: Tarjeta DCS, zone: dcs, terminals: ["+", "-"] }
+  terminals:
+    - { id: JB1, label: JB-101, zone: junction_box, pins: ["1", "2"] }
+    - { id: TB1, label: TB-M01, zone: marshalling, pins: ["1", "2"] }
+  wires:
+    - { from: LT101.+, to: JB1.1, label: "4-20 mA", kind: shielded }
+    - { from: LT101.-, to: JB1.2, kind: shielded }
+    - { from: JB1.1, to: TB1.1, kind: pair }
+    - { from: JB1.2, to: TB1.2, kind: pair }
+    - { from: TB1.1, to: AI01.+, label: "24 VDC", kind: power }
+    - { from: TB1.2, to: AI01.-, kind: power }
+
+- id: ks_ind_unifilar
+  type: single_line
+  title: Unifilar Eléctrico 13.2 kV / 400 V
+  elements:
+    - { id: G1, kind: generator, label: RED 13.2 kV, at: [3, 0] }
+    - { id: T1, kind: transformer, label: TR-01, specs: "1000 kVA", at: [3, 1.4] }
+    - { id: B1, kind: bus, label: CCM-01, voltage: "400 V", length: 6, at: [3, 2.8] }
+    - { id: CB1, kind: breaker, label: QF-01, at: [1, 4.0] }
+    - { id: CB2, kind: breaker, label: QF-02, at: [3, 4.0] }
+    - { id: CB3, kind: breaker, label: QF-03, state: open, at: [5, 4.0] }
+    - { id: M1, kind: motor, label: C-051A, specs: "250 kW", at: [1, 5.2] }
+    - { id: M2, kind: motor, label: P-101A, specs: "45 kW", at: [3, 5.2] }
+    - { id: U1, kind: ups, label: UPS-ESD, specs: "20 kVA", at: [5, 5.2] }
+  connections:
+    - { from: G1, to: T1 }
+    - { from: T1, to: B1 }
+    - { from: B1, to: CB1 }
+    - { from: B1, to: CB2 }
+    - { from: B1, to: CB3 }
+    - { from: CB1, to: M1 }
+    - { from: CB2, to: M2 }
+    - { from: CB3, to: U1 }
+
+- id: ks_ind_fta
+  type: fault_tree
+  title: Árbol de Fallas — Pérdida de Enfriamiento (FTA)
+  missionTime: 1000
+  top:
+    id: TOP
+    label: Pérdida de enfriamiento
+    gate: OR
+    children:
+      - id: G1
+        label: Falla ambas bombas
+        gate: AND
+        children:
+          - { id: P1, label: Bomba CW-A, lambda: 1.0e-4 }
+          - { id: P2, label: Bomba CW-B, lambda: 1.0e-4 }
+      - id: G2
+        label: Sensores 2oo3
+        gate: 2oo3
+        children:
+          - { id: S1, label: Sensor T1, p: 0.02 }
+          - { id: S2, label: Sensor T2, p: 0.02 }
+          - { id: S3, label: Sensor T3, p: 0.02 }
+      - { id: V1, label: Válvula bloqueo, p: 0.005 }
+
+- id: ks_ind_eta
+  type: fault_tree
+  title: Árbol de Eventos — Fuga de Gas (ETA)
+  initiating: { label: Fuga brida, freq: 0.01 }
+  barriers:
+    - { label: Detección F&G, pFail: 0.05 }
+    - { label: Cierre ESD, pFail: 0.02 }
+  consequences: [Fuga controlada, Fuga menor, Fuga mayor, Incendio]
+
+- id: ks_ind_ataque
+  type: attack_tree
+  title: Árbol de Ataque — Alterar Lógica PLC
+  optimize: cost
+  root:
+    id: G0
+    label: Modificar PLC
+    gate: OR
+    children:
+      - id: G1
+        label: Pivote IT a OT
+        gate: AND
+        children:
+          - { id: A1, label: Phishing IT, cost: 500, prob: 0.4 }
+          - { id: A2, label: Saltar DMZ, cost: 3500, prob: 0.15 }
+      - { id: A3, label: USB ingeniería, cost: 1200, prob: 0.3 }
+
+- id: ks_ind_purdue
+  type: ics_zone
+  title: Segmentación Purdue / IEC 62443
+  zones:
+    - { id: ERP, level: 4, label: Red Planta IT, sl_t: SL-1, assets: [ERP] }
+    - { id: DMZ, level: DMZ, label: IDMZ Industrial, sl_t: SL-2, assets: [Jump Host] }
+    - { id: OPS, level: 3, label: Operaciones OT, sl_t: SL-2, assets: [Historiador] }
+    - { id: SCADA, level: 2, label: SCADA / HMI, sl_t: SL-3, assets: [HMI-01] }
+    - { id: PLC, level: 1, label: Control PLC/SIS, sl_t: SL-3, assets: [PLC-01, SIS-01] }
+  conduits:
+    - { from: ERP, to: DMZ, protocol: HTTPS, firewall: true }
+    - { from: DMZ, to: OPS, protocol: OPC-UA, firewall: true }
+    - { from: OPS, to: SCADA, protocol: OPC-UA, firewall: true }
+    - { from: SCADA, to: PLC, protocol: PROFINET, firewall: true }

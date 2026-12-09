@@ -4,7 +4,7 @@
 
 Esta guía es para un agente (o una persona) que redacta apuntes, guías o exámenes y necesita
 **escribir diagramas de dibu e integrarlos** en el documento. Reúne en un lugar la sintaxis, el
-catálogo de los 74 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
+catálogo de los 80 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
 antes de entregar.
 
 | Archivo | Para qué |
@@ -168,17 +168,17 @@ Todos los tipos aceptan, además de los propios:
 - [`pole_zero`](referencia.md#pole_zero): Polos y ceros. Los polos y ceros de un sistema en el plano s.
 - [`root_locus`](referencia.md#root_locus): Lugar de las raíces. El lugar de las raíces con asíntotas, cruce con el eje imaginario y ganancias marcadas.
 
-**Instrumentación y automatización**
+**Instrumentación, automatización y seguridad**
 
 - [`instrumentation`](referencia.md#instrumentation): P&ID. Diagramas de instrumentación con símbolos ISA-5.1.
 - [`ladder`](referencia.md#ladder): Diagrama escalera. Programas de PLC en lenguaje escalera, con contactos, bobinas, temporizadores y contadores.
 - [`grafcet`](referencia.md#grafcet): GRAFCET. Etapas, transiciones y divergencias en O y en Y.
-- [`cause_effect`](referencia.md#cause_effect): Matriz Causa-Efecto. Enclavamientos ESD / F&G (IEC 61511) con encabezados rotados y modo ejercicio.
-- [`loop_diagram`](referencia.md#loop_diagram): Diagrama de Lazo. Cableado ISA-5.4 por zonas físicas (campo, caja de empalme, marshalling, DCS) y borneras.
-- [`single_line`](referencia.md#single_line): Diagrama Unifilar Eléctrico. Barras, transformadores, interruptores, motores, generadores y UPS (IEC 60617).
-- [`fault_tree`](referencia.md#fault_tree): Árbol de Fallas (FTA) y Árbol de Eventos (ETA). Compuertas AND/OR/k-de-n, tasas λ o probabilidades, conjuntos mínimos de corte (MCS) y probabilidad tope.
-- [`attack_tree`](referencia.md#attack_tree): Árbol de Ataque. Vectores de ataque con costo/probabilidad, mitigaciones y cálculo de ruta crítica.
-- [`ics_zone`](referencia.md#ics_zone): Segmentación Purdue / IEC 62443. Zonas OT/IT (niveles 0–5 y DMZ), conductos con firewall y auditoría de aislamiento.
+- [`cause_effect`](referencia.md#cause_effect): Matriz Causa-Efecto. Enclavamientos de seguridad ESD / F&G (IEC 61511) con encabezados rotados y modo ejercicio.
+- [`loop_diagram`](referencia.md#loop_diagram): Diagrama de Lazo. Diagramas de lazo ISA-5.4 con columnas por zona física, borneras y cableado.
+- [`single_line`](referencia.md#single_line): Diagrama Unifilar Eléctrico. Esquema unifilar IEC 60617 con barras, transformadores, interruptores, motores y UPS.
+- [`fault_tree`](referencia.md#fault_tree): Árbol de Fallas (FTA) y de Eventos (ETA). Análisis probabilístico de confiabilidad y seguridad (FTA con MCS y probabilidad tope; ETA con barreras).
+- [`attack_tree`](referencia.md#attack_tree): Árbol de Ataque. Modelado de amenazas OT/IT con compuertas AND/OR, costo/probabilidad y ruta crítica.
+- [`ics_zone`](referencia.md#ics_zone): Segmentación Purdue / IEC 62443. Zonas OT/IT por niveles Purdue (0–5 y DMZ), conductos con firewall y auditoría de aislamiento.
 
 ### Química
 

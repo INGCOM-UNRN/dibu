@@ -61,6 +61,7 @@ coincide con la versión de dibu del repositorio.
   error que dice cuál es, nunca lo muestra.
 - **Tamaños:** cada tipo tiene cotas (filas, nodos, muestras). Un diagrama para un apunte entra
   en una página: preferir pocos elementos representativos.
+- **Disposición automática en `process` e `instrumentation`:** para diagramas simples (1–2 áreas sin reciclos complejos), omitir `at` funciona bien. Cuando hay más de 2 áreas por `members`, reciclos múltiples o `banner` + `streamTable`, conviene materializar las coordenadas con `dibu layout --write archivo.yaml` y ajustar `at` a mano.
 
 ## Campos comunes
 

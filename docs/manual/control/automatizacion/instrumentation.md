@@ -1,4 +1,4 @@
-[Manual](../../README.md) › [Control de procesos](../README.md) › [Instrumentación y automatización](README.md)
+[Manual](../../README.md) › [Control de procesos](../README.md) › [Instrumentación, automatización y seguridad](README.md)
 
 # P&ID (`instrumentation`)
 
@@ -108,4 +108,4 @@ lines:
 
 ## Ver también
 
-[`ladder`](ladder.md), [`grafcet`](grafcet.md)
+[`ladder`](ladder.md), [`grafcet`](grafcet.md), [`cause_effect`](cause_effect.md), [`loop_diagram`](loop_diagram.md), [`single_line`](single_line.md), [`fault_tree`](fault_tree.md), [`attack_tree`](attack_tree.md), [`ics_zone`](ics_zone.md)

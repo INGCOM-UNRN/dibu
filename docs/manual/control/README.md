@@ -7,7 +7,7 @@ temporal, análisis en frecuencia, el plano s y la automatización. dibu simula 
 evalúa la respuesta en frecuencia y calcula raíces y márgenes, así que el dibujo coincide con
 la teoría.
 
-9 tipos, en 5 grupos. Crate: `dibu-control`.
+15 tipos, en 5 grupos. Crate: `dibu-control`.
 
 ## [Modelado](modelado/README.md)
 
@@ -35,10 +35,16 @@ Polos y ceros, y lugar de las raíces.
 - [`pole_zero`](plano-s/pole_zero.md): Polos y ceros. Los polos y ceros de un sistema en el plano s.
 - [`root_locus`](plano-s/root_locus.md): Lugar de las raíces. El lugar de las raíces con asíntotas, cruce con el eje imaginario y ganancias marcadas.
 
-## [Instrumentación y automatización](automatizacion/README.md)
+## [Instrumentación, automatización y seguridad](automatizacion/README.md)
 
-P&ID con símbolos ISA-5.1, diagramas escalera de PLC y GRAFCET.
+P&ID con símbolos ISA-5.1, PLC, GRAFCET, matrices causa-efecto, lazos ISA-5.4, unifilares eléctricos, árboles de fallas/ataque y segmentación Purdue / IEC 62443.
 
 - [`instrumentation`](automatizacion/instrumentation.md): P&ID. Diagramas de instrumentación con símbolos ISA-5.1.
 - [`ladder`](automatizacion/ladder.md): Diagrama escalera. Programas de PLC en lenguaje escalera, con contactos, bobinas, temporizadores y contadores.
 - [`grafcet`](automatizacion/grafcet.md): GRAFCET. Etapas, transiciones y divergencias en O y en Y.
+- [`cause_effect`](automatizacion/cause_effect.md): Matriz Causa-Efecto. Enclavamientos de seguridad ESD / F&G (IEC 61511) con encabezados rotados y modo ejercicio.
+- [`loop_diagram`](automatizacion/loop_diagram.md): Diagrama de Lazo. Diagramas de lazo ISA-5.4 con columnas por zona física, borneras y cableado.
+- [`single_line`](automatizacion/single_line.md): Diagrama Unifilar Eléctrico. Esquema unifilar IEC 60617 con barras, transformadores, interruptores, motores y UPS.
+- [`fault_tree`](automatizacion/fault_tree.md): Árbol de Fallas (FTA) y de Eventos (ETA). Análisis probabilístico de confiabilidad y seguridad (FTA con MCS y probabilidad tope; ETA con barreras).
+- [`attack_tree`](automatizacion/attack_tree.md): Árbol de Ataque. Modelado de amenazas OT/IT con compuertas AND/OR, costo/probabilidad y ruta crítica.
+- [`ics_zone`](automatizacion/ics_zone.md): Segmentación Purdue / IEC 62443. Zonas OT/IT por niveles Purdue (0–5 y DMZ), conductos con firewall y auditoría de aislamiento.

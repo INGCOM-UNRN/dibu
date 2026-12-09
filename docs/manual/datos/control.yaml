@@ -185,3 +185,100 @@ grafcet:
   campos:
     steps: 'En orden: `step` (número, `initial`, `actions`, `blank`), `transition` (la receptividad, `blank`), `or` y `and` (divergencias: listas de secuencias).'
     loop: Vuelve a la etapa inicial al final (por omisión, sí).
+
+cause_effect:
+  nombre: Matriz Causa-Efecto
+  para: Enclavamientos de seguridad ESD / F&G (IEC 61511) con encabezados rotados y modo ejercicio.
+  resumen: |
+    Dibuja una matriz Causa-Efecto (ESD / F&G) con columnas dinámicas de causas (`tag`,
+    `description`, `voting`, `sil`), encabezados de efectos rotados a 45° y marcas normalizadas
+    (`X`, `T`, `A`) en cada intersección.
+  campos:
+    causes: 'Lista de causas `{id, tag, description, voting, sil}`.'
+    effects: 'Lista de efectos `{id, tag, action, time}`.'
+    matrix: 'Lista de intersecciones `[cause, effect]` o `{cause, effect, mark, blank}`.'
+    blank: 'Modo ejercicio: reemplaza las marcas activas por casillas punteadas.'
+    legend: Muestra la leyenda de marcas al pie.
+  sin_ejemplo: [blank, legend]
+
+loop_diagram:
+  nombre: Diagrama de Lazo
+  para: Diagramas de lazo ISA-5.4 con columnas por zona física, borneras y cableado.
+  resumen: |
+    Dibuja la conexión física de un lazo de instrumentación por zonas (campo, caja de empalme,
+    gabinete marshalling, DCS), con dispositivos, regletas de borneras y cables apantallados,
+    pares trenzados, alimentación o neumáticos.
+  campos:
+    loop: Identificador del lazo (por ejemplo `"LIC-101"`).
+    zones: 'Columnas de ubicación física (nombres o `{id, label}`).'
+    devices: 'Dispositivos `{id, tag, label, zone, terminals}`.'
+    terminals: 'Borneras `{id, label, zone, pins}`.'
+    wires: 'Cables `{from, to, label, kind}` (`signal`, `pair`, `shielded`, `power`, `pneumatic`).'
+  sin_ejemplo: [zones]
+
+single_line:
+  nombre: Diagrama Unifilar Eléctrico
+  para: Esquema unifilar IEC 60617 con barras, transformadores, interruptores, motores y UPS.
+  resumen: |
+    Dibuja un diagrama unifilar eléctrico simplificado con barras de media/baja tensión,
+    transformadores, interruptores (abiertos o cerrados), motores, generadores, relés y UPS.
+  campos:
+    elements: 'Elementos `{id, kind, label, specs, voltage, state, length, at}` (`bus`, `transformer`, `breaker`, `motor`, `ups`, `generator`, `relay`, `load`, `feeder`).'
+    connections: 'Conexiones `{from, to, label}`.'
+    grid: Paso de grilla en píxeles (30 a 200).
+  sin_ejemplo: [grid]
+
+fault_tree:
+  nombre: Árbol de Fallas (FTA) y de Eventos (ETA)
+  para: Análisis probabilístico de confiabilidad y seguridad (FTA con MCS y probabilidad tope; ETA con barreras).
+  resumen: |
+    En modo FTA recibe un evento tope (`top`) con compuertas `AND`, `OR` y `k_of_n` / `2oo3` y
+    eventos básicos con tasa de falla `lambda` o probabilidad `p`; calcula los conjuntos mínimos
+    de corte (MCS) y la probabilidad del evento tope. En modo ETA (`initiating` + `barriers`)
+    despliega el árbol de barreras y calcula la frecuencia de cada consecuencia.
+  calcula:
+    - Los conjuntos mínimos de corte (Minimal Cut Sets) por expansión booleana y absorción.
+    - La probabilidad del evento tope por inclusión-exclusión (y conversión `1 - exp(-lambda * t)`).
+    - Las frecuencias terminales de cada secuencia en modo ETA.
+  campos:
+    top: 'Nodo raíz FTA `{id, label, gate, k, children}` o evento básico `{id, label, lambda, p}`.'
+    root: Alias de `top`.
+    missionTime: Tiempo de misión `t` para convertir tasas `lambda`.
+    t: Alias de `missionTime`.
+    mode: Fuerza modo `fta` o `eta`.
+    initiating: 'Evento iniciador ETA `{label, freq}`.'
+    barriers: 'Barreras secuenciales ETA `{label, pFail}` (o `pSuccess`).'
+    consequences: Rótulos de consecuencia para cada rama terminal en modo ETA.
+    blank: 'Modo ejercicio: oculta la probabilidad tope o las frecuencias finales.'
+  sin_ejemplo: [root, t, mode, blank]
+  ignorar: [p, prob]
+
+attack_tree:
+  nombre: Árbol de Ataque
+  para: Modelado de amenazas OT/IT con compuertas AND/OR, costo/probabilidad y ruta crítica.
+  resumen: |
+    Dibuja un árbol de ataque con compuertas `AND`/`OR`, vectores hoja con costo (`cost`),
+    probabilidad (`prob`) y mitigación (`mitigated`), y calcula automáticamente la ruta crítica
+    de ataque (mínimo costo o máxima probabilidad).
+  calcula:
+    - El costo mínimo y la probabilidad agregada en cada nodo del árbol.
+    - La ruta crítica de ataque hacia la raíz, resaltada en el diagrama.
+  campos:
+    root: 'Objetivo raíz `{id, label, gate, children}` con hojas `{id, label, cost, prob, mitigated}`.'
+    goal: Alias de `root`.
+    optimize: 'Criterio de ruta crítica: `cost` o `prob`.'
+    blank: 'Modo ejercicio: oculta la ruta crítica y el valor en la raíz.'
+  sin_ejemplo: [goal, blank]
+
+ics_zone:
+  nombre: Segmentación Purdue / IEC 62443
+  para: Zonas OT/IT por niveles Purdue (0–5 y DMZ), conductos con firewall y auditoría de aislamiento.
+  resumen: |
+    Representa zonas de red industrial según el modelo Purdue / IEC 62443 (desde Nivel 5
+    Enterprise hasta Nivel 0 Proceso, incluyendo Nivel 3.5 DMZ), sus activos y nivel objetivo
+    `sl_t`, y audita automáticamente el aislamiento de los conductos.
+  calcula:
+    - La auditoría de cumplimiento Purdue / IEC 62443 (cruces directos IT→OT sin DMZ, conductos sin firewall y saltos de nivel).
+  campos:
+    zones: 'Lista de zonas `{id, level, label, sl_t, assets}` (`level`: `0` a `5` o `DMZ`).'
+    conduits: 'Lista de conductos `{from, to, label, protocol, firewall}`.'

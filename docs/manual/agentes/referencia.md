@@ -2,11 +2,11 @@
 
 # Referencia de los tipos de dibu
 
-Los 74 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
+Los 80 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
 
 - **Estructuras de datos y algoritmos**: [`array`](#array), [`matrix`](#matrix), [`linked_list`](#linked_list), [`stack`](#stack), [`queue`](#queue), [`call_stack`](#call_stack), [`call_tree`](#call_tree), [`scopes`](#scopes), [`struct`](#struct), [`byte_layout`](#byte_layout), [`object_heap`](#object_heap), [`adt`](#adt), [`tree`](#tree), [`heap`](#heap), [`avl`](#avl), [`bplus_tree`](#bplus_tree), [`hash_table`](#hash_table), [`complexity`](#complexity), [`flowchart`](#flowchart), [`cost_table`](#cost_table), [`trace_table`](#trace_table), [`dp_table`](#dp_table), [`dijkstra`](#dijkstra), [`turing`](#turing)
 - **Sistemas de computación**: [`truth_table`](#truth_table), [`karnaugh`](#karnaugh), [`logic_circuit`](#logic_circuit), [`pipeline`](#pipeline), [`ieee754`](#ieee754), [`cache`](#cache), [`cpu_scheduling`](#cpu_scheduling), [`page_table`](#page_table), [`page_replacement`](#page_replacement), [`subnetting`](#subnetting), [`transaction_schedule`](#transaction_schedule)
-- **Control de procesos**: [`block_diagram`](#block_diagram), [`time_response`](#time_response), [`bode`](#bode), [`nyquist`](#nyquist), [`pole_zero`](#pole_zero), [`root_locus`](#root_locus), [`instrumentation`](#instrumentation), [`ladder`](#ladder), [`grafcet`](#grafcet)
+- **Control de procesos**: [`block_diagram`](#block_diagram), [`time_response`](#time_response), [`bode`](#bode), [`nyquist`](#nyquist), [`pole_zero`](#pole_zero), [`root_locus`](#root_locus), [`instrumentation`](#instrumentation), [`ladder`](#ladder), [`grafcet`](#grafcet), [`cause_effect`](#cause_effect), [`loop_diagram`](#loop_diagram), [`single_line`](#single_line), [`fault_tree`](#fault_tree), [`attack_tree`](#attack_tree), [`ics_zone`](#ics_zone)
 - **Química**: [`molecule`](#molecule), [`vsepr`](#vsepr), [`orbitals`](#orbitals), [`unit_cell`](#unit_cell), [`reaction`](#reaction), [`energy_profile`](#energy_profile), [`kinetics`](#kinetics), [`phase_diagram`](#phase_diagram), [`heating_curve`](#heating_curve), [`titration`](#titration), [`speciation`](#speciation), [`spectrum`](#spectrum), [`galvanic_cell`](#galvanic_cell), [`latimer`](#latimer), [`frost`](#frost), [`newman`](#newman), [`chair`](#chair), [`fischer`](#fischer), [`crystal_field`](#crystal_field), [`complex`](#complex), [`born_haber`](#born_haber)
 - **Matemática aplicada**: [`signal`](#signal), [`convolution`](#convolution), [`fourier`](#fourier), [`sampling`](#sampling), [`distribution`](#distribution), [`venn`](#venn), [`circuit`](#circuit), [`phasor`](#phasor)
 - **Láminas de página completa**: [`process`](#process)
@@ -2951,7 +2951,7 @@ marks: [1]
 
 ## `instrumentation`: P&ID
 
-*Control de procesos › Instrumentación y automatización.* Diagramas de instrumentación con símbolos ISA-5.1.
+*Control de procesos › Instrumentación, automatización y seguridad.* Diagramas de instrumentación con símbolos ISA-5.1.
 
 Dibuja un diagrama de cañerías e instrumentos: equipos (tanques, bombas, válvulas,
 intercambiadores), instrumentos con su tag y su ubicación (campo, panel, DCS, PLC) y las
@@ -3038,7 +3038,7 @@ lines:
 
 ## `ladder`: Diagrama escalera
 
-*Control de procesos › Instrumentación y automatización.* Programas de PLC en lenguaje escalera, con contactos, bobinas, temporizadores y contadores.
+*Control de procesos › Instrumentación, automatización y seguridad.* Programas de PLC en lenguaje escalera, con contactos, bobinas, temporizadores y contadores.
 
 Dibuja los escalones de un programa en lenguaje escalera entre los dos rieles de
 alimentación. Cada escalón es una secuencia de contactos (en serie, o en paralelo con `or`)
@@ -3078,7 +3078,7 @@ inkSaver: true
 
 ## `grafcet`: GRAFCET
 
-*Control de procesos › Instrumentación y automatización.* Etapas, transiciones y divergencias en O y en Y.
+*Control de procesos › Instrumentación, automatización y seguridad.* Etapas, transiciones y divergencias en O y en Y.
 
 Dibuja un GRAFCET: etapas con sus acciones, transiciones con su receptividad y divergencias
 y convergencias en O y en Y. Por omisión, la última transición vuelve a la etapa inicial.
@@ -3119,6 +3119,266 @@ steps:
       - [{step: 2, actions: ["Ciclo B"]}]
   - {transition: "Fin"}
 inkSaver: false
+```
+
+<a id="cause_effect"></a>
+
+## `cause_effect`: Matriz Causa-Efecto
+
+*Control de procesos › Instrumentación, automatización y seguridad.* Enclavamientos de seguridad ESD / F&G (IEC 61511) con encabezados rotados y modo ejercicio.
+
+Dibuja una matriz Causa-Efecto (ESD / F&G) con columnas dinámicas de causas (`tag`,
+`description`, `voting`, `sil`), encabezados de efectos rotados a 45° y marcas normalizadas
+(`X`, `T`, `A`) en cada intersección.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `causes` | lista |  | Lista de causas `{id, tag, description, voting, sil}`. |
+| `effects` | lista |  | Lista de efectos `{id, tag, action, time}`. |
+| `matrix` | lista |  | Lista de intersecciones `[cause, effect]` o `{cause, effect, mark, blank}`. |
+| `blank` | sí/no |  | Modo ejercicio: reemplaza las marcas activas por casillas punteadas. |
+| `legend` | sí/no |  | Muestra la leyenda de marcas al pie. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Matriz Causa-Efecto ESD Nivel 1
+
+```yaml
+type: cause_effect
+title: Matriz Causa-Efecto ESD Nivel 1
+causes:
+  - { id: C1, tag: PSHH-051, description: Alta presión descarga, voting: 2oo3, sil: SIL 2 }
+  - { id: C2, tag: LSHH-201, description: Alto nivel separador, voting: 1oo2, sil: SIL 1 }
+effects:
+  - { id: E1, tag: SDV-050, action: Cierre entrada, time: 2s }
+  - { id: E2, tag: BDV-050, action: Despresurización, time: 5s }
+  - { id: E3, tag: UA-050, action: Alarma sala }
+matrix:
+  - { cause: C1, effect: E1, mark: X }
+  - { cause: C1, effect: E2, mark: T }
+  - { cause: C2, effect: E1, mark: X }
+  - { cause: C2, effect: E3, mark: A }
+```
+
+<a id="loop_diagram"></a>
+
+## `loop_diagram`: Diagrama de Lazo
+
+*Control de procesos › Instrumentación, automatización y seguridad.* Diagramas de lazo ISA-5.4 con columnas por zona física, borneras y cableado.
+
+Dibuja la conexión física de un lazo de instrumentación por zonas (campo, caja de empalme,
+gabinete marshalling, DCS), con dispositivos, regletas de borneras y cables apantallados,
+pares trenzados, alimentación o neumáticos.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `loop` | texto | por defecto `` | Identificador del lazo (por ejemplo `"LIC-101"`). |
+| `zones` |  |  | Columnas de ubicación física (nombres o `{id, label}`). |
+| `devices` | lista |  | Dispositivos `{id, tag, label, zone, terminals}`. |
+| `terminals` | lista |  | Borneras `{id, label, zone, pins}`. |
+| `wires` | lista |  | Cables `{from, to, label, kind}` (`signal`, `pair`, `shielded`, `power`, `pneumatic`). |
+
+Ejemplo: loop_diagram
+
+```yaml
+type: loop_diagram
+loop: LIC-101
+devices:
+  - { id: LT101, tag: LT-101, label: Transmisor Nivel, zone: field, terminals: ["+", "-"] }
+  - { id: AI01, tag: AI-01, label: Tarjeta DCS, zone: dcs, terminals: ["+", "-"] }
+terminals:
+  - { id: JB1, label: JB-101, zone: junction_box, pins: ["1", "2"] }
+  - { id: TB1, label: TB-M01, zone: marshalling, pins: ["1", "2"] }
+wires:
+  - { from: LT101.+, to: JB1.1, label: "4-20 mA", kind: shielded }
+  - { from: LT101.-, to: JB1.2, kind: shielded }
+  - { from: JB1.1, to: TB1.1, kind: pair }
+  - { from: JB1.2, to: TB1.2, kind: pair }
+  - { from: TB1.1, to: AI01.+, label: "24 VDC", kind: power }
+  - { from: TB1.2, to: AI01.-, kind: power }
+```
+
+<a id="single_line"></a>
+
+## `single_line`: Diagrama Unifilar Eléctrico
+
+*Control de procesos › Instrumentación, automatización y seguridad.* Esquema unifilar IEC 60617 con barras, transformadores, interruptores, motores y UPS.
+
+Dibuja un diagrama unifilar eléctrico simplificado con barras de media/baja tensión,
+transformadores, interruptores (abiertos o cerrados), motores, generadores, relés y UPS.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `elements` | lista |  | Elementos `{id, kind, label, specs, voltage, state, length, at}` (`bus`, `transformer`, `breaker`, `motor`, `ups`, `generator`, `relay`, `load`, `feeder`). |
+| `connections` | lista |  | Conexiones `{from, to, label}`. |
+| `grid` | número |  | Paso de grilla en píxeles (30 a 200). |
+
+Ejemplo: Unifilar Eléctrico 13.2 kV / 400 V
+
+```yaml
+type: single_line
+title: Unifilar Eléctrico 13.2 kV / 400 V
+elements:
+  - { id: G1, kind: generator, label: RED 13.2 kV, at: [3, 0] }
+  - { id: T1, kind: transformer, label: TR-01, specs: "1000 kVA", at: [3, 1.4] }
+  - { id: B1, kind: bus, label: CCM-01, voltage: "400 V", length: 6, at: [3, 2.8] }
+  - { id: CB1, kind: breaker, label: QF-01, at: [1, 4.0] }
+  - { id: CB2, kind: breaker, label: QF-02, at: [3, 4.0] }
+  - { id: CB3, kind: breaker, label: QF-03, state: open, at: [5, 4.0] }
+  - { id: M1, kind: motor, label: C-051A, specs: "250 kW", at: [1, 5.2] }
+  - { id: M2, kind: motor, label: P-101A, specs: "45 kW", at: [3, 5.2] }
+  - { id: U1, kind: ups, label: UPS-ESD, specs: "20 kVA", at: [5, 5.2] }
+connections:
+  - { from: G1, to: T1 }
+  - { from: T1, to: B1 }
+  - { from: B1, to: CB1 }
+  - { from: B1, to: CB2 }
+  - { from: B1, to: CB3 }
+  - { from: CB1, to: M1 }
+  - { from: CB2, to: M2 }
+  - { from: CB3, to: U1 }
+```
+
+<a id="fault_tree"></a>
+
+## `fault_tree`: Árbol de Fallas (FTA) y de Eventos (ETA)
+
+*Control de procesos › Instrumentación, automatización y seguridad.* Análisis probabilístico de confiabilidad y seguridad (FTA con MCS y probabilidad tope; ETA con barreras).
+
+En modo FTA recibe un evento tope (`top`) con compuertas `AND`, `OR` y `k_of_n` / `2oo3` y
+eventos básicos con tasa de falla `lambda` o probabilidad `p`; calcula los conjuntos mínimos
+de corte (MCS) y la probabilidad del evento tope. En modo ETA (`initiating` + `barriers`)
+despliega el árbol de barreras y calcula la frecuencia de cada consecuencia.
+
+**Calcula:** Los conjuntos mínimos de corte (Minimal Cut Sets) por expansión booleana y absorción. La probabilidad del evento tope por inclusión-exclusión (y conversión `1 - exp(-lambda * t)`). Las frecuencias terminales de cada secuencia en modo ETA.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `top` | objeto |  | Nodo raíz FTA `{id, label, gate, k, children}` o evento básico `{id, label, lambda, p}`. |
+| `root` | objeto |  | Alias de `top`. |
+| `missionTime` | número |  | Tiempo de misión `t` para convertir tasas `lambda`. |
+| `t` |  |  | Alias de `missionTime`. |
+| `mode` |  |  | Fuerza modo `fta` o `eta`. |
+| `initiating` | objeto |  | Evento iniciador ETA `{label, freq}`. |
+| `barriers` | lista |  | Barreras secuenciales ETA `{label, pFail}` (o `pSuccess`). |
+| `consequences` | lista |  | Rótulos de consecuencia para cada rama terminal en modo ETA. |
+| `blank` | sí/no |  | Modo ejercicio: oculta la probabilidad tope o las frecuencias finales. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Árbol de Fallas — Pérdida de Enfriamiento (FTA)
+
+```yaml
+type: fault_tree
+title: Árbol de Fallas — Pérdida de Enfriamiento (FTA)
+missionTime: 1000
+top:
+  id: TOP
+  label: Pérdida de enfriamiento
+  gate: OR
+  children:
+    - id: G1
+      label: Falla ambas bombas
+      gate: AND
+      children:
+        - { id: P1, label: Bomba CW-A, lambda: 1.0e-4 }
+        - { id: P2, label: Bomba CW-B, lambda: 1.0e-4 }
+    - id: G2
+      label: Sensores 2oo3
+      gate: 2oo3
+      children:
+        - { id: S1, label: Sensor T1, p: 0.02 }
+        - { id: S2, label: Sensor T2, p: 0.02 }
+        - { id: S3, label: Sensor T3, p: 0.02 }
+    - { id: V1, label: Válvula bloqueo, p: 0.005 }
+```
+
+Ejemplo: Árbol de Eventos — Fuga de Gas (ETA)
+
+```yaml
+type: fault_tree
+title: Árbol de Eventos — Fuga de Gas (ETA)
+initiating: { label: Fuga brida, freq: 0.01 }
+barriers:
+  - { label: Detección F&G, pFail: 0.05 }
+  - { label: Cierre ESD, pFail: 0.02 }
+consequences: [Fuga controlada, Fuga menor, Fuga mayor, Incendio]
+```
+
+<a id="attack_tree"></a>
+
+## `attack_tree`: Árbol de Ataque
+
+*Control de procesos › Instrumentación, automatización y seguridad.* Modelado de amenazas OT/IT con compuertas AND/OR, costo/probabilidad y ruta crítica.
+
+Dibuja un árbol de ataque con compuertas `AND`/`OR`, vectores hoja con costo (`cost`),
+probabilidad (`prob`) y mitigación (`mitigated`), y calcula automáticamente la ruta crítica
+de ataque (mínimo costo o máxima probabilidad).
+
+**Calcula:** El costo mínimo y la probabilidad agregada en cada nodo del árbol. La ruta crítica de ataque hacia la raíz, resaltada en el diagrama.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `root` | objeto |  | Objetivo raíz `{id, label, gate, children}` con hojas `{id, label, cost, prob, mitigated}`. |
+| `goal` |  |  | Alias de `root`. |
+| `optimize` | texto |  | Criterio de ruta crítica: `cost` o `prob`. |
+| `blank` | sí/no |  | Modo ejercicio: oculta la ruta crítica y el valor en la raíz. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Árbol de Ataque — Alterar Lógica PLC
+
+```yaml
+type: attack_tree
+title: Árbol de Ataque — Alterar Lógica PLC
+optimize: cost
+root:
+  id: G0
+  label: Modificar PLC
+  gate: OR
+  children:
+    - id: G1
+      label: Pivote IT a OT
+      gate: AND
+      children:
+        - { id: A1, label: Phishing IT, cost: 500, prob: 0.4 }
+        - { id: A2, label: Saltar DMZ, cost: 3500, prob: 0.15 }
+    - { id: A3, label: USB ingeniería, cost: 1200, prob: 0.3 }
+```
+
+<a id="ics_zone"></a>
+
+## `ics_zone`: Segmentación Purdue / IEC 62443
+
+*Control de procesos › Instrumentación, automatización y seguridad.* Zonas OT/IT por niveles Purdue (0–5 y DMZ), conductos con firewall y auditoría de aislamiento.
+
+Representa zonas de red industrial según el modelo Purdue / IEC 62443 (desde Nivel 5
+Enterprise hasta Nivel 0 Proceso, incluyendo Nivel 3.5 DMZ), sus activos y nivel objetivo
+`sl_t`, y audita automáticamente el aislamiento de los conductos.
+
+**Calcula:** La auditoría de cumplimiento Purdue / IEC 62443 (cruces directos IT→OT sin DMZ, conductos sin firewall y saltos de nivel).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `zones` | lista |  | Lista de zonas `{id, level, label, sl_t, assets}` (`level`: `0` a `5` o `DMZ`). |
+| `conduits` | lista |  | Lista de conductos `{from, to, label, protocol, firewall}`. |
+
+Ejemplo: Segmentación Purdue / IEC 62443
+
+```yaml
+type: ics_zone
+title: Segmentación Purdue / IEC 62443
+zones:
+  - { id: ERP, level: 4, label: Red Planta IT, sl_t: SL-1, assets: [ERP] }
+  - { id: DMZ, level: DMZ, label: IDMZ Industrial, sl_t: SL-2, assets: [Jump Host] }
+  - { id: OPS, level: 3, label: Operaciones OT, sl_t: SL-2, assets: [Historiador] }
+  - { id: SCADA, level: 2, label: SCADA / HMI, sl_t: SL-3, assets: [HMI-01] }
+  - { id: PLC, level: 1, label: Control PLC/SIS, sl_t: SL-3, assets: [PLC-01, SIS-01] }
+conduits:
+  - { from: ERP, to: DMZ, protocol: HTTPS, firewall: true }
+  - { from: DMZ, to: OPS, protocol: OPC-UA, firewall: true }
+  - { from: OPS, to: SCADA, protocol: OPC-UA, firewall: true }
+  - { from: SCADA, to: PLC, protocol: PROFINET, firewall: true }
 ```
 
 <a id="molecule"></a>
