@@ -15,14 +15,14 @@ use std::f64::consts::PI;
 
 enum ItemSistema {
     Abierto(Sistema),
-    Cerrado(Lazo),
+    Cerrado(Box<Lazo>),
 }
 
 fn sistemas_de(b: &Bloque, clave: &str) -> Result<Vec<(String, ItemSistema)>, ErrorDiagrama> {
     let mut salida = Vec::new();
     if let Some(cl) = b.get("closedLoop") {
         let lz = lazo(cl, "closedLoop")?;
-        salida.push((lz.etiqueta.clone(), ItemSistema::Cerrado(lz)));
+        salida.push((lz.etiqueta.clone(), ItemSistema::Cerrado(Box::new(lz))));
     }
     if let Some(sys) = b.get("system") {
         let s = sistema(sys, "system")?;
@@ -45,7 +45,7 @@ fn sistemas_de(b: &Bloque, clave: &str) -> Result<Vec<(String, ItemSistema)>, Er
                             .filter(|s| !s.is_empty())
                             .map(str::to_string)
                             .unwrap_or_else(|| lz.etiqueta.clone());
-                        salida.push((etiq, ItemSistema::Cerrado(lz)));
+                        salida.push((etiq, ItemSistema::Cerrado(Box::new(lz))));
                         continue;
                     }
                 }
@@ -351,21 +351,22 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                 ejes.guia(c, 0.0, fin, t_fin, fin, "4 3", "strokeSub");
                 rotulos.push(("y∞".into(), fmt_g(Some(fin), 3)));
             }
-            if (tiene("overshoot") || tiene("peak")) && car.peak.is_some() {
-                let tp = car.peak.unwrap();
-                let pico = if fin >= 0.0 {
-                    ys.iter().copied().fold(f64::NEG_INFINITY, f64::max)
-                } else {
-                    ys.iter().copied().fold(f64::INFINITY, f64::min)
-                };
-                ejes.guia(c, tp, y_min, tp, pico, "4 3", "strokeSub");
-                c.punto(ejes.px(tp), ejes.py(pico), "accentPrimary", 3.0);
-                if tiene("overshoot") {
-                    rotulos.push(("Mp".into(), format!("{} %", fmt_g(car.overshoot, 3))));
-                }
-                if tiene("peak") {
-                    rotulos.push(("tp".into(), fmt_g(Some(tp), 3)));
-                    c.t(ejes.px(tp), y0 + h - 4.0, "tp", 9.0, 700, "textMain", "middle", MONO);
+            if tiene("overshoot") || tiene("peak") {
+                if let Some(tp) = car.peak {
+                    let pico = if fin >= 0.0 {
+                        ys.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+                    } else {
+                        ys.iter().copied().fold(f64::INFINITY, f64::min)
+                    };
+                    ejes.guia(c, tp, y_min, tp, pico, "4 3", "strokeSub");
+                    c.punto(ejes.px(tp), ejes.py(pico), "accentPrimary", 3.0);
+                    if tiene("overshoot") {
+                        rotulos.push(("Mp".into(), format!("{} %", fmt_g(car.overshoot, 3))));
+                    }
+                    if tiene("peak") {
+                        rotulos.push(("tp".into(), fmt_g(Some(tp), 3)));
+                        c.t(ejes.px(tp), y0 + h - 4.0, "tp", 9.0, 700, "textMain", "middle", MONO);
+                    }
                 }
             }
             if tiene("rise") && car.rise.is_some() {
@@ -379,29 +380,33 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                 }
                 rotulos.push(("tr".into(), fmt_g(car.rise, 3)));
             }
-            if tiene("settling") && car.settling.is_some() {
-                let ts_v = car.settling.unwrap();
-                for signo in [1.0, -1.0] {
-                    let lv = fin * (1.0 + signo * banda);
-                    ejes.guia(c, 0.0, lv, t_fin, lv, "1 2", "strokeMuted");
+            if tiene("settling") {
+                if let Some(ts_v) = car.settling {
+                    for signo in [1.0, -1.0] {
+                        let lv = fin * (1.0 + signo * banda);
+                        ejes.guia(c, 0.0, lv, t_fin, lv, "1 2", "strokeMuted");
+                    }
+                    ejes.guia(c, ts_v, y_min, ts_v, fin, "4 3", "strokeSub");
+                    c.t(ejes.px(ts_v), y0 + h - 4.0, "ts", 9.0, 700, "textMain", "middle", MONO);
+                    rotulos.push((format!("ts ({} %)", fmt_g(Some(banda * 100.0), 3)), fmt_g(Some(ts_v), 3)));
                 }
-                ejes.guia(c, ts_v, y_min, ts_v, fin, "4 3", "strokeSub");
-                c.t(ejes.px(ts_v), y0 + h - 4.0, "ts", 9.0, 700, "textMain", "middle", MONO);
-                rotulos.push((format!("ts ({} %)", fmt_g(Some(banda * 100.0), 3)), fmt_g(Some(ts_v), 3)));
             }
-            if tiene("delay") && car.delay.is_some() {
-                let d_v = car.delay.unwrap();
-                ejes.guia(c, d_v, y_min, d_v, fin * 0.3, "4 3", "strokeSub");
-                c.t(ejes.px(d_v), y0 + h - 4.0, "θ", 10.0, 700, "textMain", "middle", MONO);
-                rotulos.push(("θ".into(), fmt_g(Some(d_v), 3)));
+            if tiene("delay") {
+                if let Some(d_v) = car.delay {
+                    ejes.guia(c, d_v, y_min, d_v, fin * 0.3, "4 3", "strokeSub");
+                    c.t(ejes.px(d_v), y0 + h - 4.0, "θ", 10.0, 700, "textMain", "middle", MONO);
+                    rotulos.push(("θ".into(), fmt_g(Some(d_v), 3)));
+                }
             }
-            if tiene("tau") && car.tau.is_some() && car.delay.is_some() {
-                let t63 = car.delay.unwrap() + car.tau.unwrap();
-                ejes.guia(c, 0.0, 0.632 * fin, t63, 0.632 * fin, "4 3", "strokeSub");
-                ejes.guia(c, t63, y_min, t63, 0.632 * fin, "4 3", "strokeSub");
-                c.punto(ejes.px(t63), ejes.py(0.632 * fin), "accentPrimary", 3.0);
-                c.t(x0 + 4.0, ejes.py(0.632 * fin) - 4.0, "63,2 %", 9.0, 400, "textSub", "start", MONO);
-                rotulos.push(("τ".into(), fmt_g(car.tau, 3)));
+            if tiene("tau") {
+                if let (Some(d_v), Some(tau_v)) = (car.delay, car.tau) {
+                    let t63 = d_v + tau_v;
+                    ejes.guia(c, 0.0, 0.632 * fin, t63, 0.632 * fin, "4 3", "strokeSub");
+                    ejes.guia(c, t63, y_min, t63, 0.632 * fin, "4 3", "strokeSub");
+                    c.punto(ejes.px(t63), ejes.py(0.632 * fin), "accentPrimary", 3.0);
+                    c.t(x0 + 4.0, ejes.py(0.632 * fin) - 4.0, "63,2 %", 9.0, 400, "textSub", "start", MONO);
+                    rotulos.push(("τ".into(), fmt_g(car.tau, 3)));
+                }
             }
             if tiene("tangent") {
                 if let Some(tg) = tangente_inflexion(ts, ys, fin, 0.0) {
@@ -681,7 +686,7 @@ pub fn render_nyquist(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
     let limite = match f64_opt(b, "limit")? {
         Some(x) if x > 0.0 => x,
         Some(_) => return Err(ErrorDiagrama::new("nyquist: limit tiene que ser positivo")),
-        None => (p90 * 1.1).max(1.5).min(50.0),
+        None => (p90 * 1.1).clamp(1.5, 50.0),
     };
     let mut re_lo = -1.3_f64;
     let mut re_hi = 0.5_f64;

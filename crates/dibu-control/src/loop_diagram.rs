@@ -257,7 +257,7 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             puntos_izq.insert(it.id.clone(), (bx, y + bh / 2.0));
             puntos_der.insert(it.id.clone(), (bx + bw, y + bh / 2.0));
 
-            let pin_y0 = if it.es_bornera { y + 20.0 } else { y + 20.0 };
+            let pin_y0 = y + 20.0;
             let pin_paso = if it.es_bornera { 18.0 } else { 16.0 };
             for (pi, pin) in it.pines.iter().enumerate() {
                 let py = pin_y0 + (pi as f64 + 0.5) * pin_paso;

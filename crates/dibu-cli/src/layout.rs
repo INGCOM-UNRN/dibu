@@ -193,6 +193,7 @@ fn par(p: (f64, f64)) -> String {
 }
 
 /// Un id como valor YAML: tal cual si es simple, si no entre comillas.
+#[cfg_attr(not(feature = "chem"), allow(dead_code))]
 fn texto_yaml(t: &str) -> String {
     let simple = !t.is_empty()
         && t.chars()

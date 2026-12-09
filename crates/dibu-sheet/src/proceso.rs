@@ -3084,9 +3084,9 @@ fn leer_tabla(b: &Bloque) -> Result<Option<Tabla>, ErrorDiagrama> {
                 );
             }
             let mut filas_t = Vec::with_capacity(columnas.len().saturating_sub(1));
-            for j in 1..columnas.len() {
+            for (j, col) in columnas.iter().enumerate().skip(1) {
                 let mut fila = Vec::with_capacity(filas.len() + 1);
-                fila.push(columnas[j].clone());
+                fila.push(col.clone());
                 for f in &filas {
                     fila.push(f.get(j).cloned().unwrap_or_default());
                 }

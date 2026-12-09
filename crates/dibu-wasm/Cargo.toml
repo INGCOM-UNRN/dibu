@@ -3,6 +3,8 @@ name = "dibu-wasm"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
 description = "Motor de dibu para WebAssembly: API pura y puente C-ABI (dibu-web, dibu-myst, dibu-typst)"
 
 [lib]

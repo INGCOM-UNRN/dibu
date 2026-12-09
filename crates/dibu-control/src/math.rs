@@ -695,13 +695,16 @@ pub fn entrada(tipo: &str, amplitud: f64, t: f64, dt: f64) -> Result<f64, ErrorD
     }
 }
 
+pub type SimAbierto = (Vec<f64>, Vec<f64>, Vec<f64>);
+pub type SimLazo = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>);
+
 pub fn simular_abierto(
     s: &Sistema,
     t_fin: f64,
     tipo: &str,
     amplitud: f64,
     pasos: usize,
-) -> Result<(Vec<f64>, Vec<f64>, Vec<f64>), ErrorDiagrama> {
+) -> Result<SimAbierto, ErrorDiagrama> {
     if !t_fin.is_finite() || t_fin <= 0.0 {
         return Err(err("tEnd tiene que ser finito y positivo"));
     }
@@ -738,7 +741,7 @@ pub fn simular_lazo(
     amplitud: f64,
     perturbacion: Option<Perturbacion<'_>>,
     pasos: usize,
-) -> Result<(Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>), ErrorDiagrama> {
+) -> Result<SimLazo, ErrorDiagrama> {
     if !t_fin.is_finite() || t_fin <= 0.0 {
         return Err(err("tEnd tiene que ser finito y positivo"));
     }

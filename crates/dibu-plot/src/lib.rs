@@ -418,6 +418,7 @@ impl Ejes {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn guia(&self, c: &mut Lienzo, x1: f64, y1: f64, x2: f64, y2: f64, guiones: &str, color: &str) {
         let (px1, py1) = (self.px(x1), self.py(y1));
         let (px2, py2) = (self.px(x2), self.py(y2));

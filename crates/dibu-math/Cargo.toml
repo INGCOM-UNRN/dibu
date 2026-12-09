@@ -3,6 +3,8 @@ name = "dibu-math"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
 description = "Diagramas de señales y sistemas, probabilidad y circuitos eléctricos"
 
 [dependencies]

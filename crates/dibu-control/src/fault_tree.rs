@@ -570,6 +570,7 @@ fn render_eta(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let ys_hoja: Vec<f64> = (0..hojas).map(|i| y_body + (i as f64 + 0.5) * row_h).collect();
 
     // Trazar árbol binario recursivamente.
+    #[allow(clippy::too_many_arguments)]
     fn trazar_rama(
         c: &mut Lienzo,
         nivel: usize,
@@ -605,20 +606,19 @@ fn render_eta(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     trazar_rama(c, 0, 0, hojas, x0, col_w, &ys_hoja, &barreras);
 
     // Calcular frecuencia de cada hoja (bit 0 = Éxito, bit 1 = Falla).
-    for i in 0..hojas {
+    for (i, &y) in ys_hoja.iter().enumerate() {
         let mut f = init_freq;
         let mut cod = String::new();
-        for bit in 0..n {
+        for (bit, bar) in barreras.iter().enumerate() {
             let falla = ((i >> (n - 1 - bit)) & 1) == 1;
             if falla {
-                f *= barreras[bit].p_fail;
+                f *= bar.p_fail;
                 cod.push('F');
             } else {
-                f *= 1.0 - barreras[bit].p_fail;
+                f *= 1.0 - bar.p_fail;
                 cod.push('S');
             }
         }
-        let y = ys_hoja[i];
         let cons = consecuencias.get(i).map(String::as_str).unwrap_or("");
         if blank {
             c.t(x_res + 8.0, y + 3.5, &format!("{cod}:"), 8.5, 700, "textMain", "start", MONO);
