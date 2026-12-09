@@ -131,6 +131,239 @@ def validar_bloque(bloque, esquema: dict) -> list[tuple[str, str]]:
         # Otras formas (una lista en `blank`, un objeto) las admiten algunos tipos.
         if c["tipo"].startswith("sí/no") and isinstance(valor, str):
             hallazgos.append(("aviso", f"{tipo}: '{clave}' espera true o false, no el texto {json.dumps(valor, ensure_ascii=False)}"))
+    hallazgos.extend(validar_anidados(bloque, tipo))
+    return hallazgos
+
+
+# ---------------------------------------------------------------------------
+# Validación de campos anidados, puertos, titleBlock e incompatibilidades
+# ---------------------------------------------------------------------------
+
+_CLAVES_PAGE = {"size", "orientation", "margin", "frame", "zones", "titleBlock", "revisions", "notes", "scale", "maxScale"}
+_CLAVES_TITLEBLOCK = {"company", "project", "drawing", "revision", "date", "drawnBy", "checkedBy", "approvedBy", "scale", "sheet"}
+_FORMATOS_PAGE = {"A0", "A1", "A2", "A3", "A4", "A5", "A6"}
+
+_EQUIPOS_PROCESS = {
+    "tank", "vessel", "separator_3phase", "reactor", "column", "cooling_tower", "dryer", "adsorber",
+    "flare", "pump", "compressor", "blower", "heat_exchanger", "reboiler", "exchanger", "air_cooler",
+    "furnace", "filter", "cyclone", "mixer", "silo", "conveyor", "motor",
+    "valve", "globe_valve", "ball_valve", "butterfly_valve", "check_valve", "control_valve",
+    "motor_valve", "solenoid_valve", "three_way_valve", "safety_valve",
+    "orifice", "flow_meter", "analyzer", "steam_trap", "rupture_disk", "reducer", "spectacle_blind",
+    "offpage", "offpage_in", "offpage_out", "node",
+}
+_VALVULAS = {
+    "valve", "globe_valve", "ball_valve", "butterfly_valve", "check_valve", "control_valve",
+    "motor_valve", "solenoid_valve", "three_way_valve", "safety_valve",
+}
+_CLAVES_EQUIPO_PROCESS = {
+    "id", "kind", "at", "tag", "name", "specs", "size", "orientation", "labelAt", "blank",
+    "open", "level", "jacket", "agitator", "packed", "trays", "boot", "subtype", "style",
+    "tubeSide", "direction", "actuator", "fail", "normal", "closed", "label", "role", "note",
+}
+_CLAVES_INSTR_PROCESS = {"id", "tag", "at", "location", "blank", "sil", "voting"}
+_UBICACIONES_PROCESS = {"field", "panel", "panel_back", "dcs", "plc", "computer", "interlock"}
+_CLAVES_LINEA_PROCESS = {
+    "from", "to", "kind", "label", "stream", "via", "route", "arrow",
+    "size", "service", "number", "spec", "insulation", "labelAt", "labelOffset", "note",
+}
+_TIPOS_LINEA_PROCESS = {"process", "minor", "utility", "electric", "pneumatic", "data", "software", "capillary", "signal"}
+_CLAVES_AREA_PROCESS = {"label", "from", "to", "members"}
+_CLAVES_TABLA_PROCESS = {"title", "columns", "rows", "layout"}
+
+_PUERTOS_POR_KIND = {
+    "pump": {"suction", "discharge"},
+    "compressor": {"suction", "discharge"},
+    "blower": {"suction", "discharge"},
+    "heat_exchanger": {"tube_in", "tube_out", "shell_in", "shell_out"},
+    "reboiler": {"inlet", "vapor_out", "bottoms", "utility_in", "utility_out"},
+    "column": {"overhead", "bottoms", "feed", "reflux", "reboil", "side_draw"},
+    "cooling_tower": {"inlet", "outlet", "makeup", "blowdown"},
+    "flare": {"inlet"},
+    "dryer": {"inlet", "outlet", "regen_in", "regen_out"},
+    "adsorber": {"inlet", "outlet", "regen_in", "regen_out"},
+    "separator_3phase": {"inlet", "gas_out", "oil_out", "water_out"},
+    "tank": {"inlet", "outlet"},
+    "silo": {"inlet", "outlet"},
+    "vessel": {"inlet", "outlet", "vent", "gas_out", "oil_out", "water_out"},
+    "reactor": {"inlet", "outlet", "vent", "jacket_in", "jacket_out"},
+    "furnace": {"inlet", "outlet", "fuel", "stack"},
+    "cyclone": {"inlet", "gas_out", "solids_out"},
+    "air_cooler": {"in", "out"},
+    "mixer": {"in", "out"},
+    "filter": {"in", "out"},
+    "conveyor": {"in", "out"},
+    "orifice": {"in", "out"},
+    "steam_trap": {"in", "out"},
+    "rupture_disk": {"in", "out"},
+    "reducer": {"in", "out"},
+    "spectacle_blind": {"in", "out"},
+    "flow_meter": {"in", "out", "sample"},
+    "analyzer": {"in", "out", "sample"},
+    "safety_valve": {"in", "out"},
+    "three_way_valve": {"in", "out1", "out2", "actuator"},
+    "offpage": {"in", "out"},
+    "offpage_in": {"in", "out"},
+    "offpage_out": {"in", "out"},
+}
+for _v in _VALVULAS - {"safety_valve", "three_way_valve"}:
+    _PUERTOS_POR_KIND[_v] = {"in", "out", "actuator"}
+
+_ATRIB_EXCLUSIVOS = {
+    "trays": {"column"},
+    "packed": {"column"},
+    "jacket": {"reactor"},
+    "agitator": {"reactor"},
+    "open": {"tank"},
+    "level": {"tank", "vessel", "silo", "separator_3phase"},
+    "boot": {"vessel"},
+    "tubeSide": {"heat_exchanger"},
+    "subtype": {"compressor"},
+    "closed": {"spectacle_blind"},
+    "fail": _VALVULAS,
+    "actuator": _VALVULAS,
+    "normal": _VALVULAS,
+}
+
+_CARDINALES = {"n", "s", "e", "w", "o", "top", "bottom", "left", "right"}
+
+
+def _es_puerto_cardinal(p: str) -> bool:
+    base = p.split("@", 1)[0]
+    if base not in _CARDINALES:
+        return False
+    if "@" in p:
+        try:
+            f = float(p.split("@", 1)[1])
+            return 0.0 <= f <= 1.0
+        except ValueError:
+            return False
+    return True
+
+
+def validar_anidados(bloque: dict, tipo: str) -> list[tuple[str, str]]:
+    hallazgos: list[tuple[str, str]] = []
+
+    # 1. Validación de `page` y `page.titleBlock` + longitud de title/subtitle.
+    page = bloque.get("page")
+    fmt = None
+    if isinstance(page, str):
+        fmt = page.strip().upper()
+        if fmt not in _FORMATOS_PAGE:
+            hallazgos.append(("aviso", f"page: formato {page!r} desconocido ({', '.join(sorted(_FORMATOS_PAGE))})"))
+    elif isinstance(page, dict):
+        fmt = str(page.get("size", "A4")).strip().upper()
+        if fmt not in _FORMATOS_PAGE:
+            hallazgos.append(("aviso", f"page.size: formato {fmt!r} desconocido"))
+        for k in page:
+            if k not in _CLAVES_PAGE:
+                hallazgos.append(("aviso", f"page: campo desconocido '{k}'{parecidos(k, _CLAVES_PAGE)}"))
+        tb = page.get("titleBlock")
+        if isinstance(tb, dict):
+            for k in tb:
+                if k not in _CLAVES_TITLEBLOCK:
+                    hallazgos.append(("aviso", f"page.titleBlock: campo desconocido '{k}'{parecidos(k, _CLAVES_TITLEBLOCK)}"))
+    if fmt in _FORMATOS_PAGE:
+        chico = fmt in ("A5", "A6")
+        max_title = 42 if chico else 76
+        max_sub = 30 if chico else 64
+        title = bloque.get("title")
+        if isinstance(title, str) and len(title) > max_title:
+            hallazgos.append(("aviso", f"page ({fmt}): title ({len(title)} chars) podría truncarse en el cajetín (límite estimado ~{max_title})"))
+        sub = bloque.get("subtitle")
+        if isinstance(sub, str) and len(sub) > max_sub:
+            hallazgos.append(("aviso", f"page ({fmt}): subtitle ({len(sub)} chars) podría truncarse en el cajetín (límite estimado ~{max_sub})"))
+
+    # 2. Validación detallada para `process`.
+    if tipo == "process":
+        equipos_por_id: dict[str, str] = {}
+        instr_ids: set[str] = set()
+
+        eqs = bloque.get("equipment")
+        if isinstance(eqs, list):
+            for i, e in enumerate(eqs):
+                if not isinstance(e, dict):
+                    continue
+                for k in e:
+                    if k not in _CLAVES_EQUIPO_PROCESS:
+                        hallazgos.append(("aviso", f"process.equipment[{i}]: campo desconocido '{k}'{parecidos(k, _CLAVES_EQUIPO_PROCESS)}"))
+                kind = e.get("kind")
+                eid = e.get("id")
+                if isinstance(eid, str):
+                    equipos_por_id[eid] = str(kind or "")
+                if isinstance(kind, str) and kind not in _EQUIPOS_PROCESS:
+                    hallazgos.append(("aviso", f"process.equipment[{i}].kind: {kind!r} desconocido{parecidos(kind, _EQUIPOS_PROCESS)}"))
+                elif isinstance(kind, str):
+                    for attr, permitidos in _ATRIB_EXCLUSIVOS.items():
+                        if attr in e and e[attr] is not None and kind not in permitidos:
+                            hallazgos.append(("aviso", f"process.equipment[{i}] ({eid or kind}): '{attr}' no aplica a kind '{kind}'"))
+
+        ins = bloque.get("instruments")
+        if isinstance(ins, list):
+            for i, item in enumerate(ins):
+                if not isinstance(item, dict):
+                    continue
+                for k in item:
+                    if k not in _CLAVES_INSTR_PROCESS:
+                        hallazgos.append(("aviso", f"process.instruments[{i}]: campo desconocido '{k}'{parecidos(k, _CLAVES_INSTR_PROCESS)}"))
+                loc = item.get("location")
+                if isinstance(loc, str) and loc not in _UBICACIONES_PROCESS:
+                    hallazgos.append(("aviso", f"process.instruments[{i}].location: {loc!r} desconocido{parecidos(loc, _UBICACIONES_PROCESS)}"))
+                iid = item.get("id") or item.get("tag")
+                if isinstance(iid, str):
+                    instr_ids.add(iid)
+
+        todos_ids = set(equipos_por_id) | instr_ids
+
+        lines = bloque.get("lines")
+        if isinstance(lines, list):
+            for i, l in enumerate(lines):
+                if not isinstance(l, dict):
+                    continue
+                for k in l:
+                    if k not in _CLAVES_LINEA_PROCESS:
+                        hallazgos.append(("aviso", f"process.lines[{i}]: campo desconocido '{k}'{parecidos(k, _CLAVES_LINEA_PROCESS)}"))
+                lk = l.get("kind")
+                if isinstance(lk, str) and lk not in _TIPOS_LINEA_PROCESS:
+                    hallazgos.append(("aviso", f"process.lines[{i}].kind: {lk!r} desconocido"))
+                for extremo in ("from", "to"):
+                    ref = l.get(extremo)
+                    if isinstance(ref, str):
+                        if "." in ref:
+                            ref_id, puerto = ref.split(".", 1)
+                        else:
+                            ref_id, puerto = ref, None
+                        if todos_ids and ref_id not in todos_ids:
+                            hallazgos.append(("aviso", f"process.lines[{i}].{extremo}: id desconocido {ref_id!r}{parecidos(ref_id, todos_ids)}"))
+                        elif puerto and ref_id in equipos_por_id:
+                            kind = equipos_por_id[ref_id]
+                            validos_p = _PUERTOS_POR_KIND.get(kind, set())
+                            if puerto not in validos_p and not _es_puerto_cardinal(puerto):
+                                hallazgos.append(("aviso", f"process.lines[{i}].{extremo}: puerto {puerto!r} inválido para {ref_id} ({kind}){parecidos(puerto, validos_p)}"))
+
+        areas = bloque.get("areas")
+        if isinstance(areas, list):
+            for i, a in enumerate(areas):
+                if not isinstance(a, dict):
+                    continue
+                for k in a:
+                    if k not in _CLAVES_AREA_PROCESS:
+                        hallazgos.append(("aviso", f"process.areas[{i}]: campo desconocido '{k}'{parecidos(k, _CLAVES_AREA_PROCESS)}"))
+                mems = a.get("members")
+                if isinstance(mems, list) and todos_ids:
+                    for mid in mems:
+                        if isinstance(mid, str) and mid not in todos_ids:
+                            hallazgos.append(("aviso", f"process.areas[{i}].members: id desconocido {mid!r}{parecidos(mid, todos_ids)}"))
+
+        st = bloque.get("streamTable")
+        if isinstance(st, dict):
+            for k in st:
+                if k not in _CLAVES_TABLA_PROCESS:
+                    hallazgos.append(("aviso", f"process.streamTable: campo desconocido '{k}'{parecidos(k, _CLAVES_TABLA_PROCESS)}"))
+            lay = st.get("layout")
+            if isinstance(lay, str) and lay not in ("rows", "columns"):
+                hallazgos.append(("aviso", f"process.streamTable.layout: {lay!r} (valen rows, columns)"))
+
     return hallazgos
 
 

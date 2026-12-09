@@ -61,6 +61,7 @@ coincide con la versión de dibu del repositorio.
   error que dice cuál es, nunca lo muestra.
 - **Tamaños:** cada tipo tiene cotas (filas, nodos, muestras). Un diagrama para un apunte entra
   en una página: preferir pocos elementos representativos.
+- **Disposición automática en `process` e `instrumentation`:** para diagramas simples (1–2 áreas sin reciclos complejos), omitir `at` funciona bien. Cuando hay más de 2 áreas por `members`, reciclos múltiples o `banner` + `streamTable`, conviene materializar las coordenadas con `dibu layout --write archivo.yaml` y ajustar `at` a mano.
 
 ## Campos comunes
 
@@ -172,6 +173,9 @@ Todos los tipos aceptan, además de los propios:
 - [`instrumentation`](referencia.md#instrumentation): P&ID. Diagramas de instrumentación con símbolos ISA-5.1.
 - [`ladder`](referencia.md#ladder): Diagrama escalera. Programas de PLC en lenguaje escalera, con contactos, bobinas, temporizadores y contadores.
 - [`grafcet`](referencia.md#grafcet): GRAFCET. Etapas, transiciones y divergencias en O y en Y.
+- [`cause_effect`](referencia.md#cause_effect): Matriz Causa-Efecto. Enclavamientos ESD / F&G (IEC 61511) con encabezados rotados y modo ejercicio.
+- [`loop_diagram`](referencia.md#loop_diagram): Diagrama de Lazo. Cableado ISA-5.4 por zonas físicas (campo, caja de empalme, marshalling, DCS) y borneras.
+- [`single_line`](referencia.md#single_line): Diagrama Unifilar Eléctrico. Barras, transformadores, interruptores, motores, generadores y UPS (IEC 60617).
 
 ### Química
 
