@@ -2,8 +2,11 @@
 
 #![warn(clippy::missing_safety_doc)]
 
+pub mod attack_tree;
 pub mod blocks;
 pub mod cause_effect;
+pub mod fault_tree;
+pub mod ics_zone;
 pub mod industrial;
 pub mod loop_diagram;
 pub mod math;
@@ -25,6 +28,9 @@ pub fn registrar(reg: &mut Registro) {
     reg.registrar("cause_effect", cause_effect::render_cause_effect);
     reg.registrar("loop_diagram", loop_diagram::render_loop_diagram);
     reg.registrar("single_line", single_line::render_single_line);
+    reg.registrar("fault_tree", fault_tree::render_fault_tree);
+    reg.registrar("attack_tree", attack_tree::render_attack_tree);
+    reg.registrar("ics_zone", ics_zone::render_ics_zone);
 }
 
 #[cfg(test)]
@@ -38,7 +44,7 @@ mod tests {
         registrar(&mut reg);
         let yaml = include_str!("../../../fixtures/diagramas_control.yaml");
         let bloques = leer_bloques(yaml).expect("fixture YAML válido");
-        assert_eq!(bloques.len(), 16);
+        assert_eq!(bloques.len(), 20);
         for (i, b) in bloques.iter().enumerate() {
             for tinta in [true, false] {
                 let svg = reg
