@@ -425,12 +425,34 @@ impl LazoNodo {
         }
         realim.extend(std::mem::take(&mut antes_realim[n_realim]).into_iter().map(ElementoRealim::Perturbacion));
         let blanco = bool_opt(dato, "blankSigns", false);
-        let flechas: f64 = (0..cadena.len().saturating_sub(1))
-            .map(|i| FLECHA + if cadena[i + 1].es_perturbacion() { 14.0 } else { 0.0 })
-            .sum();
+        let largo_flecha = |i: usize| {
+            let base = FLECHA + if cadena[i + 1].es_perturbacion() { 14.0 } else { 0.0 };
+            let sal = cadena[i].salida();
+            if sal.is_empty() {
+                base
+            } else {
+                base.max(ancho_texto(sal, 10.0) + 18.0)
+            }
+        };
+        let flechas: f64 = (0..cadena.len().saturating_sub(1)).map(largo_flecha).sum();
         let ancho_cadena: f64 = cadena.iter().map(Elemento::w).sum::<f64>() + flechas;
-        let inicio = if cerrado { 2.0 * RADIO + FLECHA } else { 0.0 };
-        let w = inicio + ancho_cadena + if cerrado { FLECHA } else { 0.0 };
+        let flecha_ini = if error.is_empty() {
+            FLECHA
+        } else {
+            FLECHA.max(ancho_texto(&error, 10.0) + 18.0)
+        };
+        let inicio = if cerrado { 2.0 * RADIO + flecha_ini } else { 0.0 };
+        let flecha_fin = if cerrado {
+            let sal_fin = cadena.last().map(Elemento::salida).unwrap_or("");
+            if sal_fin.is_empty() {
+                FLECHA
+            } else {
+                FLECHA.max(ancho_texto(sal_fin, 10.0) + 18.0)
+            }
+        } else {
+            0.0
+        };
+        let w = inicio + ancho_cadena + flecha_fin;
         let arriba = cadena.iter().map(Elemento::arriba).fold(0.0_f64, f64::max)
             + if error.is_empty() { 0.0 } else { 14.0 };
         let abajo_cadena = cadena.iter().map(Elemento::abajo).fold(0.0_f64, f64::max);
@@ -460,7 +482,13 @@ impl LazoNodo {
     }
 
     fn flecha(&self, i: usize) -> f64 {
-        FLECHA + if self.cadena[i + 1].es_perturbacion() { 14.0 } else { 0.0 }
+        let base = FLECHA + if self.cadena[i + 1].es_perturbacion() { 14.0 } else { 0.0 };
+        let sal = self.cadena[i].salida();
+        if sal.is_empty() {
+            base
+        } else {
+            base.max(ancho_texto(sal, 10.0) + 18.0)
+        }
     }
 
     fn dibujar(&self, c: &mut Lienzo, x: f64, y: f64) {
@@ -469,7 +497,8 @@ impl LazoNodo {
             sumador(c, cx, y, &[("izq", "+"), ("abajo", &self.signo)], self.blanco);
             c.linea(x + 2.0 * RADIO, y, x + self.inicio, y, "accentPrimary", 1.6, Some("main"), "");
             if !self.error.is_empty() {
-                c.t(x + 2.0 * RADIO + FLECHA / 2.0, y - 8.0, &self.error, 10.0, 600, "textMain", "middle", MONO);
+                let medio = x + 2.0 * RADIO + (self.inicio - 2.0 * RADIO) / 2.0;
+                c.t(medio, y - 8.0, &self.error, 10.0, 600, "textMain", "middle", MONO);
             }
         }
         let mut xi = x + self.inicio;
@@ -485,7 +514,7 @@ impl LazoNodo {
                 c.linea(xi, y, xi + largo, y, "accentPrimary", 1.6, Some("main"), "");
                 let sal = e.salida();
                 if !sal.is_empty() {
-                    c.t(xi + FLECHA / 2.0, y - 8.0, sal, 10.0, 600, "textMain", "middle", MONO);
+                    c.t(xi + largo / 2.0, y - 8.0, sal, 10.0, 600, "textMain", "middle", MONO);
                 }
                 xi += largo;
             }
@@ -498,7 +527,7 @@ impl LazoNodo {
         if let Some(last) = self.cadena.last() {
             let sal = last.salida();
             if !sal.is_empty() {
-                c.t(xi + FLECHA / 2.0, y - 8.0, sal, 10.0, 600, "textMain", "middle", MONO);
+                c.t((xi + toma) / 2.0, y - 8.0, sal, 10.0, 600, "textMain", "middle", MONO);
             }
         }
         c.punto(toma, y, "accentPrimary", 3.2);
@@ -681,5 +710,27 @@ mod tests {
             let e = svg(b.clone()).unwrap_err().0;
             assert!(e.contains(esperado), "{b}: {e}");
         }
+    }
+
+    #[test]
+    fn etiqueta_out_larga_ensancha_el_tramo_entre_bloques() {
+        let corto = svg(json!({
+            "type": "block_diagram",
+            "forward": [{"label": "PI", "out": "u"}, "Válvula"],
+            "feedback": []
+        }))
+        .unwrap();
+        let largo = svg(json!({
+            "type": "block_diagram",
+            "forward": [{"label": "PI", "out": "4-20 mA (señal de control)"}, "Válvula"],
+            "feedback": []
+        }))
+        .unwrap();
+        let ancho = |s: &str| -> f64 {
+            let i = s.find("width=\"").unwrap() + 7;
+            s[i..i + s[i..].find('"').unwrap()].parse().unwrap()
+        };
+        assert!(ancho(&largo) > ancho(&corto) + 80.0);
+        assert!(largo.contains("4-20 mA (señal de control)"));
     }
 }
