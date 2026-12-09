@@ -479,7 +479,7 @@ pub fn dibujar_escrito(
     c.t(x0, y, &e.texto, size, peso, color, "start", MONO);
     let cw = ancho_car(size);
     for &(a, b, nivel) in &e.barras {
-        let escala = dibu_core::tipografia_activa().0;
+        let escala = c.ctx.escala_tipografia;
         let yb = y - size * escala * 0.82 - nivel as f64 * 2.6 * escala;
         c.linea(
             x0 + a as f64 * cw + 0.8,

@@ -1,9 +1,7 @@
 //! Lectores tipados de `Bloque` conscientes de `!blank`, validaciones de rango y utilidades de
 //! error compartidas entre todas las familias de diagramas.
 
-use crate::{
-    fmt_num_clean, numero_mostrado, plano_numerico, valor_str, Bloque, ErrorDiagrama, Punto,
-};
+use crate::{fmt_num_clean, plano_numerico, valor_str, Bloque, ErrorDiagrama, Punto};
 use serde_json::Value;
 
 /// Cotas para que un bloque malicioso o con errores no genere SVG gigantes.
@@ -157,9 +155,9 @@ pub fn opcion(
     }
 }
 
-/// Formato numérico corto con coma decimal. Un número en blanco del bloque sale en blanco.
+/// Formato numérico corto con coma decimal.
 pub fn fmt(x: f64, decimales: usize) -> String {
-    numero_mostrado(x, fmt_sin_blanco(x, decimales))
+    fmt_sin_blanco(x, decimales)
 }
 
 /// `fmt`, sin dejar en blanco los números en blanco (para cálculos con el texto).

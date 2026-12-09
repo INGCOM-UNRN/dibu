@@ -57,38 +57,52 @@ pub type MedirPaginaFn = fn(&Bloque) -> Result<Pagina, ErrorDiagrama>;
 pub type ComponerPaginaFn =
     fn(&mut Lienzo, &Bloque, &Pagina, Lienzo, Punto) -> Result<(), ErrorDiagrama>;
 
-thread_local! {
-    /// El área de dibujo (ancho, alto) de la hoja del render en curso, si es de página completa.
-    static AREA_PAGINA: std::cell::Cell<Option<Punto>> = const { std::cell::Cell::new(None) };
+/// Contexto explícito de un render en curso, encapsulado dentro de [`Lienzo`] sin estado global
+/// ni almacenamiento local de hilo.
+#[derive(Debug, Clone)]
+pub struct ContextoRender {
+    /// El tamaño del área de dibujo si el diagrama se está dibujando en una hoja (`page`).
+    pub area_pagina: Option<Punto>,
+    /// Los números marcados como `!blank` en el bloque del render en curso.
+    pub numeros_en_blanco: Vec<f64>,
+    /// Escala tipográfica del theme activo.
+    pub escala_tipografia: f64,
+    /// Factor de ancho por carácter del theme activo.
+    pub factor_ancho: f64,
 }
 
-/// El tamaño del área de dibujo si el diagrama se está dibujando en una hoja (`page`). Un tipo
-/// pensado para la página completa lo usa para repartir el espacio en lugar de escalar al final.
-pub fn area_pagina() -> Option<Punto> {
-    AREA_PAGINA.with(std::cell::Cell::get)
-}
-
-struct GuardiaArea(Option<Punto>);
-
-impl GuardiaArea {
-    fn activar(area: Option<Punto>) -> Self {
-        let previa = area_pagina();
-        AREA_PAGINA.with(|c| c.set(area));
-        Self(previa)
+impl Default for ContextoRender {
+    fn default() -> Self {
+        Self {
+            area_pagina: None,
+            numeros_en_blanco: Vec::new(),
+            escala_tipografia: 1.0,
+            factor_ancho: 0.62,
+        }
     }
 }
 
-impl Drop for GuardiaArea {
-    fn drop(&mut self) {
-        AREA_PAGINA.with(|c| c.set(self.0));
+impl ContextoRender {
+    pub fn para_tema(
+        tema: &Theme,
+        area_pagina: Option<Punto>,
+        numeros_en_blanco: Vec<f64>,
+    ) -> Self {
+        Self {
+            area_pagina,
+            numeros_en_blanco,
+            escala_tipografia: tema.typography.scale,
+            factor_ancho: tema.typography.char_width_factor,
+        }
     }
-}
 
-/// Ejecuta `f` como si se estuviera dibujando en una hoja con esa área de dibujo (para
-/// calcular, fuera del render, lo mismo que calcularía el tipo dentro de la hoja).
-pub fn con_area_pagina<R>(area: Option<Punto>, f: impl FnOnce() -> R) -> R {
-    let _area = GuardiaArea::activar(area);
-    f()
+    pub fn numero_en_blanco(&self, x: f64) -> bool {
+        x.is_finite()
+            && self
+                .numeros_en_blanco
+                .iter()
+                .any(|y| (x - y).abs() <= 1e-9 * x.abs().max(1.0))
+    }
 }
 
 /// ¿El bloque pide el modo de página completa?
@@ -154,31 +168,31 @@ pub fn plano(v: &Value) -> std::borrow::Cow<'_, Value> {
     }
 }
 
-thread_local! {
-    /// Los números en blanco que leyó el render en curso (se vacía al empezar cada render).
-    static NUMEROS_EN_BLANCO: std::cell::RefCell<Vec<f64>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// Para los lectores de números: si `v` es un número en blanco, lo anota para el render en curso
-/// (así `numero_en_blanco` lo reconoce al escribirlo) y devuelve el valor sin marcas.
+/// Para los lectores de números: devuelve el valor sin marcas `!blank`, con su tipo original.
 pub fn plano_numerico(v: &Value) -> std::borrow::Cow<'_, Value> {
-    let p = plano(v);
-    if let (true, Some(x)) = (es_blanco(v), p.as_f64()) {
-        NUMEROS_EN_BLANCO.with(|n| n.borrow_mut().push(x));
-    }
-    p
+    plano(v)
 }
 
-/// Si `x` es uno de los números en blanco del render en curso. Lo usan las funciones que
-/// escriben valores de datos (no las coordenadas): un número igual que aparezca en otro lugar
-/// también sale en blanco, así nunca se ve la respuesta.
-pub fn numero_en_blanco(x: f64) -> bool {
-    x.is_finite()
-        && NUMEROS_EN_BLANCO.with(|n| {
-            n.borrow()
-                .iter()
-                .any(|y| (x - y).abs() <= 1e-9 * x.abs().max(1.0))
-        })
+/// Recolecta todos los números marcados como `!blank` dentro de un árbol JSON.
+fn recolectar_numeros_en_blanco(v: &Value, out: &mut Vec<f64>) {
+    match v {
+        Value::String(_) if es_blanco(v) => {
+            if let Some(x) = plano(v).as_f64().filter(|x| x.is_finite()) {
+                out.push(x);
+            }
+        }
+        Value::Array(arr) => {
+            for item in arr {
+                recolectar_numeros_en_blanco(item, out);
+            }
+        }
+        Value::Object(map) => {
+            for val in map.values() {
+                recolectar_numeros_en_blanco(val, out);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// `texto` como un valor en blanco (para escribirlo con `Lienzo::t`).
@@ -186,12 +200,80 @@ pub fn marcar_texto(texto: &str) -> String {
     format!("{BLANCO_TEXTO}{texto}{BLANCO_FIN}")
 }
 
-/// `texto` en blanco si `x` es un número en blanco del render en curso.
-pub fn numero_mostrado(x: f64, texto: String) -> String {
-    if numero_en_blanco(x) {
-        marcar_texto(&texto)
+/// Reemplaza en `texto` cualquier subcadena numérica cuyo valor coincida con `blancos` por un
+/// tramo marcado con `BLANCO_TEXTO..BLANCO_FIN`.
+fn ocultar_numeros_en_blanco(blancos: &[f64], texto: &str) -> Option<String> {
+    let coincide = |x: f64| {
+        x.is_finite()
+            && blancos
+                .iter()
+                .any(|y| (x - y).abs() <= 1e-9 * x.abs().max(1.0))
+    };
+    let bytes = texto.as_bytes();
+    let mut salida = String::with_capacity(texto.len() + 8);
+    let mut cambio = false;
+    let mut i = 0usize;
+    let mut ultimo = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        let inicio_num = b.is_ascii_digit()
+            || ((b == b'-' || b == b'+')
+                && i + 1 < bytes.len()
+                && bytes[i + 1].is_ascii_digit()
+                && (i == 0 || !bytes[i - 1].is_ascii_alphanumeric()));
+        if inicio_num && (i == 0 || !bytes[i - 1].is_ascii_alphabetic()) {
+            let mut j = i + usize::from(b == b'-' || b == b'+');
+            while j < bytes.len() && bytes[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j + 1 < bytes.len()
+                && (bytes[j] == b'.' || bytes[j] == b',')
+                && bytes[j + 1].is_ascii_digit()
+            {
+                j += 1;
+                while j < bytes.len() && bytes[j].is_ascii_digit() {
+                    j += 1;
+                }
+            }
+            if j < bytes.len() && (bytes[j] == b'e' || bytes[j] == b'E') {
+                let mut k = j + 1;
+                if k < bytes.len() && (bytes[k] == b'+' || bytes[k] == b'-') {
+                    k += 1;
+                }
+                if k < bytes.len() && bytes[k].is_ascii_digit() {
+                    while k < bytes.len() && bytes[k].is_ascii_digit() {
+                        k += 1;
+                    }
+                    j = k;
+                }
+            }
+            let seguido_de_letra = j < bytes.len() && bytes[j].is_ascii_alphabetic();
+            if !seguido_de_letra {
+                let tok = &texto[i..j];
+                let norm = tok.replace(',', ".");
+                if let Ok(x) = norm.parse::<f64>() {
+                    if coincide(x) {
+                        salida.push_str(&texto[ultimo..i]);
+                        salida.push(BLANCO_TEXTO);
+                        salida.push_str(tok);
+                        salida.push(BLANCO_FIN);
+                        ultimo = j;
+                        cambio = true;
+                        i = j;
+                        continue;
+                    }
+                }
+            }
+            i = j;
+            continue;
+        }
+        i += 1;
+    }
+    if cambio {
+        salida.push_str(&texto[ultimo..]);
+        Some(salida)
     } else {
-        texto
+        None
     }
 }
 
@@ -347,45 +429,16 @@ pub fn esc(texto: &str) -> String {
     out
 }
 
-thread_local! {
-    /// Escala tipográfica y factor de ancho del theme con el que se está renderizando.
-    static TIPOGRAFIA_ACTIVA: std::cell::Cell<(f64, f64)> = const { std::cell::Cell::new((1.0, 0.62)) };
-}
-
-/// (escala, factor de ancho por carácter) del theme del render en curso.
-pub fn tipografia_activa() -> (f64, f64) {
-    TIPOGRAFIA_ACTIVA.with(std::cell::Cell::get)
-}
-
-/// Fija la tipografía activa mientras vive el guardián (la restaura al salir, aun con `?`).
-pub struct GuardiaTipografia((f64, f64));
-
-impl GuardiaTipografia {
-    pub fn activar(t: &Tipografia) -> Self {
-        let previa = tipografia_activa();
-        TIPOGRAFIA_ACTIVA.with(|c| c.set((t.scale, t.char_width_factor)));
-        Self(previa)
-    }
-}
-
-impl Drop for GuardiaTipografia {
-    fn drop(&mut self) {
-        TIPOGRAFIA_ACTIVA.with(|c| c.set(self.0));
-    }
-}
-
-/// Ancho estimado de un texto. Respeta `typography.scale` y `charWidthFactor` del theme activo,
-/// así los renderizadores dimensionan celdas y cajas acordes al tamaño real de la letra.
+/// Ancho estimado de un texto con la tipografía base (`scale = 1.0`, `char_width_factor = 0.62`).
+/// Cuando se dispone de un [`Lienzo`], preferir `c.ancho_texto(texto, size)` para respetar el theme.
 pub fn ancho_texto(texto: &str, size: f64) -> f64 {
-    let (escala, factor) = tipografia_activa();
-    texto.chars().filter(|c| !es_marca(*c)).count() as f64 * size * escala * factor
+    texto.chars().filter(|c| !es_marca(*c)).count() as f64 * size * 0.62
 }
 
 /// Avance de `n` caracteres en la fuente monoespaciada (DejaVu Sans Mono ≈ 0,602 em), para
 /// posicionar caracteres sueltos (sangrías, subrayados) dentro de un texto ya dibujado.
 pub fn avance_mono(n: f64, size: f64) -> f64 {
-    let (escala, factor) = tipografia_activa();
-    n * size * escala * 0.602 * (factor / 0.62)
+    n * size * 0.602
 }
 
 pub fn sha1_hex(datos: &[u8]) -> String {
@@ -436,6 +489,7 @@ pub fn str_opt<'a>(b: &'a Bloque, clave: &str) -> Option<&'a str> {
 pub struct Lienzo {
     pub pal: Paleta,
     pub typography: Tipografia,
+    pub ctx: ContextoRender,
     pub sufijo: String,
     pub partes: Vec<String>,
     pub ancho_min: f64,
@@ -446,6 +500,7 @@ impl Lienzo {
         Self {
             pal,
             typography: Tipografia::default(),
+            ctx: ContextoRender::default(),
             sufijo,
             partes: Vec::with_capacity(64),
             ancho_min: 0.0,
@@ -453,9 +508,18 @@ impl Lienzo {
     }
 
     pub fn con_tema(tema: &Theme, sufijo: String) -> Self {
+        Self::con_contexto(
+            tema,
+            sufijo,
+            ContextoRender::para_tema(tema, None, Vec::new()),
+        )
+    }
+
+    pub fn con_contexto(tema: &Theme, sufijo: String, ctx: ContextoRender) -> Self {
         Self {
             pal: tema.colors.clone(),
             typography: tema.typography.clone(),
+            ctx,
             sufijo,
             partes: Vec::with_capacity(64),
             ancho_min: 0.0,
@@ -466,10 +530,33 @@ impl Lienzo {
         Self {
             pal: self.pal.clone(),
             typography: self.typography.clone(),
+            ctx: self.ctx.clone(),
             sufijo: self.sufijo.clone(),
             partes: Vec::with_capacity(32),
             ancho_min: 0.0,
         }
+    }
+
+    /// Área de dibujo de la hoja si el render en curso está en modo `page`.
+    pub fn area_pagina(&self) -> Option<Punto> {
+        self.ctx.area_pagina
+    }
+
+    /// Ancho estimado de un texto respetando la tipografía del contexto activo.
+    pub fn ancho_texto(&self, texto: &str, size: f64) -> f64 {
+        texto.chars().filter(|c| !es_marca(*c)).count() as f64
+            * size
+            * self.ctx.escala_tipografia
+            * self.ctx.factor_ancho
+    }
+
+    /// Avance de `n` caracteres en monoespaciada respetando la tipografía del contexto activo.
+    pub fn avance_mono(&self, n: f64, size: f64) -> f64 {
+        n * size * self.ctx.escala_tipografia * 0.602 * (self.ctx.factor_ancho / 0.62)
+    }
+
+    pub fn numero_en_blanco(&self, x: f64) -> bool {
+        self.ctx.numero_en_blanco(x)
     }
 
     pub fn font_sans(&self) -> &str {
@@ -494,12 +581,6 @@ impl Lienzo {
         size * self.typography.scale
     }
 
-    pub fn ancho_texto(&self, texto: &str, size: f64) -> f64 {
-        texto.chars().count() as f64
-            * (size * self.typography.scale)
-            * self.typography.char_width_factor
-    }
-
     pub fn add(&mut self, pieza: impl Into<String>) {
         self.partes.push(pieza.into());
     }
@@ -519,6 +600,17 @@ impl Lienzo {
         let fam = self.resolver_fuente(fuente).to_string();
         let sz = self.font_size(size);
         let fill = self.pal.color(color).to_string();
+        let texto_enmascarado;
+        let texto = if !texto.chars().any(es_marca) && !self.ctx.numeros_en_blanco.is_empty() {
+            if let Some(m) = ocultar_numeros_en_blanco(&self.ctx.numeros_en_blanco, texto) {
+                texto_enmascarado = m;
+                texto_enmascarado.as_str()
+            } else {
+                texto
+            }
+        } else {
+            texto
+        };
         if !texto.chars().any(es_marca) {
             self.add(format!(
                 r#"<text x="{x:.1}" y="{y:.1}" text-anchor="{ancla}" font-family="{fam}" font-size="{}" font-weight="{peso}" fill="{fill}">{}</text>"#,
@@ -550,14 +642,14 @@ impl Lienzo {
         if !actual.is_empty() {
             tramos.push((actual, en_blanco));
         }
-        let minimo = ancho_texto("000", size);
+        let minimo = self.ancho_texto("000", size);
         let anchos: Vec<f64> = tramos
             .iter()
             .map(|(t, b)| {
                 if *b {
-                    ancho_texto(t, size).max(minimo)
+                    self.ancho_texto(t, size).max(minimo)
                 } else {
-                    ancho_texto(t, size)
+                    self.ancho_texto(t, size)
                 }
             })
             .collect();
@@ -685,7 +777,7 @@ pub fn encabezado(c: &mut Lienzo, bloque: &Bloque, extra: &str) -> f64 {
         c.t(0.0, 16.0, t, 14.0, 700, "textMain", "start", SANS);
         c.ancho_min = c
             .ancho_min
-            .max(t.chars().count() as f64 * 8.6 * tipografia_activa().0);
+            .max(t.chars().count() as f64 * 8.6 * c.ctx.escala_tipografia);
     }
     let mut partes = Vec::new();
     if let Some(s) = subtitulo {
@@ -700,7 +792,7 @@ pub fn encabezado(c: &mut Lienzo, bloque: &Bloque, extra: &str) -> f64 {
         c.t(0.0, y, &texto, 10.5, 400, "textMuted", "start", MONO);
         c.ancho_min = c
             .ancho_min
-            .max(texto.chars().count() as f64 * 6.4 * tipografia_activa().0);
+            .max(texto.chars().count() as f64 * 6.4 * c.ctx.escala_tipografia);
     }
     if titulo.is_some() {
         40.0
@@ -896,7 +988,10 @@ impl Registro {
         tema_base: &Theme,
         sufijo_fijo: Option<&str>,
     ) -> Result<(String, String), ErrorDiagrama> {
-        NUMEROS_EN_BLANCO.with(|n| n.borrow_mut().clear());
+        let mut numeros_en_blanco = Vec::new();
+        for val in bloque.values() {
+            recolectar_numeros_en_blanco(val, &mut numeros_en_blanco);
+        }
         let tipo = bloque
             .get("type")
             .and_then(Value::as_str)
@@ -928,13 +1023,18 @@ impl Registro {
             sha1_hex(entrada.as_bytes())[..8].to_string()
         };
         if pide_pagina(bloque) {
-            return self.renderizar_pagina(bloque, tipo, render_fn, &tema, sufijo);
+            return self.renderizar_pagina(
+                bloque,
+                tipo,
+                render_fn,
+                &tema,
+                sufijo,
+                numeros_en_blanco,
+            );
         }
-        let mut lienzo = Lienzo::con_tema(&tema, sufijo.clone());
-        let (ancho_raw, alto) = {
-            let _tipografia = GuardiaTipografia::activar(&tema.typography);
-            render_fn(&mut lienzo, bloque)?
-        };
+        let ctx = ContextoRender::para_tema(&tema, None, numeros_en_blanco);
+        let mut lienzo = Lienzo::con_contexto(&tema, sufijo.clone(), ctx);
+        let (ancho_raw, alto) = render_fn(&mut lienzo, bloque)?;
         if !ancho_raw.is_finite() || !alto.is_finite() || ancho_raw < 0.0 || alto < 0.0 {
             return Err(ErrorDiagrama::new(format!(
                 "{tipo}: dimensiones de SVG inválidas ({ancho_raw}×{alto})"
@@ -996,6 +1096,7 @@ impl Registro {
         render_fn: &RenderFn,
         tema: &Theme,
         sufijo: String,
+        numeros_en_blanco: Vec<f64>,
     ) -> Result<(String, String), ErrorDiagrama> {
         let Some((medir, componer)) = self.pagina else {
             return Err(ErrorDiagrama::new(
@@ -1007,12 +1108,13 @@ impl Registro {
         for clave in ["title", "subtitle", "page"] {
             interno.remove(clave);
         }
-        let mut contenido = Lienzo::con_tema(tema, sufijo.clone());
-        let (ancho, alto) = {
-            let _tipografia = GuardiaTipografia::activar(&tema.typography);
-            let _area = GuardiaArea::activar(Some((pagina.area.2, pagina.area.3)));
-            render_fn(&mut contenido, &interno)?
-        };
+        let ctx_contenido = ContextoRender::para_tema(
+            tema,
+            Some((pagina.area.2, pagina.area.3)),
+            numeros_en_blanco.clone(),
+        );
+        let mut contenido = Lienzo::con_contexto(tema, sufijo.clone(), ctx_contenido);
+        let (ancho, alto) = render_fn(&mut contenido, &interno)?;
         let ancho = ancho.max(contenido.ancho_min);
         if !ancho.is_finite()
             || !alto.is_finite()
@@ -1025,11 +1127,9 @@ impl Registro {
                 "{tipo}: dimensiones de SVG inválidas ({ancho}×{alto})"
             )));
         }
-        let mut hoja = Lienzo::con_tema(tema, sufijo.clone());
-        {
-            let _tipografia = GuardiaTipografia::activar(&tema.typography);
-            componer(&mut hoja, bloque, &pagina, contenido, (ancho, alto))?;
-        }
+        let ctx_hoja = ContextoRender::para_tema(tema, None, numeros_en_blanco);
+        let mut hoja = Lienzo::con_contexto(tema, sufijo.clone(), ctx_hoja);
+        componer(&mut hoja, bloque, &pagina, contenido, (ancho, alto))?;
         let aria = bloque
             .get("title")
             .and_then(Value::as_str)

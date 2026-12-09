@@ -371,7 +371,7 @@ fn pila_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         for m in ms {
             let tw = titulo_marco(m).chars().count() as f64 * 7.6
                 + 24.0
-                + nota_marco(m).chars().count() as f64 * 6.4 * dibu_core::tipografia_activa().0;
+                + nota_marco(m).chars().count() as f64 * 6.4 * c.ctx.escala_tipografia;
             marco_w = marco_w.max(tw);
         }
     }
@@ -628,10 +628,6 @@ struct Llamada {
 
 const MAX_CELDAS_NODO: usize = 16;
 
-thread_local! {
-    /// Si el árbol se dibuja con `layout: split_merge` (para medir las columnas).
-    static PARTIDO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
 const ALTO_CELDA_NODO: f64 = 22.0;
 
 fn lista_nodo(
@@ -830,13 +826,13 @@ fn ancho_columna(n: &Llamada, partido: bool) -> f64 {
     ancho_nodo_llamada(n).max(fusion)
 }
 
-fn medir_llamada(n: &mut Llamada, sep: f64) -> f64 {
+fn medir_llamada(n: &mut Llamada, sep: f64, partido: bool) -> f64 {
     let mut suma_hijos = 0.0;
     for h in &mut n.hijos {
-        suma_hijos += medir_llamada(h, sep);
+        suma_hijos += medir_llamada(h, sep, partido);
     }
     let sep_total = sep * n.hijos.len().saturating_sub(1) as f64;
-    n.ancho_arbol = ancho_columna(n, PARTIDO.with(|p| p.get())).max(suma_hijos + sep_total);
+    n.ancho_arbol = ancho_columna(n, partido).max(suma_hijos + sep_total);
     n.ancho_arbol
 }
 
@@ -1092,9 +1088,7 @@ fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     };
     let sep = 14.0_f64;
 
-    PARTIDO.with(|p| p.set(partido));
-    medir_llamada(&mut raiz, sep);
-    PARTIDO.with(|p| p.set(false));
+    medir_llamada(&mut raiz, sep, partido);
     let margen = if partido {
         74.0
     } else if con_orden {

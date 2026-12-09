@@ -10,8 +10,8 @@
 //! diagrama llene el área de dibujo; las letras y los trazos mantienen su tamaño.
 
 use dibu_core::{
-    ancho_texto, area_pagina, bool_opt, encabezado, esc, fmt_num_clean, valor_str, Bloque,
-    ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+    ancho_texto, bool_opt, encabezado, esc, fmt_num_clean, valor_str, Bloque, ErrorDiagrama,
+    Lienzo, Punto, MONO, SANS,
 };
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
@@ -1050,7 +1050,8 @@ pub fn rutas_automaticas(b: &Bloque, todas: bool) -> Result<Vec<usize>, ErrorDia
     }
     let mut marcas = Vec::new();
     let mut c = Lienzo::new(dibu_core::Paleta::para(true), String::new());
-    dibu_core::con_area_pagina(area, || dibujar_proceso(&mut c, &b, Some(&mut marcas)))?;
+    c.ctx.area_pagina = area;
+    dibujar_proceso(&mut c, &b, Some(&mut marcas))?;
     Ok(marcas)
 }
 
@@ -3458,7 +3459,8 @@ fn dibujar_proceso(
         .collect();
     let con_leyenda = bool_opt(b, "legend", true) && tipos_presentes.len() > 1;
     // La leyenda se parte en renglones para no pasar del ancho disponible.
-    let ancho_leyenda_max = area_pagina()
+    let ancho_leyenda_max = c
+        .area_pagina()
         .map(|(aw, _)| aw - 16.0)
         .unwrap_or(f64::INFINITY);
     let items_leyenda: Vec<(&'static str, &'static str, f64)> = LINEAS
@@ -3555,7 +3557,10 @@ fn dibujar_proceso(
         if con_banda {
             ubicar(&mut equipos, &mut instrumentos, g, 0.0);
             let items = items_banda(&equipos, false);
-            let ancho_banda = area_pagina().map(|(aw, _)| aw - 16.0).unwrap_or(ext_w * g);
+            let ancho_banda = c
+                .area_pagina()
+                .map(|(aw, _)| aw - 16.0)
+                .unwrap_or(ext_w * g);
             let (filas, n) = filas_banda(&items, ancho_banda);
             alto_banda = (0..n)
                 .map(|k| {
@@ -3572,7 +3577,7 @@ fn dibujar_proceso(
         if grilla_fija.is_some() {
             break;
         }
-        if let Some((aw, ah)) = area_pagina() {
+        if let Some((aw, ah)) = c.area_pagina() {
             let libre_h = ah - 16.0 - top - alto_banda - alto_rotulos - alto_leyenda - alto_tabla;
             let gw = (aw - 16.0 - 40.0) / ext_w;
             let gh = libre_h / ext_h;
@@ -4057,7 +4062,8 @@ fn dibujar_proceso(
     // La banda de equipos, arriba.
     if con_banda {
         let items = items_banda(&equipos, false);
-        let ancho_banda = area_pagina()
+        let ancho_banda = c
+            .area_pagina()
             .map(|(aw, _)| aw - 16.0)
             .unwrap_or(ancho_dibujo)
             .max(ancho_dibujo);

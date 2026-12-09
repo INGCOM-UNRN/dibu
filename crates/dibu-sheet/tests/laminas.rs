@@ -284,3 +284,50 @@ fn stream_table_layout_columns_transpone_corrientes_y_propiedades() {
     assert!(svg.contains(">Propiedad<") && svg.contains(">T (°C)<") && svg.contains(">C1 (%mol)<"));
     assert!(svg.contains(">88.5<") && svg.contains(">91.2<"));
 }
+
+#[test]
+fn render_concurrente_con_theme_page_y_blank_sin_interferencia() {
+    let reg = registro();
+    let b_a4 = json!({
+        "type": "process",
+        "title": "Lámina A4",
+        "page": "A4",
+        "theme": "dark",
+        "equipment": [{"id": "T1", "kind": "tank", "at": [2, 2]}],
+        "instruments": [{"tag": "PT 101", "at": [4, 2], "location": "field"}]
+    });
+    let b_a3 = json!({
+        "type": "process",
+        "title": "Lámina A3",
+        "page": "A3",
+        "theme": "color",
+        "equipment": [{"id": "V1", "kind": "vessel", "at": [2, 2]}],
+        "streamTable": {
+            "columns": ["Corriente", "T (°C)"],
+            "rows": [["1", "40.blank"]]
+        }
+    });
+    let ref_a4 = reg.renderizar(b_a4.as_object().unwrap(), true).unwrap();
+    let ref_a3 = reg.renderizar(b_a3.as_object().unwrap(), true).unwrap();
+    assert!(!ref_a3.contains(">40<"), "40.blank no debe filtrarse");
+
+    std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for k in 0..8 {
+            let reg_ref = &reg;
+            let bloque = if k % 2 == 0 { &b_a4 } else { &b_a3 };
+            let esperado = if k % 2 == 0 { &ref_a4 } else { &ref_a3 };
+            handles.push(s.spawn(move || {
+                for _ in 0..5 {
+                    let svg = reg_ref
+                        .renderizar(bloque.as_object().unwrap(), true)
+                        .unwrap();
+                    assert_eq!(&svg, esperado);
+                }
+            }));
+        }
+        for h in handles {
+            h.join().unwrap();
+        }
+    });
+}

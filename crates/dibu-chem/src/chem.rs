@@ -34,7 +34,7 @@ impl From<ErrorQuimica> for ErrorDiagrama {
 /// innecesarios y con punto decimal).
 /// Un número en blanco del bloque sale en blanco.
 pub fn fmt_g_py(x: f64) -> String {
-    dibu_core::numero_mostrado(x, fmt_g_py_crudo(x))
+    fmt_g_py_crudo(x)
 }
 
 fn fmt_g_py_crudo(x: f64) -> String {
