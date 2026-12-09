@@ -2,7 +2,11 @@
 //! y `phasor` (diagrama fasorial con suma).
 
 use crate::expr::valor_si;
-use dibu_comp::comun::*;
+use dibu_core::lectura::*;
+use dibu_core::tabla::*;
+use dibu_core::{
+    ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+};
 use serde_json::Value;
 use std::f64::consts::PI;
 

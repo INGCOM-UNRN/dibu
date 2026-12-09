@@ -7,7 +7,7 @@ pub mod expr;
 pub mod probabilidad;
 pub mod senales;
 
-use dibu_comp::comun::envolver;
+use dibu_core::lectura::envolver;
 use dibu_core::Registro;
 
 macro_rules! registrar_tipos {

@@ -4,7 +4,8 @@
 //! `2 sin(t)`), constantes `pi`/`π` y `e`, y funciones: sin cos tan exp log/ln log10 sqrt
 //! abs sgn u/step rect tri sinc ramp/r floor ceil round min max pow mod delta.
 
-use dibu_comp::comun::{err, ErrorDiagrama};
+use dibu_core::lectura::err;
+use dibu_core::ErrorDiagrama;
 
 #[derive(Debug, Clone)]
 pub enum Ex {

@@ -65,7 +65,6 @@ flowchart TD
     chem --> plot
     math --> core
     math --> plot
-    math --> comp
     sheet --> core
 
     cli --> core

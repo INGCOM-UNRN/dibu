@@ -1,7 +1,11 @@
 //! Señales y sistemas: `signal`, `convolution`, `fourier` y `sampling`.
 
 use crate::expr::{evaluar, parsear};
-use dibu_comp::comun::*;
+use dibu_core::lectura::*;
+use dibu_core::tabla::*;
+use dibu_core::{
+    ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO,
+};
 use dibu_plot::{leyenda, Ejes, EjesConfig};
 use serde_json::Value;
 use std::f64::consts::PI;
