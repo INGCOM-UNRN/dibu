@@ -154,6 +154,34 @@ pub fn stack(lista_json: &str) -> Value {
     }
 }
 
+/// Valida uno o varios bloques YAML/JSON contra los esquemas registrados sin renderizarlos.
+/// Respuesta: `{"blocks":[{"type","warnings":[{"level","message","key"?,"line"?,"column"?}]}]}`
+/// o `{"error","line"?,"column"?}`.
+pub fn validate(texto: &str) -> Value {
+    let bloques = match leer_bloques_con_span(texto) {
+        Ok(b) => b,
+        Err(e) => return json_error(&e),
+    };
+    let reg = registro();
+    let salida: Vec<Value> = bloques
+        .iter()
+        .map(|item| {
+            let tipo = item
+                .bloque
+                .get("type")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let avisos: Vec<Value> = reg
+                .validar_con_span(item)
+                .into_iter()
+                .map(|a| a.a_json())
+                .collect();
+            json!({ "type": tipo, "warnings": avisos })
+        })
+        .collect();
+    json!({ "blocks": salida })
+}
+
 /// Parsea YAML/JSON y devuelve la raíz tal cual, `{"root": …}`, con el orden de claves
 /// original (el editor visual lo necesita), o `{"error": …, "line"?: …, "column"?: …}`.
 pub fn parse(texto: &str) -> String {
@@ -275,6 +303,13 @@ mod abi {
     /// # Safety
     /// `ptr` debe venir de `dibu_alloc(len)`.
     #[no_mangle]
+    pub unsafe extern "C" fn dibu_validate(ptr: *mut u8, len: usize) -> usize {
+        con_texto(ptr, len, validate)
+    }
+
+    /// # Safety
+    /// `ptr` debe venir de `dibu_alloc(len)`.
+    #[no_mangle]
     pub unsafe extern "C" fn dibu_parse(ptr: *mut u8, len: usize) -> usize {
         match tomar_texto(ptr, len) {
             Ok(t) => guardar(parse(&t).into_bytes()),
@@ -322,5 +357,32 @@ mod tests {
             r#"{"root":{"v":[1,"40.blank",["2.blank","ddf.blank"],"x.blank"]}}"#
         );
         assert!(tipos().as_array().unwrap().len() >= 73);
+    }
+
+    #[test]
+    fn validate_paridad_y_cobertura_total() {
+        let reg = registro();
+        for t in reg.tipos() {
+            assert!(
+                reg.esquema(t).is_some(),
+                "el tipo '{t}' en dibu-wasm no tiene EsquemaTipo registrado"
+            );
+        }
+        let yaml = "type: array\nvalus: [1]\nvalues: [1, 2]\n";
+        let v = validate(yaml);
+        let warnings = v["blocks"][0]["warnings"].as_array().unwrap();
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(warnings[0]["key"], "valus");
+        assert_eq!(warnings[0]["line"], 2);
+        assert_eq!(warnings[0]["column"], 1);
+
+        // Paridad exacta con Registro::validar_con_span (mismo motor usado por CLI).
+        let item = &leer_bloques_con_span(yaml).unwrap()[0];
+        let cli_warnings: Vec<Value> = reg
+            .validar_con_span(item)
+            .into_iter()
+            .map(|a| a.a_json())
+            .collect();
+        assert_eq!(warnings, &cli_warnings);
     }
 }

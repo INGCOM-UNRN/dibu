@@ -32,6 +32,18 @@ enum Cmd {
     ListTypes,
     /// Lista los presets de theme disponibles.
     ListThemes,
+    /// Exporta JSON Schema (Draft 2020-12) para los tipos registrados.
+    Schema {
+        /// Exporta sólo el esquema del tipo indicado.
+        #[arg(long = "type")]
+        tipo: Option<String>,
+        /// Directorio donde escribir `<tipo>.schema.json` y `dibu.schema.json`.
+        #[arg(long)]
+        out_dir: Option<PathBuf>,
+        /// Exporta el formato introspectivo compacto usado por `docs/manual/generar.py`.
+        #[arg(long)]
+        introspect: bool,
+    },
     /// Renderiza un archivo YAML/JSON con uno o varios bloques a SVG.
     Render {
         archivo: PathBuf,
@@ -42,12 +54,18 @@ enum Cmd {
         /// Preset de theme (ink, color, high-contrast, dark) o ruta a archivo YAML/JSON.
         #[arg(long)]
         theme: Option<String>,
+        /// Valida los bloques contra sus esquemas y falla si hay avisos (campos desconocidos o valores fuera de rango).
+        #[arg(long)]
+        strict: bool,
     },
     /// Modo lote por stdin/stdout (JSONL): 1 spawn por examen/documento.
     Batch {
         /// Theme base opcional para la sesión (puede sobreescribirse por ítem en JSONL).
         #[arg(long)]
         theme: Option<String>,
+        /// Valida cada bloque contra su esquema y rechaza bloques con avisos.
+        #[arg(long)]
+        strict: bool,
     },
     /// Sincroniza `<dir>/diagramas/estructura-<hash>.svg` a partir de archivos Markdown.
     SyncMd {
@@ -90,6 +108,8 @@ struct BatchReq {
     tinta: Option<bool>,
     #[serde(default)]
     theme: Option<serde_json::Value>,
+    #[serde(default)]
+    strict: bool,
 }
 
 fn cargar_tema(spec: Option<&str>, color: bool) -> Result<Theme, ErrorDiagrama> {
@@ -133,6 +153,8 @@ struct BatchResp {
     svg: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    warnings: Vec<serde_json::Value>,
 }
 
 fn construir_registro() -> Registro {
@@ -454,11 +476,67 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
+        Cmd::Schema {
+            tipo,
+            out_dir,
+            introspect,
+        } => {
+            if introspect {
+                let v = dibu_core::esquema::esquema_introspectivo(&reg);
+                println!("{}", serde_json::to_string_pretty(&v).unwrap());
+                return ExitCode::SUCCESS;
+            }
+            if let Some(dir) = out_dir {
+                if let Err(e) = fs::create_dir_all(&dir) {
+                    eprintln!("Error creando {}: {e}", dir.display());
+                    return ExitCode::from(2);
+                }
+                for esq in reg.esquemas() {
+                    let s = dibu_core::esquema::esquema_json_tipo(esq);
+                    let ruta = dir.join(format!("{}.schema.json", esq.tipo));
+                    if let Err(e) = fs::write(
+                        &ruta,
+                        format!("{}\n", serde_json::to_string_pretty(&s).unwrap()),
+                    ) {
+                        eprintln!("Error escribiendo {}: {e}", ruta.display());
+                        return ExitCode::from(2);
+                    }
+                }
+                let union = dibu_core::esquema::esquema_json_union(&reg);
+                let ruta_union = dir.join("dibu.schema.json");
+                if let Err(e) = fs::write(
+                    &ruta_union,
+                    format!("{}\n", serde_json::to_string_pretty(&union).unwrap()),
+                ) {
+                    eprintln!("Error escribiendo {}: {e}", ruta_union.display());
+                    return ExitCode::from(2);
+                }
+                return ExitCode::SUCCESS;
+            }
+            if let Some(t) = tipo {
+                match reg.esquema(&t) {
+                    Some(esq) => {
+                        let s = dibu_core::esquema::esquema_json_tipo(esq);
+                        println!("{}", serde_json::to_string_pretty(&s).unwrap());
+                        ExitCode::SUCCESS
+                    }
+                    None => {
+                        eprintln!("Error: no existe el tipo '{t}'");
+                        ExitCode::from(2)
+                    }
+                }
+            } else {
+                let union = dibu_core::esquema::esquema_json_union(&reg);
+                println!("{}", serde_json::to_string_pretty(&union).unwrap());
+                ExitCode::SUCCESS
+            }
+        }
         Cmd::Render {
             archivo,
             output_dir,
             color,
             theme,
+            strict,
         } => {
             let tema_base = match cargar_tema(theme.as_deref(), color) {
                 Ok(t) => t,
@@ -491,9 +569,20 @@ fn main() -> ExitCode {
                 .unwrap_or("bloque");
             let mut escritos = 0usize;
             let mut error_seguridad = false;
+            let mut fallo_estricto = false;
             for (idx, item) in bloques.iter().enumerate() {
                 let n = idx + 1;
                 let bloque = &item.bloque;
+                if strict {
+                    let avisos = reg.validar_con_span(item);
+                    if !avisos.is_empty() {
+                        for a in &avisos {
+                            eprintln!("{}:{a}", archivo.display());
+                        }
+                        fallo_estricto = true;
+                        continue;
+                    }
+                }
                 let tipo = bloque.get("type").and_then(|v| v.as_str()).unwrap_or("");
                 if !reg.contiene(tipo) {
                     eprintln!("Aviso: bloque {n} ({tipo:?}) no soportado; se saltea.");
@@ -533,13 +622,13 @@ fn main() -> ExitCode {
                     }
                 }
             }
-            if escritos > 0 && !error_seguridad {
+            if escritos > 0 && !error_seguridad && !fallo_estricto {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
             }
         }
-        Cmd::Batch { theme } => {
+        Cmd::Batch { theme, strict } => {
             let tema_sesion = match cargar_tema(theme.as_deref(), false) {
                 Ok(t) => t,
                 Err(e) => {
@@ -585,24 +674,45 @@ fn main() -> ExitCode {
                                 } else {
                                     Ok(tema_sesion.clone())
                                 };
-                                match tema_res.and_then(|t| reg.renderizar_con_tema(&req.block, &t))
-                                {
-                                    Ok(svg) => BatchResp {
-                                        id: req.id,
-                                        svg: Some(svg),
-                                        error: None,
-                                    },
-                                    Err(e) => BatchResp {
+                                let avisos: Vec<serde_json::Value> = if strict || req.strict {
+                                    reg.validar(&req.block)
+                                        .into_iter()
+                                        .map(|a| a.a_json())
+                                        .collect()
+                                } else {
+                                    Vec::new()
+                                };
+                                if !avisos.is_empty() {
+                                    BatchResp {
                                         id: req.id,
                                         svg: None,
-                                        error: Some(e.to_string()),
-                                    },
+                                        error: Some("validación estricta fallida".into()),
+                                        warnings: avisos,
+                                    }
+                                } else {
+                                    match tema_res
+                                        .and_then(|t| reg.renderizar_con_tema(&req.block, &t))
+                                    {
+                                        Ok(svg) => BatchResp {
+                                            id: req.id,
+                                            svg: Some(svg),
+                                            error: None,
+                                            warnings: Vec::new(),
+                                        },
+                                        Err(e) => BatchResp {
+                                            id: req.id,
+                                            svg: None,
+                                            error: Some(e.to_string()),
+                                            warnings: Vec::new(),
+                                        },
+                                    }
                                 }
                             }
                             Err(e) => BatchResp {
                                 id: String::new(),
                                 svg: None,
                                 error: Some(format!("JSON inválido: {e}")),
+                                warnings: Vec::new(),
                             },
                         }
                     }
@@ -610,6 +720,7 @@ fn main() -> ExitCode {
                         id: String::new(),
                         svg: None,
                         error: Some(format!("UTF-8 inválido: {e}")),
+                        warnings: Vec::new(),
                     },
                 };
                 if writeln!(out, "{}", serde_json::to_string(&resp).unwrap()).is_err() {
