@@ -176,6 +176,9 @@ Todos los tipos aceptan, además de los propios:
 - [`cause_effect`](referencia.md#cause_effect): Matriz Causa-Efecto. Enclavamientos ESD / F&G (IEC 61511) con encabezados rotados y modo ejercicio.
 - [`loop_diagram`](referencia.md#loop_diagram): Diagrama de Lazo. Cableado ISA-5.4 por zonas físicas (campo, caja de empalme, marshalling, DCS) y borneras.
 - [`single_line`](referencia.md#single_line): Diagrama Unifilar Eléctrico. Barras, transformadores, interruptores, motores, generadores y UPS (IEC 60617).
+- [`fault_tree`](referencia.md#fault_tree): Árbol de Fallas (FTA) y Árbol de Eventos (ETA). Compuertas AND/OR/k-de-n, tasas λ o probabilidades, conjuntos mínimos de corte (MCS) y probabilidad tope.
+- [`attack_tree`](referencia.md#attack_tree): Árbol de Ataque. Vectores de ataque con costo/probabilidad, mitigaciones y cálculo de ruta crítica.
+- [`ics_zone`](referencia.md#ics_zone): Segmentación Purdue / IEC 62443. Zonas OT/IT (niveles 0–5 y DMZ), conductos con firewall y auditoría de aislamiento.
 
 ### Química
 

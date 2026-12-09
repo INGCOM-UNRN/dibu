@@ -33,12 +33,12 @@ El workspace (`Cargo.toml`) se compone de **10 crates** organizados en tres capa
 | `dibu-plot` | Núcleo | — | Ejes cartesianos lineales/logarítmicos, grillas, marcas, curvas y leyendas científicas. |
 | `dibu-cs` | Familia | 17 | Estructuras lineales, memoria/stack/heap, recursión, ámbitos, structs, octetos, complejidad, flujogramas y trazas. |
 | `dibu-comp` | Familia | 18 | Sistemas digitales, arquitectura, SO, redes, bases de datos, árboles balanceados/B+, hashing, PD, Dijkstra y Turing. |
-| `dibu-control` | Familia | 12 | Modelado (`block_diagram`), respuesta temporal/frecuencia, plano s, P&ID (`instrumentation`), `ladder`, `grafcet`, `cause_effect`, `loop_diagram`, `single_line`. |
+| `dibu-control` | Familia | 15 | Modelado (`block_diagram`), respuesta temporal/frecuencia, plano s, P&ID (`instrumentation`), `ladder`, `grafcet`, `cause_effect`, `loop_diagram`, `single_line`, `fault_tree`, `attack_tree`, `ics_zone`. |
 | `dibu-chem` | Familia | 21 | Química general, orgánica (`newman`, `chair`, `fischer`) e inorgánica (`crystal_field`, `latimer`, `frost`, `born_haber`). |
 | `dibu-math` | Familia | 8 | Señales y sistemas, convolución, Fourier, muestreo, probabilidad y circuitos eléctricos/fasores. |
 | `dibu-sheet` | Familia (CLI) | 1 | Modo de página completa (`page`) y diagramas de proceso industrial (`process`, ISO 10628 / ISA-5.1). |
-| `dibu-cli` | Entrega | 77 | Binario `dibu`: `render`, `batch` (JSONL), `sync-md`, `layout`, `list-types`, `list-themes`. |
-| `dibu-wasm` | Entrega | 76 | Biblioteca `rlib` (API pura texto→JSON) y `cdylib` (`dibu.wasm` con puente C-ABI). |
+| `dibu-cli` | Entrega | 80 | Binario `dibu`: `render`, `batch` (JSONL), `sync-md`, `layout`, `list-types`, `list-themes`. |
+| `dibu-wasm` | Entrega | 79 | Biblioteca `rlib` (API pura texto→JSON) y `cdylib` (`dibu.wasm` con puente C-ABI). |
 
 ### Grafo de dependencias entre crates
 

@@ -5723,6 +5723,145 @@
       "ejemplos": [
         "type: single_line\ntitle: Unifilar 400 V\nelements:\n  - {id: T1, kind: transformer, label: TR-01, specs: 1000 kVA, at: [2, 0]}\n  - {id: B1, kind: bus, label: CCM-01, voltage: 400 V, length: 4, at: [2, 1.5]}\n  - {id: M1, kind: motor, label: P-101A, specs: 45 kW, at: [2, 3]}\nconnections:\n  - {from: T1, to: B1}\n  - {from: B1, to: M1}"
       ]
+    },
+    "fault_tree": {
+      "nombre": "Árbol de Fallas (FTA) y Árbol de Eventos (ETA)",
+      "para": "Análisis de confiabilidad y seguridad (FTA con compuertas AND, OR, k-de-n, MCS y probabilidad tope; ETA con evento iniciador y barreras).",
+      "area": "Control de procesos › Instrumentación y automatización",
+      "campos": {
+        "top": {
+          "tipo": "objeto",
+          "valores": [],
+          "defecto": null,
+          "descripcion": "Nodo raíz FTA `{id, label, gate: AND|OR|k_of_n|2oo3, k?, children}` o evento básico `{id, label, lambda|p}`."
+        },
+        "root": {
+          "tipo": "objeto",
+          "valores": [],
+          "defecto": null,
+          "descripcion": "Alias de `top`."
+        },
+        "missionTime": {
+          "tipo": "número",
+          "valores": [],
+          "defecto": 1.0,
+          "descripcion": "Tiempo de misión `t` para convertir tasas `lambda` mediante `P = 1 - exp(-lambda * t)`."
+        },
+        "t": {
+          "tipo": "número",
+          "valores": [],
+          "defecto": 1.0,
+          "descripcion": "Alias de `missionTime`."
+        },
+        "mode": {
+          "tipo": "texto",
+          "valores": [
+            "fta",
+            "eta"
+          ],
+          "defecto": "fta",
+          "descripcion": "Fuerza modo FTA o ETA (ETA también se activa automáticamente al pasar `initiating`)."
+        },
+        "initiating": {
+          "tipo": "objeto",
+          "valores": [],
+          "defecto": null,
+          "descripcion": "Evento iniciador ETA `{label, freq|p}`."
+        },
+        "barriers": {
+          "tipo": "lista",
+          "valores": [],
+          "defecto": null,
+          "descripcion": "Barreras secuenciales ETA `{label, pFail|pSuccess}` (1 a 5)."
+        },
+        "consequences": {
+          "tipo": "lista",
+          "valores": [],
+          "defecto": null,
+          "descripcion": "Rótulos de consecuencia para cada rama terminal del árbol ETA."
+        },
+        "blank": {
+          "tipo": "sí/no",
+          "valores": [],
+          "defecto": false,
+          "descripcion": "Modo ejercicio: oculta la probabilidad del evento tope o las frecuencias finales."
+        }
+      },
+      "aceptados": [],
+      "variantes": {},
+      "ejercicio": [
+        "blank"
+      ],
+      "ejemplos": [
+        "type: fault_tree\ntitle: Pérdida de enfriamiento\nmissionTime: 1000\ntop:\n  id: TOP\n  label: Pérdida de enfriamiento\n  gate: OR\n  children:\n    - {id: B1, label: Bomba A, lambda: 1.0e-4}\n    - {id: V1, label: Válvula bloqueada, p: 0.01}"
+      ]
+    },
+    "attack_tree": {
+      "nombre": "Árbol de Ataque",
+      "para": "Modelado de amenazas OT/IT con compuertas AND/OR, costo/probabilidad y cálculo automático de ruta crítica.",
+      "area": "Control de procesos › Instrumentación y automatización",
+      "campos": {
+        "root": {
+          "tipo": "objeto",
+          "valores": [],
+          "defecto": null,
+          "descripcion": "Objetivo raíz `{id, label, gate: AND|OR, children}` con hojas `{id, label, cost?, prob?, mitigated?}`."
+        },
+        "goal": {
+          "tipo": "objeto",
+          "valores": [],
+          "defecto": null,
+          "descripcion": "Alias de `root`."
+        },
+        "optimize": {
+          "tipo": "texto",
+          "valores": [
+            "cost",
+            "prob"
+          ],
+          "defecto": "cost",
+          "descripcion": "Criterio de ruta crítica: `cost` (mínimo costo) o `prob` (máxima probabilidad)."
+        },
+        "blank": {
+          "tipo": "sí/no",
+          "valores": [],
+          "defecto": false,
+          "descripcion": "Modo ejercicio: oculta la ruta crítica y el valor agregado en la raíz."
+        }
+      },
+      "aceptados": [],
+      "variantes": {},
+      "ejercicio": [
+        "blank"
+      ],
+      "ejemplos": [
+        "type: attack_tree\ntitle: Alterar lógica PLC\nroot:\n  id: G0\n  label: Modificar PLC\n  gate: OR\n  children:\n    - {id: A1, label: USB estación ingeniería, cost: 1200, prob: 0.3}\n    - {id: A2, label: Pivote IT-OT, cost: 3500, prob: 0.15}"
+      ]
+    },
+    "ics_zone": {
+      "nombre": "Segmentación Purdue / IEC 62443",
+      "para": "Arquitectura de ciberseguridad OT/IT por niveles Purdue (0–5 y DMZ), zonas con SL-T, conductos y auditoría de aislamiento.",
+      "area": "Control de procesos › Instrumentación y automatización",
+      "campos": {
+        "zones": {
+          "tipo": "lista",
+          "valores": [],
+          "defecto": null,
+          "descripcion": "Zonas `{id, level: 0|1|2|3|DMZ|4|5, label, sl_t?, assets?}`."
+        },
+        "conduits": {
+          "tipo": "lista",
+          "valores": [],
+          "defecto": null,
+          "descripcion": "Conductos `{from, to, label?, protocol?, firewall?: true|false}`."
+        }
+      },
+      "aceptados": [],
+      "variantes": {},
+      "ejercicio": [],
+      "ejemplos": [
+        "type: ics_zone\ntitle: Segmentación Purdue\nzones:\n  - {id: ERP, level: 4, label: Red IT, sl_t: SL-1}\n  - {id: DMZ, level: DMZ, label: IDMZ, sl_t: SL-2}\n  - {id: OPS, level: 3, label: Operaciones OT, sl_t: SL-2}\nconduits:\n  - {from: ERP, to: DMZ, protocol: HTTPS, firewall: true}\n  - {from: DMZ, to: OPS, protocol: OPC-UA, firewall: true}"
+      ]
     }
   }
 }
