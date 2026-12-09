@@ -23,6 +23,11 @@ pub fn registrar(reg: &mut Registro) {
     reg.registrar("pole_zero", plots::render_pole_zero);
     reg.registrar("root_locus", plots::render_root_locus);
     reg.registrar("instrumentation", industrial::render_instrumentation);
+    reg.registrar_disposicion(
+        "instrumentation",
+        industrial::disponer,
+        Some((industrial::rutas_automaticas, "vh")),
+    );
     reg.registrar("ladder", industrial::render_ladder);
     reg.registrar("grafcet", industrial::render_grafcet);
     reg.registrar("cause_effect", cause_effect::render_cause_effect);

@@ -25,6 +25,12 @@ const MAX_SVG_DIM_I64: i64 = 1_000_000;
 pub type Punto = (f64, f64);
 pub type Bloque = serde_json::Map<String, Value>;
 pub type RenderFn = fn(&mut Lienzo, &Bloque) -> Result<Punto, ErrorDiagrama>;
+pub type DisponerFn = fn(&Bloque, bool) -> Result<Vec<disposicion::Posicion>, ErrorDiagrama>;
+pub type RutasAutoFn = fn(&Bloque, bool) -> Result<Vec<usize>, ErrorDiagrama>;
+
+/// Resultado de la disposición automática para un bloque con `DisponerFn`:
+/// posiciones, índices de líneas cuya ruta debe fijarse y el valor de `route` correspondiente.
+pub type DisposicionResultado = (Vec<disposicion::Posicion>, Vec<usize>, &'static str);
 
 // ---------------------------------------------------------------- modo de página completa
 //
@@ -731,11 +737,14 @@ pub fn leer_bloques(texto: &str) -> Result<Vec<Bloque>, ErrorDiagrama> {
     Ok(salida)
 }
 
+type EntradaDisposicion = (DisponerFn, Option<(RutasAutoFn, &'static str)>);
+
 /// Registro de renderizadores por nombre de `type`.
 #[derive(Default)]
 pub struct Registro {
     mapa: BTreeMap<&'static str, RenderFn>,
     pagina: Option<(MedirPaginaFn, ComponerPaginaFn)>,
+    disposiciones: BTreeMap<&'static str, EntradaDisposicion>,
 }
 
 impl Registro {
@@ -745,6 +754,36 @@ impl Registro {
 
     pub fn registrar(&mut self, tipo: &'static str, f: RenderFn) {
         self.mapa.insert(tipo, f);
+    }
+
+    /// Registra un motor de disposición automática (`dibu layout`) para un tipo.
+    pub fn registrar_disposicion(
+        &mut self,
+        tipo: &'static str,
+        disponer: DisponerFn,
+        rutas: Option<(RutasAutoFn, &'static str)>,
+    ) {
+        self.disposiciones.insert(tipo, (disponer, rutas));
+    }
+
+    /// Calcula las posiciones automáticas de un bloque si su `type` tiene disposición registrada.
+    pub fn disponer(
+        &self,
+        bloque: &Bloque,
+        todas: bool,
+    ) -> Result<Option<DisposicionResultado>, ErrorDiagrama> {
+        let Some(tipo) = bloque.get("type").and_then(Value::as_str) else {
+            return Ok(None);
+        };
+        let Some(&(disponer, rutas)) = self.disposiciones.get(tipo) else {
+            return Ok(None);
+        };
+        let posiciones = disponer(bloque, todas)?;
+        let (lineas, ruta) = match rutas {
+            Some((f, r)) => (f(bloque, todas)?, r),
+            None => (Vec::new(), ""),
+        };
+        Ok(Some((posiciones, lineas, ruta)))
     }
 
     /// Habilita el modo de página completa (`page`).
