@@ -8,10 +8,12 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 pub mod disposicion;
+pub mod esquema;
 pub mod lectura;
 pub mod tabla;
 pub mod theme;
 pub mod yaml;
+pub use esquema::{Aviso, CampoEsquema, EsquemaTipo, NivelAviso, TipoValor};
 pub use theme::{
     Paleta, Theme, Tipografia, PALETA_COLOR, PALETA_DARK, PALETA_HIGH_CONTRAST, PALETA_TINTA,
     PRESETS,
@@ -814,6 +816,7 @@ pub struct Registro {
     mapa: BTreeMap<&'static str, RenderFn>,
     pagina: Option<(MedirPaginaFn, ComponerPaginaFn)>,
     disposiciones: BTreeMap<&'static str, EntradaDisposicion>,
+    esquemas: BTreeMap<&'static str, EsquemaTipo>,
 }
 
 impl Registro {
@@ -871,6 +874,36 @@ impl Registro {
 
     pub fn contiene(&self, tipo: &str) -> bool {
         self.mapa.contains_key(tipo)
+    }
+
+    /// Registra el descriptor de esquema para un tipo de diagrama.
+    pub fn registrar_esquema(&mut self, esquema: EsquemaTipo) {
+        self.esquemas.insert(esquema.tipo, esquema);
+    }
+
+    /// Registra una lista estática de descriptores de esquema.
+    pub fn registrar_esquemas(&mut self, esquemas: &[EsquemaTipo]) {
+        for &e in esquemas {
+            self.registrar_esquema(e);
+        }
+    }
+
+    pub fn esquema(&self, tipo: &str) -> Option<&EsquemaTipo> {
+        self.esquemas.get(tipo)
+    }
+
+    pub fn esquemas(&self) -> impl Iterator<Item = &EsquemaTipo> {
+        self.esquemas.values()
+    }
+
+    /// Valida un bloque contra su esquema registrado y devuelve errores/avisos.
+    pub fn validar(&self, bloque: &Bloque) -> Vec<Aviso> {
+        esquema::validar_bloque(self, bloque)
+    }
+
+    /// Valida un bloque con spans, adjuntando `línea:columna` a cada aviso.
+    pub fn validar_con_span(&self, item: &BloqueConSpan) -> Vec<Aviso> {
+        esquema::validar_bloque_con_span(self, item)
     }
 
     pub fn renderizar(&self, bloque: &Bloque, tinta: bool) -> Result<String, ErrorDiagrama> {
