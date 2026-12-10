@@ -12,6 +12,7 @@ pub mod industrial;
 pub mod loop_diagram;
 pub mod math;
 pub mod plots;
+mod proyectores;
 pub mod single_line;
 
 use dibu_core::Registro;
@@ -39,6 +40,7 @@ pub fn registrar(reg: &mut Registro) {
         reg.registrar("attack_tree", attack_tree::render_attack_tree);
         reg.registrar("ics_zone", ics_zone::render_ics_zone);
         reg.registrar_esquemas(esquemas::ESQUEMAS);
+        proyectores::registrar(reg);
     });
 }
 

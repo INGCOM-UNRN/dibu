@@ -7,6 +7,7 @@
 mod esquemas;
 pub mod pagina;
 pub mod proceso;
+mod proyectores;
 
 use dibu_core::Registro;
 
@@ -20,5 +21,6 @@ pub fn registrar(reg: &mut Registro) {
             Some((proceso::rutas_automaticas, "auto")),
         );
         reg.registrar_esquemas(esquemas::ESQUEMAS);
+        proyectores::registrar(reg);
     });
 }

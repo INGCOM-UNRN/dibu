@@ -11,6 +11,7 @@ pub mod digital;
 mod esquemas;
 pub mod estructuras;
 pub mod logica;
+mod proyectores;
 pub mod redes;
 pub mod so;
 
@@ -46,5 +47,6 @@ pub fn registrar(reg: &mut Registro) {
             "turing" => algoritmos::render_turing,
         );
         reg.registrar_esquemas(esquemas::ESQUEMAS);
+        proyectores::registrar(reg);
     });
 }
