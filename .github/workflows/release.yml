@@ -110,6 +110,16 @@ jobs:
           bin=target/${{ matrix.target }}/release/dibu
           "$bin" --version
           "$bin" list-types | wc -l
+      - name: Generar JSON Schemas
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/schemas
+          target/x86_64-unknown-linux-gnu/release/dibu schema --out-dir dist/schemas
+          tar -czf "dist/dibu-schemas-${{ needs.preparar.outputs.version }}.tar.gz" -C dist/schemas .
+          cp dist/schemas/dibu.schema.json "dist/dibu-${{ needs.preparar.outputs.version }}.schema.json"
+          rm -rf dist/schemas
       - uses: actions/upload-artifact@v7
         with:
           name: bin-${{ matrix.target }}
