@@ -1,4 +1,3 @@
-
 use super::*;
 use dibu_core::PALETA_TINTA;
 use serde_json::json;
