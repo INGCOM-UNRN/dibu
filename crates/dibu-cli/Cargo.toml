@@ -13,7 +13,7 @@ path = "src/main.rs"
 [features]
 default = ["cs", "control", "chem", "comp", "math", "sheet", "pdf"]
 layout = ["dep:saphyr-parser"]
-pdf = ["dep:svg2pdf"]
+pdf = ["dep:usvg", "dep:pdf-writer"]
 cs = ["dep:dibu-cs"]
 control = ["dep:dibu-control", "layout"]
 chem = ["dep:dibu-chem", "layout"]
@@ -36,4 +36,5 @@ regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 saphyr-parser = { workspace = true, optional = true }
-svg2pdf = { version = "0.13", optional = true }
+usvg = { version = "0.51", optional = true }
+pdf-writer = { version = "0.12", optional = true }
