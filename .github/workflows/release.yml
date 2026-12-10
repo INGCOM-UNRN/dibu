@@ -127,16 +127,26 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - run: sudo apt-get update -q && sudo apt-get install -y -q binaryen
-      - name: Compilar y optimizar
+      - name: Compilar y optimizar (monolítico + shards)
         run: |
           set -euo pipefail
           cargo build --profile wasm -p dibu-wasm --target wasm32-unknown-unknown
           mkdir -p dist
-          wasm-opt -Os --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
+          wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
             --enable-mutable-globals target/wasm32-unknown-unknown/wasm/dibu_wasm.wasm \
             -o "dist/dibu-${{ needs.preparar.outputs.version }}.wasm"
-          ls -l dist
+          node scripts/build_wasm_shards.mjs --out dist/wasm-shards
+          node scripts/test_wasm_shards.mjs \
+            --dir dist/wasm-shards \
+            --monolithic "dist/dibu-${{ needs.preparar.outputs.version }}.wasm" \
+            --no-native
+          tar -czf "dist/dibu-wasm-shards-${{ needs.preparar.outputs.version }}.tar.gz" -C dist/wasm-shards .
+          rm -rf dist/wasm-shards
+          ls -lh dist
       - uses: actions/upload-artifact@v7
         with:
           name: wasm

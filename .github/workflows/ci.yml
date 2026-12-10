@@ -108,19 +108,14 @@ jobs:
             console.log(`${tipos.length} tipos`);
             if (tipos.length < 73) process.exit(1);'
           echo "- dibu.wasm: $(du -h target/wasm32-unknown-unknown/wasm/dibu_wasm.wasm | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
-      - name: Coordinador liviano dibu_core.wasm (sin familias ni imports)
+      - name: Shards WASM, manifest.json y router JS multi-shard
         run: |
-          cargo build --profile wasm -p dibu-wasm --target wasm32-unknown-unknown --no-default-features --features abi-c
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            import { gzipSync } from "node:zlib";
-            const bytes = readFileSync("target/wasm32-unknown-unknown/wasm/dibu_wasm.wasm");
-            const m = new WebAssembly.Module(bytes);
-            const imp = WebAssembly.Module.imports(m);
-            if (imp.length) { console.error("imports:", imp); process.exit(1); }
-            const gz = gzipSync(bytes, { level: 9 }).length;
-            console.log(`dibu_core.wasm: ${(bytes.length/1024).toFixed(1)} KB crudo / ${(gz/1024).toFixed(1)} KB gzip`);
-            if (gz >= 160 * 1024) { console.error("Excede 160 KB gzip"); process.exit(1); }'
+          cp target/wasm32-unknown-unknown/wasm/dibu_wasm.wasm "$RUNNER_TEMP/dibu_monolitico.wasm"
+          node scripts/build_wasm_shards.mjs --out "$RUNNER_TEMP/wasm-shards"
+          node scripts/test_wasm_shards.mjs \
+            --dir "$RUNNER_TEMP/wasm-shards" \
+            --monolithic "$RUNNER_TEMP/dibu_monolitico.wasm" \
+            --no-native
 
   lint:
     name: Formato y clippy
