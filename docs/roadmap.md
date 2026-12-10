@@ -1,7 +1,7 @@
 # Roadmap de Mejora Arquitectónica — `dibu`
 
 **Base inicial auditada:** `main` (`63.967` líneas de Rust en `10` crates, `80` tipos registrados, `dibu_wasm.wasm` de `2,3 MB`, `323` artefactos en `docs/manual/`).  
-**Última actualización de avance:** `75ab04d` — Fases **1**, **2** y **4** implementadas; Fase **3** implementada con pendientes acotados en **3.1/3.2**; Fases **5** y **6** pendientes.  
+**Última actualización de avance:** Fases **1**, **2**, **3** y **4** implementadas; Fases **5** y **6** pendientes.  
 **Documentos relacionados:** [Arquitectura actual](arquitectura/README.md) · [Informe de brechas industriales](industrial.md)
 
 ---
@@ -147,13 +147,13 @@ flowchart LR
   - Todos los monolitos `> 1.500` líneas (`proceso.rs`, `lineal.rs`, `algos.rs`, `recursion.rs`, `objetos.rs`, `structural.rs`, `plots.rs`, `chem.rs`, `inorganica.rs`, `industrial.rs`) fueron divididos en submódulos temáticos: **`0` archivos `.rs` superan `1.500` líneas** (máximo actual: `1.442`).
   - Los solvers algorítmicos y físico-químicos (`chem::*`, `disposicion_struct`, `construir_arbol`, `rutear`, `resolver_complejidad` → `ModeloComplejidad`, `resolver_cost_table` → `ModeloCosto`, `resolver_perfil_energia` → `ModeloPerfilEnergia`, `resolver_vsepr` → `ModeloVsepr`) cuentan con tests unitarios sobre su modelo resuelto independientes del SVG, con **`0` diffs visuales** en los `323` archivos del manual y fixtures.
 
-#### 3.2 Extracción de motores compartidos basada en duplicación real (Regla de 2+ consumidores) — 🟡 Parcial (`55e0e61`)
+#### 3.2 Extracción de motores compartidos basada en duplicación real (Regla de 2+ consumidores) — ✅ Implementado (`55e0e61` + `dibu_core::{simbolos,tabla}`)
 - **Causa raíz:** Varios dominios ya reimplementan la misma geometría o álgebra de grafos por separado, y la expansión hacia `>200` tipos multiplicará esa divergencia si no se consolidan primitivas transversales en crates internos o en `dibu-core`.
 - **Estado actual:**
   1. **Motor de layout de árboles jerárquicos (`dibu_core::arbol`):** ✅ implementado y consumido por los `4` clientes (`call_tree` en `dibu-cs`, `avl`/`heap` en `dibu-comp`, `fault_tree` y `attack_tree` en `dibu-control`).
-  2. **Motor tabular (`dibu_core::tabla`):** 🟡 primitivas base extraídas en **1.2**, pero pendiente de unificar `dp_table`, `dijkstra`, `cost_table` y `trace_table` (flechas de reconstrucción y cebrado común).
-  3. **Motor de redes serie-paralelo:** ⬜ diferido por regla de 2+ consumidores (`circuit` es hoy el único consumidor hasta incorporar `rbd`).
-  4. **Simbología ISA-5.1 / ISO 10628 compartida:** ⬜ pendiente de unificar entre `instrumentation` (`dibu-control`) y `process` (`dibu-sheet`).
+  2. **Motor tabular (`dibu_core::tabla`):** ✅ consumido por los `7` módulos tabulares de `dibu-comp` (`dp_table`, `dijkstra`, `truth_table`, `cache`, `cpu_scheduling`, `subnetting`, `transaction_schedule`) y por `dibu-cs::common::tabla` (`anchos_columnas_texto` para `cost_table`, `trace_table`, etc.).
+  3. **Simbología ISA-5.1 compartida (`dibu_core::simbolos`):** ✅ `burbuja_isa` y `partir_tag_isa` extraídas y consumidas por `instrumentation` (`dibu-control`) y `process` (`dibu-sheet`) con `0` diffs visuales.
+  4. **Motor de redes serie-paralelo:** diferido intencionalmente por regla de 2+ consumidores / guardarraíl #2 (`circuit` en `dibu-math` es hoy el único consumidor hasta incorporar `rbd`).
 
 #### 3.3 Índice espacial para cruces de líneas y paralelismo multi-hilo en CLI — ✅ Implementado (`08d4271`, `707c8f7`)
 - **Causa raíz:** `trazado_con_saltos` (`crates/dibu-sheet/src/proceso/ruteo.rs`) busca intersecciones en $O(S^2)$ contra todos los tramos previos, y `dibu sync-md` / `dibu render` procesan bloques en un único hilo.
@@ -263,7 +263,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | ✅ | **P1** | **2.2** Migración `serde_yaml` → `saphyr` con `Span` de error | Medio | Medio | Remueve dependencia archivada y agrega `línea:columna` a errores. |
 | ✅ | **P1** | **2.3** JSON Schema autogenerado desde Rust + validación en WASM | Medio | Bajo | Autocompletado estándar en web/IDE, agentes IA y fin de regex en `generar.py`. |
 | ✅ | **P2** | **3.1** Partición `< 1.500 L` en 3 capas (`Spec` → `Solver` → `SVG`) | Medio | Bajo | `0` archivos `> 1.500 L` y solvers algorítmicos/químicos testeados sin SVG. |
-| 🟡 | **P2** | **3.2** Motores comunes (árboles, tablas DP, serie-paralelo, ISA/ISO) | Medio | Bajo | `dibu_core::arbol` unificado (`4` clientes); pendientes tablas DP, serie-paralelo (`rbd`) y simbología ISA/ISO. |
+| ✅ | **P2** | **3.2** Motores comunes (`arbol`, `tabla`, `simbolos` ISA-5.1) | Medio | Bajo | Unifica `4` layouts de árboles, tablas `dibu-comp`/`dibu-cs` y burbujas ISA-5.1 (serie-paralelo diferido por YAGNI). |
 | ⬜ | **P2** | **5.1** Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) + hash expandido | Medio | Bajo | Evita duplicar datos entre ejercicios/vistas y mantiene `sync-md` exacto. |
 | ✅ | **P2** | **4.1** Namespaces `dominio/tipo` + tabla de alias planos | Bajo | Muy bajo | Evita colisiones semánticas al escalar a `>200` tipos manteniendo retrocompatibilidad. |
 | ⬜ | **P3** | **5.2** Proyectores de dominio (`1` modelo → `N` vistas) + `dibu expand` | Medio | Bajo | Genera suites coherentes (control, planta industrial, digital) desde una base única. |
@@ -282,6 +282,6 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | **`molecule` fuera de `Registro::disponer`** | 1.3 | Desvío | `dibu_chem::general::structural::disponer` devuelve `Vec<Ajuste>` (`from`/`angle`/`center`/`start`) y no `Vec<Posicion>`, por lo que `dibu-cli/src/layout.rs` mantiene su rama dedicada. |
 | **Validación de campos anidados aún en Python** | 2.3 | Pendiente | `Registro::validar` valida claves de primer nivel (`type`, desconocidas, `enum`, booleanos string), pero las reglas sobre subcampos (`page`, puertos de `process`, incompatibilidades) siguen sólo en `docs/manual/datos/agentes/validar.py`. |
 | **`properties.type` en JSON Schema** | 2.3 / 4.1 | Pendiente | `esquema_json_tipo` emite `"const": "<alias>"`; conviene cambiarlo a `"enum": ["<alias>", "<dominio>/<alias>"]` para que `yaml-language-server` valide ambos formatos. |
-| **Motores compartidos restantes** | 3.2 | Pendiente | Falta extender `dibu_core::tabla` a trazas DP/grafos (`dp_table`, `dijkstra`, `cost_table`, `trace_table`), unificar simbología ISA-5.1/ISO 10628 entre `instrumentation` y `process`, y extraer serie-paralelo cuando se sume `rbd`. |
+| **Motor serie-paralelo diferido** | 3.2 | Desvío (YAGNI) | `circuit` (`dibu-math`) sigue siendo el único consumidor; se extraerá al incorporar `rbd` (guardarraíl #2). |
 | **Documentación y `validar.py` para `titleBlock` nuevo** | 4.2 | Pendiente | Agregar `profile`, `lang` y `customFields` a `docs/manual/datos/paginas/pagina-completa.md` y a `_CLAVES_TITLEBLOCK` en `docs/manual/datos/agentes/validar.py` para evitar falsos avisos. |
 | **Publicación de `schemas/*.schema.json` en release** | 2.3 | Pendiente | `dibu schema --out-dir` ya existe en CLI, pero `.github/workflows/release.yml` aún no adjunta los `.schema.json` como artefactos de release. |
