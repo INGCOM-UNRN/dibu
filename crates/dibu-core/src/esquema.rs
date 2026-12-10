@@ -280,16 +280,26 @@ pub fn validar_bloque_con_span(reg: &Registro, item: &BloqueConSpan) -> Vec<Avis
         .collect()
 }
 
-/// Genera el JSON Schema (Draft 2020-12) para un tipo concreto.
+/// Genera el JSON Schema (Draft 2020-12) para un tipo concreto (sólo alias plano).
 pub fn esquema_json_tipo(esquema: &EsquemaTipo) -> Value {
+    esquema_json_tipo_calificado(esquema, None)
+}
+
+/// Genera el JSON Schema (Draft 2020-12) para un tipo concreto, admitiendo también
+/// su nombre calificado `dominio/tipo` en `properties.type` cuando `calificado` es `Some`.
+pub fn esquema_json_tipo_calificado(esquema: &EsquemaTipo, calificado: Option<&str>) -> Value {
     let mut props = Map::new();
-    props.insert(
-        "type".into(),
-        json!({
+    let prop_tipo = match calificado {
+        Some(cal) if cal != esquema.tipo => json!({
+            "enum": [esquema.tipo, cal],
+            "description": format!("Tipo de diagrama `{}` (alias de `{cal}`).", esquema.tipo),
+        }),
+        _ => json!({
             "const": esquema.tipo,
             "description": format!("Tipo de diagrama `{}`.", esquema.tipo),
         }),
-    );
+    };
+    props.insert("type".into(), prop_tipo);
 
     for &(nombre, tipo_v, desc) in CAMPOS_COMUNES {
         let mut p = Map::new();
@@ -336,7 +346,8 @@ pub fn esquema_json_union(reg: &Registro) -> Value {
     let mut defs = Map::new();
     let mut refs = Vec::new();
     for esquema in reg.esquemas() {
-        let mut sub = esquema_json_tipo(esquema);
+        let cal = reg.nombre_calificado(esquema.tipo);
+        let mut sub = esquema_json_tipo_calificado(esquema, cal.as_deref());
         if let Some(obj) = sub.as_object_mut() {
             obj.remove("$schema");
             obj.remove("$id");
@@ -515,8 +526,10 @@ mod tests {
     #[test]
     fn genera_json_schema_draft_2020_12() {
         let mut reg = Registro::new();
-        reg.registrar("demo", dummy);
-        reg.registrar_esquema(ESQ_DEMO);
+        reg.en_dominio("cs", |r| {
+            r.registrar("demo", dummy);
+            r.registrar_esquema(ESQ_DEMO);
+        });
 
         let s = esquema_json_tipo(&ESQ_DEMO);
         assert_eq!(s["$schema"], "https://json-schema.org/draft/2020-12/schema");
@@ -524,8 +537,14 @@ mod tests {
         assert_eq!(s["properties"]["mode"]["enum"], json!(["a", "b"]));
         assert_eq!(s["additionalProperties"], false);
 
+        let sc = esquema_json_tipo_calificado(&ESQ_DEMO, Some("cs/demo"));
+        assert_eq!(sc["properties"]["type"]["enum"], json!(["demo", "cs/demo"]));
+
         let u = esquema_json_union(&reg);
         assert_eq!(u["$schema"], "https://json-schema.org/draft/2020-12/schema");
-        assert!(u["$defs"]["demo"].is_object());
+        assert_eq!(
+            u["$defs"]["demo"]["properties"]["type"]["enum"],
+            json!(["demo", "cs/demo"])
+        );
     }
 }

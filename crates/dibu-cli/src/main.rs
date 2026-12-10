@@ -613,7 +613,8 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
                 for esq in reg.esquemas() {
-                    let s = dibu_core::esquema::esquema_json_tipo(esq);
+                    let cal = reg.nombre_calificado(esq.tipo);
+                    let s = dibu_core::esquema::esquema_json_tipo_calificado(esq, cal.as_deref());
                     let ruta = dir.join(format!("{}.schema.json", esq.tipo));
                     if let Err(e) = fs::write(
                         &ruta,
@@ -637,7 +638,9 @@ fn main() -> ExitCode {
             if let Some(t) = tipo {
                 match reg.esquema(&t) {
                     Some(esq) => {
-                        let s = dibu_core::esquema::esquema_json_tipo(esq);
+                        let cal = reg.nombre_calificado(esq.tipo);
+                        let s =
+                            dibu_core::esquema::esquema_json_tipo_calificado(esq, cal.as_deref());
                         println!("{}", serde_json::to_string_pretty(&s).unwrap());
                         ExitCode::SUCCESS
                     }
@@ -769,6 +772,7 @@ fn main() -> ExitCode {
                 .collect();
 
             let mut escritos = 0usize;
+            let mut errores = 0usize;
             let mut error_seguridad = false;
             for r in resultados {
                 match r {
@@ -799,6 +803,7 @@ fn main() -> ExitCode {
                         };
                         if let Err(e) = res_escritura {
                             eprintln!("Error escribiendo {}: {e}", destino.display());
+                            errores += 1;
                             continue;
                         }
                         println!("✓ {}", destino.display());
@@ -806,10 +811,11 @@ fn main() -> ExitCode {
                     }
                     ResultadoBloque::Renderizado(_, Err(e), n) => {
                         eprintln!("Error: {}:{e} (bloque {n})", archivo.display());
+                        errores += 1;
                     }
                 }
             }
-            if escritos > 0 && !error_seguridad && !fallo_estricto {
+            if escritos > 0 && errores == 0 && !error_seguridad && !fallo_estricto {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
