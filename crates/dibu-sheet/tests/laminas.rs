@@ -331,3 +331,64 @@ fn render_concurrente_con_theme_page_y_blank_sin_interferencia() {
         }
     });
 }
+
+#[test]
+fn perfiles_normativos_cajetin_y_custom_fields() {
+    let reg = registro();
+    let render_perfil = |perfil: &str, lang: &str, custom: serde_json::Value| -> String {
+        let v = json!({
+            "type": "process",
+            "title": "Planta de Vapor",
+            "page": {
+                "size": "A3",
+                "titleBlock": {
+                    "profile": perfil,
+                    "lang": lang,
+                    "company": "UNRN",
+                    "project": "PFD-01",
+                    "drawing": "DWG-100",
+                    "revision": "B",
+                    "drawnBy": "M.R.",
+                    "date": "2026-12-10",
+                    "customFields": custom
+                }
+            },
+            "equipment": [{"id": "V1", "kind": "vessel", "at": [4, 4]}]
+        });
+        reg.renderizar(v.as_object().unwrap(), true).unwrap()
+    };
+
+    let iso_es = render_perfil("iso", "es", json!(null));
+    assert!(iso_es.contains(">Organización<") && iso_es.contains(">N.º de plano<"));
+
+    let iram_es = render_perfil("iram", "es", json!(null));
+    assert!(iram_es.contains(">Institución / Empresa<") && iram_es.contains(">Designación<"));
+    assert!(iram_es.contains(">Plano N.º<") && iram_es.contains(">Lámina<"));
+
+    let ieee_en = render_perfil("ieee", "en", json!(null));
+    assert!(ieee_en.contains(">ORGANIZATION<") && ieee_en.contains(">DWG NO.<"));
+    assert!(ieee_en.contains(">DRAWN<") && ieee_en.contains(">NTS<"));
+
+    let audit_es = render_perfil(
+        "audit",
+        "es",
+        json!([
+            {"label": "SIL", "value": "SIL 2"},
+            {"label": "Radioprotección", "value": "Zona Supervisada"}
+        ]),
+    );
+    assert!(audit_es.contains(">SIL<") && audit_es.contains(">SIL 2<"));
+    assert!(audit_es.contains(">Radioprotección<") && audit_es.contains(">Zona Supervisada<"));
+
+    // Perfil inválido debe fallar con mensaje claro.
+    let invalido = json!({
+        "type": "process",
+        "page": {"size": "A4", "titleBlock": {"profile": "inexistente"}},
+        "equipment": [{"id": "V1", "kind": "vessel", "at": [2, 2]}]
+    });
+    assert!(reg
+        .renderizar(invalido.as_object().unwrap(), true)
+        .unwrap_err()
+        .0
+        .contains("titleBlock.profile"));
+}

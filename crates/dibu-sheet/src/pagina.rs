@@ -46,7 +46,34 @@ const CLAVES_CAJETIN: &[&str] = &[
     "approvedBy",
     "scale",
     "sheet",
+    "profile",
+    "lang",
+    "customFields",
 ];
+
+/// Perfil normativo del cajetín (`page.titleBlock.profile`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PerfilCajetin {
+    /// ISO 7200 estándar (180 × 32 mm).
+    #[default]
+    Iso,
+    /// IRAM 4508 (175 × 36 mm).
+    Iram,
+    /// IEEE / ANSI (178 × 34 mm).
+    Ieee,
+    /// Compacto para láminas A4 docentes (140 × 24 mm).
+    Compact,
+    /// Auditoría / radioprotección / seguridad funcional (180 × 40 mm, admite `customFields`).
+    Audit,
+}
+
+/// Idioma de los rótulos del cajetín (`page.titleBlock.lang`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IdiomaCajetin {
+    #[default]
+    Es,
+    En,
+}
 
 /// La hoja que pide un bloque, ya validada.
 #[derive(Debug, Clone)]
@@ -60,6 +87,9 @@ pub struct Hoja {
     pub marco: bool,
     pub zonas: bool,
     pub cajetin: Option<serde_json::Map<String, Value>>,
+    pub perfil: PerfilCajetin,
+    pub idioma: IdiomaCajetin,
+    pub campos_extra: Vec<(String, String)>,
     pub revisiones: Vec<[String; 4]>,
     pub notas: Vec<String>,
     pub escala: Option<f64>,
@@ -173,6 +203,9 @@ pub fn leer(b: &Bloque) -> Result<Hoja, ErrorDiagrama> {
             (m, m, m, m)
         }
     };
+    let mut perfil = PerfilCajetin::Iso;
+    let mut idioma = IdiomaCajetin::Es;
+    let mut campos_extra: Vec<(String, String)> = Vec::new();
     let cajetin = match spec.get("titleBlock") {
         None | Some(Value::Bool(true)) => Some(serde_json::Map::new()),
         Some(Value::Bool(false)) | Some(Value::Null) => None,
@@ -183,6 +216,50 @@ pub fn leer(b: &Bloque) -> Result<Hoja, ErrorDiagrama> {
                         "titleBlock: campo desconocido {k:?} (valen {})",
                         CLAVES_CAJETIN.join(", ")
                     )));
+                }
+            }
+            if let Some(p) = m.get("profile").filter(|v| !v.is_null()) {
+                let txt = valor_str(p).to_ascii_lowercase();
+                perfil = match txt.as_str() {
+                    "iso" => PerfilCajetin::Iso,
+                    "iram" => PerfilCajetin::Iram,
+                    "ieee" | "ansi" => PerfilCajetin::Ieee,
+                    "compact" => PerfilCajetin::Compact,
+                    "audit" => PerfilCajetin::Audit,
+                    _ => {
+                        return Err(error(format!(
+                            "titleBlock.profile: {txt:?} (valen iso, iram, ieee, ansi, compact, audit)"
+                        )));
+                    }
+                };
+            }
+            if let Some(l) = m.get("lang").filter(|v| !v.is_null()) {
+                let txt = valor_str(l).to_ascii_lowercase();
+                idioma = match txt.as_str() {
+                    "es" => IdiomaCajetin::Es,
+                    "en" => IdiomaCajetin::En,
+                    _ => {
+                        return Err(error(format!("titleBlock.lang: {txt:?} (valen es, en)")));
+                    }
+                };
+            }
+            if let Some(cf) = m.get("customFields").filter(|v| !v.is_null()) {
+                let Some(lista) = cf.as_array() else {
+                    return Err(error(
+                        "titleBlock.customFields tiene que ser una lista de {label, value}",
+                    ));
+                };
+                for (i, item) in lista.iter().enumerate() {
+                    let Some(obj) = item.as_object() else {
+                        return Err(error(format!(
+                            "titleBlock.customFields[{i}] tiene que ser un objeto {{label, value}}"
+                        )));
+                    };
+                    let lbl = obj.get("label").map(valor_str).unwrap_or_default();
+                    let val = obj.get("value").map(valor_str).unwrap_or_default();
+                    if !lbl.is_empty() || !val.is_empty() {
+                        campos_extra.push((lbl, val));
+                    }
                 }
             }
             Some(m.clone())
@@ -246,6 +323,9 @@ pub fn leer(b: &Bloque) -> Result<Hoja, ErrorDiagrama> {
             .map(|v| v.as_bool() != Some(false))
             .unwrap_or(!chico),
         cajetin,
+        perfil,
+        idioma,
+        campos_extra,
         revisiones,
         notas: textos(spec.get("notes"), "notes")?,
         escala,
@@ -271,10 +351,38 @@ impl Hoja {
         )
     }
 
-    /// Ancho del cajetín, en mm (180 en la norma; menos si la hoja no da).
+    /// Ancho del cajetín, en mm según perfil normativo (acotado al interior de la hoja).
     fn ancho_cajetin(&self) -> f64 {
         let (_, _, w, _) = self.interior();
-        180.0_f64.min(w)
+        let nominal: f64 = match self.perfil {
+            PerfilCajetin::Iso | PerfilCajetin::Audit => 180.0,
+            PerfilCajetin::Iram => 175.0,
+            PerfilCajetin::Ieee => 178.0,
+            PerfilCajetin::Compact => 140.0,
+        };
+        nominal.min(w)
+    }
+
+    /// Alto del cuerpo del cajetín (sin la tabla de revisiones), en mm.
+    fn alto_cuerpo_cajetin(&self) -> f64 {
+        let chico = matches!(self.formato, "A5" | "A6");
+        let base = if chico {
+            24.0
+        } else {
+            match self.perfil {
+                PerfilCajetin::Iso => 32.0,
+                PerfilCajetin::Iram => 36.0,
+                PerfilCajetin::Ieee => 34.0,
+                PerfilCajetin::Compact => 24.0,
+                PerfilCajetin::Audit => 32.0,
+            }
+        };
+        let extra = if !self.campos_extra.is_empty() || self.perfil == PerfilCajetin::Audit {
+            8.0
+        } else {
+            0.0
+        };
+        base + extra
     }
 
     /// Alto del cajetín y de la tabla de revisiones que va encima, en mm.
@@ -287,8 +395,7 @@ impl Hoja {
         } else {
             5.0 * (self.revisiones.len() as f64 + 1.0)
         };
-        let chico = matches!(self.formato, "A5" | "A6");
-        (if chico { 24.0 } else { 32.0 }) + rev
+        self.alto_cuerpo_cajetin() + rev
     }
 
     /// Ancho libre a la izquierda del cajetín, en mm.
@@ -570,8 +677,109 @@ fn zonas(c: &mut Lienzo, h: &Hoja) {
     raya(c, xi + wi, cy, h.ancho_mm, cy, 0.5);
 }
 
-/// El cajetín (ISO 7200), abajo a la derecha del marco interior, con la tabla de revisiones
-/// encima. Devuelve el borde izquierdo y el de arriba, en mm.
+struct RotulosCajetin {
+    org: &'static str,
+    proyecto: &'static str,
+    titulo: &'static str,
+    dibujo: &'static str,
+    reviso: &'static str,
+    aprobo: &'static str,
+    fecha: &'static str,
+    escala: &'static str,
+    formato: &'static str,
+    plano: &'static str,
+    rev: &'static str,
+    hoja: &'static str,
+    sin_escala: &'static str,
+    rev_col: &'static str,
+    fecha_col: &'static str,
+    desc_col: &'static str,
+    por_col: &'static str,
+}
+
+fn rotulos_cajetin(perfil: PerfilCajetin, idioma: IdiomaCajetin) -> RotulosCajetin {
+    match (perfil, idioma) {
+        (PerfilCajetin::Iram, IdiomaCajetin::Es) => RotulosCajetin {
+            org: "Institución / Empresa",
+            proyecto: "Obra / Proyecto",
+            titulo: "Designación",
+            dibujo: "Dibujó",
+            reviso: "Revisó",
+            aprobo: "Aprobó",
+            fecha: "Fecha",
+            escala: "Escala",
+            formato: "Formato",
+            plano: "Plano N.º",
+            rev: "Rev.",
+            hoja: "Lámina",
+            sin_escala: "S/E",
+            rev_col: "Rev.",
+            fecha_col: "Fecha",
+            desc_col: "Modificación",
+            por_col: "Por",
+        },
+        (PerfilCajetin::Ieee, IdiomaCajetin::En) => RotulosCajetin {
+            org: "ORGANIZATION",
+            proyecto: "PROJECT",
+            titulo: "TITLE",
+            dibujo: "DRAWN",
+            reviso: "CHECKED",
+            aprobo: "APPROVED",
+            fecha: "DATE",
+            escala: "SCALE",
+            formato: "SIZE",
+            plano: "DWG NO.",
+            rev: "REV",
+            hoja: "SHEET",
+            sin_escala: "NTS",
+            rev_col: "REV",
+            fecha_col: "DATE",
+            desc_col: "DESCRIPTION",
+            por_col: "BY",
+        },
+        (_, IdiomaCajetin::En) => RotulosCajetin {
+            org: "Organization",
+            proyecto: "Project",
+            titulo: "Title",
+            dibujo: "Drawn by",
+            reviso: "Checked by",
+            aprobo: "Approved by",
+            fecha: "Date",
+            escala: "Scale",
+            formato: "Size",
+            plano: "Drawing No.",
+            rev: "Rev.",
+            hoja: "Sheet",
+            sin_escala: "NTS",
+            rev_col: "Rev.",
+            fecha_col: "Date",
+            desc_col: "Description",
+            por_col: "By",
+        },
+        _ => RotulosCajetin {
+            org: "Organización",
+            proyecto: "Proyecto",
+            titulo: "Título",
+            dibujo: "Dibujó",
+            reviso: "Revisó",
+            aprobo: "Aprobó",
+            fecha: "Fecha",
+            escala: "Escala",
+            formato: "Formato",
+            plano: "N.º de plano",
+            rev: "Rev.",
+            hoja: "Hoja",
+            sin_escala: "S/E",
+            rev_col: "Rev.",
+            fecha_col: "Fecha",
+            desc_col: "Descripción",
+            por_col: "Por",
+        },
+    }
+}
+
+/// El cajetín (ISO 7200 / IRAM 4508 / IEEE-ANSI / Compact / Audit), abajo a la derecha del marco
+/// interior, con la tabla de revisiones encima. Devuelve el borde izquierdo y el de arriba, en mm.
 fn cajetin(
     c: &mut Lienzo,
     b: &Bloque,
@@ -580,17 +788,21 @@ fn cajetin(
 ) -> (f64, f64) {
     let (xi, yi, wi, hi) = h.interior();
     let ancho = h.ancho_cajetin();
-    let chico = matches!(h.formato, "A5" | "A6");
-    let alto = if chico { 24.0 } else { 32.0 };
+    let chico = matches!(h.formato, "A5" | "A6") || h.perfil == PerfilCajetin::Compact;
+    let alto = h.alto_cuerpo_cajetin();
+    let tiene_extra = !h.campos_extra.is_empty() || h.perfil == PerfilCajetin::Audit;
+    let alto_extra = if tiene_extra { 8.0 } else { 0.0 };
+    let alto_principal = alto - alto_extra;
     let x = xi + wi - ancho;
     let y = yi + hi - alto;
     let campo = |k: &str| datos.get(k).map(valor_str).unwrap_or_default();
+    let rot_lbl = rotulos_cajetin(h.perfil, h.idioma);
     let grueso = 0.5;
     let fino = 0.25;
     rect(c, x, y, ancho, alto, grueso);
 
     // Fila de arriba: organización y proyecto | título y subtítulo.
-    let alto_titulo = alto * 0.5;
+    let alto_titulo = alto_principal * 0.5;
     let ancho_org = ancho * 0.32;
     raya(c, x, y + alto_titulo, x + ancho, y + alto_titulo, grueso);
     raya(c, x + ancho_org, y, x + ancho_org, y + alto_titulo, fino);
@@ -602,7 +814,7 @@ fn cajetin(
         c,
         x + 1.5,
         y + rotulo + 1.2,
-        "Organización",
+        rot_lbl.org,
         rotulo,
         400,
         "textMuted",
@@ -624,7 +836,7 @@ fn cajetin(
         c,
         x + 1.5,
         y + alto_titulo * 0.47 + rotulo + 1.6,
-        "Proyecto",
+        rot_lbl.proyecto,
         rotulo,
         400,
         "textMuted",
@@ -650,7 +862,7 @@ fn cajetin(
         c,
         xt,
         y + rotulo + 1.2,
-        "Título",
+        rot_lbl.titulo,
         rotulo,
         400,
         "textMuted",
@@ -728,35 +940,40 @@ fn cajetin(
         if e.is_empty() {
             match h.escala {
                 Some(s) if (s - 1.0).abs() < 1e-9 => "1:1".to_string(),
-                _ => "S/E".to_string(),
+                _ => rot_lbl.sin_escala.to_string(),
             }
         } else {
             e
         }
     };
     let formato = format!("{}{}", h.formato, if h.vertical { " V" } else { "" });
-    let mut casillas: Vec<(&str, String, f64)> = vec![
-        ("Dibujó", campo("drawnBy"), 1.0),
-        ("Revisó", campo("checkedBy"), 1.0),
-        ("Aprobó", campo("approvedBy"), 1.0),
-        ("Fecha", campo("date"), 1.0),
-        ("Escala", escala, 0.7),
-        ("Formato", formato, 0.9),
-        ("N.º de plano", campo("drawing"), 1.6),
-        ("Rev.", campo("revision"), 0.45),
-        ("Hoja", campo("sheet"), 0.6),
+    let mut casillas: Vec<(&str, String, f64, bool)> = vec![
+        (rot_lbl.dibujo, campo("drawnBy"), 1.0, false),
+        (rot_lbl.reviso, campo("checkedBy"), 1.0, false),
+        (rot_lbl.aprobo, campo("approvedBy"), 1.0, false),
+        (rot_lbl.fecha, campo("date"), 1.0, false),
+        (rot_lbl.escala, escala, 0.7, true),
+        (rot_lbl.formato, formato, 0.9, false),
+        (rot_lbl.plano, campo("drawing"), 1.6, true),
+        (rot_lbl.rev, campo("revision"), 0.45, true),
+        (rot_lbl.hoja, campo("sheet"), 0.6, true),
     ];
     if chico {
-        // En A5 y A6 no entran todas: quedan las esenciales.
-        casillas.retain(|(r, _, _)| {
-            matches!(*r, "Dibujó" | "Fecha" | "Escala" | "N.º de plano" | "Hoja")
-        });
+        // En A5, A6 y perfil `compact` quedan las casillas esenciales.
+        let esenciales = [
+            rot_lbl.dibujo,
+            rot_lbl.fecha,
+            rot_lbl.escala,
+            rot_lbl.plano,
+            rot_lbl.hoja,
+        ];
+        casillas.retain(|(r, _, _, _)| esenciales.contains(r));
     }
     let total: f64 = casillas.iter().map(|c| c.2).sum();
     let mut xc = x;
     let yc = y + alto_titulo;
-    let alto_c = alto - alto_titulo;
-    for (k, (rot, val, peso)) in casillas.iter().enumerate() {
+    let alto_c = alto_principal - alto_titulo;
+    for (k, (rot, val, peso, es_mono)) in casillas.iter().enumerate() {
         let wc = ancho * peso / total;
         if k > 0 {
             raya(c, xc, yc, xc, yc + alto_c, fino);
@@ -772,11 +989,7 @@ fn cajetin(
             "start",
             SANS,
         );
-        let fuente = if matches!(*rot, "N.º de plano" | "Rev." | "Hoja" | "Escala") {
-            MONO
-        } else {
-            SANS
-        };
+        let fuente = if *es_mono { MONO } else { SANS };
         texto(
             c,
             xc + wc / 2.0,
@@ -791,6 +1004,57 @@ fn cajetin(
         xc += wc;
     }
 
+    // Banda inferior opcional: `customFields` (y perfil `audit`).
+    if tiene_extra {
+        let ye = y + alto_principal;
+        raya(c, x, ye, x + ancho, ye, grueso);
+        let campos: Vec<(String, String)> = if h.campos_extra.is_empty() {
+            match h.idioma {
+                IdiomaCajetin::En => vec![
+                    ("Standard".into(), "ISO / IEC".into()),
+                    ("Asset Code".into(), String::new()),
+                    ("Classification".into(), String::new()),
+                ],
+                IdiomaCajetin::Es => vec![
+                    ("Norma".into(), "ISO / IRAM".into()),
+                    ("Código de activo".into(), String::new()),
+                    ("Clasificación".into(), String::new()),
+                ],
+            }
+        } else {
+            h.campos_extra.clone()
+        };
+        let wc = ancho / campos.len() as f64;
+        for (k, (lbl, val)) in campos.iter().enumerate() {
+            let xk = x + k as f64 * wc;
+            if k > 0 {
+                raya(c, xk, ye, xk, ye + alto_extra, fino);
+            }
+            texto(
+                c,
+                xk + 1.2,
+                ye + rotulo + 0.8,
+                &recortar(lbl, rotulo, wc - 2.4),
+                rotulo,
+                400,
+                "textMuted",
+                "start",
+                SANS,
+            );
+            texto(
+                c,
+                xk + 1.2,
+                ye + alto_extra - 1.3,
+                &recortar(val, valor * 0.85, wc - 2.4),
+                valor * 0.85,
+                600,
+                "textMain",
+                "start",
+                MONO,
+            );
+        }
+    }
+
     // Tabla de revisiones, encima del cajetín.
     let mut arriba = y;
     if !h.revisiones.is_empty() {
@@ -799,10 +1063,10 @@ fn cajetin(
         let yr = y - n * fila;
         rect(c, x, yr, ancho, n * fila, grueso);
         let cols = [
-            ("Rev.", 0.1),
-            ("Fecha", 0.18),
-            ("Descripción", 0.57),
-            ("Por", 0.15),
+            (rot_lbl.rev_col, 0.1),
+            (rot_lbl.fecha_col, 0.18),
+            (rot_lbl.desc_col, 0.57),
+            (rot_lbl.por_col, 0.15),
         ];
         let mut xr = x;
         for (k, (rot, frac)) in cols.iter().enumerate() {
