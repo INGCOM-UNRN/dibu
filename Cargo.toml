@@ -32,7 +32,7 @@ dibu-sheet = { path = "crates/dibu-sheet" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 saphyr-parser = "0.4"
-sha1 = "0.10"
+sha1 = "0.11"
 clap = { version = "4", features = ["derive"] }
 regex = "1"
 thiserror = "2"
