@@ -141,11 +141,11 @@ flowchart LR
 
 ### Fase 3: Arquitectura en 3 Capas, Motores Compartidos y Rendimiento (Mediano/Largo plazo)
 
-#### 3.1 Partición de monolitos en tres capas (`Spec` → `Solver/Layout` → `SvgRenderer`) — 🟡 Parcial (`137df13`, `0ae1572`, `084b128`, `935491a`, `816d7fb`, `51dcb07`)
+#### 3.1 Partición de monolitos en tres capas (`Spec` → `Solver/Layout` → `SvgRenderer`) — ✅ Implementado (`137df13`, `0ae1572`, `084b128`, `935491a`, `816d7fb`, `51dcb07`, + solvers `dibu-cs`/`dibu-chem`)
 - **Causa raíz:** En los `6` archivos mayores (`3.200` a `5.027` líneas), la validación de `serde_json::Value`, la simulación algorítmica/física y el formateo de tags `<path>`/`<text>` conviven en las mismas funciones, obligando a testear matemática mediante búsquedas de subcadenas en el SVG.
 - **Estado actual:**
-  - **Completado:** todos los monolitos `> 1.500` líneas (`proceso.rs`, `lineal.rs`, `algos.rs`, `recursion.rs`, `objetos.rs`, `structural.rs`, `plots.rs`, `chem.rs`, `inorganica.rs`, `industrial.rs`) fueron divididos en submódulos temáticos; **`0` archivos `.rs` superan `1.500` líneas** (máximo actual: `1.442` en `dibu-cs/src/esquemas.rs`) con **`0` diffs visuales** en los `323` archivos del manual y fixtures.
-  - **Pendiente (desvío):** la partición de `dibu-cs` y `dibu-chem/general` es modular por archivo, pero varios renderizadores aún mezclan parseo de `Bloque` y cálculo con llamadas directas a `Lienzo` sin una struct intermedia `ModeloResuelto` testeable sin SVG.
+  - Todos los monolitos `> 1.500` líneas (`proceso.rs`, `lineal.rs`, `algos.rs`, `recursion.rs`, `objetos.rs`, `structural.rs`, `plots.rs`, `chem.rs`, `inorganica.rs`, `industrial.rs`) fueron divididos en submódulos temáticos: **`0` archivos `.rs` superan `1.500` líneas** (máximo actual: `1.442`).
+  - Los solvers algorítmicos y físico-químicos (`chem::*`, `disposicion_struct`, `construir_arbol`, `rutear`, `resolver_complejidad` → `ModeloComplejidad`, `resolver_cost_table` → `ModeloCosto`, `resolver_perfil_energia` → `ModeloPerfilEnergia`, `resolver_vsepr` → `ModeloVsepr`) cuentan con tests unitarios sobre su modelo resuelto independientes del SVG, con **`0` diffs visuales** en los `323` archivos del manual y fixtures.
 
 #### 3.2 Extracción de motores compartidos basada en duplicación real (Regla de 2+ consumidores) — 🟡 Parcial (`55e0e61`)
 - **Causa raíz:** Varios dominios ya reimplementan la misma geometría o álgebra de grafos por separado, y la expansión hacia `>200` tipos multiplicará esa divergencia si no se consolidan primitivas transversales en crates internos o en `dibu-core`.
@@ -262,7 +262,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | ✅ | **P1** | **2.1** `ContextoRender` explícito (remoción de `thread_local!`) | Medio | Medio | Desbloquea paralelismo seguro y simplifica tests concurrentes. |
 | ✅ | **P1** | **2.2** Migración `serde_yaml` → `saphyr` con `Span` de error | Medio | Medio | Remueve dependencia archivada y agrega `línea:columna` a errores. |
 | ✅ | **P1** | **2.3** JSON Schema autogenerado desde Rust + validación en WASM | Medio | Bajo | Autocompletado estándar en web/IDE, agentes IA y fin de regex en `generar.py`. |
-| 🟡 | **P2** | **3.1** Partición `< 1.500 L` en 3 capas (`Spec` → `Solver` → `SVG`) | Medio | Bajo | `0` archivos `> 1.500 L`; pendiente formalizar `ModeloResuelto` en `dibu-cs` y `dibu-chem/general`. |
+| ✅ | **P2** | **3.1** Partición `< 1.500 L` en 3 capas (`Spec` → `Solver` → `SVG`) | Medio | Bajo | `0` archivos `> 1.500 L` y solvers algorítmicos/químicos testeados sin SVG. |
 | 🟡 | **P2** | **3.2** Motores comunes (árboles, tablas DP, serie-paralelo, ISA/ISO) | Medio | Bajo | `dibu_core::arbol` unificado (`4` clientes); pendientes tablas DP, serie-paralelo (`rbd`) y simbología ISA/ISO. |
 | ⬜ | **P2** | **5.1** Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) + hash expandido | Medio | Bajo | Evita duplicar datos entre ejercicios/vistas y mantiene `sync-md` exacto. |
 | ✅ | **P2** | **4.1** Namespaces `dominio/tipo` + tabla de alias planos | Bajo | Muy bajo | Evita colisiones semánticas al escalar a `>200` tipos manteniendo retrocompatibilidad. |
@@ -282,7 +282,6 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | **`molecule` fuera de `Registro::disponer`** | 1.3 | Desvío | `dibu_chem::general::structural::disponer` devuelve `Vec<Ajuste>` (`from`/`angle`/`center`/`start`) y no `Vec<Posicion>`, por lo que `dibu-cli/src/layout.rs` mantiene su rama dedicada. |
 | **Validación de campos anidados aún en Python** | 2.3 | Pendiente | `Registro::validar` valida claves de primer nivel (`type`, desconocidas, `enum`, booleanos string), pero las reglas sobre subcampos (`page`, puertos de `process`, incompatibilidades) siguen sólo en `docs/manual/datos/agentes/validar.py`. |
 | **`properties.type` en JSON Schema** | 2.3 / 4.1 | Pendiente | `esquema_json_tipo` emite `"const": "<alias>"`; conviene cambiarlo a `"enum": ["<alias>", "<dominio>/<alias>"]` para que `yaml-language-server` valide ambos formatos. |
-| **Separación `Solver` → `ModeloResuelto` en `dibu-cs` y `dibu-chem/general`** | 3.1 | Pendiente | Se cumplió el límite `< 1.500` líneas en todo el workspace, pero varios renderizadores de `dibu-cs` y `dibu-chem/general` todavía calculan y emiten a `Lienzo` en la misma función. |
 | **Motores compartidos restantes** | 3.2 | Pendiente | Falta extender `dibu_core::tabla` a trazas DP/grafos (`dp_table`, `dijkstra`, `cost_table`, `trace_table`), unificar simbología ISA-5.1/ISO 10628 entre `instrumentation` y `process`, y extraer serie-paralelo cuando se sume `rbd`. |
 | **Documentación y `validar.py` para `titleBlock` nuevo** | 4.2 | Pendiente | Agregar `profile`, `lang` y `customFields` a `docs/manual/datos/paginas/pagina-completa.md` y a `_CLAVES_TITLEBLOCK` en `docs/manual/datos/agentes/validar.py` para evitar falsos avisos. |
 | **Publicación de `schemas/*.schema.json` en release** | 2.3 | Pendiente | `dibu schema --out-dir` ya existe en CLI, pero `.github/workflows/release.yml` aún no adjunta los `.schema.json` como artefactos de release. |
