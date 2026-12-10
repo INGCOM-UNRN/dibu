@@ -1289,3 +1289,41 @@ fn regresion_extremos_finitos_y_reaction_width() {
             .unwrap();
     assert_svg_valido(&svg_fs_max);
 }
+
+#[test]
+fn solver_perfil_energia_resuelve_delta_h_y_ea_sin_svg() {
+    let b = serde_json::json!({
+        "type": "energy_profile",
+        "states": [
+            {"label": "A + B", "energy": 40.0},
+            {"label": "TS", "energy": 115.0, "kind": "ts"},
+            {"label": "C + D", "energy": 10.0}
+        ],
+        "catalyzed": [
+            {"label": "A + B", "energy": 40.0},
+            {"label": "TS*", "energy": 85.0, "kind": "ts"},
+            {"label": "C + D", "energy": 10.0}
+        ]
+    });
+    let m = resolver_perfil_energia(b.as_object().unwrap()).unwrap();
+    assert!((m.delta_h - (-30.0)).abs() < 1e-9);
+    assert!((m.ea.unwrap() - 75.0).abs() < 1e-9);
+    assert!((m.ea_catal.unwrap() - 45.0).abs() < 1e-9);
+    assert_eq!(m.lo, 10.0);
+    assert_eq!(m.hi, 115.0);
+}
+
+#[test]
+fn solver_vsepr_resuelve_geometria_e_hibridacion_sin_svg() {
+    let b = serde_json::json!({
+        "type": "vsepr",
+        "central": "N",
+        "ligands": ["H", "H", "H"],
+        "lonePairs": 1
+    });
+    let m = resolver_vsepr(b.as_object().unwrap()).unwrap();
+    assert_eq!(m.central, "N");
+    assert_eq!(m.geom.axe, "AX3E");
+    assert_eq!(m.geom.hibridacion, "sp³");
+    assert_eq!(m.geom.pares_libres.len(), 1);
+}

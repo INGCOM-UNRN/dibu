@@ -2,10 +2,94 @@ use super::*;
 
 // --- 5. Perfil de energía --------------------------------------------------------------------------------
 
-pub(super) struct EstadoEnergia {
-    pub(super) label: String,
-    pub(super) energy: f64,
-    pub(super) ts: bool,
+#[derive(Debug, Clone)]
+pub struct EstadoEnergia {
+    pub label: String,
+    pub energy: f64,
+    pub ts: bool,
+}
+
+/// Modelo resuelto (sin SVG) del diagrama `energy_profile`.
+#[derive(Debug, Clone)]
+pub struct ModeloPerfilEnergia {
+    pub estados: Vec<EstadoEnergia>,
+    pub catal: Option<Vec<EstadoEnergia>>,
+    pub lo: f64,
+    pub hi: f64,
+    pub margen: f64,
+    pub span: f64,
+    pub delta_h: f64,
+    pub ea: Option<f64>,
+    pub ea_catal: Option<f64>,
+    pub unidad: String,
+    pub x_label: String,
+    pub y_label: String,
+}
+
+/// Parsea estados y resuelve rango vertical, ΔH y Ea (directa y catalizada) sin `Lienzo`.
+pub fn resolver_perfil_energia(b: &Bloque) -> Result<ModeloPerfilEnergia, ErrorDiagrama> {
+    let estados = parse_estados(b.get("states"), "states")?;
+    let catal = match b.get("catalyzed") {
+        None | Some(Value::Null) => None,
+        Some(Value::Array(arr)) if arr.is_empty() => None,
+        Some(v) => Some(parse_estados(Some(v), "catalyzed")?),
+    };
+    let mut lo = f64::INFINITY;
+    let mut hi = f64::NEG_INFINITY;
+    for e in estados.iter().chain(catal.as_deref().unwrap_or(&[]).iter()) {
+        lo = lo.min(e.energy);
+        hi = hi.max(e.energy);
+    }
+    let rango = hi - lo;
+    if !rango.is_finite() {
+        return Err(ErrorDiagrama::new(
+            "energy_profile: rango de energías fuera de rango",
+        ));
+    }
+    let margen = {
+        let m = rango * 0.15;
+        if m == 0.0 {
+            10.0
+        } else {
+            m
+        }
+    };
+    let span = rango + 2.0 * margen;
+    if !margen.is_finite() || !span.is_finite() || span == 0.0 {
+        return Err(ErrorDiagrama::new(
+            "energy_profile: escala vertical fuera de rango",
+        ));
+    }
+    let delta_h = estados.last().unwrap().energy - estados[0].energy;
+    let ea_de = |lista: &[EstadoEnergia]| -> Option<f64> {
+        lista[1..lista.len() - 1]
+            .iter()
+            .map(|e| e.energy - lista[0].energy)
+            .reduce(f64::max)
+    };
+    let ea = ea_de(&estados);
+    let ea_catal = catal.as_deref().and_then(ea_de);
+    let unidad = b
+        .get("unit")
+        .filter(|v| !v.is_null())
+        .map(valor_str)
+        .unwrap_or_else(|| "kJ/mol".to_string());
+    let y_label = opt_texto(b, "yLabel").unwrap_or_else(|| format!("Energía ({unidad})"));
+    let x_label = opt_texto(b, "xLabel").unwrap_or_else(|| "Coordenada de reacción".to_string());
+    Ok(ModeloPerfilEnergia {
+        estados,
+        catal,
+        lo,
+        hi,
+        margen,
+        span,
+        delta_h,
+        ea,
+        ea_catal,
+        unidad,
+        x_label,
+        y_label,
+    })
 }
 
 pub(super) fn parse_estados(
@@ -47,40 +131,12 @@ pub(super) fn parse_estados(
 }
 
 pub(super) fn render_energy_profile(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
-    let estados = parse_estados(b.get("states"), "states")?;
-    let catal = match b.get("catalyzed") {
-        None | Some(Value::Null) => None,
-        Some(Value::Array(arr)) if arr.is_empty() => None,
-        Some(v) => Some(parse_estados(Some(v), "catalyzed")?),
-    };
+    let modelo = resolver_perfil_energia(b)?;
+    let estados = &modelo.estados;
+    let catal = modelo.catal.as_deref();
     let top = encabezado_q(c, b);
     let (x0, y0, w, h) = (50.0_f64, top + 16.0, 480.0_f64, 250.0_f64);
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for e in estados.iter().chain(catal.as_deref().unwrap_or(&[]).iter()) {
-        lo = lo.min(e.energy);
-        hi = hi.max(e.energy);
-    }
-    let rango = hi - lo;
-    if !rango.is_finite() {
-        return Err(ErrorDiagrama::new(
-            "energy_profile: rango de energías fuera de rango",
-        ));
-    }
-    let margen = {
-        let m = rango * 0.15;
-        if m == 0.0 {
-            10.0
-        } else {
-            m
-        }
-    };
-    let span = rango + 2.0 * margen;
-    if !margen.is_finite() || !span.is_finite() || span == 0.0 {
-        return Err(ErrorDiagrama::new(
-            "energy_profile: escala vertical fuera de rango",
-        ));
-    }
+    let (lo, margen, span) = (modelo.lo, modelo.margen, modelo.span);
     let py = |v: f64| -> f64 { y0 + h - (v - lo + margen) / span * h };
 
     let trazo = c.pal.stroke_main.clone();
@@ -94,13 +150,9 @@ pub(super) fn render_energy_profile(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
         y0 + h,
         c.sufijo
     ));
-    let unidad = b
-        .get("unit")
-        .filter(|v| !v.is_null())
-        .map(valor_str)
-        .unwrap_or_else(|| "kJ/mol".to_string());
-    let y_label = opt_texto(b, "yLabel").unwrap_or_else(|| format!("Energía ({unidad})"));
-    let x_label = opt_texto(b, "xLabel").unwrap_or_else(|| "Coordenada de reacción".to_string());
+    let unidad = &modelo.unidad;
+    let y_label = &modelo.y_label;
+    let x_label = &modelo.x_label;
     c.add(format!(
         r#"<text x="{:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="{}" font-weight="600" fill="{}" transform="rotate(-90 {:.1} {:.1})">{}</text>"#,
         x0 - 14.0,
@@ -110,12 +162,12 @@ pub(super) fn render_energy_profile(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
         c.pal.text_main,
         x0 - 14.0,
         y0 + h / 2.0,
-        dibu_core::esc(&y_label)
+        dibu_core::esc(y_label)
     ));
     c.t(
         x0 + w / 2.0,
         y0 + h + 18.0,
-        &x_label,
+        x_label,
         10.0,
         600,
         "textMain",
@@ -162,7 +214,7 @@ pub(super) fn render_energy_profile(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
         xs
     };
 
-    let xs = dibujar(c, &estados, 0);
+    let xs = dibujar(c, estados, 0);
     let blanco = booleano(b, "blankAnnotations", false);
     let show_energies = booleano(b, "showEnergies", false);
     for (&x, e) in xs.iter().zip(estados.iter()) {
@@ -209,7 +261,7 @@ pub(super) fn render_energy_profile(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
             );
         }
     }
-    if let Some(ref cat) = catal {
+    if let Some(cat) = catal {
         dibujar(c, cat, 1);
         c.t(
             x0 + w - 4.0,

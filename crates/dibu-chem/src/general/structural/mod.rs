@@ -61,7 +61,9 @@ use energia_celda::*;
 use molecula::*;
 use reaccion_orbitales::*;
 
+pub use energia_celda::{resolver_perfil_energia, EstadoEnergia, ModeloPerfilEnergia};
 pub use molecula::{disponer, ubicar, Ajuste, AtomoUbicado, Enlaces, Valor};
+pub use reaccion_orbitales::{resolver_vsepr, ModeloVsepr};
 
 #[cfg(test)]
 mod tests;

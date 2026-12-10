@@ -244,7 +244,16 @@ pub(super) fn lobulo(c: &mut Lienzo, x: f64, y: f64, ang: f64, largo: f64) {
     }
 }
 
-pub(super) fn render_vsepr(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+/// Modelo resuelto (sin SVG) del diagrama `vsepr` (TRePEV).
+#[derive(Debug, Clone)]
+pub struct ModeloVsepr {
+    pub central: String,
+    pub ligandos: Vec<String>,
+    pub geom: &'static crate::common::Geometria,
+}
+
+/// Resuelve geometría TRePEV, hibridación, ángulos y ligandos sin instanciar `Lienzo`.
+pub fn resolver_vsepr(b: &Bloque) -> Result<ModeloVsepr, ErrorDiagrama> {
     let mut ligandos: Vec<String> = opt_lista(b, "ligands", "vsepr.ligands")?
         .map(|arr| arr.iter().map(valor_str).collect())
         .unwrap_or_default();
@@ -286,15 +295,27 @@ pub(super) fn render_vsepr(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             ligandos.len()
         )));
     }
-    let top = encabezado_q(c, b);
-    let largo = 56.0_f64;
-    let (cx, cy) = (130.0_f64, top + 84.0);
-    let trazo = c.pal.stroke_main.clone();
     let central = b
         .get("central")
         .filter(|v| !v.is_null())
         .map(valor_str)
         .unwrap_or_else(|| "A".to_string());
+    Ok(ModeloVsepr {
+        central,
+        ligandos,
+        geom,
+    })
+}
+
+pub(super) fn render_vsepr(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let modelo = resolver_vsepr(b)?;
+    let geom = modelo.geom;
+    let ligandos = modelo.ligandos;
+    let central = modelo.central;
+    let top = encabezado_q(c, b);
+    let largo = 56.0_f64;
+    let (cx, cy) = (130.0_f64, top + 84.0);
+    let trazo = c.pal.stroke_main.clone();
 
     for &(ang_g, tipo) in geom.ligandos {
         let ang = ang_g.to_radians();
