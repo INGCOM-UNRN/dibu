@@ -1160,3 +1160,43 @@ fn struct_con_resumen_al_pie() {
     .0;
     assert!(e.contains("'summary'"), "{e}");
 }
+
+#[test]
+fn solver_complejidad_resuelve_curvas_sin_svg() {
+    let b = json!({
+        "type": "complexity",
+        "maxN": 10,
+        "maxY": 100,
+        "curves": ["O(1)", "O(n^2)", {"label": "medido", "points": [[5, 25], [2, 4]]}]
+    });
+    let m = resolver_complejidad(b.as_object().unwrap()).unwrap();
+    assert_eq!(m.max_n, 10.0);
+    assert_eq!(m.max_y, 100.0);
+    assert_eq!(m.curvas.len(), 3);
+    assert!(!m.curvas[0].discreta);
+    assert_eq!(m.curvas[2].etiqueta, "medido");
+    assert!(m.curvas[2].discreta);
+    // Puntos discretos ordenados por n creciente.
+    assert_eq!(m.curvas[2].puntos, vec![(2.0, 4.0), (5.0, 25.0)]);
+    // Último punto de n^2 en n = 10 debe ser 100.
+    let ult = *m.curvas[1].puntos.last().unwrap();
+    assert!((ult.0 - 10.0).abs() < 1e-9 && (ult.1 - 100.0).abs() < 1e-6);
+}
+
+#[test]
+fn solver_cost_table_resuelve_filas_y_blancos_sin_svg() {
+    let b = json!({
+        "type": "cost_table",
+        "lines": [
+            {"code": "s = 0", "cost": "c1", "times": "1"},
+            ["for i in range(n):", "c2", "n + 1"]
+        ],
+        "blankCosts": true,
+        "total": "c1 + c2*(n+1)"
+    });
+    let m = resolver_cost_table(b.as_object().unwrap()).unwrap();
+    assert_eq!(m.filas.len(), 2);
+    assert_eq!(m.filas[0], vec!["1", "s = 0", "", "1"]);
+    assert_eq!(m.filas[1], vec!["2", "for i in range(n):", "", "n + 1"]);
+    assert_eq!(m.total_texto.as_deref(), Some("T(n) = c1 + c2*(n+1)"));
+}

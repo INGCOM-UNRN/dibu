@@ -195,18 +195,27 @@ pub(super) fn parsear_num_finito(v: &Value) -> Option<f64> {
     }
 }
 
-pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
-    match b.get("variant") {
-        None => {}
-        Some(Value::String(s)) if s == "growth" => {}
-        Some(Value::String(s)) if s == "classes" => return render_clases(c, b),
-        Some(otro) => {
-            return Err(ErrorDiagrama::new(format!(
-                "variante de complexity no soportada: {otro:?} (growth o classes)"
-            )));
-        }
-    }
+/// Una curva ya resuelta por [`resolver_complejidad`]: etiqueta, si viene de puntos discretos
+/// y muestras `(n, y)`.
+#[derive(Debug, Clone)]
+pub struct CurvaResuelta {
+    pub etiqueta: String,
+    pub discreta: bool,
+    pub puntos: Vec<(f64, f64)>,
+}
 
+/// Modelo resuelto (sin SVG) del diagrama `complexity` (variante `growth`).
+#[derive(Debug, Clone)]
+pub struct ModeloComplejidad {
+    pub max_n: f64,
+    pub max_y: f64,
+    pub x_label: String,
+    pub y_label: String,
+    pub curvas: Vec<CurvaResuelta>,
+}
+
+/// Parsea y evalúa las curvas de crecimiento de `complexity` (`growth`) sin instanciar `Lienzo`.
+pub fn resolver_complejidad(b: &Bloque) -> Result<ModeloComplejidad, ErrorDiagrama> {
     let defecto_curvas: Vec<Value> = CLASES_COMUNES
         .iter()
         .map(|s| Value::String((*s).to_string()))
@@ -224,6 +233,117 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
 
     let max_n = entero_b(b, "maxN", 20, 2, 10000) as f64;
     let max_y = entero_b(b, "maxY", 100, 2, 1_000_000_000) as f64;
+    let x_label = str_o(b, "xLabel", "n (tamaño de la entrada)");
+    let y_label = str_o(b, "yLabel", "operaciones");
+    let blank_labels = b.get("blankLabels").is_some_and(es_truthy);
+
+    let mut curvas = Vec::with_capacity(datos.len());
+    for (i, dato) in datos.iter().enumerate() {
+        let letra = char::from(b'A' + (i as u8));
+        let mut etiqueta_opt = if blank_labels {
+            Some(letra.to_string())
+        } else {
+            None
+        };
+        if let Some(obj) = dato.as_object() {
+            let pts_val = obj.get("points");
+            let mut pts = match pts_val {
+                None => Vec::new(),
+                Some(v) if !es_truthy(v) => Vec::new(),
+                Some(Value::Array(arr)) => {
+                    let mut out = Vec::with_capacity(arr.len());
+                    for p in arr {
+                        let Some(par) = p.as_array() else {
+                            return Err(ErrorDiagrama::new(format!(
+                                "curva {i}: 'points' tiene que ser una lista de [n, valor]"
+                            )));
+                        };
+                        if par.len() < 2 {
+                            return Err(ErrorDiagrama::new(format!(
+                                "curva {i}: 'points' tiene que ser una lista de [n, valor]"
+                            )));
+                        }
+                        let Some(pn) = parsear_num_finito(&par[0]) else {
+                            return Err(ErrorDiagrama::new(format!(
+                                "curva {i}: 'points' tiene que ser una lista de [n, valor]"
+                            )));
+                        };
+                        let Some(pv) = parsear_num_finito(&par[1]) else {
+                            return Err(ErrorDiagrama::new(format!(
+                                "curva {i}: 'points' tiene que ser una lista de [n, valor]"
+                            )));
+                        };
+                        out.push((pn, pv));
+                    }
+                    out
+                }
+                Some(_) => {
+                    return Err(ErrorDiagrama::new(format!(
+                        "curva {i}: 'points' tiene que ser una lista de [n, valor]"
+                    )));
+                }
+            };
+            if pts.is_empty() {
+                return Err(ErrorDiagrama::new(format!(
+                    "curva {i}: le falta 'points' (o usar un nombre, como n^2)"
+                )));
+            }
+            pts.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+            let etiqueta = etiqueta_opt.unwrap_or_else(|| {
+                obj.get("label")
+                    .filter(|v| es_truthy(v))
+                    .map(texto)
+                    .unwrap_or_else(|| format!("curva {}", i + 1))
+            });
+            curvas.push(CurvaResuelta {
+                etiqueta,
+                discreta: true,
+                puntos: pts,
+            });
+        } else {
+            let def = buscar_crecimiento(dato)?;
+            if etiqueta_opt.is_none() {
+                etiqueta_opt = Some(def.etiqueta.to_string());
+            }
+            let mut pts = Vec::with_capacity(240);
+            for k in 1..=240 {
+                let n = max_n * k as f64 / 240.0;
+                if n >= 1.0 || def.enteras {
+                    pts.push((n, (def.eval)(n)));
+                }
+            }
+            curvas.push(CurvaResuelta {
+                etiqueta: etiqueta_opt.unwrap_or_default(),
+                discreta: false,
+                puntos: pts,
+            });
+        }
+    }
+
+    Ok(ModeloComplejidad {
+        max_n,
+        max_y,
+        x_label,
+        y_label,
+        curvas,
+    })
+}
+
+pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    match b.get("variant") {
+        None => {}
+        Some(Value::String(s)) if s == "growth" => {}
+        Some(Value::String(s)) if s == "classes" => return render_clases(c, b),
+        Some(otro) => {
+            return Err(ErrorDiagrama::new(format!(
+                "variante de complexity no soportada: {otro:?} (growth o classes)"
+            )));
+        }
+    }
+
+    let modelo = resolver_complejidad(b)?;
+    let max_n = modelo.max_n;
+    let max_y = modelo.max_y;
     let top = encabezado(c, b, "");
     let x0 = 52.0_f64;
     let w = 420.0_f64;
@@ -294,12 +414,10 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
         Some("main"),
         "",
     );
-    let x_label = str_o(b, "xLabel", "n (tamaño de la entrada)");
-    let y_label = str_o(b, "yLabel", "operaciones");
     c.t(
         x0 + w / 2.0,
         y0 + h + 32.0,
-        &x_label,
+        &modelo.x_label,
         10.0,
         600,
         "textMain",
@@ -309,7 +427,7 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
     c.t(
         0.0,
         y0 - 22.0,
-        &y_label,
+        &modelo.y_label,
         10.0,
         600,
         "textMain",
@@ -317,72 +435,15 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
         MONO,
     );
 
-    let blank_labels = b.get("blankLabels").is_some_and(es_truthy);
     let mut derecha: Vec<(f64, String)> = Vec::new();
     let mut arriba: Vec<(f64, String)> = Vec::new();
     let mut sueltas: Vec<(f64, f64, String)> = Vec::new();
 
-    for (i, dato) in datos.iter().enumerate() {
-        let letra = char::from(b'A' + (i as u8));
-        let mut etiqueta_opt = if blank_labels {
-            Some(letra.to_string())
-        } else {
-            None
-        };
-
-        let puntos: Vec<(f64, f64)> = if let Some(obj) = dato.as_object() {
-            let pts_val = obj.get("points");
-            let mut pts = match pts_val {
-                None => Vec::new(),
-                Some(v) if !es_truthy(v) => Vec::new(),
-                Some(Value::Array(arr)) => {
-                    let mut out = Vec::with_capacity(arr.len());
-                    for p in arr {
-                        let Some(par) = p.as_array() else {
-                            return Err(ErrorDiagrama::new(format!(
-                                "curva {i}: 'points' tiene que ser una lista de [n, valor]"
-                            )));
-                        };
-                        if par.len() < 2 {
-                            return Err(ErrorDiagrama::new(format!(
-                                "curva {i}: 'points' tiene que ser una lista de [n, valor]"
-                            )));
-                        }
-                        let Some(pn) = parsear_num_finito(&par[0]) else {
-                            return Err(ErrorDiagrama::new(format!(
-                                "curva {i}: 'points' tiene que ser una lista de [n, valor]"
-                            )));
-                        };
-                        let Some(pv) = parsear_num_finito(&par[1]) else {
-                            return Err(ErrorDiagrama::new(format!(
-                                "curva {i}: 'points' tiene que ser una lista de [n, valor]"
-                            )));
-                        };
-                        out.push((pn, pv));
-                    }
-                    out
-                }
-                Some(_) => {
-                    return Err(ErrorDiagrama::new(format!(
-                        "curva {i}: 'points' tiene que ser una lista de [n, valor]"
-                    )));
-                }
-            };
-            if pts.is_empty() {
-                return Err(ErrorDiagrama::new(format!(
-                    "curva {i}: le falta 'points' (o usar un nombre, como n^2)"
-                )));
-            }
-            pts.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
-            if etiqueta_opt.is_none() {
-                let lbl = obj
-                    .get("label")
-                    .filter(|v| es_truthy(v))
-                    .map(texto)
-                    .unwrap_or_else(|| format!("curva {}", i + 1));
-                etiqueta_opt = Some(lbl);
-            }
-            for &(n, v) in &pts {
+    for (i, curva) in modelo.curvas.iter().enumerate() {
+        let etiqueta = curva.etiqueta.clone();
+        let puntos = &curva.puntos;
+        if curva.discreta {
+            for &(n, v) in puntos {
                 if (0.0..=max_n).contains(&n) && (0.0..=max_y).contains(&v) {
                     let x = px(n);
                     let y = py(v);
@@ -391,23 +452,9 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
                     }
                 }
             }
-            pts
-        } else {
-            let def = buscar_crecimiento(dato)?;
-            if etiqueta_opt.is_none() {
-                etiqueta_opt = Some(def.etiqueta.to_string());
-            }
-            let mut pts = Vec::with_capacity(240);
-            for k in 1..=240 {
-                let n = max_n * k as f64 / 240.0;
-                if n >= 1.0 || def.enteras {
-                    pts.push((n, (def.eval)(n)));
-                }
-            }
-            pts
-        };
+        }
 
-        let etiqueta = etiqueta_opt.unwrap_or_default();
+        let _ = &etiqueta;
         let recortar_seg = |a: (f64, f64), b: (f64, f64)| -> Option<((f64, f64), (f64, f64))> {
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
             let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
@@ -439,7 +486,7 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
 
         let mut tramos: Vec<Vec<(f64, f64)>> = Vec::new();
         let mut previo: Option<(f64, f64)> = None;
-        for (n, v) in puntos {
+        for &(n, v) in puntos {
             if !n.is_finite() || !v.is_finite() || !px(n).is_finite() || !py(v).is_finite() {
                 previo = None;
                 continue;

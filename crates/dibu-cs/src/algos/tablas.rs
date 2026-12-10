@@ -4,7 +4,15 @@ use super::*;
 // Análisis de algoritmos: tabla de costos por línea
 // ---------------------------------------------------------------------------
 
-pub(super) fn render_cost_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+/// Modelo resuelto (sin SVG) de una tabla de costos por línea (`cost_table`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModeloCosto {
+    pub filas: Vec<Vec<String>>,
+    pub total_texto: Option<String>,
+}
+
+/// Parsea y resuelve filas y total de `cost_table` independientemente de `Lienzo`.
+pub fn resolver_cost_table(b: &Bloque) -> Result<ModeloCosto, ErrorDiagrama> {
     let lineas = lista_de(b, "lines", "una tabla de costos")?;
     if lineas.len() > MAX_LINEAS_COSTO {
         return Err(ErrorDiagrama::new(format!(
@@ -46,13 +54,32 @@ pub(super) fn render_cost_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
         ]);
     }
 
+    let total = b.get("total").filter(|v| !v.is_null());
+    let blank_total = b.get("blankTotal").is_some_and(es_truthy);
+    let total_texto = if total.is_some() || blank_total {
+        let sufijo = if blank_total {
+            "_".repeat(24)
+        } else {
+            total.map(texto).unwrap_or_default()
+        };
+        Some(format!("T(n) = {sufijo}"))
+    } else {
+        None
+    };
+
+    Ok(ModeloCosto { filas, total_texto })
+}
+
+pub(super) fn render_cost_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let modelo = resolver_cost_table(b)?;
+
     let top = encabezado(c, b, "");
     let (mut ancho, alto) = tabla(
         c,
         0.0,
         top + 6.0,
         &["#", "código", "costo", "veces"],
-        &filas,
+        &modelo.filas,
         TablaOpts {
             izquierda: &[1],
             min_w: 30.0,
@@ -61,18 +88,10 @@ pub(super) fn render_cost_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
     );
 
     let mut y = top + 6.0 + alto;
-    let total = b.get("total").filter(|v| !v.is_null());
-    let blank_total = b.get("blankTotal").is_some_and(es_truthy);
-    if total.is_some() || blank_total {
+    if let Some(ref msg) = modelo.total_texto {
         y += 22.0;
-        let sufijo = if blank_total {
-            "_".repeat(24)
-        } else {
-            total.map(texto).unwrap_or_default()
-        };
-        let msg = format!("T(n) = {sufijo}");
-        c.t(0.0, y, &msg, 12.0, 700, "textMain", "start", MONO);
-        ancho = ancho.max(ancho_texto(&msg, 12.0));
+        c.t(0.0, y, msg, 12.0, 700, "textMain", "start", MONO);
+        ancho = ancho.max(ancho_texto(msg, 12.0));
     }
 
     Ok((ancho, y + 8.0))

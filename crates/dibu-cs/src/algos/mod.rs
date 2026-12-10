@@ -43,9 +43,11 @@ use estructura::*;
 use flujo::*;
 use tablas::*;
 
+pub use complejidad::{resolver_complejidad, CurvaResuelta, ModeloComplejidad};
 pub use estructura::{
     campos_struct_desde_strs, disposicion_struct, CampoStruct, DisposicionStruct,
 };
+pub use tablas::{resolver_cost_table, ModeloCosto};
 
 #[cfg(test)]
 mod tests;
