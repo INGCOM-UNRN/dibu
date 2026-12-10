@@ -450,21 +450,15 @@ pub fn tabla(
 ) -> Punto {
     let cab_h = 26.0_f64;
     let size = 10.5_f64;
-    let columnas = encabezados.len();
-    let mut anchos: Vec<f64> = Vec::with_capacity(columnas);
-    for (j, enc) in encabezados.iter().enumerate() {
-        if let Some(a) = opts.anchos.and_then(|s| s.get(j).copied()) {
-            anchos.push(a);
-        } else {
-            let mut w = opts.min_w.max(ancho_texto(enc, size) + 16.0);
-            for f in filas {
-                if let Some(celda) = f.get(j) {
-                    w = w.max(ancho_texto(celda, size) + 18.0);
-                }
-            }
-            anchos.push(w);
-        }
-    }
+    let anchos = dibu_core::tabla::anchos_columnas_texto(
+        encabezados,
+        filas,
+        size,
+        opts.min_w,
+        16.0,
+        18.0,
+        opts.anchos,
+    );
 
     let mut cx = x;
     for (j, titulo) in encabezados.iter().enumerate() {

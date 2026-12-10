@@ -58,6 +58,33 @@ impl Default for OpcTabla<'_> {
     }
 }
 
+/// Calcula anchos de columnas para tablas de texto plano (con anchos fijos opcionales por columna).
+pub fn anchos_columnas_texto(
+    encabezados: &[&str],
+    filas: &[Vec<String>],
+    size: f64,
+    min_w: f64,
+    pad_enc: f64,
+    pad_celda: f64,
+    fijos: Option<&[f64]>,
+) -> Vec<f64> {
+    let mut anchos = Vec::with_capacity(encabezados.len());
+    for (j, enc) in encabezados.iter().enumerate() {
+        if let Some(a) = fijos.and_then(|s| s.get(j).copied()) {
+            anchos.push(a);
+        } else {
+            let mut w = min_w.max(ancho_texto(enc, size) + pad_enc);
+            for f in filas {
+                if let Some(celda) = f.get(j) {
+                    w = w.max(ancho_texto(celda, size) + pad_celda);
+                }
+            }
+            anchos.push(w);
+        }
+    }
+    anchos
+}
+
 pub fn anchos_tabla(enc: &[String], filas: &[Vec<Celda>], o: &OpcTabla<'_>) -> Vec<f64> {
     let mut anchos: Vec<f64> = enc
         .iter()
