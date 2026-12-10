@@ -880,73 +880,8 @@ pub(super) fn nivel(
 
 pub(super) fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
     let (x, y, r) = (i.x, i.y, i.r);
-    let p = Pluma::de(c, 1.4);
-    match i.ubicacion {
-        "dcs" | "plc" => {
-            c.add(format!(
-                r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{}" {}/>"#,
-                x - r,
-                y - r,
-                2.0 * r,
-                2.0 * r,
-                p.fondo,
-                p.trazo
-            ));
-            if i.ubicacion == "plc" {
-                camino(
-                    c,
-                    &format!(
-                        "M {x:.1} {:.1} L {:.1} {y:.1} L {x:.1} {:.1} L {:.1} {y:.1} Z",
-                        y - r,
-                        x + r,
-                        y + r,
-                        x - r
-                    ),
-                    &p.fondo,
-                    &p,
-                );
-            } else {
-                circulo(c, x, y, r, &p);
-            }
-        }
-        "computer" => {
-            let mut d = String::from("M");
-            for k in 0..6 {
-                let ang = k as f64 * std::f64::consts::TAU / 6.0;
-                d.push_str(&format!(
-                    " {:.1} {:.1}",
-                    x + r * ang.cos(),
-                    y + r * ang.sin()
-                ));
-                if k < 5 {
-                    d.push_str(" L");
-                }
-            }
-            d.push_str(" Z");
-            camino(c, &d, &p.fondo, &p);
-        }
-        "interlock" => {
-            camino(
-                c,
-                &format!(
-                    "M {x:.1} {:.1} L {:.1} {y:.1} L {x:.1} {:.1} L {:.1} {y:.1} Z",
-                    y - r * 1.15,
-                    x + r * 1.15,
-                    y + r * 1.15,
-                    x - r * 1.15
-                ),
-                &p.fondo,
-                &p,
-            );
-        }
-        _ => circulo(c, x, y, r, &p),
-    }
-    match i.ubicacion {
-        "panel" | "dcs" | "computer" => c.linea(x - r, y, x + r, y, "strokeMain", 1.1, None, ""),
-        "panel_back" => c.linea(x - r, y, x + r, y, "strokeMain", 1.1, None, "3 2"),
-        _ => {}
-    }
-    let (letras, num) = partir_tag(&i.tag);
+    dibu_core::simbolos::burbuja_isa(c, x, y, r, i.ubicacion, 1.4, 1.1);
+    let (letras, num) = dibu_core::simbolos::partir_tag_isa(&i.tag);
     let tam_num = |s: &str| -> f64 {
         let n = s.chars().count();
         if n >= 7 {
@@ -1020,13 +955,4 @@ pub(super) fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
         ));
         c.t(x, by + 8.2, &badge, 7.0, 700, "textMain", "middle", MONO);
     }
-}
-
-pub(super) fn partir_tag(tag: &str) -> (String, String) {
-    if let Some((a, b)) = tag.split_once([' ', '-']) {
-        return (a.to_string(), b.trim().to_string());
-    }
-    let l: String = tag.chars().take_while(|ch| !ch.is_ascii_digit()).collect();
-    let n = tag[l.len()..].to_string();
-    (l, n)
 }

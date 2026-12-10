@@ -11,6 +11,7 @@ pub mod arbol;
 pub mod disposicion;
 pub mod esquema;
 pub mod lectura;
+pub mod simbolos;
 pub mod tabla;
 pub mod theme;
 pub mod yaml;

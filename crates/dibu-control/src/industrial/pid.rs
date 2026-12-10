@@ -786,39 +786,9 @@ pub(super) fn dibujar_instrumento(
     }
     let (x, y) = par_coords(&e["at"], g, &format!("{donde}.at"))?;
     let r = 0.4 * g;
-    let bg = c.pal.background.clone();
-    let trazo = format!(r#"stroke="{}" stroke-width="1.5""#, c.pal.stroke_main);
-    if matches!(ubicacion, "dcs" | "plc") {
-        c.add(format!(
-            r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="{bg}" {trazo}/>"##,
-            x - r,
-            y - r,
-            2.0 * r,
-            2.0 * r
-        ));
-    }
-    if ubicacion == "plc" {
-        c.add(format!(
-            r##"<path d="M {x:.1} {:.1} L {:.1} {y:.1} L {x:.1} {:.1} L {:.1} {y:.1} Z" fill="{bg}" {trazo}/>"##,
-            y - r, x + r, y + r, x - r
-        ));
-    } else {
-        c.add(format!(
-            r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##
-        ));
-    }
-    if matches!(ubicacion, "panel" | "dcs") {
-        c.linea(x - r, y, x + r, y, "strokeMain", 1.2, None, "");
-    } else if ubicacion == "panel_back" {
-        c.linea(x - r, y, x + r, y, "strokeMain", 1.2, None, "3 2");
-    }
+    dibu_core::simbolos::burbuja_isa(c, x, y, r, ubicacion, 1.5, 1.2);
     let tag = str_opt(e, "tag").unwrap_or("");
-    let (letras, num) = if let Some((a, b)) = tag.split_once(' ') {
-        (a, b.trim())
-    } else {
-        let l = tag.trim_end_matches(|ch: char| ch.is_ascii_digit() || ch == '-');
-        (l, tag[l.len()..].trim_matches('-'))
-    };
+    let (letras, num) = dibu_core::simbolos::partir_tag_isa(tag);
     if bool_opt(e, "blank", false) {
         c.vacio(x - r * 0.6, x + r * 0.6, y - 4.0);
         c.vacio(x - r * 0.6, x + r * 0.6, y + r * 0.6);
@@ -833,8 +803,17 @@ pub(super) fn dibujar_instrumento(
             5..=6 => 7.0,
             _ => 6.0,
         };
-        c.t(x, y - 4.0, letras, tam_l, 700, "textMain", "middle", SANS);
-        c.t(x, y + r * 0.55, num, tam_n, 400, "textMain", "middle", SANS);
+        c.t(x, y - 4.0, &letras, tam_l, 700, "textMain", "middle", SANS);
+        c.t(
+            x,
+            y + r * 0.55,
+            &num,
+            tam_n,
+            400,
+            "textMain",
+            "middle",
+            SANS,
+        );
     }
     Ok(Pieza {
         x,
