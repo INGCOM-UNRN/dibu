@@ -328,13 +328,7 @@ pub(super) fn dibujar_equipo(
                 )));
             }
             if tipo == "tank" {
-                c.add(format!(
-                    r##"<path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1}" fill="{bg}" {trazo}/>"##,
-                    x - w / 2.0, y - h / 2.0,
-                    x - w / 2.0, y + h / 2.0,
-                    x + w / 2.0, y + h / 2.0,
-                    x + w / 2.0, y - h / 2.0
-                ));
+                dibu_core::simbolos::tanque_iso(c, x, y, w, h, true, 1.8);
                 if let Some(lv_val) = e.get("level").filter(|v| !v.is_null()) {
                     let lv = numero(lv_val, &format!("{donde}.level"))?;
                     if !(0.0..=1.0).contains(&lv) {
@@ -361,12 +355,7 @@ pub(super) fn dibujar_equipo(
                 }
             } else {
                 let radio = (w / 2.0).min(h / 4.0);
-                c.add(format!(
-                    r##"<rect x="{:.1}" y="{:.1}" width="{w:.1}" height="{h:.1}" rx="{:.1}" ry="{radio:.1}" fill="{bg}" {trazo}/>"##,
-                    x - w / 2.0,
-                    y - h / 2.0,
-                    w / 2.0
-                ));
+                dibu_core::simbolos::recipiente_iso(c, x, y, w, h, w / 2.0, radio, 1.8);
                 if tipo == "column" {
                     for k in 1..8 {
                         let yk = y - h / 2.0 + radio + k as f64 * (h - 2.0 * radio) / 8.0;
@@ -429,10 +418,7 @@ pub(super) fn dibujar_equipo(
                 x + r * 0.8, y + r * 1.25, x + r * 0.45, y + r * 0.7,
                 x - r, y + r * 1.25, x + r, y + r * 1.25
             ));
-            c.add(format!(
-                r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##
-            ));
-            c.linea(x, y - r, x + r * 1.3, y - r, "strokeMain", 1.8, None, "");
+            dibu_core::simbolos::bomba_iso(c, x, y, r, r * 1.3, 1.8);
             if !etiqueta.is_empty() {
                 c.t(
                     x,
@@ -458,17 +444,7 @@ pub(super) fn dibujar_equipo(
         "control_valve" | "valve" => {
             let a = 0.36 * g;
             let vertical = str_opt(e, "orientation") == Some("v");
-            if vertical {
-                c.add(format!(
-                    r##"<path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} Z" fill="{bg}" {trazo}/>"##,
-                    x - a * 0.6, y - a, x + a * 0.6, y - a, x - a * 0.6, y + a, x + a * 0.6, y + a
-                ));
-            } else {
-                c.add(format!(
-                    r##"<path d="M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} Z" fill="{bg}" {trazo}/>"##,
-                    x - a, y - a * 0.6, x - a, y + a * 0.6, x + a, y - a * 0.6, x + a, y + a * 0.6
-                ));
-            }
+            dibu_core::simbolos::valvula_monio_iso(c, x, y, a, a * 0.6, vertical, 1.8);
             let mut tope = y;
             let mut actuador = (x, y);
             if tipo == "control_valve" {
@@ -739,13 +715,7 @@ pub(super) fn dibujar_equipo(
         _ => {
             // heat_exchanger
             let r = 0.45 * g;
-            c.add(format!(
-                r##"<circle cx="{x:.1}" cy="{y:.1}" r="{r:.1}" fill="{bg}" {trazo}/>"##
-            ));
-            c.add(format!(
-                r#"<path d="M {:.1} {y:.1} L {:.1} {y:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {y:.1} L {:.1} {y:.1}" fill="none" {trazo}/>"#,
-                x - r, x - r * 0.5, x - r * 0.25, y - r * 0.45, x + r * 0.25, y + r * 0.45, x + r * 0.5, x + r
-            ));
+            dibu_core::simbolos::intercambiador_iso(c, x, y, r, 1.8);
             if !etiqueta.is_empty() {
                 c.t(
                     x,

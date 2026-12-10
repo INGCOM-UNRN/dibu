@@ -262,7 +262,183 @@ pub fn validar_bloque(reg: &Registro, bloque: &Bloque) -> Vec<Aviso> {
             }
         }
     }
+    validar_anidados(bloque, tipo, &mut hallazgos);
     hallazgos
+}
+
+const FORMATOS_PAGE: &[&str] = &["A0", "A1", "A2", "A3", "A4", "A5", "A6"];
+const CLAVES_PAGE: &[&str] = &[
+    "size",
+    "orientation",
+    "margin",
+    "frame",
+    "zones",
+    "titleBlock",
+    "revisions",
+    "notes",
+    "scale",
+    "maxScale",
+];
+const CLAVES_TITLEBLOCK: &[&str] = &[
+    "company",
+    "project",
+    "drawing",
+    "revision",
+    "date",
+    "drawnBy",
+    "checkedBy",
+    "approvedBy",
+    "scale",
+    "sheet",
+    "profile",
+    "lang",
+    "customFields",
+];
+const PERFILES_TITLEBLOCK: &[&str] = &["iso", "iram", "ieee", "ansi", "compact", "audit"];
+const UBICACIONES_PROCESS: &[&str] = &[
+    "field",
+    "panel",
+    "panel_back",
+    "dcs",
+    "plc",
+    "computer",
+    "interlock",
+];
+const TIPOS_LINEA_PROCESS: &[&str] = &[
+    "process",
+    "minor",
+    "utility",
+    "electric",
+    "pneumatic",
+    "data",
+    "software",
+    "capillary",
+    "signal",
+];
+
+fn validar_anidados(bloque: &Bloque, tipo: &str, hallazgos: &mut Vec<Aviso>) {
+    // 1. Validación de `page` y `page.titleBlock`.
+    let mut fmt_valido: Option<String> = None;
+    if let Some(page) = bloque.get("page").filter(|v| !v.is_null()) {
+        if let Some(s) = page.as_str() {
+            let fmt = s.trim().to_uppercase();
+            if FORMATOS_PAGE.contains(&fmt.as_str()) {
+                fmt_valido = Some(fmt);
+            } else {
+                hallazgos.push(Aviso::advertencia(
+                    format!(
+                        "page: formato '{s}' desconocido ({})",
+                        FORMATOS_PAGE.join(", ")
+                    ),
+                    Some("page".into()),
+                ));
+            }
+        } else if let Some(obj) = page.as_object() {
+            let fmt = obj
+                .get("size")
+                .and_then(Value::as_str)
+                .unwrap_or("A4")
+                .trim()
+                .to_uppercase();
+            if FORMATOS_PAGE.contains(&fmt.as_str()) {
+                fmt_valido = Some(fmt);
+            } else {
+                hallazgos.push(Aviso::advertencia(
+                    format!("page.size: formato '{fmt}' desconocido"),
+                    Some("page".into()),
+                ));
+            }
+            for k in obj.keys() {
+                if !CLAVES_PAGE.contains(&k.as_str()) {
+                    let sug = sugerir_parecidos(k, CLAVES_PAGE);
+                    hallazgos.push(Aviso::advertencia(
+                        format!("page: campo desconocido '{k}'{sug}"),
+                        Some("page".into()),
+                    ));
+                }
+            }
+            if let Some(tb) = obj.get("titleBlock").and_then(Value::as_object) {
+                for k in tb.keys() {
+                    if !CLAVES_TITLEBLOCK.contains(&k.as_str()) {
+                        let sug = sugerir_parecidos(k, CLAVES_TITLEBLOCK);
+                        hallazgos.push(Aviso::advertencia(
+                            format!("page.titleBlock: campo desconocido '{k}'{sug}"),
+                            Some("page".into()),
+                        ));
+                    }
+                }
+                if let Some(p) = tb.get("profile").and_then(Value::as_str) {
+                    let pl = p.trim().to_ascii_lowercase();
+                    if !PERFILES_TITLEBLOCK.contains(&pl.as_str()) {
+                        hallazgos.push(Aviso::advertencia(
+                            format!(
+                                "page.titleBlock.profile: '{p}' desconocido ({})",
+                                PERFILES_TITLEBLOCK.join(", ")
+                            ),
+                            Some("page".into()),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    if let Some(fmt) = fmt_valido {
+        let chico = fmt == "A5" || fmt == "A6";
+        let max_title = if chico { 42 } else { 76 };
+        let max_sub = if chico { 30 } else { 64 };
+        if let Some(title) = bloque.get("title").and_then(Value::as_str) {
+            let n = title.chars().count();
+            if n > max_title {
+                hallazgos.push(Aviso::advertencia(
+                    format!(
+                        "page ({fmt}): title ({n} chars) podría truncarse en el cajetín (límite ~{max_title})"
+                    ),
+                    Some("title".into()),
+                ));
+            }
+        }
+        if let Some(sub) = bloque.get("subtitle").and_then(Value::as_str) {
+            let n = sub.chars().count();
+            if n > max_sub {
+                hallazgos.push(Aviso::advertencia(
+                    format!(
+                        "page ({fmt}): subtitle ({n} chars) podría truncarse en el cajetín (límite ~{max_sub})"
+                    ),
+                    Some("subtitle".into()),
+                ));
+            }
+        }
+    }
+
+    // 2. Validaciones anidadas básicas para `process`.
+    if tipo == "process" {
+        if let Some(instrs) = bloque.get("instruments").and_then(Value::as_array) {
+            for (i, inst) in instrs.iter().enumerate() {
+                if let Some(loc) = inst.get("location").and_then(Value::as_str) {
+                    if !UBICACIONES_PROCESS.contains(&loc) {
+                        let sug = sugerir_parecidos(loc, UBICACIONES_PROCESS);
+                        hallazgos.push(Aviso::advertencia(
+                            format!("process.instruments[{i}].location: '{loc}' desconocido{sug}"),
+                            Some("instruments".into()),
+                        ));
+                    }
+                }
+            }
+        }
+        if let Some(lines) = bloque.get("lines").and_then(Value::as_array) {
+            for (i, ln) in lines.iter().enumerate() {
+                if let Some(kind) = ln.get("kind").and_then(Value::as_str) {
+                    if !TIPOS_LINEA_PROCESS.contains(&kind) {
+                        let sug = sugerir_parecidos(kind, TIPOS_LINEA_PROCESS);
+                        hallazgos.push(Aviso::advertencia(
+                            format!("process.lines[{i}].kind: '{kind}' desconocido{sug}"),
+                            Some("lines".into()),
+                        ));
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Valida un bloque con mapa de spans, adjuntando `línea:columna` a cada aviso.
@@ -546,5 +722,30 @@ mod tests {
             u["$defs"]["demo"]["properties"]["type"]["enum"],
             json!(["demo", "cs/demo"])
         );
+    }
+
+    #[test]
+    fn valida_campos_anidados_page_y_titleblock() {
+        let mut reg = Registro::new();
+        reg.registrar("demo", dummy);
+        reg.registrar_esquema(ESQ_DEMO);
+
+        let yaml = r#"
+type: demo
+page:
+  size: A3
+  desconocido: 1
+  titleBlock:
+    profile: iram
+    lang: es
+    customFields: [{ label: "Norma", value: "IRAM 4508" }]
+    campoMalo: x
+"#;
+        let items = leer_bloques_con_span(yaml).unwrap();
+        let avisos = validar_bloque_con_span(&reg, &items[0]);
+        assert!(avisos.iter().any(|a| a.mensaje.contains("desconocido")));
+        assert!(avisos.iter().any(|a| a.mensaje.contains("campoMalo")));
+        assert!(!avisos.iter().any(|a| a.mensaje.contains("profile")));
+        assert!(!avisos.iter().any(|a| a.mensaje.contains("customFields")));
     }
 }

@@ -34,23 +34,8 @@ pub(super) fn circulo(c: &mut Lienzo, x: f64, y: f64, r: f64, p: &Pluma) {
 }
 
 /// Una válvula de dos vías horizontal (moño), centrada en (x, y), de ancho 2a.
-pub(super) fn monio(c: &mut Lienzo, x: f64, y: f64, a: f64, b: f64, p: &Pluma) {
-    camino(
-        c,
-        &format!(
-            "M {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {:.1} Z",
-            x - a,
-            y - b,
-            x - a,
-            y + b,
-            x + a,
-            y - b,
-            x + a,
-            y + b
-        ),
-        &p.fondo,
-        p,
-    );
+pub(super) fn monio(c: &mut Lienzo, x: f64, y: f64, a: f64, b: f64, _p: &Pluma) {
+    dibu_core::simbolos::valvula_monio_iso(c, x, y, a, b, false, 1.8);
 }
 
 pub(super) fn dibujar_actuador(c: &mut Lienzo, e: &Equipo, a: f64, p: &Pluma) {

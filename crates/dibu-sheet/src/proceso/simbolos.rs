@@ -11,12 +11,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
         "tank" => {
             let abierto = bool_opt(&e.datos, "open", false);
             let techo = if abierto { 0.0 } else { h * 0.12 };
-            let d = if abierto {
-                format!("M {izq:.1} {arr:.1} L {izq:.1} {aba:.1} L {der:.1} {aba:.1} L {der:.1} {arr:.1}")
-            } else {
-                format!("M {izq:.1} {:.1} L {izq:.1} {aba:.1} L {der:.1} {aba:.1} L {der:.1} {:.1} L {x:.1} {arr:.1} Z", arr + techo, arr + techo)
-            };
-            camino(c, &d, &p.fondo, &p);
+            dibu_core::simbolos::tanque_iso(c, x, y, w, h, abierto, 1.8);
             nivel(c, e, izq, der, arr + techo, aba)?;
         }
         "vessel" | "reactor" | "column" => {
@@ -33,10 +28,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     izq - m, y - h * 0.15, w + 2.0 * m, h * 0.65 + m, rx + m, ry + m, p.fondo, fino.trazo
                 ));
             }
-            c.add(format!(
-                r#"<rect x="{izq:.1}" y="{arr:.1}" width="{w:.1}" height="{h:.1}" rx="{rx:.1}" ry="{ry:.1}" fill="{}" {}/>"#,
-                p.fondo, p.trazo
-            ));
+            dibu_core::simbolos::recipiente_iso(c, x, y, w, h, rx, ry, 1.8);
             if e.kind == "column" {
                 let (y0, y1) = (arr + ry, aba - ry);
                 if bool_opt(&e.datos, "packed", false) {
@@ -136,10 +128,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                 p.trazo
             ));
             // Carcasa horizontal.
-            c.add(format!(
-                r#"<rect x="{izq:.1}" y="{arr:.1}" width="{w:.1}" height="{h:.1}" rx="{rx:.1}" ry="{ry:.1}" fill="{}" {}/>"#,
-                p.fondo, p.trazo
-            ));
+            dibu_core::simbolos::recipiente_iso(c, x, y, w, h, rx, ry, 1.8);
             // Vertedero interno y deflector de entrada.
             let x_weir = x + w * 0.16;
             camino(
@@ -212,10 +201,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
         }
         "dryer" | "adsorber" => {
             let (rx, ry) = (w / 2.0, (w * 0.25).min(h / 2.0));
-            c.add(format!(
-                r#"<rect x="{izq:.1}" y="{arr:.1}" width="{w:.1}" height="{h:.1}" rx="{rx:.1}" ry="{ry:.1}" fill="{}" {}/>"#,
-                p.fondo, p.trazo
-            ));
+            dibu_core::simbolos::recipiente_iso(c, x, y, w, h, rx, ry, 1.8);
             let (y0, y1) = (arr + ry + h * 0.08, aba - ry - h * 0.08);
             c.add(format!(
                 r#"<path d="M {izq:.1} {y0:.1} L {der:.1} {y0:.1} M {izq:.1} {y1:.1} L {der:.1} {y1:.1}" {} stroke-dasharray="4 2"/>"#,
@@ -292,13 +278,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                 "none",
                 &p,
             );
-            circulo(c, x, y, r, &p);
-            camino(
-                c,
-                &format!("M {x:.1} {arr:.1} L {:.1} {arr:.1}", x + w * 0.55),
-                "none",
-                &p,
-            );
+            dibu_core::simbolos::bomba_iso(c, x, y, r, w * 0.55, 1.8);
             // El rodete: un triángulo que apunta a la descarga.
             camino(
                 c,
@@ -375,41 +355,8 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
             }
         }
         "heat_exchanger" => {
-            let canal = w * 0.16;
-            let rr = h / 2.0;
-            if e.datos.get("tubeSide").map(texto_plano).as_deref() == Some("right") {
-                camino(c, &format!("M {der:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 0 {:.1} {aba:.1} L {der:.1} {aba:.1} Z", izq + rr, izq + rr), &p.fondo, &p);
-                camino(
-                    c,
-                    &format!(
-                        "M {:.1} {arr:.1} L {:.1} {aba:.1} M {der:.1} {y:.1} L {:.1} {y:.1}",
-                        der - canal,
-                        der - canal,
-                        der - canal
-                    ),
-                    "none",
-                    &p,
-                );
-                let (ya, yb) = (y - h * 0.22, y + h * 0.22);
-                let xt = izq + rr * 0.9;
-                camino(c, &format!("M {:.1} {ya:.1} L {xt:.1} {ya:.1} A {:.1} {:.1} 0 0 0 {xt:.1} {yb:.1} L {:.1} {yb:.1}", der - canal, h * 0.22, h * 0.22, der - canal), "none", &fino);
-            } else {
-                camino(c, &format!("M {izq:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 1 {:.1} {aba:.1} L {izq:.1} {aba:.1} Z", der - rr, der - rr), &p.fondo, &p);
-                camino(
-                    c,
-                    &format!(
-                        "M {:.1} {arr:.1} L {:.1} {aba:.1} M {izq:.1} {y:.1} L {:.1} {y:.1}",
-                        izq + canal,
-                        izq + canal,
-                        izq + canal
-                    ),
-                    "none",
-                    &p,
-                );
-                let (ya, yb) = (y - h * 0.22, y + h * 0.22);
-                let xt = der - rr * 0.9;
-                camino(c, &format!("M {:.1} {ya:.1} L {xt:.1} {ya:.1} A {:.1} {:.1} 0 0 1 {xt:.1} {yb:.1} L {:.1} {yb:.1}", izq + canal, h * 0.22, h * 0.22, izq + canal), "none", &fino);
-            }
+            let derecha = e.datos.get("tubeSide").map(texto_plano).as_deref() == Some("right");
+            dibu_core::simbolos::intercambiador_carcasa_tubos_iso(c, x, y, w, h, derecha, 1.8, 1.0);
         }
         "reboiler" => {
             let estilo = e.datos.get("style").map(texto_plano).unwrap_or_default();

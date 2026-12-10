@@ -1,10 +1,10 @@
 //! Renderizadores lineales de `dibu-cs` (`array`, `matrix`, `linked_list`, `stack`, `queue`).
 
 use crate::common::{
-    agregar_sub_lienzo, ancho_cabecera, cabecera, campos_cabecera, encabezado,
-    entero_b, enteros_set, es_truthy, fmt_hex, fmt_num_clean, hex, hex_b, lista_o_vacia,
-    nombres_de_zonas, punteros, str_o, sub_lienzo, texto, texto_opt, valores, zona, Bloque,
-    ErrorDiagrama, Lienzo, Punto, ALTO_ZONA, FILA_CABECERA, MONO, SANS,
+    agregar_sub_lienzo, ancho_cabecera, cabecera, campos_cabecera, encabezado, entero_b,
+    enteros_set, es_truthy, fmt_hex, fmt_num_clean, hex, hex_b, lista_o_vacia, nombres_de_zonas,
+    punteros, str_o, sub_lienzo, texto, texto_opt, valores, zona, Bloque, ErrorDiagrama, Lienzo,
+    Punto, ALTO_ZONA, FILA_CABECERA, MONO, SANS,
 };
 use dibu_core::lectura::envolver_tipo;
 use dibu_core::Registro;
