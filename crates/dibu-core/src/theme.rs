@@ -466,8 +466,10 @@ typography:
     #[test]
     fn tipografia_escala_ancho_proporcional() {
         let base = Tipografia::default();
-        let mut grande = Tipografia::default();
-        grande.scale = 1.4;
+        let grande = Tipografia {
+            scale: 1.4,
+            ..Default::default()
+        };
         let w1 = base.ancho_texto("Intercambiador E-101", 10.0);
         let w2 = grande.ancho_texto("Intercambiador E-101", 10.0);
         assert!((w2 / w1 - 1.4).abs() < 1e-9);
