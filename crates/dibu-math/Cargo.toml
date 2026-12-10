@@ -17,3 +17,6 @@ dibu-comp.workspace = true
 dibu-cs.workspace = true
 dibu-control.workspace = true
 dibu-chem.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,2 @@
+# Permite `.unwrap()` únicamente dentro de código `#[cfg(test)]`.
+allow-unwrap-in-tests = true

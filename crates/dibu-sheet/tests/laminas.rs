@@ -1,5 +1,7 @@
 //! Las láminas de `fixtures/laminas` y un stress test del modo de página completa.
 
+#![allow(clippy::unwrap_used)]
+
 use dibu_core::{leer_bloques, Registro};
 use serde_json::{json, Value};
 use std::time::Instant;

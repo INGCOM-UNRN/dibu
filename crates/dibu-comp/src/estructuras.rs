@@ -278,8 +278,9 @@ pub fn render_heap(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         }
     }
     if !pasos && estados.len() > 1 {
-        let ultimo = estados.pop().unwrap();
-        estados = vec![(String::new(), ultimo.1)];
+        if let Some(ultimo) = estados.pop() {
+            estados = vec![(String::new(), ultimo.1)];
+        }
     }
     if estados.len() > 16 {
         return Err(err("demasiados pasos para dibujar (máximo 16)"));
@@ -601,7 +602,9 @@ impl Avl {
         self.n[i].altura = 1 + self.alt(self.n[i].izq).max(self.alt(self.n[i].der));
     }
     fn rot_der(&mut self, y: usize) -> usize {
-        let x = self.n[y].izq.unwrap();
+        let Some(x) = self.n[y].izq else {
+            return y;
+        };
         self.n[y].izq = self.n[x].der;
         self.n[x].der = Some(y);
         self.actualizar(y);
@@ -609,7 +612,9 @@ impl Avl {
         x
     }
     fn rot_izq(&mut self, x: usize) -> usize {
-        let y = self.n[x].der.unwrap();
+        let Some(y) = self.n[x].der else {
+            return x;
+        };
         self.n[x].der = self.n[y].izq;
         self.n[y].izq = Some(x);
         self.actualizar(x);
@@ -621,26 +626,28 @@ impl Avl {
         let bal = self.balance(i);
         let k = fmt(self.n[i].clave, 3);
         if bal > 1 {
-            let l = self.n[i].izq.unwrap();
-            if self.balance(l) < 0 {
-                self.log
-                    .push(format!("rotación doble izquierda-derecha en {k}"));
-                self.n[i].izq = Some(self.rot_izq(l));
-            } else {
-                self.log.push(format!("rotación simple a derecha en {k}"));
+            if let Some(l) = self.n[i].izq {
+                if self.balance(l) < 0 {
+                    self.log
+                        .push(format!("rotación doble izquierda-derecha en {k}"));
+                    self.n[i].izq = Some(self.rot_izq(l));
+                } else {
+                    self.log.push(format!("rotación simple a derecha en {k}"));
+                }
+                return self.rot_der(i);
             }
-            return self.rot_der(i);
         }
         if bal < -1 {
-            let r = self.n[i].der.unwrap();
-            if self.balance(r) > 0 {
-                self.log
-                    .push(format!("rotación doble derecha-izquierda en {k}"));
-                self.n[i].der = Some(self.rot_der(r));
-            } else {
-                self.log.push(format!("rotación simple a izquierda en {k}"));
+            if let Some(r) = self.n[i].der {
+                if self.balance(r) > 0 {
+                    self.log
+                        .push(format!("rotación doble derecha-izquierda en {k}"));
+                    self.n[i].der = Some(self.rot_der(r));
+                } else {
+                    self.log.push(format!("rotación simple a izquierda en {k}"));
+                }
+                return self.rot_izq(i);
             }
-            return self.rot_izq(i);
         }
         i
     }
@@ -921,10 +928,13 @@ impl BPlus {
         loop {
             let sig: Vec<usize> = out
                 .last()
-                .unwrap()
-                .iter()
-                .flat_map(|&i| self.n[i].hijos.clone())
-                .collect();
+                .map(|nivel| {
+                    nivel
+                        .iter()
+                        .flat_map(|&i| self.n[i].hijos.clone())
+                        .collect()
+                })
+                .unwrap_or_default();
             if sig.is_empty() {
                 return out;
             }
@@ -941,7 +951,7 @@ fn dibujar_bplus(c: &mut Lienzo, t: &BPlus, y0: f64, blanco: bool) -> Punto {
             .fold(28.0, f64::max);
     let ancho_nodo = |i: usize| (t.n[i].claves.len().max(1)) as f64 * celda_w;
     let niveles = t.niveles();
-    let hojas = niveles.last().unwrap().clone();
+    let hojas = niveles.last().cloned().unwrap_or_default();
     let sep = 18.0;
     // Posición x de cada nodo: hojas en fila; los internos centrados sobre sus hijos.
     let mut x = vec![0.0; t.n.len()];
@@ -953,8 +963,11 @@ fn dibujar_bplus(c: &mut Lienzo, t: &BPlus, y0: f64, blanco: bool) -> Punto {
     for nivel in niveles.iter().rev().skip(1) {
         for &i in nivel {
             let hs = &t.n[i].hijos;
-            let ini = x[hs[0]];
-            let fin = x[*hs.last().unwrap()] + ancho_nodo(*hs.last().unwrap());
+            let (Some(&primero), Some(&ultimo)) = (hs.first(), hs.last()) else {
+                continue;
+            };
+            let ini = x[primero];
+            let fin = x[ultimo] + ancho_nodo(ultimo);
             x[i] = (ini + fin) / 2.0 - ancho_nodo(i) / 2.0;
         }
     }

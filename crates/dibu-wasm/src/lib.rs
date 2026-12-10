@@ -13,7 +13,6 @@
 //! el módulo resultante no tiene imports.
 
 #![warn(clippy::missing_safety_doc)]
-#![cfg_attr(not(test), warn(clippy::unwrap_used))]
 
 #[cfg(any(
     feature = "cs",

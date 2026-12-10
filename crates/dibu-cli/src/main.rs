@@ -207,8 +207,11 @@ fn extraer_cuerpos_markdown(texto: &str) -> Vec<String> {
     let lineas: Vec<&str> = texto.lines().collect();
     let mut i = 0;
     // ```dibu y los nombres heredados de statics y alucarD (```estructura, ```statics).
-    let re_abre =
-        Regex::new(r"^(?P<valla>`{3,}|~{3,})[ \t]*(?:dibu|estructura|statics)[ \t]*$").unwrap();
+    let Ok(re_abre) =
+        Regex::new(r"^(?P<valla>`{3,}|~{3,})[ \t]*(?:dibu|estructura|statics)[ \t]*$")
+    else {
+        return cuerpos;
+    };
     while i < lineas.len() {
         if let Some(cap) = re_abre.captures(lineas[i]) {
             let valla = &cap["valla"];
@@ -386,7 +389,9 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
             .collect();
         existentes.sort();
         for ruta in existentes {
-            let nombre = ruta.file_name().unwrap().to_string_lossy();
+            let Some(nombre) = ruta.file_name().map(|n| n.to_string_lossy()) else {
+                continue;
+            };
             if !esperados.contains_key(nombre.as_ref()) {
                 cambios += 1;
                 if escribir {
@@ -604,7 +609,7 @@ fn main() -> ExitCode {
         } => {
             if introspect {
                 let v = dibu_core::esquema::esquema_introspectivo(&reg);
-                println!("{}", serde_json::to_string_pretty(&v).unwrap());
+                println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
                 return ExitCode::SUCCESS;
             }
             if let Some(dir) = out_dir {
@@ -618,7 +623,7 @@ fn main() -> ExitCode {
                     let ruta = dir.join(format!("{}.schema.json", esq.tipo));
                     if let Err(e) = fs::write(
                         &ruta,
-                        format!("{}\n", serde_json::to_string_pretty(&s).unwrap()),
+                        format!("{}\n", serde_json::to_string_pretty(&s).unwrap_or_default()),
                     ) {
                         eprintln!("Error escribiendo {}: {e}", ruta.display());
                         return ExitCode::from(2);
@@ -628,7 +633,10 @@ fn main() -> ExitCode {
                 let ruta_union = dir.join("dibu.schema.json");
                 if let Err(e) = fs::write(
                     &ruta_union,
-                    format!("{}\n", serde_json::to_string_pretty(&union).unwrap()),
+                    format!(
+                        "{}\n",
+                        serde_json::to_string_pretty(&union).unwrap_or_default()
+                    ),
                 ) {
                     eprintln!("Error escribiendo {}: {e}", ruta_union.display());
                     return ExitCode::from(2);
@@ -641,7 +649,7 @@ fn main() -> ExitCode {
                         let cal = reg.nombre_calificado(esq.tipo);
                         let s =
                             dibu_core::esquema::esquema_json_tipo_calificado(esq, cal.as_deref());
-                        println!("{}", serde_json::to_string_pretty(&s).unwrap());
+                        println!("{}", serde_json::to_string_pretty(&s).unwrap_or_default());
                         ExitCode::SUCCESS
                     }
                     None => {
@@ -651,7 +659,10 @@ fn main() -> ExitCode {
                 }
             } else {
                 let union = dibu_core::esquema::esquema_json_union(&reg);
-                println!("{}", serde_json::to_string_pretty(&union).unwrap());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&union).unwrap_or_default()
+                );
                 ExitCode::SUCCESS
             }
         }
@@ -663,7 +674,10 @@ fn main() -> ExitCode {
                     .map(|b| serde_json::Value::Object(b.bloque))
                     .collect();
                 let salida = serde_json::json!({ "blocks": bloques });
-                println!("{}", serde_json::to_string_pretty(&salida).unwrap());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&salida).unwrap_or_default()
+                );
                 ExitCode::SUCCESS
             }
             Err(e) => {
@@ -934,7 +948,10 @@ fn main() -> ExitCode {
                 };
                 let mut roto = false;
                 for resp in resps.into_iter().flatten() {
-                    if writeln!(out, "{}", serde_json::to_string(&resp).unwrap()).is_err() {
+                    let Ok(linea_json) = serde_json::to_string(&resp) else {
+                        continue;
+                    };
+                    if writeln!(out, "{linea_json}").is_err() {
                         roto = true;
                         break;
                     }

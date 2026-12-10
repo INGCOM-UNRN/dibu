@@ -861,7 +861,9 @@ pub fn render_logic_circuit(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         let Nodo::Puerta(g, hijos) = &nodos[i] else {
             continue;
         };
-        let u = ubic[i].as_ref().unwrap();
+        let Some(u) = ubic[i].as_ref() else {
+            continue;
+        };
         let x = col_x(u.col);
         let y = top + u.y;
         salidas_x[i] = dibujar_puerta(c, *g, x, y, u.h);
@@ -908,7 +910,9 @@ pub fn render_logic_circuit(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                     c.linea(x - 16.0, yp, xe, yp, "strokeMain", 1.4, None, "");
                 }
                 Nodo::Puerta(..) => {
-                    let uh = ubic[h].as_ref().unwrap();
+                    let Some(uh) = ubic[h].as_ref() else {
+                        continue;
+                    };
                     let xs = salidas_x[h];
                     let ys = top + uh.y;
                     let xm = x - 12.0 - (p as f64) * 3.0;

@@ -510,10 +510,12 @@ fn dibujar_proceso(
         }
         // El tramo más largo lleva el número de línea (a un tercio) y el de corriente (a dos).
         let largo = |w: &[Punto]| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
-        let seg = puntos
+        let Some(seg) = puntos
             .windows(2)
             .max_by(|p, q| largo(p).total_cmp(&largo(q)))
-            .unwrap();
+        else {
+            continue;
+        };
         let ((x1, y1), (x2, y2)) = (seg[0], seg[1]);
         let vertical = (x2 - x1).abs() < (y2 - y1).abs();
         let hay_rombo = l.get("stream").filter(|v| !v.is_null()).is_some();
@@ -611,7 +613,7 @@ fn dibujar_proceso(
                 if es_off(a.pieza) && seg[0] == puntos[0] {
                     dist = dist.max(margen_off.min(largo_seg * 0.5));
                 }
-                if es_off(z.pieza) && seg[1] == *puntos.last().unwrap() {
+                if es_off(z.pieza) && puntos.last() == Some(&seg[1]) {
                     dist = dist.min((largo_seg - margen_off).max(largo_seg * 0.5));
                 }
                 rx = x1 + ux * dist;

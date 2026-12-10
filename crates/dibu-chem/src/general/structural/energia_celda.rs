@@ -60,7 +60,12 @@ pub fn resolver_perfil_energia(b: &Bloque) -> Result<ModeloPerfilEnergia, ErrorD
             "energy_profile: escala vertical fuera de rango",
         ));
     }
-    let delta_h = estados.last().unwrap().energy - estados[0].energy;
+    let Some(ultimo_estado) = estados.last() else {
+        return Err(ErrorDiagrama::new(
+            "energy_profile: falta al menos un estado",
+        ));
+    };
+    let delta_h = ultimo_estado.energy - estados[0].energy;
     let ea_de = |lista: &[EstadoEnergia]| -> Option<f64> {
         lista[1..lista.len() - 1]
             .iter()

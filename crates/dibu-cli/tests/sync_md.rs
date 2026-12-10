@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use dibu_core::nombre_svg;
 use std::fs;
 use std::path::{Path, PathBuf};

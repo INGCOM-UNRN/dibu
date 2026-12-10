@@ -399,7 +399,7 @@ pub fn dijkstra(n: usize, aristas: &[(usize, usize, f64)], s: usize) -> Vec<Iter
     for _ in 0..n {
         let Some(u) = (0..n)
             .filter(|&v| !vis[v] && dist[v].is_finite())
-            .min_by(|&a, &b| dist[a].partial_cmp(&dist[b]).unwrap().then(a.cmp(&b)))
+            .min_by(|&a, &b| dist[a].total_cmp(&dist[b]).then(a.cmp(&b)))
         else {
             break;
         };
@@ -498,7 +498,9 @@ pub fn render_dijkstra(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     y += 14.0;
     let mut ancho = w;
     if bool_opt(b, "paths", true) {
-        let fin = its.last().unwrap();
+        let Some(fin) = its.last() else {
+            return Ok((ancho, y + 12.0));
+        };
         let filas: Vec<Vec<Celda>> = (0..vs.len())
             .map(|v| {
                 let mut camino = vec![vs[v].clone()];

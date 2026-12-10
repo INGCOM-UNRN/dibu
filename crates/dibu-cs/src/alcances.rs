@@ -689,7 +689,9 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         }
     }
     for (pos, &a) in con_rango.iter().enumerate() {
-        let (desde, hasta) = alcances[a].lineas.unwrap();
+        let Some((desde, hasta)) = alcances[a].lineas else {
+            continue;
+        };
         let x = x_barras + pos as f64 * PASO_BARRA;
         let ya = y0 + (desde - 1) as f64 * ALTO_LINEA + 2.0;
         let yz = y0 + hasta as f64 * ALTO_LINEA - 2.0;
@@ -714,7 +716,9 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     }
     // Números de ámbito sobre sus barras.
     for (pos, &a) in con_rango.iter().enumerate() {
-        let (desde, _) = alcances[a].lineas.unwrap();
+        let Some((desde, _)) = alcances[a].lineas else {
+            continue;
+        };
         let x = x_barras + pos as f64 * PASO_BARRA;
         let y = y0 + (desde - 1) as f64 * ALTO_LINEA + 1.0;
         c.t(

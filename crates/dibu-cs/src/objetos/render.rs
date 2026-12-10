@@ -558,9 +558,10 @@ pub(super) fn entrar_por_abajo(
     *n += 1;
     let yb = d.fondo + 2.0 + *n as f64 * 4.0;
     let cx = d.x + d.w / 2.0;
-    let ultimo = *puntos.last().unwrap();
-    if ultimo.0 != gx {
-        puntos.push((gx, ultimo.1));
+    if let Some(&ultimo) = puntos.last() {
+        if ultimo.0 != gx {
+            puntos.push((gx, ultimo.1));
+        }
     }
     puntos.push((gx, yb));
     puntos.push((cx, yb));
@@ -598,14 +599,12 @@ pub(super) fn trazar(c: &mut Lienzo, puntos: &[Punto], colgante: bool) {
         r#"<path d="M {camino}" fill="none" stroke="{}" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#flecha-sub-{})" data-colgante="1"/>"#,
         c.pal.stroke_sub, c.sufijo
     ));
-    let (a, b) = puntos
-        .windows(2)
-        .map(|p| (p[0], p[1]))
-        .max_by(|p, q| {
-            let l = |(a, b): &(Punto, Punto)| (a.0 - b.0).hypot(a.1 - b.1);
-            l(p).total_cmp(&l(q))
-        })
-        .unwrap();
+    let Some((a, b)) = puntos.windows(2).map(|p| (p[0], p[1])).max_by(|p, q| {
+        let l = |(a, b): &(Punto, Punto)| (a.0 - b.0).hypot(a.1 - b.1);
+        l(p).total_cmp(&l(q))
+    }) else {
+        return;
+    };
     if a.0 == b.0 {
         c.t(
             a.0 + 4.0,
@@ -895,7 +894,9 @@ pub(super) fn dibujar_vista(
                 } else {
                     fila_destino(k)
                 };
-                puntos.push((gx, puntos.last().unwrap().1));
+                if let Some(&(_, ult_y)) = puntos.last() {
+                    puntos.push((gx, ult_y));
+                }
                 puntos.push((gx, ty));
                 puntos.push((d.x + d.w + 3.0, ty));
             }

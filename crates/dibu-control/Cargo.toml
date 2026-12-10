@@ -11,3 +11,6 @@ dibu-core.workspace = true
 dibu-plot.workspace = true
 num-complex.workspace = true
 serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -219,13 +219,19 @@ pub(super) fn dibujar_serie(
     mut ancho: f64,
 ) -> Result<(), ErrorDiagrama> {
     for item in serie {
-        let e = item.as_object().unwrap();
+        let e = item
+            .as_object()
+            .ok_or_else(|| ErrorDiagrama::new("ladder: cada elemento tiene que ser un objeto"))?;
         let (k, _) = clase_ladder(e)?;
         if k == "or" {
-            let arr = e["or"].as_array().unwrap();
+            let arr = e["or"]
+                .as_array()
+                .ok_or_else(|| ErrorDiagrama::new("ladder: 'or' requiere una lista de ramas"))?;
             let mut ramas = Vec::with_capacity(arr.len());
             for r in arr {
-                let ra = r.as_array().unwrap();
+                let ra = r
+                    .as_array()
+                    .ok_or_else(|| ErrorDiagrama::new("ladder: cada rama de 'or' es una lista"))?;
                 ramas.push((ra.as_slice(), medir_escalon(ra)?));
             }
             let w = ramas.iter().map(|(_, m)| m.0).fold(0.0_f64, f64::max) + 24.0;
@@ -438,7 +444,9 @@ pub(super) fn dibujar_grafcet(
             c.linea(x, y, x, y + ENLACE, "strokeMain", 1.5, None, "");
             y += ENLACE;
         }
-        let e = item.as_object().unwrap();
+        let e = item
+            .as_object()
+            .ok_or_else(|| ErrorDiagrama::new("grafcet: cada elemento tiene que ser un objeto"))?;
         if e.contains_key("step") {
             let s = ETAPA;
             c.r(x - s / 2.0, y, s, s, "fillCell", 1.6, 0.0);
@@ -540,7 +548,10 @@ pub(super) fn dibujar_grafcet(
             }
             let mut medidas = Vec::with_capacity(ramas.len());
             for r in ramas {
-                medidas.push(medir_grafcet(r.as_array().unwrap())?);
+                let ra = r
+                    .as_array()
+                    .ok_or_else(|| ErrorDiagrama::new("grafcet: cada rama debe ser una lista"))?;
+                medidas.push(medir_grafcet(ra)?);
             }
             let mut ejes = Vec::with_capacity(ramas.len());
             let mut cx = x;
@@ -551,13 +562,14 @@ pub(super) fn dibujar_grafcet(
                 ejes.push(cx);
             }
             let sep = if doble { 12.0 } else { 6.0 };
+            let x_fin = ejes.last().copied().unwrap_or(ejes[0]);
             let barra = |c: &mut Lienzo, yb: f64| {
                 let dys: &[f64] = if doble { &[-2.0, 2.0] } else { &[0.0] };
                 for &dy in dys {
                     c.linea(
                         ejes[0],
                         yb + dy,
-                        *ejes.last().unwrap(),
+                        x_fin,
                         yb + dy,
                         "strokeMain",
                         1.5,
@@ -570,7 +582,10 @@ pub(super) fn dibujar_grafcet(
             let mut fines = Vec::with_capacity(ramas.len());
             for (&ex, rama) in ejes.iter().zip(ramas.iter()) {
                 c.linea(ex, y, ex, y + sep, "strokeMain", 1.5, None, "");
-                fines.push(dibujar_grafcet(c, rama.as_array().unwrap(), ex, y + sep)?);
+                let ra = rama
+                    .as_array()
+                    .ok_or_else(|| ErrorDiagrama::new("grafcet: cada rama debe ser una lista"))?;
+                fines.push(dibujar_grafcet(c, ra, ex, y + sep)?);
             }
             let y_fin = fines.iter().copied().fold(0.0_f64, f64::max) + sep;
             for (&ex, &f) in ejes.iter().zip(fines.iter()) {

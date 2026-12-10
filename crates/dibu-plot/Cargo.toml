@@ -8,3 +8,6 @@ repository.workspace = true
 
 [dependencies]
 dibu-core.workspace = true
+
+[lints]
+workspace = true

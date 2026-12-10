@@ -3,6 +3,8 @@
 //! que terminar en un error con mensaje o en un SVG sin `NaN` ni `inf` en las coordenadas, sin
 //! entrar en pánico y en poco tiempo.
 
+#![allow(clippy::unwrap_used)]
+
 use dibu_core::{leer_bloques, Bloque, Registro};
 use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};

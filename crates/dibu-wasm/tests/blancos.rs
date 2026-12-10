@@ -5,6 +5,8 @@
 //! `cobertura_de_valores_en_blanco` informa, por tipo, en cuántos lugares aparece el renglón para
 //! completar (`cargo test -p dibu-wasm --test blancos -- --nocapture`).
 
+#![allow(clippy::unwrap_used)]
+
 use dibu_core::{leer_bloques, Bloque, BLANCO_ESCALAR, BLANCO_FIN, BLANCO_TEXTO};
 use serde_json::Value;
 use std::collections::BTreeMap;

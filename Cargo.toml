@@ -39,6 +39,9 @@ thiserror = "2"
 num-complex = "0.4"
 rayon = "1"
 
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

@@ -1,6 +1,8 @@
 //! La disposición automática de `instrumentation`: sin `at`, se dibuja con las piezas sin
 //! superponerse y en coordenadas positivas, y las posiciones dadas se respetan.
 
+#![allow(clippy::unwrap_used)]
+
 use dibu_control::industrial::disponer;
 use dibu_core::{leer_bloques, Bloque, Registro};
 use serde_json::Value;

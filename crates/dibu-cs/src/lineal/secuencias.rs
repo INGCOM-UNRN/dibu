@@ -458,7 +458,7 @@ pub(super) fn byte_c(v: &Value, i: usize) -> Result<ByteC, ErrorDiagrama> {
             0 => ByteC::Nul,
             0x0a => ByteC::Caracter("\\n".to_string()),
             0x09 => ByteC::Caracter("\\t".to_string()),
-            0x20..=0x7e => ByteC::Caracter(char::from_u32(codigo).unwrap().to_string()),
+            0x20..=0x7e => ByteC::Caracter((codigo as u8 as char).to_string()),
             _ => ByteC::Caracter(format!("\\x{codigo:02X}")),
         }
     };

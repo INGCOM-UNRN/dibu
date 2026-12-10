@@ -470,8 +470,8 @@ pub fn disponer_markdown(
     texto: &str,
     todas: bool,
 ) -> Result<(String, Vec<Cambio>), String> {
-    let re_abre =
-        Regex::new(r"^(?P<valla>`{3,}|~{3,})[ \t]*(?:dibu|estructura|statics)[ \t]*$").unwrap();
+    let re_abre = Regex::new(r"^(?P<valla>`{3,}|~{3,})[ \t]*(?:dibu|estructura|statics)[ \t]*$")
+        .map_err(|e| format!("regex interna inválida: {e}"))?;
     let mut eds = Vec::new();
     // Los renglones con su posición en bytes.
     let mut renglones: Vec<(usize, &str)> = Vec::new();

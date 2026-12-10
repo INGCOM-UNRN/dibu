@@ -1098,29 +1098,27 @@ pub(super) fn dibujar_instrumentacion(
             marcas_linea(c, &puntos, tipo);
         }
         if let Some(lbl) = str_opt(linea, "label") {
-            let seg = puntos
-                .windows(2)
-                .max_by(|a, b| {
-                    let la = (a[1].0 - a[0].0).hypot(a[1].1 - a[0].1);
-                    let lb = (b[1].0 - b[0].0).hypot(b[1].1 - b[0].1);
-                    la.total_cmp(&lb)
-                })
-                .unwrap();
-            let ((x1, y1), (x2, y2)) = (seg[0], seg[1]);
-            let vertical = (x2 - x1).abs() < (y2 - y1).abs();
-            let (lx, ly) = if vertical {
-                ((x1 + x2) / 2.0 + 7.0, (y1 + y2) / 2.0 + 4.0)
-            } else {
-                ((x1 + x2) / 2.0, (y1 + y2) / 2.0 - 6.0)
-            };
-            c.add(format!(
-                r#"<text x="{lx:.1}" y="{ly:.1}" text-anchor="{}" font-family="{}" font-size="{}" fill="{}">{}</text>"#,
-                if vertical { "start" } else { "middle" },
-                c.font_sans(),
-                dibu_core::fmt_num_clean(c.font_size(10.0)),
-                c.pal.text_sub,
-                esc(lbl)
-            ));
+            if let Some(seg) = puntos.windows(2).max_by(|a, b| {
+                let la = (a[1].0 - a[0].0).hypot(a[1].1 - a[0].1);
+                let lb = (b[1].0 - b[0].0).hypot(b[1].1 - b[0].1);
+                la.total_cmp(&lb)
+            }) {
+                let ((x1, y1), (x2, y2)) = (seg[0], seg[1]);
+                let vertical = (x2 - x1).abs() < (y2 - y1).abs();
+                let (lx, ly) = if vertical {
+                    ((x1 + x2) / 2.0 + 7.0, (y1 + y2) / 2.0 + 4.0)
+                } else {
+                    ((x1 + x2) / 2.0, (y1 + y2) / 2.0 - 6.0)
+                };
+                c.add(format!(
+                    r#"<text x="{lx:.1}" y="{ly:.1}" text-anchor="{}" font-family="{}" font-size="{}" fill="{}">{}</text>"#,
+                    if vertical { "start" } else { "middle" },
+                    c.font_sans(),
+                    dibu_core::fmt_num_clean(c.font_size(10.0)),
+                    c.pal.text_sub,
+                    esc(lbl)
+                ));
+            }
         }
         for &(x, y) in &puntos {
             ancho = ancho.max(x + 40.0);
@@ -1129,10 +1127,20 @@ pub(super) fn dibujar_instrumentacion(
     }
 
     for (i, e) in equipos.iter().enumerate() {
-        dibujar_equipo(c, e.as_object().unwrap(), g, &format!("equipment[{i}]"))?;
+        let Some(obj) = e.as_object() else {
+            return Err(ErrorDiagrama::new(format!(
+                "equipment[{i}] tiene que ser un objeto"
+            )));
+        };
+        dibujar_equipo(c, obj, g, &format!("equipment[{i}]"))?;
     }
     for (i, e) in instrumentos.iter().enumerate() {
-        dibujar_instrumento(c, e.as_object().unwrap(), g, &format!("instruments[{i}]"))?;
+        let Some(obj) = e.as_object() else {
+            return Err(ErrorDiagrama::new(format!(
+                "instruments[{i}] tiene que ser un objeto"
+            )));
+        };
+        dibujar_instrumento(c, obj, g, &format!("instruments[{i}]"))?;
     }
 
     if bool_opt(b, "legend", true) {

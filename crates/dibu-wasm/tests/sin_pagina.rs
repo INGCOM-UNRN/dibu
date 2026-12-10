@@ -1,6 +1,8 @@
 //! El modo de página completa (`page`) y el tipo `process` están en `dibu-sheet`, que no se
 //! compila para la web: la API de wasm los rechaza con un error claro.
 
+#![allow(clippy::unwrap_used)]
+
 use dibu_core::Theme;
 
 #[test]

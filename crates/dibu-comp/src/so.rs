@@ -75,8 +75,7 @@ pub fn planificar(procs: &[Proceso], alg: Algoritmo, quantum: f64) -> Vec<Tramo>
         orden.sort_by(|&a, &b| {
             procs[a]
                 .llegada
-                .partial_cmp(&procs[b].llegada)
-                .unwrap()
+                .total_cmp(&procs[b].llegada)
                 .then(a.cmp(&b))
         });
         let admitir =
@@ -145,10 +144,15 @@ pub fn planificar(procs: &[Proceso], alg: Algoritmo, quantum: f64) -> Vec<Tramo>
             };
             (k, procs[i].llegada, i)
         };
-        let i = *listos
-            .iter()
-            .min_by(|&&a, &&b| clave(a).partial_cmp(&clave(b)).unwrap())
-            .unwrap();
+        let Some(&i) = listos.iter().min_by(|&&a, &&b| {
+            let ca = clave(a);
+            let cb = clave(b);
+            ca.0.total_cmp(&cb.0)
+                .then_with(|| ca.1.total_cmp(&cb.1))
+                .then_with(|| ca.2.cmp(&cb.2))
+        }) else {
+            break;
+        };
         let mut fin = t + restante[i];
         if alg.expropiativo() {
             // Corre hasta terminar o hasta la próxima llegada (que podría expropiarlo).
@@ -635,20 +639,16 @@ pub fn reemplazo(refs: &[i64], n: usize, alg: &str) -> Vec<PasoReemplazo> {
             libre
         } else {
             match alg {
-                "lru" => (0..n).min_by_key(|&k| uso[k]).unwrap(),
+                "lru" => (0..n).min_by_key(|&k| uso[k]).unwrap_or(0),
                 "opt" => (0..n)
                     .max_by_key(|&k| {
-                        let pag = marcos[k].unwrap();
+                        let prox = marcos[k]
+                            .and_then(|pag| refs[t + 1..].iter().position(|&x| x == pag))
+                            .unwrap_or(usize::MAX);
                         // Próximo uso (o infinito); empate: el que se cargó antes.
-                        (
-                            refs[t + 1..]
-                                .iter()
-                                .position(|&x| x == pag)
-                                .unwrap_or(usize::MAX),
-                            usize::MAX - carga[k],
-                        )
+                        (prox, usize::MAX - carga[k])
                     })
-                    .unwrap(),
+                    .unwrap_or(0),
                 "clock" => loop {
                     if bits[puntero] {
                         bits[puntero] = false;
@@ -659,7 +659,7 @@ pub fn reemplazo(refs: &[i64], n: usize, alg: &str) -> Vec<PasoReemplazo> {
                         break k;
                     }
                 },
-                _ => (0..n).min_by_key(|&k| carga[k]).unwrap(),
+                _ => (0..n).min_by_key(|&k| carga[k]).unwrap_or(0),
             }
         };
         marcos[k] = Some(r);

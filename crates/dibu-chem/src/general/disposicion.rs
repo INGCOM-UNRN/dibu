@@ -330,7 +330,9 @@ impl Estado<'_> {
                 camino.push(x);
             }
             camino.reverse();
-            let (pa, pb) = (self.pos[a].unwrap(), self.pos[b].unwrap());
+            let (Some(pa), Some(pb)) = (self.pos[a], self.pos[b]) else {
+                continue;
+            };
             let m = (camino.len() - 1) as f64;
             let d = dist(pa, pb);
             let base = ang(pa, pb);

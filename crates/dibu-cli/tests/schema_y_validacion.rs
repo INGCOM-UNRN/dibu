@@ -1,5 +1,7 @@
 //! Tests de integración para `dibu schema` (JSON Schema Draft 2020-12) y `dibu render --strict`.
 
+#![allow(clippy::unwrap_used)]
+
 use std::fs;
 use std::process::Command;
 

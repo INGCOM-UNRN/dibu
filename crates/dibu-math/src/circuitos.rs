@@ -397,11 +397,12 @@ fn dibujar_red(c: &mut Lienzo, r: &Red, x: f64, y: f64, iec: bool, blanco_val: b
                 dibujar_red(c, hijo, x0, yy, iec, blanco_val);
                 yy += hh + SEP_PAR;
             }
-            let (y1, y2) = (ys[0], *ys.last().unwrap());
-            c.linea(x, y1, x, y2, "strokeMain", 1.6, None, "");
-            c.linea(x + w, y1, x + w, y2, "strokeMain", 1.6, None, "");
-            c.punto(x, y1, "strokeMain", 2.6);
-            c.punto(x + w, y1, "strokeMain", 2.6);
+            if let (Some(&y1), Some(&y2)) = (ys.first(), ys.last()) {
+                c.linea(x, y1, x, y2, "strokeMain", 1.6, None, "");
+                c.linea(x + w, y1, x + w, y2, "strokeMain", 1.6, None, "");
+                c.punto(x, y1, "strokeMain", 2.6);
+                c.punto(x + w, y1, "strokeMain", 2.6);
+            }
         }
     }
 }

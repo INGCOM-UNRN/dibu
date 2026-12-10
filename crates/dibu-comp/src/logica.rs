@@ -532,7 +532,7 @@ impl Implicante {
         }
         match lits.len() {
             0 => Expr::Const(!pos),
-            1 => lits.pop().unwrap(),
+            1 => lits.pop().unwrap_or(Expr::Const(!pos)),
             _ => {
                 if pos {
                     Expr::Or(lits)
@@ -679,7 +679,7 @@ pub fn minimizar(
     cob.sort_by_key(|p| (std::cmp::Reverse(p.mascara.count_ones()), p.valor));
     let terminos: Vec<Expr> = cob.iter().map(|p| p.expr(n, pos)).collect();
     let e = if terminos.len() == 1 {
-        terminos.into_iter().next().unwrap()
+        terminos.into_iter().next().unwrap_or(Expr::Const(pos))
     } else if pos {
         Expr::And(terminos)
     } else {

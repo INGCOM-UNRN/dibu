@@ -673,7 +673,9 @@ impl Estado {
     fn paso(&mut self, mut u: f64) -> f64 {
         if !self.atraso.is_empty() {
             self.atraso.push_back(u);
-            u = self.atraso.pop_front().unwrap();
+            if let Some(prev) = self.atraso.pop_front() {
+                u = prev;
+            }
         }
         let y = self.salida(u);
         let n = self.x.len();

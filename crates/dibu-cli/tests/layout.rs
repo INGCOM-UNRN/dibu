@@ -1,5 +1,6 @@
 //! `dibu layout`: escribe las posiciones de la disposición automática en el archivo, y la
 //! lámina con las posiciones escritas se dibuja igual que sin ellas.
+#![allow(clippy::unwrap_used)]
 #![cfg(feature = "sheet")]
 
 use std::fs;

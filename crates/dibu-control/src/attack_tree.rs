@@ -141,10 +141,10 @@ fn evaluar(n: &mut NodoAtk) {
                 return;
             }
             if activos.iter().all(|h| h.costo.is_some()) {
-                n.costo = Some(activos.iter().map(|h| h.costo.unwrap()).sum());
+                n.costo = Some(activos.iter().filter_map(|h| h.costo).sum());
             }
             if activos.iter().all(|h| h.prob.is_some()) {
-                n.prob = Some(activos.iter().map(|h| h.prob.unwrap()).product());
+                n.prob = Some(activos.iter().filter_map(|h| h.prob).product());
             }
         }
     }

@@ -511,7 +511,7 @@ fn pixel_24(v: &Value, donde: &str) -> Result<[u8; 3], ErrorDiagrama> {
                     "{donde}: un color es RRGGBB en hexadecimal, no {s:?}"
                 )));
             }
-            let c = |k: usize| u8::from_str_radix(&h[k..k + 2], 16).unwrap();
+            let c = |k: usize| u8::from_str_radix(&h[k..k + 2], 16).unwrap_or(0);
             Ok([c(4), c(2), c(0)])
         }
         Value::Array(l) if l.len() == 3 => {

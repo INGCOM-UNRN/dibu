@@ -3,6 +3,8 @@
 //! - 5.2: proyectores `plant_model` (5 tipos distintos) y `dibu expand` con paridad SVG byte a byte
 //! - 5.3: validación cruzada de integridad referencial (`--strict`, `--check-coverage`)
 
+#![allow(clippy::unwrap_used)]
+
 use std::fs;
 use std::process::Command;
 

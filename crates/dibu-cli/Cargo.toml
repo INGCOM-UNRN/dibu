@@ -38,3 +38,6 @@ serde_json.workspace = true
 saphyr-parser = { workspace = true, optional = true }
 usvg = { version = "0.51", optional = true }
 pdf-writer = { version = "0.12", optional = true }
+
+[lints]
+workspace = true

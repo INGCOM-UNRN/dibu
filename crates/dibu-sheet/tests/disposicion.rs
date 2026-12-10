@@ -1,6 +1,8 @@
 //! La disposición automática de `process`: las láminas de `fixtures/laminas` sin ninguna
 //! posición se dibujan, sin piezas superpuestas, y las posiciones que se dan se respetan.
 
+#![allow(clippy::unwrap_used)]
+
 use dibu_core::{leer_bloques, Bloque, Registro};
 use dibu_sheet::proceso::{disponer, Posicion};
 use serde_json::Value;

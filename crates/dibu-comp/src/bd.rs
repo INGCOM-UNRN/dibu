@@ -107,7 +107,9 @@ pub fn orden_serial(txs: &[String], aristas: &[(usize, usize)]) -> Result<Vec<us
     let inicio = (0..n).find(|&k| !usados[k]).expect("quedan nodos");
     let mut camino = vec![inicio];
     loop {
-        let u = *camino.last().unwrap();
+        let Some(&u) = camino.last() else {
+            return Err(camino);
+        };
         let Some(v) = aristas
             .iter()
             .find(|&&(a, b)| b == u && !usados[a])
@@ -160,7 +162,7 @@ pub fn render_transaction_schedule(c: &mut Lienzo, b: &Bloque) -> Result<Punto, 
         return Err(err("como máximo 8 transacciones"));
     }
     let blanco = bool_opt(b, "blank", false);
-    let idx = |tx: &str| txs.iter().position(|t| t == tx).unwrap();
+    let idx = |tx: &str| txs.iter().position(|t| t == tx).unwrap_or(0);
     let pares = conflictos(&ops);
     let mut aristas: Vec<(usize, usize, Vec<String>)> = Vec::new();
     for &(i, j) in &pares {

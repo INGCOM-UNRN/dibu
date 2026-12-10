@@ -7,6 +7,7 @@
 //! cada archivo: se dibuja, `dibu layout --write` escribe las posiciones, una segunda pasada
 //! no tiene nada que escribir y el dibujo con las posiciones escritas es el mismo (salvo el
 //! redondeo).
+#![allow(clippy::unwrap_used)]
 #![cfg(all(feature = "sheet", feature = "control", feature = "chem"))]
 
 use dibu_core::disposicion::Posicion;

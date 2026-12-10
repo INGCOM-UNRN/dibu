@@ -1,6 +1,8 @@
 //! Renderiza los ejemplos de `dibu-comp` y `dibu-math` con ambas paletas y verifica que
 //! los SVG sean sanos; además, que entradas inválidas den error y nunca un pánico.
 
+#![allow(clippy::unwrap_used)]
+
 use dibu_core::{leer_bloques, Registro};
 
 fn registro() -> Registro {

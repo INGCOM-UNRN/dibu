@@ -529,7 +529,9 @@ fn sub2(n: i64) -> String {
         s.push('⁻');
     }
     for ch in n.abs().to_string().chars() {
-        s.push(SUP[ch.to_digit(10).unwrap() as usize]);
+        if let Some(d) = ch.to_digit(10) {
+            s.push(SUP[d as usize]);
+        }
     }
     s
 }
@@ -866,9 +868,10 @@ impl SimCache {
             c.push(nueva);
             return (false, None);
         }
-        let victima = (0..c.len())
-            .min_by_key(|&k| if lru { c[k].uso } else { c[k].carga })
-            .unwrap();
+        let Some(victima) = (0..c.len()).min_by_key(|&k| if lru { c[k].uso } else { c[k].carga })
+        else {
+            return (false, None);
+        };
         let viejo = c[victima].tag;
         c[victima] = nueva;
         (false, Some(viejo))
@@ -970,7 +973,11 @@ pub fn render_cache(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
         let txt = if c.ancho_texto(nombre, 10.5) + 8.0 < w {
             nombre.to_string()
         } else {
-            nombre.chars().next().unwrap().to_string()
+            nombre
+                .chars()
+                .next()
+                .map(|ch| ch.to_string())
+                .unwrap_or_default()
         };
         c.t(
             x + w / 2.0,

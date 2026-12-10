@@ -368,7 +368,7 @@ pub(super) fn rutear(
         let mut objetivo: Vec<Punto> = via.to_vec();
         objetivo.push(sz.unwrap_or(z.punto));
         for q in objetivo {
-            let u = *puntos.last().unwrap();
+            let u = puntos.last().copied().unwrap_or(a.punto);
             if (u.0 - q.0).abs() > 0.05 && (u.1 - q.1).abs() > 0.05 {
                 if ruta == Some("vh") {
                     puntos.push((u.0, q.1));
@@ -386,7 +386,7 @@ pub(super) fn rutear(
                 puntos.push(r);
             }
         }
-        let u = *puntos.last().unwrap();
+        let u = puntos.last().copied().unwrap_or(a.punto);
         let rz = if ruta.is_none() {
             sz.and_then(|s| rodeo(z, s, u, tramo, auto))
         } else {

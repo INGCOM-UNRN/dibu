@@ -30,3 +30,6 @@ dibu-chem = { workspace = true, optional = true }
 dibu-comp = { workspace = true, optional = true }
 dibu-math = { workspace = true, optional = true }
 serde_json.workspace = true
+
+[lints]
+workspace = true

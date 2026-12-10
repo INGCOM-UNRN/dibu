@@ -10,3 +10,6 @@ description = "Diagramas de ingeniería en computación: sistemas digitales, arq
 [dependencies]
 dibu-core.workspace = true
 serde_json.workspace = true
+
+[lints]
+workspace = true

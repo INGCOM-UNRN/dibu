@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use dibu_core::{leer_bloques, Bloque, Registro};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};

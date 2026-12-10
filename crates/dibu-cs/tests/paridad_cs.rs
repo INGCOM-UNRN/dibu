@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use dibu_core::{leer_bloques, nombre_svg, Bloque, Registro};
 use dibu_cs::algos::{campos_struct_desde_strs, disposicion_struct};
 use serde_json::Value;
