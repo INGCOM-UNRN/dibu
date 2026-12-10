@@ -91,7 +91,7 @@ pub(super) fn render_cost_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
     if let Some(ref msg) = modelo.total_texto {
         y += 22.0;
         c.t(0.0, y, msg, 12.0, 700, "textMain", "start", MONO);
-        ancho = ancho.max(ancho_texto(msg, 12.0));
+        ancho = ancho.max(c.ancho_texto(msg, 12.0));
     }
 
     Ok((ancho, y + 8.0))

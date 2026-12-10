@@ -3,9 +3,7 @@
 use crate::expr::{evaluar, parsear};
 use dibu_core::lectura::*;
 use dibu_core::tabla::*;
-use dibu_core::{
-    ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO,
-};
+use dibu_core::{bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO};
 use dibu_plot::{leyenda, Ejes, EjesConfig};
 use serde_json::Value;
 use std::f64::consts::PI;
@@ -266,7 +264,7 @@ pub fn render_signal(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
                 leyenda(c, ML + ANCHO_PLOT + 14.0, y + 10.0, &etiquetas);
                 let lw = etiquetas
                     .iter()
-                    .map(|s| ancho_texto(s, 10.0))
+                    .map(|s| c.ancho_texto(s, 10.0))
                     .fold(0.0, f64::max);
                 c.ancho_min = c.ancho_min.max(ML + ANCHO_PLOT + 50.0 + lw);
             }
@@ -438,7 +436,7 @@ pub fn render_convolution(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
     let mut ancho = ML + ANCHO_PLOT + 10.0;
     for l in lineas_paso {
         c.t(0.0, yy, &l, 10.5, 700, "textMain", "start", MONO);
-        ancho = ancho.max(ancho_texto(&l, 10.5));
+        ancho = ancho.max(c.ancho_texto(&l, 10.5));
         yy += 16.0;
     }
     if bool_opt(b, "values", true) {
@@ -451,7 +449,7 @@ pub fn render_convolution(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
             )
         };
         c.t(0.0, yy, &txt, 10.0, 500, "textSub", "start", MONO);
-        ancho = ancho.max(ancho_texto(&txt, 10.0));
+        ancho = ancho.max(c.ancho_texto(&txt, 10.0));
         yy += 16.0;
     }
     Ok((ancho, yy - 8.0))
@@ -871,7 +869,7 @@ pub fn render_sampling(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     let mut ancho = ML + ANCHO_PLOT + 10.0;
     for l in lineas {
         c.t(0.0, y, &l, 10.5, 700, "textMain", "start", MONO);
-        ancho = ancho.max(ancho_texto(&l, 10.5));
+        ancho = ancho.max(c.ancho_texto(&l, 10.5));
         y += 16.0;
     }
     Ok((ancho, y - 8.0))

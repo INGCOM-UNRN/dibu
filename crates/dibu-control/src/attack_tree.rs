@@ -241,7 +241,7 @@ fn fmt_metrica(costo: Option<f64>, prob: Option<f64>, mitigado: bool) -> String 
 }
 
 fn dibujar(c: &mut Lienzo, n: &NodoAtk, es_raiz: bool, blank: bool, max_y: &mut f64) {
-    let w = (ancho_texto(&n.label, 8.5) + 20.0).max(BOX_W);
+    let w = (c.ancho_texto(&n.label, 8.5) + 20.0).max(BOX_W);
     let bx = n.x - w / 2.0;
     let by = n.y;
     let fill = if n.mitigado {
@@ -389,7 +389,7 @@ pub fn render_attack_tree(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
             met
         )
     };
-    let panel_w = ancho_arbol.max(ancho_texto(&resumen, 8.8) + 24.0);
+    let panel_w = ancho_arbol.max(c.ancho_texto(&resumen, 8.8) + 24.0);
     let panel_h = 28.0;
     c.r(16.0, y_panel, panel_w, panel_h, "fillHeader", 1.1, 3.0);
     c.t(

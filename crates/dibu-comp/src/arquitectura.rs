@@ -219,7 +219,7 @@ pub fn render_pipeline(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     let y0 = encabezado(c, b, &extra);
     let w_ins = instrs
         .iter()
-        .map(|i| ancho_texto(&i.texto, 10.5))
+        .map(|i| c.ancho_texto(&i.texto, 10.5))
         .fold(90.0_f64, f64::max)
         + 18.0;
     let cw = 38.0;
@@ -732,7 +732,7 @@ pub fn render_ieee754(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
     }
     let ancho_et = lineas
         .iter()
-        .map(|(k, _)| ancho_texto(k, 10.5))
+        .map(|(k, _)| c.ancho_texto(k, 10.5))
         .fold(0.0_f64, f64::max)
         + 12.0;
     let mut ancho = w;
@@ -745,7 +745,7 @@ pub fn render_ieee754(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
             || (et == "Hexadecimal" && valor_pedido.is_none());
         if mostrar {
             c.t(ancho_et, y, val, 10.5, 500, "textMain", "start", MONO);
-            ancho = ancho.max(ancho_et + ancho_texto(val, 10.5));
+            ancho = ancho.max(ancho_et + c.ancho_texto(val, 10.5));
         } else {
             c.vacio(ancho_et, ancho_et + 220.0, y + 2.0);
             ancho = ancho.max(ancho_et + 220.0);
@@ -967,7 +967,7 @@ pub fn render_cache(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> 
         }
         let w = ancho_barra * n as f64 / bits_dir as f64;
         c.r(x, yb, w, 26.0, relleno, 1.6, 0.0);
-        let txt = if ancho_texto(nombre, 10.5) + 8.0 < w {
+        let txt = if c.ancho_texto(nombre, 10.5) + 8.0 < w {
             nombre.to_string()
         } else {
             nombre.chars().next().unwrap().to_string()

@@ -268,7 +268,7 @@ pub fn render_subnetting(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
                 1.0,
                 0.0,
             );
-            if ancho_texto(&s.nombre, 9.0) < x2 - x1 - 4.0 {
+            if c.ancho_texto(&s.nombre, 9.0) < x2 - x1 - 4.0 {
                 c.t(
                     (x1 + x2) / 2.0,
                     y + 14.0,
@@ -318,7 +318,7 @@ pub fn render_subnetting(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
                 32 - s.prefijo
             );
             c.t(0.0, y, &txt, 9.5, 400, "textSub", "start", MONO);
-            ancho = ancho.max(ancho_texto(&txt, 9.5));
+            ancho = ancho.max(c.ancho_texto(&txt, 9.5));
         }
     }
     Ok((ancho, y + 8.0))

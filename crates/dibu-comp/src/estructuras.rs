@@ -46,7 +46,7 @@ pub fn dibujar_arbol(
     });
     let ancho_texto_max = nodos
         .iter()
-        .map(|n| ancho_texto(&n.texto, 11.0))
+        .map(|n| c.ancho_texto(&n.texto, 11.0))
         .fold(0.0, f64::max);
     let sep = SEP_X.max(ancho_texto_max + 14.0);
     let xy = |i: usize| {
@@ -76,7 +76,7 @@ pub fn dibujar_arbol(
     let mut pila = vec![raiz];
     while let Some(i) = pila.pop() {
         let (x, y) = xy(i);
-        let r = RADIO.max(ancho_texto(&nodos[i].texto, 11.0) / 2.0 + 5.0);
+        let r = RADIO.max(c.ancho_texto(&nodos[i].texto, 11.0) / 2.0 + 5.0);
         circulo(
             c,
             x,
@@ -133,7 +133,7 @@ pub fn arreglo(
 ) -> Punto {
     let w = vals
         .iter()
-        .map(|v| ancho_texto(v, 11.0) + 14.0)
+        .map(|v| c.ancho_texto(v, 11.0) + 14.0)
         .fold(30.0, f64::max);
     for (k, v) in vals.iter().enumerate() {
         let xx = x + k as f64 * w;
@@ -433,7 +433,7 @@ pub fn render_hash_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
     let wc = celdas
         .iter()
         .flat_map(|v| v.iter())
-        .map(|t| ancho_texto(t, 11.0) + 16.0)
+        .map(|t| c.ancho_texto(t, 11.0) + 16.0)
         .fold(54.0, f64::max);
     let mut ancho_cadenas: f64 = 0.0;
     for (i, cont) in celdas.iter().enumerate() {
@@ -568,7 +568,7 @@ pub fn render_hash_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
     };
     c.t(0.0, yy, &txt, 10.5, 700, "textMain", "start", MONO);
     yy += 6.0;
-    Ok(((x_log + wl).max(ancho_texto(&txt, 10.5)), yy))
+    Ok(((x_log + wl).max(c.ancho_texto(&txt, 10.5)), yy))
 }
 
 // ---------------------------------------------------------------------------
@@ -768,7 +768,7 @@ pub fn render_avl(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             c.t(x, sub_y + 12.0, titulo, 10.5, 700, "textSub", "start", SANS);
             sub_y += 18.0;
             let (w, h) = dibujar_arbol(c, nodos, *raiz, x, sub_y, false);
-            let w = w.max(ancho_texto(titulo, 10.5));
+            let w = w.max(c.ancho_texto(titulo, 10.5));
             ancho = ancho.max(x + w);
             alto_fila = alto_fila.max(h + 26.0);
             if k % 2 == 0 && k + 1 < estados.len() {
@@ -815,7 +815,7 @@ pub fn render_avl(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             "start",
             MONO,
         );
-        ancho = ancho.max(ancho_texto(
+        ancho = ancho.max(c.ancho_texto(
             "número junto a cada nodo: factor de balance (altura izq. − altura der.)",
             9.5,
         ));
@@ -937,7 +937,7 @@ fn dibujar_bplus(c: &mut Lienzo, t: &BPlus, y0: f64, blanco: bool) -> Punto {
     let celda_w =
         t.n.iter()
             .flat_map(|n| n.claves.iter())
-            .map(|k| ancho_texto(&fmt(*k, 3), 11.0) + 12.0)
+            .map(|k| c.ancho_texto(&fmt(*k, 3), 11.0) + 12.0)
             .fold(28.0, f64::max);
     let ancho_nodo = |i: usize| (t.n[i].claves.len().max(1)) as f64 * celda_w;
     let niveles = t.niveles();
@@ -1060,7 +1060,7 @@ pub fn render_bplus_tree(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
             let titulo = format!("insertar {} → {}", fmt(k, 3), t.log[antes..].join("; "));
             c.t(0.0, y + 12.0, &titulo, 10.5, 700, "textSub", "start", SANS);
             let (w, h) = dibujar_bplus(c, &t, y + 20.0, false);
-            ancho = ancho.max(w).max(ancho_texto(&titulo, 10.5));
+            ancho = ancho.max(w).max(c.ancho_texto(&titulo, 10.5));
             y += h + 36.0;
         }
     }

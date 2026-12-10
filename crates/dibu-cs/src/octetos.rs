@@ -5,8 +5,8 @@
 //! octetos, los offsets, el relleno y el stride; no supone el layout en memoria de un `struct`.
 
 use crate::common::{
-    ancho_texto, encabezado, es_truthy, tabla, texto, Bloque, ErrorDiagrama, Lienzo, Punto,
-    TablaOpts, MONO, SANS,
+    encabezado, es_truthy, tabla, texto, Bloque, ErrorDiagrama, Lienzo, Punto, TablaOpts, MONO,
+    SANS,
 };
 use dibu_core::Registro;
 use serde_json::Value;
@@ -431,7 +431,7 @@ fn render_campos(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     // Los nombres en las llaves; si alguno no entra en la suya, se alternan en dos alturas.
     let alternar = llaves
         .iter()
-        .any(|(a, z, t)| ancho_texto(t, 10.0) > z - a - 4.0);
+        .any(|(a, z, t)| c.ancho_texto(t, 10.0) > z - a - 4.0);
     for (k, (a, z, t)) in llaves.iter().enumerate() {
         let nivel = if alternar && k % 2 == 1 { 1.0 } else { 0.0 };
         c.linea(a + 2.0, yb, a + 2.0, yb + 5.0, "strokeSub", 1.1, None, "");
@@ -468,7 +468,7 @@ fn render_campos(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             "middle",
             MONO,
         );
-        ancho = ancho.max((a + z) / 2.0 + ancho_texto(t, 10.0) / 2.0);
+        ancho = ancho.max((a + z) / 2.0 + c.ancho_texto(t, 10.0) / 2.0);
     }
     let y_tabla = yb + if alternar { 44.0 } else { 30.0 };
     let (w_tabla, h_tabla) = tabla(
@@ -493,7 +493,7 @@ fn render_campos(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     };
     let y_pie = y_tabla + h_tabla + 18.0;
     c.t(x0, y_pie, &pie, 10.5, 700, "textMain", "start", MONO);
-    ancho = ancho.max(x0 + ancho_texto(&pie, 10.5));
+    ancho = ancho.max(x0 + c.ancho_texto(&pie, 10.5));
     Ok((ancho + 16.0, y_pie + 10.0))
 }
 
@@ -703,7 +703,7 @@ fn render_bmp(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         "start",
         MONO,
     );
-    let mut ancho = x_rot + ancho_texto(&format!("{formula} = {stride_txt}"), 10.0) + 10.0;
+    let mut ancho = x_rot + c.ancho_texto(&format!("{formula} = {stride_txt}"), 10.0) + 10.0;
 
     let mut y = top + 62.0;
     let paso_fila = ALTO_OCTETO + 34.0;
@@ -871,7 +871,7 @@ fn render_bmp(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             "start",
             SANS,
         );
-        ancho = ancho.max(x_rot + ancho_texto(l, 9.5) + 10.0);
+        ancho = ancho.max(x_rot + c.ancho_texto(l, 9.5) + 10.0);
     }
     Ok((ancho, y + pie.len() as f64 * 15.0))
 }

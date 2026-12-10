@@ -487,6 +487,6 @@ pub(super) fn dibujar_rango(c: &mut Lienzo, r: &Rango, x0: f64, celda_w: f64, y:
     );
     (
         ym + 30.0,
-        (centro + ancho_texto(&rotulo, 10.0) / 2.0).max(xb + 8.0) + 8.0,
+        (centro + c.ancho_texto(&rotulo, 10.0) / 2.0).max(xb + 8.0) + 8.0,
     )
 }

@@ -210,7 +210,7 @@ pub fn llave(c: &mut Lienzo, x1: f64, x2: f64, y: f64, rotulo: &str) {
 /// Texto con nota pequeña a la derecha (p. ej. "Promedio: 4,5 ms").
 pub fn nota(c: &mut Lienzo, x: f64, y: f64, texto: &str) -> f64 {
     c.t(x, y, texto, 10.5, 500, "textSub", "start", MONO);
-    ancho_texto(texto, 10.5)
+    c.ancho_texto(texto, 10.5)
 }
 
 /// Polígono o camino arbitrario con colores de la paleta.

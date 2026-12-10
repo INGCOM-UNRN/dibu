@@ -439,7 +439,7 @@ fn dibujar_compuerta_fta(c: &mut Lienzo, x: f64, y_top: f64, gate: &Compuerta) {
 }
 
 fn dibujar_fta(c: &mut Lienzo, n: &NodoFta, es_raiz: bool, blank: bool, max_y: &mut f64) {
-    let w = (ancho_texto(&n.label, 8.5) + 18.0).max(BOX_W);
+    let w = (c.ancho_texto(&n.label, 8.5) + 18.0).max(BOX_W);
     let bx = n.x - w / 2.0;
     let by = n.y;
 
@@ -868,8 +868,8 @@ pub fn render_fault_tree(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
         )
     };
     let panel_w = ancho_arbol
-        .max(ancho_texto(&linea_mcs, 8.5) + 24.0)
-        .max(ancho_texto(&linea_prob, 9.0) + 24.0);
+        .max(c.ancho_texto(&linea_mcs, 8.5) + 24.0)
+        .max(c.ancho_texto(&linea_prob, 9.0) + 24.0);
     let panel_h = 44.0;
     c.r(16.0, y_panel, panel_w, panel_h, "fillHeader", 1.1, 3.0);
     c.t(

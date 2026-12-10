@@ -6,9 +6,7 @@ use crate::math::{
     simular_abierto, simular_lazo, sistema, suma, tangente_inflexion, Lazo, Perturbacion, Sistema,
     C64, MAX_GRADO_SISTEMA,
 };
-use dibu_core::{
-    ancho_texto, bool_opt, encabezado, str_opt, Bloque, ErrorDiagrama, Lienzo, Punto, MONO,
-};
+use dibu_core::{bool_opt, encabezado, str_opt, Bloque, ErrorDiagrama, Lienzo, Punto, MONO};
 use dibu_plot::{fmt_g, leyenda, rotulo, Ejes, EjesConfig};
 use serde_json::Value;
 use std::f64::consts::PI;
@@ -523,7 +521,7 @@ pub fn render_time_response(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         yy += leyenda(c, xr, yy, &etiquetas) + 8.0;
         let max_e = etiquetas
             .iter()
-            .map(|e| ancho_texto(e, 10.0))
+            .map(|e| c.ancho_texto(e, 10.0))
             .fold(0.0_f64, f64::max);
         ancho = ancho.max(xr + 32.0 + max_e);
     }
@@ -718,7 +716,7 @@ pub fn render_bode(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         yy += leyenda(c, xr, yy, &etiquetas) + 8.0;
         let max_e = etiquetas
             .iter()
-            .map(|e| ancho_texto(e, 10.0))
+            .map(|e| c.ancho_texto(e, 10.0))
             .fold(0.0_f64, f64::max);
         ancho = ancho.max(xr + 32.0 + max_e);
     }
@@ -938,7 +936,7 @@ pub fn render_nyquist(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         leyenda(c, x0 + w + 14.0, y0 + 10.0, &etiquetas);
         let max_e = etiquetas
             .iter()
-            .map(|e| ancho_texto(e, 10.0))
+            .map(|e| c.ancho_texto(e, 10.0))
             .fold(0.0_f64, f64::max);
         ancho = ancho.max(x0 + w + 46.0 + max_e);
     }
@@ -1335,7 +1333,7 @@ pub fn render_root_locus(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
         match valor {
             None => {
                 c.t(xr, yy, &nombre, 10.0, 700, "textMain", "start", MONO);
-                ancho = ancho.max(xr + ancho_texto(&nombre, 10.0));
+                ancho = ancho.max(xr + c.ancho_texto(&nombre, 10.0));
             }
             Some(v) => {
                 ancho = ancho.max(xr + rotulo(c, xr, yy, &nombre, &v, blanco, "start", 10.0));

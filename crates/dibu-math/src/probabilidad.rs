@@ -5,7 +5,7 @@ use crate::senales::{ejes, ML};
 use dibu_core::lectura::*;
 use dibu_core::tabla::*;
 use dibu_core::{
-    ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+    bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
 use serde_json::Value;
 use std::f64::consts::PI;
@@ -570,7 +570,7 @@ pub fn render_distribution(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             "start",
             MONO,
         );
-        ancho = ancho.max(ancho_texto(l, 11.5));
+        ancho = ancho.max(c.ancho_texto(l, 11.5));
         yy += 17.0;
     }
     Ok((ancho, yy - 8.0))

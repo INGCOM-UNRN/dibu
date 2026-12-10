@@ -977,7 +977,7 @@ pub(super) fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
             partes.push(v.clone());
         }
         let badge = partes.join(" ");
-        let bw = ancho_texto(&badge, 7.0) + 6.0;
+        let bw = c.ancho_texto(&badge, 7.0) + 6.0;
         let bh = 11.0;
         let bx = x - bw / 2.0;
         let by = y + r + 3.0;

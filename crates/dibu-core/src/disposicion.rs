@@ -294,11 +294,11 @@ fn disponer_equipos(nodos: &[Nodo], aristas: &[Arista], pos: &mut [Option<Punto>
     let mut fondo = ya
         .iter()
         .chain(&instr_fijos)
-        .map(|&i| pos[i].unwrap().1 + nodos[i].tam.1 / 2.0)
+        .filter_map(|&i| pos[i].map(|p| p.1 + nodos[i].tam.1 / 2.0))
         .fold(f64::NEG_INFINITY, f64::max);
     let izquierda = ya
         .iter()
-        .map(|&i| pos[i].unwrap().0 - nodos[i].tam.0 / 2.0)
+        .filter_map(|&i| pos[i].map(|p| p.0 - nodos[i].tam.0 / 2.0))
         .fold(f64::INFINITY, f64::min);
     for miembros in libres {
         let caja = caja_de(nodos, &miembros, pos);
@@ -313,8 +313,9 @@ fn disponer_equipos(nodos: &[Nodo], aristas: &[Arista], pos: &mut [Option<Punto>
             -caja.0
         };
         for &i in &miembros {
-            let p = pos[i].unwrap();
-            pos[i] = Some((p.0 + dx, p.1 + dy));
+            if let Some(p) = pos[i] {
+                pos[i] = Some((p.0 + dx, p.1 + dy));
+            }
         }
         fondo = caja.3 + dy;
     }
@@ -479,7 +480,9 @@ fn caja_de(nodos: &[Nodo], miembros: &[usize], pos: &[Option<Punto>]) -> (f64, f
         f64::NEG_INFINITY,
     );
     for &i in miembros {
-        let (x, y) = pos[i].unwrap();
+        let Some((x, y)) = pos[i] else {
+            continue;
+        };
         let (mw, mh) = medio(&nodos[i]);
         c.0 = c.0.min(x - mw);
         c.1 = c.1.min(y - mh);
@@ -548,7 +551,9 @@ fn capas(
     let mut capa: BTreeMap<usize, usize> = miembros.iter().map(|&i| (i, 0)).collect();
     let mut grado: BTreeMap<usize, usize> = miembros.iter().map(|&i| (i, 0)).collect();
     for &(_, b) in &dag {
-        *grado.get_mut(&b).unwrap() += 1;
+        if let Some(g) = grado.get_mut(&b) {
+            *g += 1;
+        }
     }
     let mut cola: Vec<usize> = orden_dfs
         .iter()
@@ -562,12 +567,14 @@ fn capas(
         for &(a, b) in &dag {
             if a == v {
                 let c = capa[&v] + 1;
-                let cb = capa.get_mut(&b).unwrap();
-                *cb = (*cb).max(c);
-                let g = grado.get_mut(&b).unwrap();
-                *g -= 1;
-                if *g == 0 {
-                    cola.push(b);
+                if let Some(cb) = capa.get_mut(&b) {
+                    *cb = (*cb).max(c);
+                }
+                if let Some(g) = grado.get_mut(&b) {
+                    *g -= 1;
+                    if *g == 0 {
+                        cola.push(b);
+                    }
                 }
             }
         }
@@ -637,7 +644,7 @@ fn capas(
     if !fijos.is_empty() {
         let dx = fijos
             .iter()
-            .map(|&i| pos[i].unwrap().0 - x_capa[capa[&i]])
+            .filter_map(|&i| pos[i].map(|p| p.0 - x_capa[capa[&i]]))
             .sum::<f64>()
             / fijos.len() as f64;
         for xc in &mut x_capa {
@@ -712,8 +719,9 @@ fn capas(
                 .collect();
             let ys = con_separacion(&deseado, &peso, &seps);
             for (k, &v) in c.iter().enumerate() {
-                let p = xy.get_mut(&v).unwrap();
-                p.1 = if let Some(f) = pos[v] { f.1 } else { ys[k] };
+                if let Some(p) = xy.get_mut(&v) {
+                    p.1 = if let Some(f) = pos[v] { f.1 } else { ys[k] };
+                }
             }
         }
     }
@@ -781,7 +789,9 @@ fn enderezar(
             if (k > 0 && !cabe(k - 1)) || (k + 1 < c.len() && !cabe(k + 1)) {
                 continue;
             }
-            xy.get_mut(&v).unwrap().1 = deseado;
+            if let Some(p) = xy.get_mut(&v) {
+                p.1 = deseado;
+            }
         }
     }
 }

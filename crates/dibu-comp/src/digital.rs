@@ -341,11 +341,11 @@ pub fn render_truth_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
                 if blanco {
                     let pre = l.split('=').next().unwrap_or("").to_string() + "= ";
                     c.t(0.0, alto, &pre, 10.5, 600, "textMain", "start", MONO);
-                    let x1 = ancho_texto(&pre, 10.5);
+                    let x1 = c.ancho_texto(&pre, 10.5);
                     c.vacio(x1, (x1 + 220.0).max(w * 0.7), alto + 2.0);
                 } else {
                     c.t(0.0, alto, &l, 10.5, 600, "textMain", "start", MONO);
-                    c.ancho_min = c.ancho_min.max(ancho_texto(&l, 10.5));
+                    c.ancho_min = c.ancho_min.max(c.ancho_texto(&l, 10.5));
                 }
             }
         }
@@ -423,7 +423,7 @@ pub fn render_karnaugh(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     let y0 = encabezado(c, b, "");
     let etiqueta_filas: String = f.vars[..nf].join("");
     let etiqueta_cols: String = f.vars[nf..].join("");
-    let margen_izq = 30.0 + ancho_texto(&etiqueta_filas, 11.0).max(18.0);
+    let margen_izq = 30.0 + c.ancho_texto(&etiqueta_filas, 11.0).max(18.0);
     let gx = margen_izq;
     let gy = y0 + 44.0;
 
@@ -558,7 +558,7 @@ pub fn render_karnaugh(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
         let prefijo = format!("{}({vs}) = ", f.nombre);
         alto += 20.0;
         c.t(0.0, alto, &prefijo, 11.5, 700, "textMain", "start", MONO);
-        let x1 = ancho_texto(&prefijo, 11.5);
+        let x1 = c.ancho_texto(&prefijo, 11.5);
         if blanco {
             c.vacio(x1, x1 + 200.0, alto + 2.0);
             ancho = ancho.max(x1 + 200.0);
@@ -574,7 +574,7 @@ pub fn render_karnaugh(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
                 let e = escribir(&imp.expr(n, pos), &f.vars, nota);
                 let pre = format!("{}. m({}) → ", k + 1, lista_indices(&cubre));
                 c.t(0.0, alto, &pre, 10.0, 400, "textSub", "start", MONO);
-                let x1 = ancho_texto(&pre, 10.0);
+                let x1 = c.ancho_texto(&pre, 10.0);
                 let w = dibujar_escrito(c, x1, alto, &e, 10.0, 600, "textSub", "start");
                 ancho = ancho.max(x1 + w);
             }
@@ -935,13 +935,13 @@ pub fn render_logic_circuit(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         "start",
         MONO,
     );
-    let mut ancho = x_fin + 10.0 + ancho_texto(&f.nombre, 12.0);
+    let mut ancho = x_fin + 10.0 + c.ancho_texto(&f.nombre, 12.0);
     let mut alto = top + alto_total + 8.0;
     if bool_opt(b, "showExpr", true) {
         let pre = format!("{} = ", f.nombre);
         alto += 16.0;
         c.t(0.0, alto, &pre, 11.0, 700, "textMain", "start", MONO);
-        let x1 = ancho_texto(&pre, 11.0);
+        let x1 = c.ancho_texto(&pre, 11.0);
         let w = dibujar_escrito(
             c,
             x1,

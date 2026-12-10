@@ -187,7 +187,7 @@ fn dibujar_proceso(
     let items_leyenda: Vec<(&'static str, &'static str, f64)> = LINEAS
         .iter()
         .filter(|(k, _)| tipos_presentes.contains(k))
-        .map(|(k, n)| (*k, *n, 46.0 + ancho_texto(n, 9.0) + 18.0))
+        .map(|(k, n)| (*k, *n, 46.0 + c.ancho_texto(n, 9.0) + 18.0))
         .collect();
     let renglones_leyenda = {
         let mut n = 1;
@@ -248,7 +248,7 @@ fn dibujar_proceso(
                         .map(valor_str)
                         .unwrap_or_else(|| e.tag.clone());
                     e.w =
-                        e.w.max(ancho_texto(&dibu_core::sin_marcas(&t), 9.0) + e.h * 0.6 + 14.0);
+                        e.w.max(c.ancho_texto(&dibu_core::sin_marcas(&t), 9.0) + e.h * 0.6 + 14.0);
                 }
             }
             for i in instrumentos.iter_mut() {
@@ -546,7 +546,7 @@ fn dibujar_proceso(
             };
             let (mut lx, mut ly) = (x1 + (x2 - x1) * f, y1 + (y2 - y1) * f);
             // Que el rótulo no se salga del tramo (ni pise el equipo del extremo).
-            let medio = ancho_texto(&dibu_core::sin_marcas(&rot), 8.5) / 2.0 + 6.0;
+            let medio = c.ancho_texto(&dibu_core::sin_marcas(&rot), 8.5) / 2.0 + 6.0;
             if vertical {
                 let (lo, hi) = (y1.min(y2) + medio, y1.max(y2) - medio);
                 if lo <= hi {
@@ -836,7 +836,7 @@ fn dibujar_proceso(
                 "start",
                 SANS,
             );
-            ancho = ancho.max(x0 + 48.0 + ancho_texto(nombre, 9.0));
+            ancho = ancho.max(x0 + 48.0 + c.ancho_texto(nombre, 9.0));
         }
     } else if con_leyenda {
         c.t(0.0, y + 4.0, "Líneas:", 9.0, 700, "textSub", "start", SANS);

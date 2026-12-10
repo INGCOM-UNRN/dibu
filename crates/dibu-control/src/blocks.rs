@@ -828,7 +828,7 @@ pub fn render_block_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
     let top = encabezado(c, b, "");
     let entrada = str_opt(b, "input").unwrap_or("R(s)");
     let salida = str_opt(b, "output").unwrap_or("Y(s)");
-    let margen = (ancho_texto(entrada, 11.0) + 30.0).max(46.0);
+    let margen = (c.ancho_texto(entrada, 11.0) + 30.0).max(46.0);
     // Las entradas extra van en serie antes del lazo, cada una con su sumador.
     let ancho_entradas: f64 = entradas.iter().map(|p| p.w + FLECHA + 14.0).sum();
     let arriba = entradas
@@ -857,7 +857,7 @@ pub fn render_block_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
     debug_assert!((x - margen - ancho_entradas).abs() < 1e-6);
     lazo.dibujar(c, x, y);
     let fin = x + lazo.w;
-    let largo = (ancho_texto(salida, 11.0) + 16.0).max(46.0);
+    let largo = (c.ancho_texto(salida, 11.0) + 16.0).max(46.0);
     c.linea(
         fin,
         y,

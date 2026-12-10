@@ -355,7 +355,7 @@ pub(super) fn render_matrix_punteros_bloque(
         "start",
         MONO,
     );
-    let x_var = x0 + ancho_texto(&format!("{tipo} **{nombre}"), 11.0) + 10.0;
+    let x_var = x0 + c.ancho_texto(&format!("{tipo} **{nombre}"), 11.0) + 10.0;
     c.r(x_var, y_var, 30.0, 24.0, "fillPointerBox", 1.4, 2.0);
     let y_ptr = y_var + 62.0;
     let x_ptr = x0 + 120.0;
@@ -483,8 +483,8 @@ pub(super) fn render_matrix_punteros_bloque(
     c.t(x0, y_pie, &pie, 10.5, 700, "textMain", "start", MONO);
     let ancho = (x_dat + (nf * nc) as f64 * celda_w)
         .max(x_ptr + nf as f64 * ptr_w)
-        .max(x0 + ancho_texto(&pie, 10.5))
-        .max(x_ptr + ancho_texto(&format!("reserva 1: {nf} × sizeof({tipo} *)"), 9.5));
+        .max(x0 + c.ancho_texto(&pie, 10.5))
+        .max(x_ptr + c.ancho_texto(&format!("reserva 1: {nf} × sizeof({tipo} *)"), 9.5));
     Ok((ancho + 20.0, y_pie + 10.0))
 }
 

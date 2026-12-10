@@ -326,7 +326,7 @@ pub fn render_cpu_scheduling(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorD
                         0.0,
                     );
                     let nombre = &procs[i].nombre;
-                    if ancho_texto(nombre, 11.0) < x2 - x1 - 2.0 {
+                    if c.ancho_texto(nombre, 11.0) < x2 - x1 - 2.0 {
                         c.t(
                             (x1 + x2) / 2.0,
                             gy + gh / 2.0 + 4.0,
@@ -590,7 +590,7 @@ pub fn render_page_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
     if bool_opt(b, "formula", true) {
         alto += 18.0;
         c.t(0.0, alto, &format!("página = dirección div {pag} · offset = dirección mod {pag} · física = marco × {pag} + offset"), 10.0, 500, "textMuted", "start", MONO);
-        c.ancho_min = c.ancho_min.max(ancho_texto("página = dirección div 0000 · offset = dirección mod 0000 · física = marco × 0000 + offset", 10.0));
+        c.ancho_min = c.ancho_min.max(c.ancho_texto("página = dirección div 0000 · offset = dirección mod 0000 · física = marco × 0000 + offset", 10.0));
     }
     Ok((x2 + w2, alto + 6.0))
 }
@@ -732,7 +732,7 @@ pub fn render_page_replacement(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Erro
                 fmt(100.0 * fallos as f64 / refs.len() as f64, 1)
             )
         };
-        let xr = ancho_texto(nombre, 11.0) + 16.0;
+        let xr = c.ancho_texto(nombre, 11.0) + 16.0;
         c.t(
             xr,
             y + 13.0,
@@ -743,7 +743,7 @@ pub fn render_page_replacement(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Erro
             "start",
             MONO,
         );
-        c.ancho_min = c.ancho_min.max(xr + ancho_texto(&resumen, 10.0));
+        c.ancho_min = c.ancho_min.max(xr + c.ancho_texto(&resumen, 10.0));
         y += 20.0;
         // Fila de referencias.
         c.t(

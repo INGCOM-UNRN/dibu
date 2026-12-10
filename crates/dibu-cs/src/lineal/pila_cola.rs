@@ -789,7 +789,7 @@ pub(super) fn render_cola_anillo(
     let py = y_marcas + 22.0;
     let ancho_panel = lineas
         .iter()
-        .map(|l| ancho_texto(l, 10.0))
+        .map(|l| c.ancho_texto(l, 10.0))
         .fold(0.0, f64::max)
         + 28.0;
     let alto_panel = lineas.len() as f64 * 16.0 + 14.0;

@@ -1329,7 +1329,7 @@ pub(super) fn render_flowchart(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Erro
     let mut ctx = CtxFlujo::default();
 
     let terminal = |c: &mut Lienzo, txt: &str, ty: f64| {
-        let w = (ancho_texto(txt, 10.5) + 30.0).max(80.0);
+        let w = (c.ancho_texto(txt, 10.5) + 30.0).max(80.0);
         c.r(x - w / 2.0, ty, w, 30.0, "fillHeader", 1.6, 15.0);
         c.t(x, ty + 19.0, txt, 10.5, 700, "textMain", "middle", MONO);
     };
@@ -1366,7 +1366,7 @@ pub(super) fn render_flowchart(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Erro
         y += SEP_FLUJO;
         terminal(c, txt, y);
         // Cada return llega al fin por un carril a la derecha de todo el diagrama.
-        let medio_fin = (ancho_texto(txt, 10.5) + 30.0).max(80.0) / 2.0;
+        let medio_fin = (c.ancho_texto(txt, 10.5) + 30.0).max(80.0) / 2.0;
         for (k, desde) in ctx.retornos.iter().enumerate() {
             let carril = x + m.der.max(60.0) + 10.0 + k as f64 * PASO_CARRIL;
             camino_flujo_dato(

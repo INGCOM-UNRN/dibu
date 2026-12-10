@@ -5,8 +5,8 @@
 //! de `lookup`, con las reglas de C, Python (LEGB, `global`, `nonlocal`) o Java (`this.x`).
 
 use crate::common::{
-    ancho_texto, encabezado, es_truthy, tabla, texto, Bloque, ErrorDiagrama, Lienzo, Punto,
-    TablaOpts, MONO, SANS,
+    encabezado, es_truthy, tabla, texto, Bloque, ErrorDiagrama, Lienzo, Punto, TablaOpts, MONO,
+    SANS,
 };
 use dibu_core::Registro;
 use serde_json::Value;
@@ -626,7 +626,7 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let y0 = top + 22.0;
     let ancho_cod = lineas
         .iter()
-        .map(|l| ancho_texto(&espacios_duros(l), 11.0))
+        .map(|l| c.ancho_texto(&espacios_duros(l), 11.0))
         .fold(160.0, f64::max);
     let fin_cod = x_cod + ancho_cod + 14.0;
     if con_codigo {
@@ -745,7 +745,7 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let mut fin_izq = if con_codigo { fin_cod } else { 0.0 };
     for &l in leyendas {
         c.t(x_flecha, y_ley, l, 8.5, 400, "textMuted", "start", SANS);
-        fin_izq = fin_izq.max(x_flecha + ancho_texto(l, 8.5));
+        fin_izq = fin_izq.max(x_flecha + c.ancho_texto(l, 8.5));
         y_ley += 12.0;
     }
     let mut ancho = fin_izq;
@@ -766,13 +766,14 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let ancho_caja = alcances
         .iter()
         .map(|a| {
-            let cab = ancho_texto(&format!("[9] {} — {}", a.nombre, "envolvente (E)"), 10.5) + 20.0;
+            let cab =
+                c.ancho_texto(&format!("[9] {} — {}", a.nombre, "envolvente (E)"), 10.5) + 20.0;
             let filas = a
                 .nombres
                 .iter()
                 .map(|nm| {
-                    let izq = ancho_texto(&rotulo_nombre(nm), 10.5);
-                    let der = ancho_texto(&mostrar_valor(nm, leng), 11.0).max(36.0);
+                    let izq = c.ancho_texto(&rotulo_nombre(nm), 10.5);
+                    let der = c.ancho_texto(&mostrar_valor(nm, leng), 11.0).max(36.0);
                     izq + der + 40.0
                 })
                 .fold(0.0, f64::max);
@@ -807,10 +808,10 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             if m.is_empty() {
                 0.0
             } else {
-                ancho_texto(m, 9.0) + 14.0
+                c.ancho_texto(m, 9.0) + 14.0
             }
         })
-        .fold(ancho_texto("oculta por [9]", 9.0) + 14.0, f64::max);
+        .fold(c.ancho_texto("oculta por [9]", 9.0) + 14.0, f64::max);
     let mut y = top + 16.0;
     if !sin_visibilidad {
         c.t(
@@ -912,7 +913,7 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         let ancho_valor = al
             .nombres
             .iter()
-            .map(|nm| ancho_texto(&mostrar_valor(nm, leng), 11.0))
+            .map(|nm| c.ancho_texto(&mostrar_valor(nm, leng), 11.0))
             .fold(36.0, f64::max)
             + 14.0;
         for (k, nm) in al.nombres.iter().enumerate() {
@@ -933,7 +934,7 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 MONO,
             );
             if oculto.is_some() || marcado {
-                let w = ancho_texto(&rotulo_nombre(nm), 10.5);
+                let w = c.ancho_texto(&rotulo_nombre(nm), 10.5);
                 c.linea(
                     x_caja + 9.0,
                     fy + 10.0,

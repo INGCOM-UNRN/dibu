@@ -305,7 +305,7 @@ pub fn render_dp_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
     };
     c.t(0.0, yy, &txt, 10.5, 700, "textMain", "start", MONO);
     yy += 6.0;
-    Ok((w.max(ancho_texto(&txt, 10.5)), yy))
+    Ok((w.max(c.ancho_texto(&txt, 10.5)), yy))
 }
 
 // ---------------------------------------------------------------------------
@@ -549,7 +549,7 @@ pub fn render_dijkstra(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
         y += h2;
     }
     Ok((
-        ancho.max(ancho_texto(
+        ancho.max(c.ancho_texto(
             "Cada celda: distancia, predecesor · ✓ = vértice ya visitado",
             9.5,
         )),
@@ -699,7 +699,7 @@ pub fn render_turing(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
     let w_paso = 30.0;
     let w_estado = historia
         .iter()
-        .map(|h| ancho_texto(&h.0, 10.5))
+        .map(|h| c.ancho_texto(&h.0, 10.5))
         .fold(30.0, f64::max)
         + 14.0;
     let x_cinta = w_paso + w_estado + 8.0;
@@ -777,7 +777,7 @@ pub fn render_turing(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
         )
     };
     c.t(0.0, y, &txt, 10.5, 700, "textMain", "start", MONO);
-    let mut ancho = ancho_cinta.max(ancho_texto(&txt, 10.5));
+    let mut ancho = ancho_cinta.max(c.ancho_texto(&txt, 10.5));
     y += 8.0;
     if bool_opt(b, "table", true) {
         // Tabla de transiciones: filas = estados, columnas = símbolos.

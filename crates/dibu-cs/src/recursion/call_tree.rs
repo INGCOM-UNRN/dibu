@@ -587,9 +587,9 @@ pub(super) fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorD
                 textos.push(datos.get(i).map(texto).unwrap_or_default());
             }
         }
-        let mut col_w = ancho_texto("costo del nivel", 9.5).max(90.0);
+        let mut col_w = c.ancho_texto("costo del nivel", 9.5).max(90.0);
         for t in &textos {
-            col_w = col_w.max(ancho_texto(t, 10.5));
+            col_w = col_w.max(c.ancho_texto(t, 10.5));
         }
         c.t(
             x,
@@ -622,7 +622,7 @@ pub(super) fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorD
             format!("T(n) = {}", total_opt.map(texto).unwrap_or_default())
         };
         c.t(0.0, alto + 12.0, &txt, 12.0, 700, "textMain", "start", MONO);
-        ancho = ancho.max(ancho_texto(&txt, 12.0));
+        ancho = ancho.max(c.ancho_texto(&txt, 12.0));
         alto += 20.0;
     }
 

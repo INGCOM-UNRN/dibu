@@ -633,7 +633,7 @@ pub fn pie_resumen(
     }
     let largo = lineas
         .iter()
-        .map(|l| ancho_texto(l, 11.0))
+        .map(|l| c.ancho_texto(l, 11.0))
         .fold(0.0, f64::max);
     let ancho = ancho.max(largo + 4.0);
     let y = alto + 10.0;

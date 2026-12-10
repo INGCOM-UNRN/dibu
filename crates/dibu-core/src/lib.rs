@@ -1,6 +1,7 @@
 //! Núcleo de dibujo SVG y utilidades compartidas para todas las familias de diagramas de `dibu`.
 
 #![warn(clippy::missing_safety_doc)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used))]
 
 use serde_json::Value;
 

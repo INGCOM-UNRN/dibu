@@ -473,7 +473,7 @@ pub(super) fn render_struct(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         pie.push_str(&format!(" | alineación: {}", disp.alineacion));
     }
     c.t(0.0, y, &pie, 11.0, 700, "textMain", "start", MONO);
-    Ok((ancho.max(ancho_texto(&pie, 11.0)), y + 8.0))
+    Ok((ancho.max(c.ancho_texto(&pie, 11.0)), y + 8.0))
 }
 
 /// Una `union`: todos los miembros empiezan en el offset 0 y se superponen; el tamaño es el del
@@ -552,7 +552,7 @@ pub(super) fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
                 "start",
                 MONO,
             );
-            ancho = ancho.max(x0 + sangria + ancho_texto(l, 10.5));
+            ancho = ancho.max(x0 + sangria + c.ancho_texto(l, 10.5));
         }
         let seleccion = match (&activo, sin_etiqueta) {
             (_, true) => format!("{campo} selecciona el miembro: ______"),
@@ -569,7 +569,7 @@ pub(super) fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             "start",
             SANS,
         );
-        ancho = ancho.max(x0 + ancho_texto(&seleccion, 9.5));
+        ancho = ancho.max(x0 + c.ancho_texto(&seleccion, 9.5));
         y += 4.0 * 15.0 + 30.0;
     }
 
@@ -578,7 +578,7 @@ pub(super) fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
     let x_bytes = x0
         + campos
             .iter()
-            .map(|f| ancho_texto(&f.declaracion(), 10.5))
+            .map(|f| c.ancho_texto(&f.declaracion(), 10.5))
             .fold(90.0, f64::max)
         + 18.0;
     for k in 0..sizeof.max(1) {
@@ -701,7 +701,7 @@ pub(super) fn render_union(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
             "start",
             MONO,
         );
-        ancho = ancho.max(x0 + ancho_texto(l, 10.5));
+        ancho = ancho.max(x0 + c.ancho_texto(l, 10.5));
     }
     Ok((ancho + 10.0, y + 8.0 + lineas_pie.len() as f64 * 16.0))
 }
@@ -1039,7 +1039,7 @@ pub(super) fn render_adt(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
         y += 18.0;
         let msg = format!("Invariante: {inv}");
         c.t(0.0, y, &msg, 10.5, 600, "textSub", "start", MONO);
-        ancho = ancho.max(ancho_texto(&msg, 10.5));
+        ancho = ancho.max(c.ancho_texto(&msg, 10.5));
     }
 
     if !representaciones.is_empty() {

@@ -2,8 +2,8 @@
 
 use dibu_core::lectura::texto_opt;
 use dibu_core::{
-    ancho_texto, bool_opt, encabezado, esc, fmt_num_clean, str_opt, valor_str, Bloque,
-    ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+    bool_opt, encabezado, esc, fmt_num_clean, str_opt, valor_str, Bloque, ErrorDiagrama, Lienzo,
+    Punto, MONO, SANS,
 };
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
@@ -164,14 +164,14 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
 
     let w_tag = causas
         .iter()
-        .map(|x| ancho_texto(&x.tag, 9.5))
-        .fold(ancho_texto("Causa", 9.5), f64::max)
+        .map(|x| c.ancho_texto(&x.tag, 9.5))
+        .fold(c.ancho_texto("Causa", 9.5), f64::max)
         + 16.0;
     let w_desc = if hay_desc {
         causas
             .iter()
-            .map(|x| ancho_texto(&x.desc, 9.0))
-            .fold(ancho_texto("Descripción", 9.0), f64::max)
+            .map(|x| c.ancho_texto(&x.desc, 9.0))
+            .fold(c.ancho_texto("Descripción", 9.0), f64::max)
             + 18.0
     } else {
         0.0
@@ -179,8 +179,8 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
     let w_vot = if hay_voting {
         causas
             .iter()
-            .map(|x| ancho_texto(&x.voting, 8.5))
-            .fold(ancho_texto("Vot.", 8.5), f64::max)
+            .map(|x| c.ancho_texto(&x.voting, 8.5))
+            .fold(c.ancho_texto("Vot.", 8.5), f64::max)
             + 14.0
     } else {
         0.0
@@ -188,8 +188,8 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
     let w_sil = if hay_sil {
         causas
             .iter()
-            .map(|x| ancho_texto(&x.sil, 8.5))
-            .fold(ancho_texto("SIL", 8.5), f64::max)
+            .map(|x| c.ancho_texto(&x.sil, 8.5))
+            .fold(c.ancho_texto("SIL", 8.5), f64::max)
             + 14.0
     } else {
         0.0
@@ -216,7 +216,7 @@ pub fn render_cause_effect(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
         .collect();
     let max_efecto_px = rotulos_efecto
         .iter()
-        .map(|s| ancho_texto(s, 8.5))
+        .map(|s| c.ancho_texto(s, 8.5))
         .fold(60.0, f64::max);
     let ang_rad = std::f64::consts::FRAC_PI_4; // 45°
     let cab_h = (max_efecto_px * ang_rad.sin() + 18.0).max(70.0);

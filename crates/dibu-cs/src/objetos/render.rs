@@ -41,7 +41,7 @@ pub(super) fn dibujar_valor(
             c.vacio(x + 6.0, x + w - 6.0, y + h - 6.0);
         } else {
             // En una celda angosta no entra la palabra entera.
-            let rotulo = if ancho_texto(INDETERMINADO, 9.5) + 8.0 > w {
+            let rotulo = if c.ancho_texto(INDETERMINADO, 9.5) + 8.0 > w {
                 "indet."
             } else {
                 INDETERMINADO
@@ -384,7 +384,7 @@ pub(super) fn dibujar_objeto(
                 "start",
                 SANS,
             );
-            let x0 = x + w + 12.0 + ancho_texto("estado:", 9.5);
+            let x0 = x + w + 12.0 + c.ancho_texto("estado:", 9.5);
             c.vacio(x0, x0 + 52.0, y + 17.0);
         }
     } else if let Some(e) = estado {
@@ -404,7 +404,7 @@ pub(super) fn dibujar_objeto(
                 - 8.0
                 - o.direccion
                     .as_ref()
-                    .map(|d| ancho_texto(d, 9.5) + 8.0)
+                    .map(|d| c.ancho_texto(d, 9.5) + 8.0)
                     .unwrap_or(0.0);
             c.t(xr, y + 15.0, e, 9.5, 700, "textMuted", "end", SANS);
         } else {
@@ -824,7 +824,7 @@ pub(super) fn dibujar_vista(
         if estado.is_some() || (op.sin_estados && es_c) {
             let rotulo = if es_c { VIDA_TERMINADA } else { "inalcanzable" };
             ancho_marcas =
-                ancho_marcas.max(x_heap + ancho_objetos + 8.0 + ancho_texto(rotulo, 9.5) + 6.0);
+                ancho_marcas.max(x_heap + ancho_objetos + 8.0 + c.ancho_texto(rotulo, 9.5) + 6.0);
         }
         dibujar_objeto(
             c,
@@ -959,7 +959,7 @@ pub(super) fn dibujar_vista(
                     "start",
                     MONO,
                 );
-                max_x = max_x.max(d.x + 3.0 + ancho_texto(&format!("[{k}]"), 9.0));
+                max_x = max_x.max(d.x + 3.0 + c.ancho_texto(&format!("[{k}]"), 9.0));
             }
         }
     }

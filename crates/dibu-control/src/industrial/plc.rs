@@ -478,7 +478,7 @@ pub(super) fn dibujar_grafcet(
                     ax += 24.0;
                     for av in acciones {
                         let accion = valor_str(av);
-                        let w = (ancho_texto(&accion, 10.0) + 18.0).max(70.0);
+                        let w = (c.ancho_texto(&accion, 10.0) + 18.0).max(70.0);
                         c.r(ax, y + 4.0, w, s - 8.0, "fillCell", 1.2, 0.0);
                         if accion.is_empty() {
                             c.vacio(ax + 8.0, ax + w - 8.0, y + s / 2.0 + 5.0);

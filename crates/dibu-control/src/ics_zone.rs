@@ -4,7 +4,7 @@
 
 use dibu_core::lectura::texto_opt;
 use dibu_core::{
-    ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+    bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -207,11 +207,11 @@ pub fn render_ics_zone(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
         let mut fila_w = 24.0;
         for &idx in lista {
             let z = &mut zonas[idx];
-            let w_lab = ancho_texto(&z.label, 9.0);
+            let w_lab = c.ancho_texto(&z.label, 9.0);
             let w_act = z
                 .activos
                 .iter()
-                .map(|a| ancho_texto(a, 7.8))
+                .map(|a| c.ancho_texto(a, 7.8))
                 .fold(0.0, f64::max);
             z.w = w_lab.max(w_act).max(115.0) + 26.0;
             z.h = 46.0;
@@ -330,7 +330,7 @@ pub fn render_ics_zone(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
             SANS,
         );
         if !z.sl_t.is_empty() {
-            let bw = ancho_texto(&z.sl_t, 7.2) + 8.0;
+            let bw = c.ancho_texto(&z.sl_t, 7.2) + 8.0;
             c.r(
                 z.x + z.w - bw - 5.0,
                 z.y + 5.0,

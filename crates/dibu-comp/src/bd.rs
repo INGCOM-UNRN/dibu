@@ -341,7 +341,8 @@ pub fn render_transaction_schedule(c: &mut Lienzo, b: &Bloque) -> Result<Punto, 
             .collect();
         let mut linea = String::from("Conflictos: ");
         for (k, p) in lista_c.iter().enumerate() {
-            if ancho_texto(&linea, 10.0) + ancho_texto(p, 10.0) > ancho.max(w1) && linea.len() > 12
+            if c.ancho_texto(&linea, 10.0) + c.ancho_texto(p, 10.0) > ancho.max(w1)
+                && linea.len() > 12
             {
                 c.t(0.0, y + 12.0, &linea, 10.0, 400, "textSub", "start", MONO);
                 y += 15.0;
@@ -369,7 +370,7 @@ pub fn render_transaction_schedule(c: &mut Lienzo, b: &Bloque) -> Result<Punto, 
         );
     } else {
         c.t(0.0, y, &veredicto, 10.5, 700, "textMain", "start", MONO);
-        c.ancho_min = c.ancho_min.max(ancho_texto(&veredicto, 10.5));
+        c.ancho_min = c.ancho_min.max(c.ancho_texto(&veredicto, 10.5));
     }
     Ok((ancho, y + 8.0))
 }

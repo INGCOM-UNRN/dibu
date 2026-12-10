@@ -3,7 +3,7 @@
 
 #![warn(clippy::missing_safety_doc)]
 
-use dibu_core::{ancho_texto, esc, Lienzo, Punto, MONO, SANS};
+use dibu_core::{esc, Lienzo, Punto, MONO, SANS};
 
 pub const GUIONES: &[&str] = &["", "7 3", "2 3", "9 3 2 3", "4 2"];
 
@@ -490,7 +490,7 @@ pub fn rotulo(
 ) -> f64 {
     if blanco {
         let texto = format!("{nombre} =");
-        let tw = ancho_texto(&texto, size);
+        let tw = c.ancho_texto(&texto, size);
         let ancho = tw + 44.0;
         let x0 = match ancla {
             "start" => x,
@@ -503,7 +503,7 @@ pub fn rotulo(
     }
     let texto = format!("{nombre} = {valor}");
     c.t(x, y, &texto, size, 700, "textMain", ancla, MONO);
-    ancho_texto(&texto, size)
+    c.ancho_texto(&texto, size)
 }
 
 pub fn leyenda(c: &mut Lienzo, x: f64, y: f64, etiquetas: &[String]) -> f64 {

@@ -3,9 +3,7 @@
 //! borneras y cableado eléctrico/neumático.
 
 use dibu_core::lectura::texto_opt;
-use dibu_core::{
-    ancho_texto, encabezado, str_opt, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
-};
+use dibu_core::{encabezado, str_opt, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -255,8 +253,9 @@ pub fn render_loop_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
                 let n = it.pines.len().max(2) as f64;
                 (54.0_f64, 20.0 + n * 18.0)
             } else {
-                let tw = ancho_texto(&it.tag, 10.0)
-                    .max(ancho_texto(&it.label, 8.5))
+                let tw = c
+                    .ancho_texto(&it.tag, 10.0)
+                    .max(c.ancho_texto(&it.label, 8.5))
                     .max(70.0)
                     + 26.0;
                 let n_p = it.pines.len();

@@ -432,9 +432,9 @@ pub fn render_circuit(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
     let (w, h, off) = medir(&red);
     let rotulo_fuente = match &fuente {
         Some(Red::Comp { nombre, texto, .. }) => {
-            ancho_texto(nombre, 10.0).max(ancho_texto(texto, 9.5))
+            c.ancho_texto(nombre, 10.0).max(c.ancho_texto(texto, 9.5))
         }
-        _ => ancho_texto("Zeq →", 9.5),
+        _ => c.ancho_texto("Zeq →", 9.5),
     };
     let x_fuente = 30.0_f64.max(rotulo_fuente + 32.0);
     let top = y0 + 20.0;
@@ -660,7 +660,7 @@ pub fn render_circuit(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         }
         for l in lineas {
             c.t(0.0, y, &l, 10.5, 700, "textMain", "start", MONO);
-            ancho = ancho.max(ancho_texto(&l, 10.5));
+            ancho = ancho.max(c.ancho_texto(&l, 10.5));
             y += 16.0;
         }
     }

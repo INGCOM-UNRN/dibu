@@ -557,7 +557,7 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
     for (y_fin, etiqueta) in derecha {
         tope = (y_fin + 4.0).min(tope - 14.0);
         c.t(borde, tope, &etiqueta, 10.5, 700, "textMain", "start", MONO);
-        ancho = ancho.max(borde + ancho_texto(&etiqueta, 10.5));
+        ancho = ancho.max(borde + c.ancho_texto(&etiqueta, 10.5));
     }
     for (x_fin, y_fin, etiqueta) in sueltas {
         c.t(
@@ -570,7 +570,7 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
             "start",
             MONO,
         );
-        ancho = ancho.max(x_fin + 8.0 + ancho_texto(&etiqueta, 10.5));
+        ancho = ancho.max(x_fin + 8.0 + c.ancho_texto(&etiqueta, 10.5));
     }
     arriba.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     let mut siguiente = 0.0_f64;
@@ -586,7 +586,7 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
             "middle",
             MONO,
         );
-        let w_et = ancho_texto(&etiqueta, 10.5);
+        let w_et = c.ancho_texto(&etiqueta, 10.5);
         siguiente = x + w_et + 8.0;
         ancho = ancho.max(x + w_et / 2.0);
     }
@@ -648,9 +648,9 @@ pub(super) fn render_clases(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
     let mut interior_h = 0.0_f64;
     for clase in &clases {
         let lista = contenido.get(clase).map(Vec::as_slice).unwrap_or(&[]);
-        let mut max_txt = ancho_texto(clase, 11.5);
+        let mut max_txt = c.ancho_texto(clase, 11.5);
         for item in lista {
-            max_txt = max_txt.max(ancho_texto(&format!("• {item}"), 10.0));
+            max_txt = max_txt.max(c.ancho_texto(&format!("• {item}"), 10.0));
         }
         let texto_w = max_txt + 2.0 * margen;
         let banda = cab + lista.len() as f64 * renglon;

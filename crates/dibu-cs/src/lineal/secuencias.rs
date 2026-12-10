@@ -400,7 +400,7 @@ pub(super) fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punt
         }
         y += 14.0;
         c.t(x0, y + 4.0, expr, 12.0, 700, "textMain", "start", MONO);
-        let x_res = x0 + ancho_texto(expr, 12.0) + 12.0;
+        let x_res = x0 + c.ancho_texto(expr, 12.0) + 12.0;
         c.t(x_res, y + 4.0, "→", 12.0, 700, "textMain", "start", MONO);
         if *en_blanco {
             c.vacio(x_res + 18.0, x_res + 118.0, y + 6.0);
@@ -417,7 +417,7 @@ pub(super) fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punt
                 "start",
                 MONO,
             );
-            ancho = ancho.max(x_res + 18.0 + ancho_texto(&resultado, 12.0) + 12.0);
+            ancho = ancho.max(x_res + 18.0 + c.ancho_texto(&resultado, 12.0) + 12.0);
         }
         y += 12.0;
     }
@@ -690,7 +690,7 @@ pub(super) fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Error
         c.linea(xa, yb, xa, yb + 5.0, "strokeSub", 1.1, None, "");
         c.linea(xz, yb, xz, yb + 5.0, "strokeSub", 1.1, None, "");
         c.linea(xa, yb + 5.0, xz, yb + 5.0, "strokeSub", 1.1, None, "");
-        let ancho_rotulo = ancho_texto(rotulo, 9.0);
+        let ancho_rotulo = c.ancho_texto(rotulo, 9.0);
         // Un rótulo que no entra en su banda baja un renglón.
         let dy = if ancho_rotulo > xz - xa + 6.0 {
             30.0
@@ -722,6 +722,6 @@ pub(super) fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Error
         None => "sin terminador en la capacidad indicada: strlen no está definido".to_string(),
     };
     c.t(x0, y_fin + 14.0, &pie, 11.0, 700, "textMain", "start", MONO);
-    ancho = ancho.max(x0 + ancho_texto(&pie, 11.0) + 10.0);
+    ancho = ancho.max(x0 + c.ancho_texto(&pie, 11.0) + 10.0);
     Ok((ancho, y_fin + 22.0))
 }

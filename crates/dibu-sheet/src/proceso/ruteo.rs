@@ -685,7 +685,7 @@ pub(super) fn muestra_linea(c: &mut Lienzo, x: f64, y: f64, largo: f64, tipo: &s
 
 /// El rombo con el número de corriente.
 pub(super) fn rombo(c: &mut Lienzo, x: f64, y: f64, n: &str) {
-    let s = (ancho_texto(n, 8.5) / 2.0 + 5.0).max(8.5);
+    let s = (c.ancho_texto(n, 8.5) / 2.0 + 5.0).max(8.5);
     c.add(format!(
         r#"<path d="M {x:.1} {:.1} L {:.1} {y:.1} L {x:.1} {:.1} L {:.1} {y:.1} Z" fill="{}" stroke="{}" stroke-width="1.1"/>"#,
         y - 8.5,
