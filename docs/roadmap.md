@@ -227,10 +227,11 @@ flowchart LR
      - **`dibu_core.wasm`** (`--no-default-features --features abi-c`): expone únicamente `dibu_parse`, `dibu_expand` (Fase **5.2**), `dibu_validate` (Fase **2.3**), `dibu_themes` y `dibu_stack` (`crates/dibu-wasm/src/lib.rs:105-114`), sin enlazar ninguna familia gráfica.
      - **`dibu_<familia>.wasm`** (`--no-default-features --features abi-c,<familia>`): un módulo C-ABI sin imports por dominio (`WebAssembly.Module.imports(m).length == 0`), apoyado en el corte previo `dibu-math` → `dibu-comp` (**1.2**) para que los shards sean ortogonales.
 - **Checkpoint medible:** `dibu_core.wasm` pesa `< 160 KB` gzip, ningún shard `dibu_<familia>.wasm` declara imports WASM externos y el artefacto monolítico por defecto para `dibu-typst` pasa intacto el test de CI (`.github/workflows/ci.yml:98-110`).
-- **Resultado medido (`[profile.wasm]` con `opt-level = "z"`, `lto = true`, `panic = "abort"`):**
-  - `dibu_core.wasm`: `394,9 KB` crudo / **`145,0 KB` gzip** (`< 160 KB` ✅), `0` imports.
-  - Shards (`0` imports todos): `dibu_math` (`211,9 KB` gzip, `8` tipos), `dibu_comp` (`261,6 KB` gzip, `18` tipos), `dibu_control` (`294,0 KB` gzip, `15` tipos), `dibu_chem` (`306,7 KB` gzip, `21` tipos), `dibu_cs` (`311,9 KB` gzip, `17` tipos).
+- **Resultado medido (`[profile.wasm]` con `opt-level = "z"`, `lto = true`, `panic = "abort"`, sin `wasm-opt`):**
+  - `dibu_core.wasm`: `370,9 KB` crudo / **`136,6 KB` gzip** (`< 160 KB` ✅), `0` imports.
+  - Shards (`0` imports todos): `dibu_math` (`212,2 KB` gzip, `8` tipos), `dibu_comp` (`261,9 KB` gzip, `18` tipos), `dibu_control` (`294,2 KB` gzip, `15` tipos), `dibu_chem` (`307,0 KB` gzip, `21` tipos), `dibu_cs` (`312,2 KB` gzip, `17` tipos).
   - Monolítico (`dibu_wasm.wasm`): `2.152,2 KB` crudo / **`712,4 KB` gzip**, `79` tipos, `0` imports.
+  - Release (`.github/workflows/release.yml`): publica tanto `dibu-<version>.wasm` (monolítico) como `dibu-wasm-shards-<version>.tar.gz` (optimizado con `wasm-opt -Oz`).
 
 #### 6.2 `manifest.json` autogenerado y router JS con carga streaming y apilado multi-shard — ✅ Implementado (con desvío de tamaño en carga fría)
 - **Causa raíz:** Un bloque YAML que usa herencia o proyecciones de Fase **5** (`extends`, `fromModel`) puede no revelar su `type` efectivo ni sus datos completos hasta expandirse, y un mismo fence Markdown (```` ```estructura ````) puede apilar verticalmente bloques pertenecientes a shards distintos (p. ej. un `circuit` de `math` seguido de un `block_diagram` de `control`).
@@ -243,8 +244,8 @@ flowchart LR
      - Despacha cada bloque plano a `dibu_render_theme` en su shard respectivo y, cuando un fence contiene varios bloques, ensambla los SVGs resultantes llamando a `dibu_stack` en `dibu_core.wasm` y calcula el nombre `estructura-<sha1>.svg` sobre el bloque expandido (**5.1**).
 - **Checkpoint medible:** Carga inicial en frío de `dibu-web` `< 250 KB` gzip para renderizar el primer diagrama; un fence Markdown mixto con bloques de `3` familias distintas produce en modo sharded exactamente el mismo SVG byte a byte que el binario monolítico `dibu sync-md`.
 - **Resultado medido y desvío:**
-  - `scripts/test_wasm_shards.mjs` verifica carga diferida exacta de `[control, cs, math]` y paridad **byte a byte** (`estructura-3d81871abcb6.svg`, `9.157` bytes) contra `dibu sync-md` nativo (nota: gráficos con trascendentales `log10`/`powf` como `bode` pueden diferir `0,1 px` entre `libm` de `glibc` nativo y `compiler_builtins` de `wasm32-unknown-unknown`).
-  - **Desvío de carga fría (`core + 1 shard`):** `356,9 KB` (`math`) a `456,9 KB` (`cs`) gzip, superior al objetivo original `< 250 KB` gzip porque cada shard autónomo sin imports duplica `dibu-core` + `saphyr` + `serde_json` (`~145 KB` gzip). Aun así reduce la transferencia inicial entre **`36%` y `50%`** frente al monolítico (`712,4 KB` gzip).
+  - `scripts/test_wasm_shards.mjs` (ejecutado en CI y release) verifica carga diferida exacta de `[control, cs, math]`, paridad **byte a byte** contra `dibu sync-md` nativo y contra `dibu_wasm.wasm` monolítico tanto en fence mixto (`estructura-3d81871abcb6.svg`, `9.157` bytes) como en composición Fase 5 con `fromModel` (`estructura-3b5ba46d5166.svg`, `6.039` bytes), render con theme `"dark"` y `validate()` multi-shard con `crossWarnings` de integridad referencial. (Nota: gráficos con trascendentales `log10`/`powf` como `bode` pueden diferir `0,1 px` entre `libm` de `glibc` nativo y `compiler_builtins` de `wasm32-unknown-unknown`, pero mantienen paridad byte a byte contra el monolítico WASM).
+  - **Desvío de carga fría (`core + 1 shard`, sin `wasm-opt`):** `348,8 KB` (`math`) a `448,8 KB` (`cs`) gzip, superior al objetivo original `< 250 KB` gzip porque cada shard autónomo sin imports duplica `dibu-core` + `saphyr` + `serde_json` (`~137 KB` gzip). Aun así reduce la transferencia inicial entre **`37%` y `51%`** frente al monolítico (`712,4 KB` gzip), y en `release.yml` se aplica `wasm-opt -Oz` adicional.
 
 ---
 
@@ -277,8 +278,8 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | ✅ | **P3** | **5.3** Validación cruzada de integridad referencial inter-diagrama | Bajo | Muy bajo | Detecta deriva de tags, `SIL`, bornes y buses entre planos de un mismo proyecto. |
 | ✅ | **P3** | **3.3** Índice ortogonal de cruces + paralelismo con `rayon` en CLI | Bajo | Bajo | `-70%` en `stress_planta_generada_escala` y lotes paralelos en CLI. |
 | ✅ | **P3** | **4.2** Perfiles de cajetín (`ISO`/`IRAM`/`IEEE`) y salida PDF vectorial | Medio | Bajo | Extiende `page` a normas regionales/bilingües y ploteo profesional directo. |
-| ✅ | **P3** | **6.1** Partición de `dibu-wasm` (`dibu_core.wasm` + shards + monolito Typst) | Bajo | Bajo | `dibu_core.wasm` (`145,0 KB` gzip) + `5` shards sin imports; monolito Typst (`712,4 KB` gzip) intacto. |
-| ✅ | **P3** | **6.2** `manifest.json` + router JS streaming y apilado multi-shard | Medio | Bajo | `build_wasm_shards.mjs`, `router.mjs` y paridad byte a byte; carga fría `356,9–456,9 KB` gzip (`-36%` a `-50%`). |
+| ✅ | **P3** | **6.1** Partición de `dibu-wasm` (`dibu_core.wasm` + shards + monolito Typst) | Bajo | Bajo | `dibu_core.wasm` (`136,6 KB` gzip) + `5` shards sin imports; monolito (`712,4 KB` gzip) y tarball de shards en `release.yml`. |
+| ✅ | **P3** | **6.2** `manifest.json` + router JS streaming y apilado multi-shard | Medio | Bajo | `router.mjs` con `fromModel`, `crossWarnings` y paridad byte a byte en CI; carga fría `348,8–448,8 KB` gzip (`-37%` a `-51%`). |
 | ⬜ | **P0** | **7.1** Exit code estricto en `dibu render`, fachada `dibu-core/src/lib.rs` (`< 150 L`) y paridad JSON Schema/`validar.py` | Bajo | Muy bajo | Evita fallos silenciosos en lotes multi-bloque, despeja el techo de `1.500 L` y alinea `validar.py` con `titleBlock` y namespaces. |
 | ⬜ | **P1** | **7.2** Migración de `167` `ancho_texto` a `c.ancho_texto` y eliminación de `75` `.unwrap()` en prod | Medio | Bajo | Garantiza fidelidad tipográfica con `typography.scale != 1.0` y elimina pánicos en `dibu-wasm`. |
 | ⬜ | **P2** | **7.3** Validaciones anidadas en Rust, equipos ISO 10628 compartidos, `pdf.rs` gradientes y `schemas/` en release | Medio | Bajo | Retira la lógica duplicada de `validar.py`, reduce funciones de `467–842 L` y publica JSON Schemas en releases. |
