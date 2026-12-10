@@ -289,8 +289,8 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | ✅ | **P2** | **9.1** Paridad tipográfica `100%` en `42` medidores puros (`Tipografia::ancho_texto`) | Bajo | Muy bajo | `0` llamadas libres a `ancho_texto` en prod; test de regresión con `typography.scale = 1.4`. |
 | ✅ | **P2** | **9.2** Puertos/atributos de `process` en Rust y reducción de `validar.py` (`545 L` → `76 L`) | Medio | Bajo | `dibu validate [--json]` valida puertos/atributos de `process` y `validar.py` delega sin tablas duplicadas. |
 | ✅ | **P2** | **9.3** Gradientes multi-stop (`Shading`) y `ClipPath` (`W n`) en `pdf.rs` + `7` tests PDF | Medio | Bajo | `ShadingType 2/3`, `StitchingFunction` multi-stop y `ClipPath` anidado en `pdf.rs` + `5` tests de integración y `2` unitarios. |
-| ⬜ | **P3** | **10.1** Cobertura homogénea en `dibu-plot`/`dibu-math`/`dibu-comp` y tests CLI (`render`/`batch`) | Medio | Muy bajo | Eleva crates con baja densidad de tests (`2–14`) y blinda exit codes de CLI ante regresiones. |
-| ⬜ | **P3** | **10.2** Fuzzing / property-based testing sobre YAML, `$ref`, `apilar_svgs` y límites anti-DoS | Medio | Bajo | Verifica robustez ante entradas maliciosas o patológicas en CLI y navegador WASM. |
+| ✅ | **P3** | **10.1** Cobertura unitaria homogénea en `dibu-plot`/`dibu-math`/`dibu-comp`/`dibu-wasm` y tests CLI (`render`/`batch`/`schema`/`validate`) | Medio | Muy bajo | Todos los crates de librería `>= 16` tests (`dibu-plot: 17`, `dibu-math: 27`, `dibu-comp: 32`, `dibu-wasm: 16`) y todos los subcomandos CLI cubiertos. |
+| ✅ | **P3** | **10.2** Fuzzing / property-based testing (`11.000` casos) sobre YAML, `$ref`, `apilar_svgs`, `expr` y cuotas anti-DoS | Medio | Bajo | `11.000` casos aleatorios sin panics ni OOM; cuotas `MAX_BLOQUES_EXPANDIDOS = 256` y `MAX_INPUT_BYTES = 2 MiB`. |
 
 ---
 
@@ -359,13 +359,11 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
   - Implementados `Shading` Type 2 (axial) y Type 3 (radial) con `StitchingFunction` multi-stop (`FunctionType 3`) + `ExponentialFunction`, `ClipPath` anidado con `FillRule::EvenOdd` y `clip.transform()`.
   - `2` tests unitarios en `pdf.rs` + `5` tests de integración en `crates/dibu-cli/tests/pdf.rs` en verde.
 
-### Fase 10 — Cobertura Homogénea y Pruebas de Robustez / Fuzzing
+### Fase 10 — Cobertura Homogénea y Pruebas de Robustez / Fuzzing — ✅ Implementado
 
-- **10.1 (`P3`) Cobertura unitaria homogénea y tests de regresión CLI:**
-  - Elevar cobertura unitaria en los crates menos testeados: `dibu-plot` (`2` → `>= 15` tests), `dibu-math` (`10` → `>= 25`), `dibu-comp` (`14` → `>= 30`).
-  - Agregar tests de integración CLI en `crates/dibu-cli/tests/` para `dibu render` con fallo parcial (verificando exit code `!= 0` de Fase 7.1), `dibu batch` en streaming y `dibu schema --out-dir`.
-  - **Checkpoint:** ningún crate de librería por debajo de `15` tests unitarios/integración; todos los subcomandos CLI cubiertos por tests automáticos.
-- **10.2 (`P3`) Fuzzing / property-based testing y límites anti-DoS:**
-  - Incorporar tests basados en propiedades (`proptest`) o targets `cargo-fuzz` sobre `leer_documento_con_span`, `expandir_documento`, `apilar_svgs` y el parser de expresiones (`dibu-math::expr`).
-  - Fijar cuotas explícitas y configurables (tamaño máximo de entrada YAML en WASM, tope de bloques expandidos tras `extends`/`fromModel`) para prevenir bombas de expansión en navegador.
-  - **Checkpoint:** `10.000+` casos aleatorios sin ningún panic ni OOM en parser/compositor/apilador; tests de cuotas anti-DoS en `dibu-core` y `dibu-wasm`.
+- **10.1 (`P3`, ✅) Cobertura unitaria homogénea y tests de regresión CLI:**
+  - Densidad elevada en todos los crates menos cubiertos: `dibu-plot` (`2` → `17` tests), `dibu-math` (`10` → `27` tests), `dibu-comp` (`14` → `32` tests), `dibu-wasm` (`6` → `16` tests).
+  - Nueva suite de integración `crates/dibu-cli/tests/cli_comandos.rs` cubriendo `dibu render` con fallo parcial (exit `!= 0`), `dibu batch --strict` en streaming, `dibu schema --out-dir` y `dibu validate --json -`.
+- **10.2 (`P3`, ✅) Fuzzing / property-based testing y límites anti-DoS:**
+  - `11.000` casos aleatorios determinísticos sin pánicos ni OOM en `crates/dibu-core/tests/fuzz_propiedades.rs` (`4.000` sobre `leer_documento_con_span`/`expandir_documento` + `3.500` sobre `apilar_svgs`) y `crates/dibu-math/tests/fuzz_expr.rs` (`3.500` sobre `dibu_math::expr`).
+  - Cuotas explícitas anti-DoS implementadas y testeadas: `MAX_BLOQUES_EXPANDIDOS = 256` en `crates/dibu-core/src/composicion.rs` y `MAX_INPUT_BYTES = 2 MiB` en `crates/dibu-wasm/src/lib.rs`.
