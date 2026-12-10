@@ -286,9 +286,9 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | ✅ | **P0** | **8.1** Zero-panic en todo el workspace (`65` `.unwrap()` → `0` y `[workspace.lints.clippy]`) | Medio | Bajo | `0` `.unwrap()` en prod en los `10` crates, `clippy.toml` (`allow-unwrap-in-tests = true`) y `[workspace.lints.clippy]`. |
 | ✅ | **P1** | **8.2** Features opcionales en `dibu-core` (`disposicion` fuera de WASM) y poda de exports en shards | Bajo | Bajo | Feature `disposicion` desacoplada de `cs`/`comp`/`chem`/`math`/`core`; feature `coordinador` poda `-1,4` a `-3,0 KB` gzip por shard. |
 | ✅ | **P1** | **8.3** Descomposición de `dibu-cli/src/main.rs` (`67 L`) y top `5` funciones `> 500 L` | Medio | Bajo | `comandos.rs` extraído (`main = 67 L`) y `0` funciones `> 400 L` en el top `5` refactorizado. |
-| ⬜ | **P2** | **9.1** Paridad tipográfica `100%` en `41` medidores puros (`Tipografia::ancho_texto`) | Bajo | Muy bajo | Garantiza que tablas, objetos y bloques respeten `typography.scale != 1.0` incluso fuera de `&Lienzo`. |
-| ⬜ | **P2** | **9.2** Puertos/atributos de `process` en Rust y reducción de `validar.py` (`545 L` → `< 80 L`) | Medio | Bajo | Elimina la última fuente de verdad duplicada en Python delegando en `dibu validate --json`. |
-| ⬜ | **P2** | **9.3** Gradientes multi-stop (`Shading`) y `ClipPath` (`W n`) en `pdf.rs` + tests PDF | Medio | Bajo | Cierra las limitaciones vectoriales de exportación PDF (`LinearGradient`/`RadialGradient`/`ClipPath`). |
+| ✅ | **P2** | **9.1** Paridad tipográfica `100%` en `42` medidores puros (`Tipografia::ancho_texto`) | Bajo | Muy bajo | `0` llamadas libres a `ancho_texto` en prod; test de regresión con `typography.scale = 1.4`. |
+| ✅ | **P2** | **9.2** Puertos/atributos de `process` en Rust y reducción de `validar.py` (`545 L` → `76 L`) | Medio | Bajo | `dibu validate [--json]` valida puertos/atributos de `process` y `validar.py` delega sin tablas duplicadas. |
+| ✅ | **P2** | **9.3** Gradientes multi-stop (`Shading`) y `ClipPath` (`W n`) en `pdf.rs` + `7` tests PDF | Medio | Bajo | `ShadingType 2/3`, `StitchingFunction` multi-stop y `ClipPath` anidado en `pdf.rs` + `5` tests de integración y `2` unitarios. |
 | ⬜ | **P3** | **10.1** Cobertura homogénea en `dibu-plot`/`dibu-math`/`dibu-comp` y tests CLI (`render`/`batch`) | Medio | Muy bajo | Eleva crates con baja densidad de tests (`2–14`) y blinda exit codes de CLI ante regresiones. |
 | ⬜ | **P3** | **10.2** Fuzzing / property-based testing sobre YAML, `$ref`, `apilar_svgs` y límites anti-DoS | Medio | Bajo | Verifica robustez ante entradas maliciosas o patológicas en CLI y navegador WASM. |
 
@@ -346,19 +346,18 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
   - Subcomandos extraídos a `crates/dibu-cli/src/comandos.rs` (`main()` reducido de `459 L` a **`67 L`**).
   - Top `5` funciones `> 500 L` partidas en helpers: `trazar_equipo` (`789 L` → `20 L` + 4 helpers), `dibujar_proceso` (`787 L` → `363 L` + 2 helpers), `render_alcances` (`606 L` → `< 390 L` + 4 helpers), `render_spectrum` (`534 L` → `18 L` + 4 helpers) y `render_kinetics` (`530 L` → `21 L` + 4 helpers). `0` cambios visuales en `sync-md --verificar` y `docs/manual/generar.py --verificar`.
 
-### Fase 9 — Paridad Tipográfica Total, Retiro de `validar.py` y PDF Vectorial Completo
+### Fase 9 — Paridad Tipográfica Total, Retiro de `validar.py` y PDF Vectorial Completo — ✅ Implementado
 
-- **9.1 (`P2`) Medición tipográfica `100%` acoplada a `Tipografia`:**
-  - Agregar `Tipografia::ancho_texto(&self, texto: &str, size: f64) -> f64` en `dibu-core/src/theme.rs` y propagar `&Tipografia` a los `41` medidores puros sin `&Lienzo` (`tabla.rs`, `objetos/render.rs`, `blocks.rs`, `proceso/tabla.rs`, `flujo.rs`, `call_tree.rs`, `circuitos.rs`).
-  - **Checkpoint:** `0` llamadas a `ancho_texto(...)` libre en producción en todo el workspace (manteniendo el helper sólo como alias legacy o en tests); test de regresión verificando escalado proporcional con `typography.scale = 1.4`.
-- **9.2 (`P2`) Reglas completas de `process` en Rust y reducción de `validar.py`:**
-  - Portar `_EQUIPOS_PROCESS`, `_PUERTOS_POR_KIND`, `_ATRIB_EXCLUSIVOS` y validación de referencias de `lines[].from/to` a `dibu-core::esquema` (o callback de validación por tipo en `Registro`).
-  - Reducir `docs/manual/datos/agentes/validar.py` (`545 L`) a un wrapper `< 80 L` sobre `dibu validate --json` (o deprecarlo documentando `dibu validate`).
-  - **Checkpoint:** `dibu validate` reporta puertos desconocidos y atributos exclusivos de `process` con `línea:columna`; `validar.py` `< 80 L` sin tablas duplicadas.
-- **9.3 (`P2`) Exportación PDF vectorial completa (`crates/dibu-cli/src/pdf.rs`):**
-  - Implementar `Shading` Type 2 (axial) y Type 3 (radial) en `pdf-writer` para gradientes multi-stop (`LinearGradient`/`RadialGradient`), soporte de `ClipPath` (`W n`) y opacidad por grupo.
-  - Agregar suite de tests de integración PDF validando header `%PDF-1.7`, presencia de operadores de shading/clip y render exitoso de fixtures complejos (`composicion_fase5.yaml`, `laminas/*.yaml`).
-  - **Checkpoint:** gradientes multi-stop y `ClipPath` preservados en `--format pdf`; `>= 5` tests de integración dedicados a PDF en verde.
+- **9.1 (`P2`, ✅) Medición tipográfica `100%` acoplada a `Tipografia`:**
+  - Agregado `Tipografia::ancho_texto` en `crates/dibu-core/src/theme.rs` y migrados los `42` medidores puros restantes en `11` archivos (`0` llamadas libres a `ancho_texto` en producción).
+  - Test `tipografia_escala_ancho_proporcional` verifica escalado proporcional con `typography.scale = 1.4`.
+- **9.2 (`P2`, ✅) Reglas completas de `process` en Rust y reducción de `validar.py`:**
+  - Portados `EQUIPOS_PROCESS`, `puertos_por_kind`, `es_puerto_cardinal`, `atrib_permitido_en_kind` y validación de `lines[].from/to` a `crates/dibu-core/src/esquema.rs`.
+  - Agregado subcomando `dibu validate [--json] [--check-coverage] <archivo|->` en `dibu-cli`.
+  - `docs/manual/datos/agentes/validar.py` reducido de `545 L` a **`76 L`** (`< 80 L`) delegando en `dibu validate --json`; `docs/manual/generar.py --verificar` (`323` archivos) en verde.
+- **9.3 (`P2`, ✅) Exportación PDF vectorial completa (`crates/dibu-cli/src/pdf.rs`):**
+  - Implementados `Shading` Type 2 (axial) y Type 3 (radial) con `StitchingFunction` multi-stop (`FunctionType 3`) + `ExponentialFunction`, `ClipPath` anidado con `FillRule::EvenOdd` y `clip.transform()`.
+  - `2` tests unitarios en `pdf.rs` + `5` tests de integración en `crates/dibu-cli/tests/pdf.rs` en verde.
 
 ### Fase 10 — Cobertura Homogénea y Pruebas de Robustez / Fuzzing
 
