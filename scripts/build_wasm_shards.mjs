@@ -18,10 +18,26 @@ const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FAMILIAS = ["cs", "comp", "control", "chem", "math"];
 
 let outDir = join(RAIZ, "dist", "wasm");
+let usarWasmOpt = true;
 for (let i = 2; i < process.argv.length; i++) {
   if (process.argv[i] === "--out" && process.argv[i + 1]) {
     outDir = resolve(process.argv[++i]);
+  } else if (process.argv[i] === "--no-wasm-opt") {
+    usarWasmOpt = false;
   }
+}
+
+let tieneWasmOpt = false;
+if (usarWasmOpt) {
+  try {
+    execFileSync("wasm-opt", ["--version"], { stdio: "ignore" });
+    tieneWasmOpt = true;
+  } catch {
+    tieneWasmOpt = false;
+  }
+}
+if (tieneWasmOpt) {
+  console.log("==> wasm-opt detectado: se optimizarán todos los módulos con -Oz");
 }
 
 mkdirSync(outDir, { recursive: true });
@@ -45,6 +61,22 @@ function buildWasm(features) {
     ],
     { cwd: RAIZ, stdio: "inherit" }
   );
+  if (tieneWasmOpt) {
+    execFileSync(
+      "wasm-opt",
+      [
+        "-Oz",
+        "--enable-bulk-memory",
+        "--enable-nontrapping-float-to-int",
+        "--enable-sign-ext",
+        "--enable-mutable-globals",
+        wasmPath,
+        "-o",
+        wasmPath,
+      ],
+      { cwd: RAIZ, stdio: "inherit" }
+    );
+  }
   const bytes = readFileSync(wasmPath);
   const mod = new WebAssembly.Module(bytes);
   const imports = WebAssembly.Module.imports(mod);

@@ -14,11 +14,18 @@
 
 #![warn(clippy::missing_safety_doc)]
 
+#[cfg(any(
+    feature = "cs",
+    feature = "comp",
+    feature = "control",
+    feature = "chem",
+    feature = "math"
+))]
+use dibu_core::leer_bloques;
 pub use dibu_core::Theme;
 use dibu_core::{
-    apilar_svgs, expandir_documento, leer_bloques, leer_documento_con_span, nombre_svg,
-    nombre_svg_canonico, validar_conjunto, yaml_a_json_ordenado, ErrorDiagrama, OpcIntegridad,
-    Registro,
+    apilar_svgs, expandir_documento, leer_documento_con_span, nombre_svg, nombre_svg_canonico,
+    validar_conjunto, yaml_a_json_ordenado, ErrorDiagrama, OpcIntegridad, Registro,
 };
 use serde_json::{json, Value};
 use std::sync::OnceLock;
@@ -85,6 +92,13 @@ fn json_error(e: &ErrorDiagrama) -> Value {
 
 /// Renderiza un texto YAML/JSON con uno o varios bloques, cada uno por separado.
 /// Respuesta: `{"blocks":[{"type","id","title","svg"}|{"type","id","title","error","line"?,"column"?}]}` o `{"error","line"?,"column"?}`.
+#[cfg(any(
+    feature = "cs",
+    feature = "comp",
+    feature = "control",
+    feature = "chem",
+    feature = "math"
+))]
 pub fn render(texto: &str, tema: &Theme) -> Value {
     let reg = registro();
     let exp = match reg.expandir_texto(texto, None) {
@@ -120,12 +134,48 @@ pub fn render(texto: &str, tema: &Theme) -> Value {
     json!({ "blocks": salida })
 }
 
+#[cfg(not(any(
+    feature = "cs",
+    feature = "comp",
+    feature = "control",
+    feature = "chem",
+    feature = "math"
+)))]
+pub fn render(_texto: &str, _tema: &Theme) -> Value {
+    json!({ "error": "dibu_core no incluye familias gráficas; usá el shard de la familia" })
+}
+
 /// Renderiza el cuerpo de un fence ```estructura``` tal como lo hace `dibu sync-md`
 /// (bloques apilados) y devuelve además el nombre de archivo `estructura-<hash>.svg`.
 /// Respuesta: `{"name","types","titles","svg"}` o `{"name","types","titles","error","line"?,"column"?}`.
+#[cfg(any(
+    feature = "cs",
+    feature = "comp",
+    feature = "control",
+    feature = "chem",
+    feature = "math"
+))]
 pub fn render_md(cuerpo: &str, tema: &Theme) -> Value {
-    let nombre = nombre_svg(cuerpo);
-    let bloques = leer_bloques(cuerpo).unwrap_or_default();
+    let reg = registro();
+    let (nombre, bloques) = match leer_documento_con_span(cuerpo) {
+        Ok(doc) => {
+            let usa_ctx = doc.usa_composicion();
+            match expandir_documento(&doc, None, Some(reg)) {
+                Ok(exp) => {
+                    let planos: Vec<dibu_core::Bloque> =
+                        exp.bloques.into_iter().map(|b| b.bloque).collect();
+                    let nom = if usa_ctx {
+                        nombre_svg_canonico(&planos)
+                    } else {
+                        nombre_svg(cuerpo)
+                    };
+                    (nom, planos)
+                }
+                Err(_) => (nombre_svg(cuerpo), leer_bloques(cuerpo).unwrap_or_default()),
+            }
+        }
+        Err(_) => (nombre_svg(cuerpo), leer_bloques(cuerpo).unwrap_or_default()),
+    };
     let campo = |k: &str| -> Vec<String> {
         bloques
             .iter()
@@ -133,7 +183,7 @@ pub fn render_md(cuerpo: &str, tema: &Theme) -> Value {
             .collect()
     };
     let (tipos, titulos) = (campo("type"), campo("title"));
-    match registro().renderizar_bloque_markdown_con_tema(cuerpo, tema) {
+    match reg.renderizar_bloque_markdown_con_tema(cuerpo, tema) {
         Ok(svg) => json!({ "name": nombre, "types": tipos, "titles": titulos, "svg": svg }),
         Err(e) => {
             let mut obj = serde_json::Map::new();
@@ -148,6 +198,22 @@ pub fn render_md(cuerpo: &str, tema: &Theme) -> Value {
             Value::Object(obj)
         }
     }
+}
+
+#[cfg(not(any(
+    feature = "cs",
+    feature = "comp",
+    feature = "control",
+    feature = "chem",
+    feature = "math"
+)))]
+pub fn render_md(cuerpo: &str, _tema: &Theme) -> Value {
+    json!({
+        "name": nombre_svg(cuerpo),
+        "types": [],
+        "titles": [],
+        "error": "dibu_core no incluye familias gráficas; usá el shard de la familia"
+    })
 }
 
 /// Apila verticalmente una lista JSON de SVGs (`["<svg…>", …]`). Respuesta `{"svg"}` o `{"error"}`.
@@ -200,30 +266,40 @@ pub fn expand(texto: &str) -> Value {
 
 /// Valida uno o varios bloques YAML/JSON contra los esquemas registrados sin renderizarlos,
 /// incluyendo integridad referencial cruzada cuando hay modelos en `defs`.
+/// En `dibu_core` (sin familias), devuelve únicamente `crossWarnings` de integridad inter-diagrama.
 /// Respuesta: `{"blocks":[{"type","warnings":[...]}],"crossWarnings"?:[...]}` o `{"error","line"?,"column"?}`.
 pub fn validate(texto: &str) -> Value {
     let reg = registro();
-    let exp = match reg.expandir_texto(texto, None) {
+    let doc = match leer_documento_con_span(texto) {
+        Ok(d) => d,
+        Err(e) => return json_error(&e),
+    };
+    let sin_familias = reg.tipos().is_empty();
+    let reg_opt = if sin_familias { None } else { Some(reg) };
+    let exp = match expandir_documento(&doc, None, reg_opt) {
         Ok(e) => e,
         Err(e) => return json_error(&e),
     };
-    let salida: Vec<Value> = exp
-        .bloques
-        .iter()
-        .map(|item| {
-            let tipo = item
-                .bloque
-                .get("type")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let avisos: Vec<Value> = reg
-                .validar_con_span(item)
-                .into_iter()
-                .map(|a| a.a_json())
-                .collect();
-            json!({ "type": tipo, "warnings": avisos })
-        })
-        .collect();
+    let salida: Vec<Value> = if sin_familias {
+        Vec::new()
+    } else {
+        exp.bloques
+            .iter()
+            .map(|item| {
+                let tipo = item
+                    .bloque
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let avisos: Vec<Value> = reg
+                    .validar_con_span(item)
+                    .into_iter()
+                    .map(|a| a.a_json())
+                    .collect();
+                json!({ "type": tipo, "warnings": avisos })
+            })
+            .collect()
+    };
     let cruzados: Vec<Value> = validar_conjunto(&exp, OpcIntegridad::default())
         .into_iter()
         .map(|a| a.a_json())

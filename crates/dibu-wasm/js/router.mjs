@@ -99,6 +99,67 @@ export async function createDibuRouter({ baseUrl = "./", manifest = null, loadWa
     return JSON.stringify(block);
   }
 
+  /**
+   * Expande el documento en `dibu_core.wasm`, carga los shards requeridos en paralelo
+   * y materializa cualquier bloque con `fromModel` en su shard correspondiente,
+   * recalculando el `name` canónico cuando hubo proyecciones.
+   */
+  async function expandFull(text) {
+    const exp = core.expand(text);
+    if (exp.error) return exp;
+    const families = [...new Set(exp.blocks.map((b) => familyOf(b.type)).filter(Boolean))];
+    await Promise.all(families.map(getShard));
+
+    const tieneFromModel = exp.blocks.some((b) => b && typeof b === "object" && "fromModel" in b);
+    if (!tieneFromModel) return exp;
+
+    const resolved = [];
+    for (const b of exp.blocks) {
+      if (b && typeof b === "object" && "fromModel" in b) {
+        const fam = familyOf(b.type);
+        if (!fam) {
+          resolved.push(b);
+          continue;
+        }
+        const shard = shards.get(fam);
+        const sub = shard.expand(blockPayload(b, exp.defs));
+        if (sub.error) return sub;
+        resolved.push(...sub.blocks);
+      } else {
+        resolved.push(b);
+      }
+    }
+    const recomputed = core.expand(JSON.stringify({ defs: exp.defs ?? {}, blocks: resolved }));
+    const name = recomputed.error ? exp.name : recomputed.name;
+    return {
+      blocks: resolved,
+      name,
+      ...(exp.defs ? { defs: exp.defs } : {}),
+    };
+  }
+
+  function renderExpandedBlocks(blocks, theme) {
+    const outBlocks = [];
+    for (const b of blocks) {
+      const tipo = b.type ?? "";
+      const id = b.id ?? "";
+      const title = b.title ?? "";
+      const fam = familyOf(tipo);
+      if (!fam) {
+        outBlocks.push({ type: tipo, id, title, error: `tipo de bloque no soportado: "${tipo}"` });
+        continue;
+      }
+      const shard = shards.get(fam);
+      const res = shard.renderTheme(JSON.stringify(b), theme);
+      if (res.error) {
+        outBlocks.push({ type: tipo, id, title, error: res.error });
+      } else if (res.blocks && res.blocks[0]) {
+        outBlocks.push(res.blocks[0]);
+      }
+    }
+    return outBlocks;
+  }
+
   return {
     manifest: man,
     loadedShards: () => Array.from(shards.keys()),
@@ -106,12 +167,11 @@ export async function createDibuRouter({ baseUrl = "./", manifest = null, loadWa
     themes: () => core.themes(),
     parse: (text) => core.parse(text),
     expand: (text) => core.expand(text),
+    expandFull,
 
     async validate(text) {
-      const exp = core.expand(text);
+      const exp = await expandFull(text);
       if (exp.error) return exp;
-      const families = [...new Set(exp.blocks.map((b) => familyOf(b.type)).filter(Boolean))];
-      await Promise.all(families.map(getShard));
       const blocks = [];
       for (const b of exp.blocks) {
         const fam = familyOf(b.type);
@@ -123,48 +183,33 @@ export async function createDibuRouter({ baseUrl = "./", manifest = null, loadWa
           continue;
         }
         const shard = shards.get(fam);
-        const res = shard.validate(blockPayload(b, exp.defs));
+        const res = shard.validate(JSON.stringify(b));
         blocks.push(res.blocks ? res.blocks[0] : { type: b.type, warnings: [{ level: "error", message: res.error }] });
+      }
+      const crossPayload = exp.defs
+        ? JSON.stringify({ defs: exp.defs, blocks: exp.blocks })
+        : JSON.stringify({ blocks: exp.blocks });
+      const cross = core.validate(crossPayload);
+      if (cross.crossWarnings && cross.crossWarnings.length > 0) {
+        return { blocks, crossWarnings: cross.crossWarnings };
       }
       return { blocks };
     },
 
     async render(text, theme = null) {
-      const exp = core.expand(text);
+      const exp = await expandFull(text);
       if (exp.error) return exp;
-      const families = [...new Set(exp.blocks.map((b) => familyOf(b.type)).filter(Boolean))];
-      await Promise.all(families.map(getShard));
-
-      const outBlocks = [];
-      for (const b of exp.blocks) {
-        const tipo = b.type ?? "";
-        const id = b.id ?? "";
-        const title = b.title ?? "";
-        const fam = familyOf(tipo);
-        if (!fam) {
-          outBlocks.push({ type: tipo, id, title, error: `tipo de bloque no soportado: "${tipo}"` });
-          continue;
-        }
-        const shard = shards.get(fam);
-        const res = shard.renderTheme(blockPayload(b, exp.defs), theme);
-        if (res.error) {
-          outBlocks.push({ type: tipo, id, title, error: res.error });
-        } else if (res.blocks && res.blocks[0]) {
-          outBlocks.push(res.blocks[0]);
-        }
-      }
-      return { blocks: outBlocks };
+      return { blocks: renderExpandedBlocks(exp.blocks, theme) };
     },
 
     async renderMd(cuerpo, theme = null) {
-      const exp = core.expand(cuerpo);
+      const exp = await expandFull(cuerpo);
       if (exp.error) return { name: "", types: [], titles: [], error: exp.error };
       const types = exp.blocks.map((b) => b.type ?? "");
       const titles = exp.blocks.map((b) => b.title ?? "");
-      const rendered = await this.render(cuerpo, theme);
-      if (rendered.error) return { name: exp.name, types, titles, error: rendered.error };
+      const outBlocks = renderExpandedBlocks(exp.blocks, theme);
       const svgs = [];
-      for (const b of rendered.blocks) {
+      for (const b of outBlocks) {
         if (b.error) return { name: exp.name, types, titles, error: b.error };
         svgs.push(b.svg);
       }
