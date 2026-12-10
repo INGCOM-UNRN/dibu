@@ -12,6 +12,9 @@ use crate::{Bloque, BloqueConSpan, ErrorDiagrama, Registro, Ubicacion};
 /// Profundidad máxima de resolución de `$ref` para impedir ciclos o bombas de expansión.
 const MAX_PROF_REF: usize = 16;
 
+/// Cantidad máxima de bloques permitidos en un único documento (cuota anti-DoS).
+pub const MAX_BLOQUES_EXPANDIDOS: usize = 256;
+
 /// Tipo de función proyectora: recibe el modelo maestro (`&Value`), los parámetros de `fromModel`
 /// y el bloque destino original, y devuelve el bloque plano proyectado.
 pub type ProyectorFn = fn(&Value, &Bloque, &Bloque) -> Result<Bloque, ErrorDiagrama>;
@@ -183,6 +186,12 @@ pub fn expandir_documento(
     defs_externos: Option<&Bloque>,
     reg: Option<&Registro>,
 ) -> Result<DocumentoExpandido, ErrorDiagrama> {
+    if doc.bloques.len() > MAX_BLOQUES_EXPANDIDOS {
+        return Err(ErrorDiagrama::new(format!(
+            "el documento contiene {} bloques (máximo permitido: {MAX_BLOQUES_EXPANDIDOS})",
+            doc.bloques.len()
+        )));
+    }
     let mut defs = defs_externos.cloned().unwrap_or_default();
     for (k, v) in &doc.defs {
         defs.insert(k.clone(), v.clone());
@@ -434,5 +443,16 @@ blocks:
             .map(|x| x.bloque)
             .collect();
         assert_ne!(nombre_svg_canonico(&b1), nombre_svg_canonico(&b2));
+    }
+
+    #[test]
+    fn rechaza_exceso_de_bloques_anti_dos() {
+        let mut yaml = String::from("blocks:\n");
+        for i in 0..=MAX_BLOQUES_EXPANDIDOS {
+            yaml.push_str(&format!("  - type: array\n    id: b{i}\n    values: [1]\n"));
+        }
+        let doc = leer_documento_con_span(&yaml).unwrap();
+        let err = expandir_documento(&doc, None, None).unwrap_err();
+        assert!(err.0.contains("máximo permitido"), "{}", err.0);
     }
 }

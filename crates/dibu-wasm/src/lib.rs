@@ -30,6 +30,22 @@ use dibu_core::{
 use serde_json::{json, Value};
 use std::sync::OnceLock;
 
+/// Cuota máxima de entrada UTF-8 aceptada en WASM (2 MiB) para prevenir OOM/DoS en navegador.
+pub const MAX_INPUT_BYTES: usize = 2 * 1024 * 1024;
+
+fn verificar_cuota(texto: &str) -> Result<(), Value> {
+    if texto.len() > MAX_INPUT_BYTES {
+        return Err(json!({
+            "error": format!(
+                "entrada excede el límite de {} bytes (recibidos {})",
+                MAX_INPUT_BYTES,
+                texto.len()
+            )
+        }));
+    }
+    Ok(())
+}
+
 /// El registro con las familias de diagramas habilitadas en esta compilación.
 pub fn registro() -> &'static Registro {
     static REG: OnceLock<Registro> = OnceLock::new();
@@ -100,6 +116,9 @@ fn json_error(e: &ErrorDiagrama) -> Value {
     feature = "math"
 ))]
 pub fn render(texto: &str, tema: &Theme) -> Value {
+    if let Err(e) = verificar_cuota(texto) {
+        return e;
+    }
     let reg = registro();
     let exp = match reg.expandir_texto(texto, None) {
         Ok(e) => e,
@@ -156,6 +175,9 @@ pub fn render(_texto: &str, _tema: &Theme) -> Value {
     feature = "math"
 ))]
 pub fn render_md(cuerpo: &str, tema: &Theme) -> Value {
+    if let Err(e) = verificar_cuota(cuerpo) {
+        return json!({ "name": "", "types": [], "titles": [], "error": e["error"] });
+    }
     let reg = registro();
     let (nombre, bloques) = match leer_documento_con_span(cuerpo) {
         Ok(doc) => {
@@ -218,6 +240,9 @@ pub fn render_md(cuerpo: &str, _tema: &Theme) -> Value {
 
 /// Apila verticalmente una lista JSON de SVGs (`["<svg…>", …]`). Respuesta `{"svg"}` o `{"error"}`.
 pub fn stack(lista_json: &str) -> Value {
+    if let Err(e) = verificar_cuota(lista_json) {
+        return e;
+    }
     let svgs: Vec<String> = match serde_json::from_str(lista_json) {
         Ok(v) => v,
         Err(e) => return json!({ "error": format!("JSON inválido: {e}") }),
@@ -233,6 +258,9 @@ pub fn stack(lista_json: &str) -> Value {
 /// `defaults`, `defs`, `$ref` y `extends` y conserva `defs` para que el shard resuelva `fromModel`.
 /// Respuesta: `{"blocks":[...],"name":"estructura-<sha1>.svg","defs"?:{...}}` o `{"error","line"?,"column"?}`.
 pub fn expand(texto: &str) -> Value {
+    if let Err(e) = verificar_cuota(texto) {
+        return e;
+    }
     let reg = registro();
     let doc = match leer_documento_con_span(texto) {
         Ok(d) => d,
@@ -269,6 +297,9 @@ pub fn expand(texto: &str) -> Value {
 /// En `dibu_core` (sin familias), devuelve únicamente `crossWarnings` de integridad inter-diagrama.
 /// Respuesta: `{"blocks":[{"type","warnings":[...]}],"crossWarnings"?:[...]}` o `{"error","line"?,"column"?}`.
 pub fn validate(texto: &str) -> Value {
+    if let Err(e) = verificar_cuota(texto) {
+        return e;
+    }
     let reg = registro();
     let doc = match leer_documento_con_span(texto) {
         Ok(d) => d,
@@ -314,6 +345,9 @@ pub fn validate(texto: &str) -> Value {
 /// Parsea YAML/JSON y devuelve la raíz tal cual, `{"root": …}`, con el orden de claves
 /// original (el editor visual lo necesita), o `{"error": …, "line"?: …, "column"?: …}`.
 pub fn parse(texto: &str) -> String {
+    if let Err(e) = verificar_cuota(texto) {
+        return e.to_string();
+    }
     match yaml_a_json_ordenado(texto) {
         Ok(raiz) => format!("{{\"root\":{raiz}}}"),
         Err(e) => json_error(&e).to_string(),
@@ -561,5 +595,92 @@ blocks:
             .as_str()
             .unwrap()
             .starts_with("<svg"));
+    }
+
+    #[test]
+    fn cuota_anti_dos_rechaza_entradas_gigantes() {
+        let gigante = "a".repeat(MAX_INPUT_BYTES + 1);
+        assert!(render(&gigante, &Theme::para_tinta(true))["error"].is_string());
+        assert!(expand(&gigante)["error"].is_string());
+        assert!(validate(&gigante)["error"].is_string());
+        assert!(stack(&gigante)["error"].is_string());
+        assert!(parse(&gigante).contains("límite"));
+    }
+
+    #[test]
+    fn themes_devuelve_presets_conocidos() {
+        let ts = themes();
+        let arr = ts.as_array().unwrap();
+        assert!(arr.iter().any(|v| v == "ink"));
+        assert!(arr.iter().any(|v| v == "dark"));
+    }
+
+    #[test]
+    fn leer_tema_acepta_null_preset_y_override() {
+        assert!(leer_tema(None).is_ok());
+        assert!(leer_tema(Some(&Value::Null)).is_ok());
+        assert!(leer_tema(Some(&json!("dark"))).is_ok());
+        assert!(leer_tema(Some(
+            &json!({"extends": "ink", "typography": {"scale": 1.2}})
+        ))
+        .is_ok());
+        assert!(leer_tema(Some(&json!("inexistente"))).is_err());
+    }
+
+    #[test]
+    fn leer_sobre_invalido_devuelve_error() {
+        assert!(leer_sobre("no es json").is_err());
+        let (txt, _) = leer_sobre(r#"{"text":"type: array","theme":null}"#).unwrap();
+        assert_eq!(txt, "type: array");
+    }
+
+    #[test]
+    fn stack_rechaza_json_invalido_y_svg_vacio() {
+        assert!(stack("no json")["error"].is_string());
+        assert!(stack("[]")["error"].is_string());
+    }
+
+    #[test]
+    fn parse_devuelve_error_con_linea_en_yaml_roto() {
+        let p: Value = serde_json::from_str(&parse("a: [1, 2\n")).unwrap();
+        assert!(p["error"].is_string());
+    }
+
+    #[test]
+    fn expand_reporta_ciclo_en_ref() {
+        let e = expand("defs:\n  a: { $ref: '#/defs/b' }\n  b: { $ref: '#/defs/a' }\nblocks:\n  - type: array\n    values: { $ref: '#/defs/a' }\n");
+        assert!(e["error"].as_str().unwrap().contains("ciclo"));
+    }
+
+    #[test]
+    fn expand_calcula_nombre_canonico_con_defaults() {
+        let e1 = expand("defaults:\n  theme: dark\nblocks:\n  - type: array\n    values: [1]\n");
+        let e2 = expand("defaults:\n  theme: ink\nblocks:\n  - type: array\n    values: [1]\n");
+        assert_ne!(e1["name"], e2["name"]);
+    }
+
+    #[test]
+    fn validate_detecta_cross_warnings_en_defs_y_bloques() {
+        let yaml = r#"
+defs:
+  planta:
+    instruments:
+      - { tag: PSHH-051, sil: 2 }
+blocks:
+  - type: cause_effect
+    causes:
+      - { id: PSHH-051, tag: PSHH-051, sil: 1 }
+    effects:
+      - { id: SDV-1 }
+    matrix: []
+"#;
+        let v = validate(yaml);
+        assert!(!v["crossWarnings"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn tipos_lista_coherente_con_registro() {
+        let ts = tipos();
+        assert_eq!(ts.as_array().unwrap().len(), registro().tipos().len());
     }
 }
