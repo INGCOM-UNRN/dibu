@@ -8,7 +8,7 @@ repository.workspace = true
 description = "Diagramas de señales y sistemas, probabilidad y circuitos eléctricos"
 
 [dependencies]
-dibu-core.workspace = true
+dibu-core = { path = "../dibu-core", default-features = false }
 dibu-plot.workspace = true
 serde_json.workspace = true
 

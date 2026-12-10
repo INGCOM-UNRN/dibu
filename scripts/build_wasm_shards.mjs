@@ -93,7 +93,7 @@ function buildWasm(features) {
 }
 
 console.log("==> Compilando dibu_core.wasm (sin familias)...");
-const core = buildWasm("abi-c");
+const core = buildWasm("abi-c,coordinador");
 const coreFile = `dibu_core-${core.hash}.wasm`;
 writeFileSync(join(outDir, coreFile), core.bytes);
 console.log(

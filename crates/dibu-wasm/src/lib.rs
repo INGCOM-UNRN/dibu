@@ -379,6 +379,7 @@ mod abi {
         responder(tipos())
     }
 
+    #[cfg(feature = "coordinador")]
     #[no_mangle]
     pub extern "C" fn dibu_themes() -> usize {
         responder(themes())
@@ -405,6 +406,7 @@ mod abi {
 
     /// # Safety
     /// `ptr` debe venir de `dibu_alloc(len)`.
+    #[cfg(feature = "coordinador")]
     #[no_mangle]
     pub unsafe extern "C" fn dibu_render_md(ptr: *mut u8, len: usize, tinta: u32) -> usize {
         con_texto(ptr, len, |t| render_md(t, &Theme::para_tinta(tinta != 0)))
@@ -414,6 +416,7 @@ mod abi {
     ///
     /// # Safety
     /// `ptr` debe venir de `dibu_alloc(len)`.
+    #[cfg(feature = "coordinador")]
     #[no_mangle]
     pub unsafe extern "C" fn dibu_render_md_theme(ptr: *mut u8, len: usize) -> usize {
         con_texto(ptr, len, |s| match leer_sobre(s) {
@@ -424,6 +427,7 @@ mod abi {
 
     /// # Safety
     /// `ptr` debe venir de `dibu_alloc(len)`.
+    #[cfg(feature = "coordinador")]
     #[no_mangle]
     pub unsafe extern "C" fn dibu_stack(ptr: *mut u8, len: usize) -> usize {
         con_texto(ptr, len, stack)
@@ -445,6 +449,7 @@ mod abi {
 
     /// # Safety
     /// `ptr` debe venir de `dibu_alloc(len)`.
+    #[cfg(feature = "coordinador")]
     #[no_mangle]
     pub unsafe extern "C" fn dibu_parse(ptr: *mut u8, len: usize) -> usize {
         match tomar_texto(ptr, len) {

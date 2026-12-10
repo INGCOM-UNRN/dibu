@@ -6,6 +6,10 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
+[features]
+default = ["disposicion"]
+disposicion = []
+
 [dependencies]
 saphyr-parser.workspace = true
 serde.workspace = true

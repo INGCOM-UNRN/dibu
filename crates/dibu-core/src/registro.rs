@@ -9,9 +9,11 @@ use crate::esquema::{self, Aviso, EsquemaTipo};
 use crate::lienzo::{esc, fmt_num_clean, sha1_hex, ContextoRender, Lienzo};
 use crate::yaml::{leer_bloques_con_span, leer_documento_con_span, BloqueConSpan};
 use crate::{
-    pide_pagina, Bloque, ComponerPaginaFn, DisponerFn, DisposicionResultado, ErrorDiagrama,
-    MedirPaginaFn, RenderFn, RutasAutoFn, Theme, MAX_SVG_DIM, MAX_SVG_DIM_I64,
+    pide_pagina, Bloque, ComponerPaginaFn, ErrorDiagrama, MedirPaginaFn, RenderFn, Theme,
+    MAX_SVG_DIM, MAX_SVG_DIM_I64,
 };
+#[cfg(feature = "disposicion")]
+use crate::{DisponerFn, DisposicionResultado, RutasAutoFn};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -24,6 +26,7 @@ pub fn leer_bloques(texto: &str) -> Result<Vec<Bloque>, ErrorDiagrama> {
         .collect())
 }
 
+#[cfg(feature = "disposicion")]
 type EntradaDisposicion = (DisponerFn, Option<(RutasAutoFn, &'static str)>);
 
 /// Registro de renderizadores por nombre de `type`.
@@ -34,6 +37,7 @@ pub struct Registro {
     calificados: BTreeMap<String, &'static str>,
     dominio_actual: Option<&'static str>,
     pagina: Option<(MedirPaginaFn, ComponerPaginaFn)>,
+    #[cfg(feature = "disposicion")]
     disposiciones: BTreeMap<&'static str, EntradaDisposicion>,
     esquemas: BTreeMap<&'static str, EsquemaTipo>,
     proyectores: BTreeMap<&'static str, ProyectorFn>,
@@ -92,6 +96,7 @@ impl Registro {
     }
 
     /// Registra un motor de disposición automática (`dibu layout`) para un tipo.
+    #[cfg(feature = "disposicion")]
     pub fn registrar_disposicion(
         &mut self,
         tipo: &'static str,
@@ -102,6 +107,7 @@ impl Registro {
     }
 
     /// Calcula las posiciones automáticas de un bloque si su `type` tiene disposición registrada.
+    #[cfg(feature = "disposicion")]
     pub fn disponer(
         &self,
         bloque: &Bloque,

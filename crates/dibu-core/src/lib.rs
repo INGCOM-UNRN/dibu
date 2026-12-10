@@ -7,6 +7,7 @@ use serde_json::Value;
 pub mod arbol;
 pub mod blancos;
 pub mod composicion;
+#[cfg(feature = "disposicion")]
 pub mod disposicion;
 pub mod esquema;
 pub mod integridad;
@@ -50,8 +51,11 @@ pub(crate) const MAX_SVG_DIM_I64: i64 = 1_000_000;
 pub type Punto = (f64, f64);
 pub type Bloque = serde_json::Map<String, Value>;
 pub type RenderFn = fn(&mut Lienzo, &Bloque) -> Result<Punto, ErrorDiagrama>;
+#[cfg(feature = "disposicion")]
 pub type DisponerFn = fn(&Bloque, bool) -> Result<Vec<disposicion::Posicion>, ErrorDiagrama>;
+#[cfg(feature = "disposicion")]
 pub type RutasAutoFn = fn(&Bloque, bool) -> Result<Vec<usize>, ErrorDiagrama>;
+#[cfg(feature = "disposicion")]
 pub type DisposicionResultado = (Vec<disposicion::Posicion>, Vec<usize>, &'static str);
 
 /// Las medidas de una hoja: el tamaño físico y el área de dibujo, en unidades del SVG (px a 96 dpi).
