@@ -362,35 +362,28 @@ const GATE_H: f64 = 26.0;
 const SEP_X: f64 = 22.0;
 const LEVEL_H: f64 = 92.0;
 
-fn medir_fta(n: &mut NodoFta) -> f64 {
-    let propio = (ancho_texto(&n.label, 8.5) + 18.0).max(BOX_W);
-    if n.hijos.is_empty() {
-        n.sub_w = propio;
-        return propio;
+impl dibu_core::arbol::NodoJerarquico for NodoFta {
+    fn ancho_propio(&self) -> f64 {
+        (ancho_texto(&self.label, 8.5) + 18.0).max(BOX_W)
     }
-    let mut sum = 0.0;
-    for (i, h) in n.hijos.iter_mut().enumerate() {
-        if i > 0 {
-            sum += SEP_X;
-        }
-        sum += medir_fta(h);
+    fn hijos(&self) -> &[Self] {
+        &self.hijos
     }
-    n.sub_w = sum.max(propio);
-    n.sub_w
-}
-
-fn ubicar_fta(n: &mut NodoFta, x_izq: f64, y: f64) {
-    n.x = x_izq + n.sub_w / 2.0;
-    n.y = y;
-    if n.hijos.is_empty() {
-        return;
+    fn hijos_mut(&mut self) -> &mut [Self] {
+        &mut self.hijos
     }
-    let total_hijos: f64 = n.hijos.iter().map(|h| h.sub_w).sum::<f64>()
-        + SEP_X * (n.hijos.len().saturating_sub(1)) as f64;
-    let mut cx = n.x - total_hijos / 2.0;
-    for h in &mut n.hijos {
-        ubicar_fta(h, cx, y + LEVEL_H);
-        cx += h.sub_w + SEP_X;
+    fn set_sub_w(&mut self, w: f64) {
+        self.sub_w = w;
+    }
+    fn sub_w(&self) -> f64 {
+        self.sub_w
+    }
+    fn set_pos(&mut self, x: f64, y: f64) {
+        self.x = x;
+        self.y = y;
+    }
+    fn pos_x(&self) -> f64 {
+        self.x
     }
 }
 
@@ -818,8 +811,15 @@ pub fn render_fault_tree(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
 
     let blank = bool_opt(b, "blank", false);
     let top = encabezado(c, b, "");
-    let ancho_arbol = medir_fta(&mut raiz);
-    ubicar_fta(&mut raiz, 16.0, top + 10.0);
+    let ancho_arbol = dibu_core::arbol::medir_jerarquico(&mut raiz, SEP_X);
+    dibu_core::arbol::ubicar_jerarquico(
+        &mut raiz,
+        16.0,
+        top + 10.0,
+        SEP_X,
+        LEVEL_H,
+        dibu_core::arbol::CentradoPadre::Subarbol,
+    );
 
     let mut max_y = top + 80.0;
     dibujar_fta(c, &raiz, true, blank, &mut max_y);

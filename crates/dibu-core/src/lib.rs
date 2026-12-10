@@ -7,6 +7,7 @@ use sha1::{Digest, Sha1};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+pub mod arbol;
 pub mod disposicion;
 pub mod esquema;
 pub mod lectura;

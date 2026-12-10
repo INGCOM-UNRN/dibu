@@ -220,28 +220,28 @@ pub(super) fn ancho_columna(n: &Llamada, partido: bool) -> f64 {
     ancho_nodo_llamada(n).max(fusion)
 }
 
-pub(super) fn medir_llamada(n: &mut Llamada, sep: f64, partido: bool) -> f64 {
-    let mut suma_hijos = 0.0;
-    for h in &mut n.hijos {
-        suma_hijos += medir_llamada(h, sep, partido);
+impl dibu_core::arbol::NodoJerarquico for Llamada {
+    fn ancho_propio(&self) -> f64 {
+        ancho_nodo_llamada(self)
     }
-    let sep_total = sep * n.hijos.len().saturating_sub(1) as f64;
-    n.ancho_arbol = ancho_columna(n, partido).max(suma_hijos + sep_total);
-    n.ancho_arbol
-}
-
-pub(super) fn ubicar_llamada(n: &mut Llamada, x: f64, sep: f64) {
-    let suma_hijos: f64 = n.hijos.iter().map(|h| h.ancho_arbol).sum();
-    let hijos_w = suma_hijos + sep * n.hijos.len().saturating_sub(1) as f64;
-    let mut cursor = x + (n.ancho_arbol - hijos_w) / 2.0;
-    for h in &mut n.hijos {
-        ubicar_llamada(h, cursor, sep);
-        cursor += h.ancho_arbol + sep;
+    fn hijos(&self) -> &[Self] {
+        &self.hijos
     }
-    n.x = match (n.hijos.first(), n.hijos.last()) {
-        (Some(prim), Some(ult)) => (prim.x + ult.x) / 2.0,
-        _ => x + n.ancho_arbol / 2.0,
-    };
+    fn hijos_mut(&mut self) -> &mut [Self] {
+        &mut self.hijos
+    }
+    fn set_sub_w(&mut self, w: f64) {
+        self.ancho_arbol = w;
+    }
+    fn sub_w(&self) -> f64 {
+        self.ancho_arbol
+    }
+    fn set_pos(&mut self, x: f64, _y: f64) {
+        self.x = x;
+    }
+    fn pos_x(&self) -> f64 {
+        self.x
+    }
 }
 
 pub(super) fn dibujar_enlaces_llamada(
@@ -488,7 +488,7 @@ pub(super) fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorD
     };
     let sep = 14.0_f64;
 
-    medir_llamada(&mut raiz, sep, partido);
+    dibu_core::arbol::medir_jerarquico_con(&mut raiz, sep, &|n| ancho_columna(n, partido));
     let margen = if partido {
         74.0
     } else if con_orden {
@@ -496,7 +496,14 @@ pub(super) fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorD
     } else {
         0.0
     };
-    ubicar_llamada(&mut raiz, margen, sep);
+    dibu_core::arbol::ubicar_jerarquico(
+        &mut raiz,
+        margen,
+        0.0,
+        sep,
+        0.0,
+        dibu_core::arbol::CentradoPadre::ExtremosHijos,
+    );
     let y0 = top + if partido { 20.0 } else { 12.0 };
 
     dibujar_enlaces_llamada(c, &raiz, y0, nivel_h, alto_nodo);

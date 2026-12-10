@@ -41,28 +41,9 @@ pub fn dibujar_arbol(
         );
         return (60.0, 24.0);
     };
-    let mut pos = vec![(0.0, 0.0); nodos.len()];
-    let mut orden = 0usize;
-    let mut prof_max = 0usize;
-    fn recorrer(
-        n: &[NodoDib],
-        i: usize,
-        prof: usize,
-        orden: &mut usize,
-        pos: &mut [(f64, f64)],
-        pm: &mut usize,
-    ) {
-        if let Some(l) = n[i].izq {
-            recorrer(n, l, prof + 1, orden, pos, pm);
-        }
-        pos[i] = (*orden as f64, prof as f64);
-        *orden += 1;
-        *pm = (*pm).max(prof);
-        if let Some(r) = n[i].der {
-            recorrer(n, r, prof + 1, orden, pos, pm);
-        }
-    }
-    recorrer(nodos, raiz, 0, &mut orden, &mut pos, &mut prof_max);
+    let (pos, orden, prof_max) = dibu_core::arbol::ubicar_binario_inorden(nodos.len(), raiz, |i| {
+        (nodos[i].izq, nodos[i].der)
+    });
     let ancho_texto_max = nodos
         .iter()
         .map(|n| ancho_texto(&n.texto, 11.0))
