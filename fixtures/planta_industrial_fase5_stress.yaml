@@ -1,0 +1,405 @@
+# Fixture de Stress Test — Fase 5 (Single Source of Truth Multi-Diagrama)
+# Planta de Tratamiento y Compresión de Gas (PTCG-400) con 4 áreas de proceso,
+# 21 equipos, 16 instrumentos (con SIL, voting y tasas de falla), 10 enclavamientos ESD,
+# 4 lazos ISA-5.4, red eléctrica multi-barra y 5 zonas Purdue IEC 62443.
+# Proyecta 18 vistas coherentes (P&IDs por área, PFD global, causa-efecto + variante extends,
+# 4 lazos, unifilar, 2 árboles de falla, zonas ICS y lazos de control) sin duplicar tags.
+
+defaults:
+  theme: ink
+
+defs:
+  revisiones_proyecto:
+    - { rev: A, date: "2026-10-01", description: "Emisión para revisión interna", by: "M.R." }
+    - { rev: B, date: "2026-11-15", description: "Incorpora HAZOP y SIL 2", by: "J.P." }
+    - { rev: C, date: "2026-12-10", description: "Aprobado para construcción", by: "A.G." }
+
+  cajetin_ptcg:
+    profile: iram
+    company: "UNRN — Ingeniería de Procesos"
+    project: "Planta PTCG-400"
+    drawnBy: "M.R."
+    checkedBy: "J.P."
+    approvedBy: "A.G."
+    revision: "C"
+    date: "2026-12-10"
+    customFields:
+      - { label: "Norma", value: "ISO 10628 / ISA-5.1" }
+      - { label: "Seguridad", value: "IEC 61511 — SIL 2" }
+
+  notas_pid:
+    - "Todas las válvulas ESD cierran por falla de aire (FC)."
+    - "Instrumentos SIS en arquitectura 2oo3 con prueba periódica anual."
+
+  planta_gas:
+    title: "Planta de Tratamiento y Compresión de Gas (PTCG-400)"
+    equipment:
+      # Área 1: Recepción y Separación Primaria (recepcion)
+      - { id: IN-01, kind: offpage_in, at: [1, 4], label: "Gas Crudo 45 bar", area: recepcion }
+      - { id: SDV-101, kind: solenoid_valve, at: [3.5, 4], fail: closed, area: recepcion }
+      - { id: V-101, kind: separator_3phase, name: "Separador Trifásico", at: [7, 4], area: recepcion }
+      - { id: PSV-101, kind: safety_valve, at: [7, 1.5], area: recepcion }
+      - { id: P-101A, kind: pump, name: "Bomba Condensado A", at: [10.5, 6], area: recepcion }
+      - { id: T-101, kind: tank, name: "Tanque Condensado", at: [14, 6], area: recepcion }
+
+      # Área 2: Compresión y Enfriamiento (compresion)
+      - { id: V-201, kind: vessel, name: "Scrubber Succión", at: [2, 4], area: compresion }
+      - { id: C-201A, kind: compressor, subtype: reciprocating, name: "Compresor 1ra Etapa", at: [6, 4], area: compresion }
+      - { id: E-201, kind: air_cooler, name: "Aeroenfriador Interetapa", at: [10, 4], area: compresion }
+      - { id: C-201B, kind: compressor, subtype: reciprocating, name: "Compresor 2da Etapa", at: [14, 4], area: compresion }
+      - { id: E-202, kind: heat_exchanger, name: "Postenfriador Gas", at: [18, 4], area: compresion }
+      - { id: SDV-201, kind: solenoid_valve, at: [21, 4], fail: closed, area: compresion }
+
+      # Área 3: Deshidratación con TEG (deshidratacion)
+      - { id: T-301, kind: column, name: "Torre Contactora TEG", at: [4, 4.5], area: deshidratacion }
+      - { id: E-301, kind: heat_exchanger, name: "Intercambiador TEG/TEG", at: [9, 6], area: deshidratacion }
+      - { id: R-301, kind: reboiler, style: kettle, name: "Rehervidor TEG", at: [14, 6], area: deshidratacion }
+      - { id: P-301, kind: pump, name: "Bomba TEG Pobre", at: [9, 3], area: deshidratacion }
+      - { id: D-301, kind: dryer, name: "Filtro Coalescedor", at: [14, 2.5], area: deshidratacion }
+      - { id: OUT-01, kind: offpage_out, at: [18.5, 2.5], label: "Gas a Gasoducto 70 bar", area: deshidratacion }
+
+      # Área 4: Servicios Auxiliares y Antorcha (servicios)
+      - { id: CT-401, kind: cooling_tower, name: "Torre Enfriamiento", at: [3, 4], area: servicios }
+      - { id: P-401, kind: pump, name: "Bomba Agua Enfr.", at: [7.5, 4], area: servicios }
+      - { id: FL-401, kind: flare, name: "Antorcha General", at: [13, 3.5], area: servicios }
+
+    instruments:
+      # Recepción
+      - { tag: PSHH-101, at: [6, 2], location: dcs, sil: 2, voting: 2oo3, p: 0.0018, area: recepcion }
+      - { tag: LSHH-101, at: [8, 2], location: dcs, sil: 2, voting: 2oo3, p: 0.0021, area: recepcion }
+      - { tag: LSLL-102, at: [14, 3.8], location: dcs, sil: 1, voting: 1oo2, p: 0.0035, area: recepcion }
+      - { tag: PT-101, at: [5, 2], location: field, p: 0.0040, area: recepcion }
+      # Compresión
+      - { tag: PSHH-201, at: [6, 1.8], location: dcs, sil: 2, voting: 2oo3, p: 0.0015, area: compresion }
+      - { tag: PSLL-201, at: [2, 1.8], location: dcs, sil: 2, voting: 2oo3, p: 0.0019, area: compresion }
+      - { tag: TSHH-202, at: [14, 1.8], location: dcs, sil: 2, voting: 2oo3, p: 0.0022, area: compresion }
+      - { tag: LSHH-201, at: [3.5, 1.8], location: dcs, sil: 2, voting: 1oo2, p: 0.0025, area: compresion }
+      - { tag: PIC-201, at: [18, 1.8], location: dcs, p: 0.0030, area: compresion }
+      # Deshidratación
+      - { tag: TSHH-301, at: [14, 4], location: dcs, sil: 2, voting: 2oo3, p: 0.0020, area: deshidratacion }
+      - { tag: AT-301, at: [16.5, 1.2], location: field, p: 0.0055, area: deshidratacion }
+      - { tag: LIC-301, at: [4, 1.8], location: dcs, p: 0.0032, area: deshidratacion }
+      - { tag: FT-301, at: [11.5, 1.5], location: field, p: 0.0042, area: deshidratacion }
+      # Servicios
+      - { tag: PT-401, at: [7.5, 2], location: field, p: 0.0038, area: servicios }
+      - { tag: TT-401, at: [3, 1.8], location: field, p: 0.0041, area: servicios }
+      - { tag: PSHH-401, at: [11, 2], location: dcs, sil: 1, voting: 1oo2, p: 0.0028, area: servicios }
+
+    interlocks:
+      - cause: PSHH-101
+        description: "Muy alta presión separador V-101"
+        sil: 2
+        voting: 2oo3
+        effects:
+          - { id: SDV-101, action: C }
+          - { id: C-201A, action: S }
+          - { id: C-201B, action: S }
+      - cause: LSHH-101
+        description: "Muy alto nivel líquido V-101"
+        sil: 2
+        voting: 2oo3
+        effects:
+          - { id: SDV-101, action: C }
+          - { id: C-201A, action: S }
+      - cause: LSLL-102
+        description: "Muy bajo nivel tanque T-101"
+        sil: 1
+        voting: 1oo2
+        effects:
+          - { id: P-101A, action: S }
+      - cause: PSHH-201
+        description: "Muy alta presión descarga C-201A"
+        sil: 2
+        voting: 2oo3
+        effects:
+          - { id: C-201A, action: S }
+          - { id: C-201B, action: S }
+          - { id: SDV-201, action: C }
+      - cause: PSLL-201
+        description: "Muy baja presión succión V-201"
+        sil: 2
+        voting: 2oo3
+        effects:
+          - { id: C-201A, action: S }
+          - { id: C-201B, action: S }
+      - cause: TSHH-202
+        description: "Muy alta temperatura descarga C-201B"
+        sil: 2
+        voting: 2oo3
+        effects:
+          - { id: C-201B, action: S }
+          - { id: SDV-201, action: C }
+      - cause: LSHH-201
+        description: "Muy alto nivel scrubber V-201"
+        sil: 2
+        voting: 1oo2
+        effects:
+          - { id: C-201A, action: S }
+          - { id: SDV-101, action: C }
+      - cause: TSHH-301
+        description: "Sobretemperatura rehervidor TEG R-301"
+        sil: 2
+        voting: 2oo3
+        effects:
+          - { id: R-301, action: S }
+          - { id: P-301, action: S }
+      - cause: PSHH-401
+        description: "Sobrepresión cabezal antorcha FL-401"
+        sil: 1
+        voting: 1oo2
+        effects:
+          - { id: SDV-101, action: C }
+          - { id: SDV-201, action: C }
+
+    loops:
+      - id: L-101
+        loop: PSHH-101
+        title: "Lazo SIS PSHH-101 (Separador V-101)"
+        devices:
+          - { id: PSHH101, tag: PSHH-101, label: "Transmisor Presión SIL 2", zone: field, terminals: ["+", "-"] }
+          - { id: SDV101, tag: SDV-101, label: "Solenoide ESD", zone: field, terminals: ["+", "-"] }
+          - { id: AI101, tag: AI-101, label: "Entrada Analógica SIS", zone: dcs, terminals: ["+", "-"] }
+          - { id: DO101, tag: DO-101, label: "Salida Segura SIS", zone: dcs, terminals: ["+", "-"] }
+        terminals:
+          - { id: JB101, label: "JB-101", zone: junction_box, pins: ["1", "2", "3", "4"] }
+          - { id: TB101, label: "TB-SIS-01", zone: marshalling, pins: ["1", "2", "3", "4"] }
+        wires:
+          - { from: PSHH101.+, to: JB101.1, label: "4-20 mA", kind: shielded }
+          - { from: PSHH101.-, to: JB101.2, kind: shielded }
+          - { from: JB101.1, to: TB101.1, kind: pair }
+          - { from: JB101.2, to: TB101.2, kind: pair }
+          - { from: TB101.1, to: AI101.+, kind: power }
+          - { from: TB101.2, to: AI101.-, kind: power }
+          - { from: DO101.+, to: TB101.3, label: "24 VDC", kind: power }
+          - { from: TB101.3, to: JB101.3, kind: pair }
+          - { from: JB101.3, to: SDV101.+, kind: shielded }
+
+      - id: L-201
+        loop: PSHH-201
+        title: "Lazo SIS PSHH-201 (Compresor C-201A)"
+        devices:
+          - { id: PSHH201, tag: PSHH-201, label: "Presostato Descarga", zone: field, terminals: ["+", "-"] }
+          - { id: DI201, tag: DI-201, label: "Entrada SIS-02", zone: dcs, terminals: ["+", "-"] }
+        terminals:
+          - { id: JB201, label: "JB-201", zone: junction_box, pins: ["1", "2"] }
+          - { id: TB201, label: "TB-SIS-02", zone: marshalling, pins: ["1", "2"] }
+        wires:
+          - { from: PSHH201.+, to: JB201.1, label: "4-20 mA", kind: shielded }
+          - { from: JB201.1, to: TB201.1, kind: pair }
+          - { from: TB201.1, to: DI201.+, kind: power }
+
+      - id: L-301
+        loop: LIC-301
+        title: "Lazo Control Nivel LIC-301 (Contactora TEG)"
+        devices:
+          - { id: LT301, tag: LIC-301, label: "Transmisor Nivel Radar", zone: field, terminals: ["+", "-"] }
+          - { id: AI301, tag: AI-301, label: "Entrada DCS-01", zone: dcs, terminals: ["+", "-"] }
+        terminals:
+          - { id: JB301, label: "JB-301", zone: junction_box, pins: ["1", "2"] }
+        wires:
+          - { from: LT301.+, to: JB301.1, label: "4-20 mA HART", kind: shielded }
+          - { from: JB301.1, to: AI301.+, kind: pair }
+
+      - id: L-401
+        loop: PSHH-401
+        title: "Lazo Alarma Antorcha PSHH-401"
+        devices:
+          - { id: PSHH401, tag: PSHH-401, label: "Presostato Antorcha", zone: field, terminals: ["+", "-"] }
+          - { id: DI401, tag: DI-401, label: "Entrada DCS-02", zone: dcs, terminals: ["+", "-"] }
+        terminals:
+          - { id: JB401, label: "JB-401", zone: junction_box, pins: ["1", "2"] }
+        wires:
+          - { from: PSHH401.+, to: JB401.1, label: "24 VDC", kind: shielded }
+          - { from: JB401.1, to: DI401.+, kind: pair }
+
+    singleLine:
+      title: "Unifilar Eléctrico Planta PTCG-400 (13.2 kV / 400 V / 24 VDC)"
+      elements:
+        - { id: G1, kind: generator, label: "RED 13.2 kV", at: [4, 0] }
+        - { id: T1, kind: transformer, label: "TR-01", specs: "1600 kVA Dyn11", at: [4, 1.4] }
+        - { id: B1, kind: bus, label: "CCM-01", voltage: "400 V", length: 8, at: [4, 2.8] }
+        - { id: QF1, kind: breaker, label: "QF-01", at: [1, 4.0] }
+        - { id: QF2, kind: breaker, label: "QF-02", at: [3, 4.0] }
+        - { id: QF3, kind: breaker, label: "QF-03", at: [5, 4.0] }
+        - { id: QF4, kind: breaker, label: "QF-04", at: [7, 4.0] }
+        - { id: C-201A, kind: motor, label: "C-201A", specs: "315 kW", at: [1, 5.4] }
+        - { id: C-201B, kind: motor, label: "C-201B", specs: "315 kW", at: [3, 5.4] }
+        - { id: P-101A, kind: motor, label: "P-101A", specs: "22 kW", at: [5, 5.4] }
+        - { id: UPS1, kind: ups, label: "UPS-SIS", specs: "30 kVA 24VDC", at: [7, 5.4] }
+      connections:
+        - { from: G1, to: T1 }
+        - { from: T1, to: B1 }
+        - { from: B1, to: QF1 }
+        - { from: B1, to: QF2 }
+        - { from: B1, to: QF3 }
+        - { from: B1, to: QF4 }
+        - { from: QF1, to: C-201A }
+        - { from: QF2, to: C-201B }
+        - { from: QF3, to: P-101A }
+        - { from: QF4, to: UPS1 }
+
+    zones:
+      - { id: Z0, level: 0, label: "Nivel 0 — Proceso y Campo", assets: [V-101, C-201A, C-201B, SDV-101, PSHH-101] }
+      - { id: Z1, level: 1, label: "Nivel 1 — Control Básico y SIS", assets: [PLC-BPCS, SIS-ESD-01] }
+      - { id: Z2, level: 2, label: "Nivel 2 — Supervisión SCADA", assets: [HMI-01, ENG-WS] }
+      - { id: Z3, level: 3, label: "Nivel 3 — Operaciones / DMZ OT", assets: [HIST-01, JUMP-OT] }
+      - { id: Z4, level: 4, label: "Nivel 4 — Red Corporativa IT", assets: [ERP-01, BI-01] }
+    conduits:
+      - { from: Z0, to: Z1, label: "4-20 mA / HART", protocol: HART }
+      - { from: Z1, to: Z2, label: "Modbus TCP", protocol: Modbus }
+      - { from: Z2, to: Z3, label: "OPC-UA TLS", protocol: OPC-UA }
+      - { from: Z3, to: Z4, label: "HTTPS Sólo Salida", protocol: HTTPS }
+
+  lazo_presion:
+    title: "Control de Presión Descarga PIC-201"
+    controller: { label: "PI: 1.8 + 0.4/s" }
+    plant: { num: [12], den: [1, 4.5, 5, 2], label: "G_p(s)" }
+    sensor: { label: "PT-201" }
+
+  lazo_nivel:
+    title: "Control de Nivel Contactora LIC-301"
+    controller: { label: "P: K=2.5" }
+    plant: { num: [2.5], den: [1, 1.5, 0.5], label: "G_L(s)" }
+    sensor: { label: "LT-301" }
+
+blocks:
+  # 1–4: P&IDs por área en hoja normativa IRAM A3 (usando $ref + fromModel)
+  - id: stress_pid_recepcion
+    type: process
+    title: "P&ID Área 100 — Recepción y Separación Primaria"
+    fromModel: { source: "#/defs/planta_gas", area: recepcion }
+    lines:
+      - { from: IN-01.out, to: SDV-101.in, size: '12"', service: PG, number: "101", spec: "600#" }
+      - { from: SDV-101.out, to: V-101.inlet, size: '12"', service: PG, number: "102", spec: "600#" }
+      - { from: V-101.oil_out, to: P-101A.suction, size: '4"', service: HC, number: "103", spec: "300#" }
+      - { from: P-101A.discharge, to: T-101.inlet, size: '4"', service: HC, number: "104", spec: "300#" }
+      - { from: V-101.top, to: PSV-101.in, size: '6"', service: FL, number: "105", spec: "600#" }
+      - { from: V-101.top, to: PSHH-101.s, kind: electric }
+      - { from: V-101.top, to: LSHH-101.s, kind: electric }
+    page:
+      size: A3
+      titleBlock:
+        $ref: "#/defs/cajetin_ptcg"
+        drawing: "PTCG-PID-100"
+        sheet: "1/4"
+      revisions:
+        $ref: "#/defs/revisiones_proyecto"
+      notes:
+        $ref: "#/defs/notas_pid"
+
+  - id: stress_pid_compresion
+    type: process
+    title: "P&ID Área 200 — Compresión y Enfriamiento"
+    fromModel: { source: "#/defs/planta_gas", area: compresion }
+    lines:
+      - { from: V-201.outlet, to: C-201A.suction, size: '10"', service: PG, number: "201", spec: "600#" }
+      - { from: C-201A.discharge, to: E-201.in, size: '8"', service: PG, number: "202", spec: "600#" }
+      - { from: E-201.out, to: C-201B.suction, size: '8"', service: PG, number: "203", spec: "600#" }
+      - { from: C-201B.discharge, to: E-202.shell_in, size: '8"', service: PG, number: "204", spec: "900#" }
+      - { from: E-202.shell_out, to: SDV-201.in, size: '8"', service: PG, number: "205", spec: "900#" }
+    page:
+      size: A3
+      titleBlock:
+        $ref: "#/defs/cajetin_ptcg"
+        drawing: "PTCG-PID-200"
+        sheet: "2/4"
+      revisions:
+        $ref: "#/defs/revisiones_proyecto"
+
+  - id: stress_pid_deshidratacion
+    type: process
+    title: "P&ID Área 300 — Deshidratación con TEG"
+    fromModel: { source: "#/defs/planta_gas", area: deshidratacion }
+    lines:
+      - { from: T-301.overhead, to: D-301.inlet, size: '8"', service: PG, number: "301", spec: "900#" }
+      - { from: D-301.outlet, to: OUT-01.in, size: '8"', service: PG, number: "302", spec: "900#" }
+      - { from: T-301.bottoms, to: E-301.shell_in, size: '3"', service: GL, number: "303", spec: "300#" }
+      - { from: E-301.shell_out, to: R-301.inlet, size: '3"', service: GL, number: "304", spec: "150#" }
+      - { from: P-301.discharge, to: T-301.reflux, size: '2"', service: GL, number: "305", spec: "900#" }
+    page:
+      size: A3
+      titleBlock:
+        $ref: "#/defs/cajetin_ptcg"
+        drawing: "PTCG-PID-300"
+        sheet: "3/4"
+
+  - id: stress_pid_servicios
+    type: process
+    title: "P&ID Área 400 — Servicios y Antorcha"
+    fromModel: { source: "#/defs/planta_gas", area: servicios }
+    lines:
+      - { from: CT-401.outlet, to: P-401.suction, size: '10"', service: CW, number: "401", spec: "150#" }
+    page:
+      size: A4
+      titleBlock:
+        $ref: "#/defs/cajetin_ptcg"
+        profile: compact
+        drawing: "PTCG-PID-400"
+        sheet: "4/4"
+
+  # 5–6: Matriz Causa-Efecto ESD completa + variante color vía extends
+  - id: stress_cause_effect_esd
+    type: cause_effect
+    title: "Matriz Causa-Efecto ESD — Planta PTCG-400 (9 Enclavamientos)"
+    fromModel: "#/defs/planta_gas"
+
+  - id: stress_cause_effect_color
+    extends: stress_cause_effect_esd
+    title: "Matriz Causa-Efecto ESD — Edición Color para Auditoría"
+    theme: color
+
+  # 7–10: 4 Diagramas de Lazo ISA-5.4 derivados del catálogo maestro
+  - id: stress_loop_101
+    type: loop_diagram
+    fromModel: { source: "#/defs/planta_gas", loop: L-101 }
+
+  - id: stress_loop_201
+    type: loop_diagram
+    fromModel: { source: "#/defs/planta_gas", loop: L-201 }
+
+  - id: stress_loop_301
+    type: loop_diagram
+    fromModel: { source: "#/defs/planta_gas", loop: L-301 }
+
+  - id: stress_loop_401
+    type: loop_diagram
+    fromModel: { source: "#/defs/planta_gas", loop: L-401 }
+
+  # 11: Diagrama Unifilar Eléctrico
+  - id: stress_single_line
+    type: single_line
+    fromModel: "#/defs/planta_gas"
+
+  # 12–13: Dos Árboles de Fallas (compuerta OR y variante AND vía extends)
+  - id: stress_fault_tree_or
+    type: fault_tree
+    title: "FTA — Pérdida de Seguridad de Proceso (16 Sensores, Compuerta OR)"
+    fromModel: { source: "#/defs/planta_gas", gate: or, topLabel: "Falla Instrumentación" }
+
+  - id: stress_fault_tree_and
+    extends: stress_fault_tree_or
+    title: "FTA — Falla Simultánea de Instrumentación (Modo Color)"
+    theme: color
+
+  # 14: Arquitectura Purdue / IEC 62443
+  - id: stress_ics_zone
+    type: ics_zone
+    title: "Segmentación Purdue / IEC 62443 — Planta PTCG-400"
+    fromModel: "#/defs/planta_gas"
+
+  # 15–18: Lazos de control derivados de defs
+  - id: stress_ctrl_presion_bloques
+    type: block_diagram
+    fromModel: "#/defs/lazo_presion"
+
+  - id: stress_ctrl_presion_bode
+    type: bode
+    fromModel: "#/defs/lazo_presion"
+
+  - id: stress_ctrl_nivel_polos
+    type: pole_zero
+    fromModel: "#/defs/lazo_nivel"
+
+  - id: stress_ctrl_nivel_bode
+    type: bode
+    fromModel: "#/defs/lazo_nivel"
