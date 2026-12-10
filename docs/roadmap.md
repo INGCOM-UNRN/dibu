@@ -272,16 +272,32 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | ✅ | **P3** | **4.2** Perfiles de cajetín (`ISO`/`IRAM`/`IEEE`) y salida PDF vectorial | Medio | Bajo | Extiende `page` a normas regionales/bilingües y ploteo profesional directo. |
 | ⬜ | **P3** | **6.1** Partición de `dibu-wasm` (`dibu_core.wasm` + shards + monolito Typst) | Bajo | Bajo | Separa coordinador y familias en artefactos `.wasm` independientes sin imports. |
 | ⬜ | **P3** | **6.2** `manifest.json` + router JS streaming y apilado multi-shard | Medio | Bajo | Baja la carga inicial de `dibu-web` a `< 250 KB` gzip cuando el monolito supere `1,5 MB` gzip. |
+| ⬜ | **P0** | **7.1** Exit code estricto en `dibu render`, fachada `dibu-core/src/lib.rs` (`< 150 L`) y paridad JSON Schema/`validar.py` | Bajo | Muy bajo | Evita fallos silenciosos en lotes multi-bloque, despeja el techo de `1.500 L` y alinea `validar.py` con `titleBlock` y namespaces. |
+| ⬜ | **P1** | **7.2** Migración de `167` `ancho_texto` a `c.ancho_texto` y eliminación de `75` `.unwrap()` en prod | Medio | Bajo | Garantiza fidelidad tipográfica con `typography.scale != 1.0` y elimina pánicos en `dibu-wasm`. |
+| ⬜ | **P2** | **7.3** Validaciones anidadas en Rust, equipos ISO 10628 compartidos, `pdf.rs` gradientes y `schemas/` en release | Medio | Bajo | Retira la lógica duplicada de `validar.py`, reduce funciones de `467–842 L` y publica JSON Schemas en releases. |
 
 ---
 
-## 6. Desvíos y Deuda Remanente (Fases 1–4)
+## 6. Auditoría Post-Fase 5: Desvíos, Deuda Remanente y Fase 7 de Endurecimiento
 
-| Ítem | Fase | Tipo | Detalle concreto |
-| :--- | :---: | :---: | :--- |
-| **`molecule` fuera de `Registro::disponer`** | 1.3 | Desvío | `dibu_chem::general::structural::disponer` devuelve `Vec<Ajuste>` (`from`/`angle`/`center`/`start`) y no `Vec<Posicion>`, por lo que `dibu-cli/src/layout.rs` mantiene su rama dedicada. |
-| **Validación de campos anidados aún en Python** | 2.3 | Pendiente | `Registro::validar` valida claves de primer nivel (`type`, desconocidas, `enum`, booleanos string), pero las reglas sobre subcampos (`page`, puertos de `process`, incompatibilidades) siguen sólo en `docs/manual/datos/agentes/validar.py`. |
-| **`properties.type` en JSON Schema** | 2.3 / 4.1 | Pendiente | `esquema_json_tipo` emite `"const": "<alias>"`; conviene cambiarlo a `"enum": ["<alias>", "<dominio>/<alias>"]` para que `yaml-language-server` valide ambos formatos. |
-| **Motor serie-paralelo diferido** | 3.2 | Desvío (YAGNI) | `circuit` (`dibu-math`) sigue siendo el único consumidor; se extraerá al incorporar `rbd` (guardarraíl #2). |
-| **Documentación y `validar.py` para `titleBlock` nuevo** | 4.2 | Pendiente | Agregar `profile`, `lang` y `customFields` a `docs/manual/datos/paginas/pagina-completa.md` y a `_CLAVES_TITLEBLOCK` en `docs/manual/datos/agentes/validar.py` para evitar falsos avisos. |
-| **Publicación de `schemas/*.schema.json` en release** | 2.3 | Pendiente | `dibu schema --out-dir` ya existe en CLI, pero `.github/workflows/release.yml` aún no adjunta los `.schema.json` como artefactos de release. |
+**Snapshot auditado:** `130` archivos `.rs`, `80.063` líneas, `0` archivos `> 1.500 L`, `0` vulnerabilidades/avisos en `cargo audit --deny warnings`.
+
+| Prio | Ítem | Fase origen | Tipo | Evidencia medida y detalle concreto |
+| :---: | :--- | :---: | :---: | :--- |
+| **P0** | **`dibu render` devuelve exit `0` con fallos parciales** | CLI | Bug / Deuda | En `crates/dibu-cli/src/main.rs`, `Cmd::Render` retorna `ExitCode::SUCCESS` si `escritos > 0`, ocultando bloques fallidos en el mismo YAML. |
+| **P0** | **`ancho_texto` libre ignora `Theme::typography` (`96,5%`)** | 2.1 | Deuda | `167` llamadas a `ancho_texto(...)` libre vs `6` a `c.ancho_texto(...)` en producción. Cajas y columnas se subdimensionan si `typography.scale != 1.0`. |
+| **P1** | **`dibu-core/src/lib.rs` al límite (`1.486` L)** | 1–5 | Deuda | A `14` L del techo de `1.500 L`; mezcla `Lienzo`, `Registro`, `!blank` y `apilar_svgs`. Extraer a `lienzo.rs`, `blancos.rs` y `registro.rs`. |
+| **P1** | **Superficie de pánicos en producción (`75` `.unwrap()`)** | General | Riesgo | `75` `.unwrap()` fuera de tests en `23` archivos (`disposicion.rs`: `10`, `estructuras.rs`: `9`, `main.rs`: `9`, `plc.rs`: `7`, `so.rs`: `7`). En WASM abortan la instancia. |
+| **P1** | **Validación de campos anidados aún en Python (`545` L)** | 2.3 / 4.2 | Pendiente | `docs/manual/datos/agentes/validar.py` mantiene reglas de `page`, `titleBlock` y puertos ausentes en `esquema.rs`, y no incluye `profile`/`lang`/`customFields` en `_CLAVES_TITLEBLOCK`. |
+| **P1** | **`properties.type` en JSON Schema** | 2.3 / 4.1 | Pendiente | `esquema_json_tipo` emite `"const": "<alias>"`; cambiar a `"enum": ["<alias>", "<dominio>/<alias>"]` para validar ambos en `yaml-language-server`. |
+| **P2** | **Funciones monolíticas (`467–842` L) y equipos ISO duplicados** | 3.1 / 3.2 | Deuda | `trazar_equipo` (`842 L`), `dibujar_proceso` (`787 L`), `render_alcances` (`605 L`), `render_union` (`591 L`), `dibujar_equipo` (`477 L`). Los equipos ISO 10628 siguen duplicados entre `dibu-sheet` y `dibu-control`. |
+| **P2** | **`pdf.rs` sin gradientes multi-stop ni `<image>`** | 4.2 | Limitación | `crates/dibu-cli/src/pdf.rs` toma sólo el primer stop de `LinearGradient`/`RadialGradient` e ignora `Node::Image`. |
+| **P2** | **Publicación de `schemas/*.schema.json` en release** | 2.3 | Pendiente | `dibu schema --out-dir` ya existe en CLI, pero `.github/workflows/release.yml` no adjunta los `.schema.json` al release. |
+| **P3** | **`molecule` fuera de `Registro::disponer`** | 1.3 | Desvío | `dibu_chem::general::structural::disponer` devuelve `Vec<Ajuste>` (`from`/`angle`/`center`/`start`) y no `Vec<Posicion>`, por lo que `layout.rs` mantiene su rama dedicada. |
+| **P3** | **Motor serie-paralelo diferido** | 3.2 | Desvío (YAGNI) | `circuit` (`dibu-math`) sigue siendo el único consumidor; se extraerá al incorporar `rbd` (guardarraíl #2). |
+
+### Checkpoints de Fase 7 (Endurecimiento)
+
+- **7.1:** `dibu render` devuelve código `!= 0` ante cualquier bloque fallido en un YAML multi-bloque; `crates/dibu-core/src/lib.rs` `< 150` líneas; `validar.py` acepta `profile`/`lang`/`customFields` y `esquema_json_tipo` admite alias y `dominio/tipo`.
+- **7.2:** `0` llamadas a `ancho_texto(...)` libre donde exista `&Lienzo`; `#![warn(clippy::unwrap_used)]` limpio en `dibu-core` y `dibu-wasm` (`0` `.unwrap()` en producción).
+- **7.3:** validaciones anidadas portadas a `dibu-core::esquema`; símbolos ISO 10628 comunes (`tank`, `vessel`, `pump`, `heat_exchanger`, `valve`) compartidos en `dibu_core::simbolos`; `release.yml` publica `schemas/*.schema.json`.
