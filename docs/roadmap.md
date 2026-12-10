@@ -1,6 +1,7 @@
 # Roadmap de Mejora Arquitectónica — `dibu`
 
-**Base auditada:** `main` (`63.967` líneas de Rust en `10` crates, `80` tipos de diagramas registrados, `dibu_wasm.wasm` de `2,3 MB`, `323` artefactos generados en `docs/manual/`).  
+**Base inicial auditada:** `main` (`63.967` líneas de Rust en `10` crates, `80` tipos registrados, `dibu_wasm.wasm` de `2,3 MB`, `323` artefactos en `docs/manual/`).  
+**Última actualización de avance:** `75ab04d` — Fases **1**, **2** y **4** implementadas; Fase **3** implementada con pendientes acotados en **3.1/3.2**; Fases **5** y **6** pendientes.  
 **Documentos relacionados:** [Arquitectura actual](arquitectura/README.md) · [Informe de brechas industriales](industrial.md)
 
 ---
@@ -87,7 +88,7 @@ flowchart LR
 
 ### Fase 1: Higiene y Fronteras de Crates (Corto plazo, bajo riesgo)
 
-#### 1.1 Normalización de `rustfmt`, limpieza de `clippy` y bloqueo en CI
+#### 1.1 Normalización de `rustfmt`, limpieza de `clippy` y bloqueo en CI — ✅ Implementado (`5b1429d`, `9255134`, `f82dbaa`)
 - **Causa raíz:** `.github/workflows/ci.yml:112-133` deja `cargo fmt` y `cargo clippy` como pasos informativos; se acumularon `893` bloques sin formatear, `2` warnings de `[workspace.package]` en `Cargo.toml:20-21` y `15+` warnings de `clippy`.
 - **Solución:**
   1. Heredar `authors.workspace = true` y `repository.workspace = true` en los miembros (o quitarlos de `[workspace.package]`) y corregir los warnings de `clippy` en `dibu-control`, `dibu-plot`, `dibu-sheet` y `dibu-cli/src/layout.rs:196`.
@@ -95,101 +96,92 @@ flowchart LR
   3. Cambiar el job `lint` de `.github/workflows/ci.yml` a `cargo fmt --all --check` y `cargo clippy --workspace --all-targets -- -D warnings`.
 - **Checkpoint medible:** `cargo fmt --all --check` y `cargo clippy --workspace --all-targets -- -D warnings` salen con código `0` en los 3 sistemas operativos de CI.
 
-#### 1.2 Extracción de lectores tipados a `dibu-core` y corte `dibu-math` → `dibu-comp`
+#### 1.2 Extracción de lectores tipados a `dibu-core` y corte `dibu-math` → `dibu-comp` — ✅ Implementado (`be5cca6`, `4eadb75`, `5c42206`)
 - **Causa raíz:** `dibu-comp/src/comun.rs` define utilidades genéricas de lectura de `Bloque` y formateo de errores (`envolver`, `err`, lectores numéricos/listas) que `crates/dibu-math/src/{lib,expr,probabilidad,circuitos,senales}.rs` importan directamente, mientras otros crates reescriben `texto_opt` y `numero` localmente.
 - **Solución:**
   1. Crear `dibu_core::lectura` con lectores tipados conscientes de `!blank` (`str_req`, `str_opt`, `num_req`, `num_opt`, `bool_opt`, `par_coords`, `lista_req`, `envolver_tipo`).
   2. Migrar `dibu-math` y `dibu-comp` a `dibu_core::lectura` y quitar `dibu-comp.workspace = true` de `crates/dibu-math/Cargo.toml`.
-- **Checkpoint medible:** `cargo tree -p dibu-math --edges normal` no incluye `dibu-comp`; reducción de al menos `10` implementaciones duplicadas de `texto_opt`/`numero`/`envolver`.
+- **Checkpoint medible:** `cargo tree -p dibu-math --edges normal` no incluye `dibu-comp`; reducción de al menos `10` implementaciones duplicadas de `texto_opt`/`numero`/`envolver`. *(Nota: `dibu-comp` permanece sólo en `[dev-dependencies]` de `dibu-math` para tests integrados de fixtures).*
 
-#### 1.3 Registro uniforme de `DisponerFn` y desacoplamiento de `dibu layout`
+#### 1.3 Registro uniforme de `DisponerFn` y desacoplamiento de `dibu layout` — ✅ Implementado (`1a838d8`, `8c96163`)
 - **Causa raíz:** `crates/dibu-cli/src/main.rs:13,61` condiciona `dibu layout` a `#[cfg(feature = "sheet")]`, pero `layout.rs` invoca directamente funciones específicas de tres crates (`dibu_sheet::proceso::disponer`, `dibu_control::industrial::disponer`, `dibu_chem::general::structural::disponer`).
 - **Solución:**
   1. Agregar `pub type DisponerFn = fn(&Bloque, bool) -> Result<Vec<Posicion>, ErrorDiagrama>` en `dibu_core::Registro` (`reg.registrar_disposicion("process", ...)`).
   2. Definir en `dibu-cli/Cargo.toml` una feature `layout = ["dep:saphyr-parser"]` activada por `sheet`, `control` y `chem`.
-- **Checkpoint medible:** `cargo test -p dibu-cli --no-default-features --features control` y `--features chem` compilan sin warnings y ejecutan `dibu layout` sobre `instrumentation` y `molecule` respectivamente.
+- **Checkpoint medible:** `cargo test -p dibu-cli --no-default-features --features control` y `--features chem` compilan sin warnings y ejecutan `dibu layout` sobre `instrumentation` y `molecule` respectivamente. *(Desvío menor: `molecule` devuelve `Vec<Ajuste>` con claves químicas `from`/`angle`/`center`/`start` en vez de `Posicion`, por lo que `layout.rs` mantiene su despacho directo mientras `process` e `instrumentation` usan `Registro::disponer`).*
 
 ---
 
 ### Fase 2: Núcleo Explícito, Parser YAML Unificado y JSON Schema (Mediano plazo)
 
-#### 2.1 Sustitución de `thread_local!` por `ContextoRender` explícito
+#### 2.1 Sustitución de `thread_local!` por `ContextoRender` explícito — ✅ Implementado (`2309c0a`, `7862993`)
 - **Causa raíz:** `Lienzo` y `RenderFn` se diseñaron antes de incorporar `Tipografia` escalable por theme, `!blank` numérico y el modo `page`; esas tres capacidades se agregaron mediante variables globales en TLS (`dibu-core/src/lib.rs:51,143,317`), y el patrón se copió en `dibu-cs` (`objetos.rs:227`, `recursion.rs:605`).
 - **Solución:**
-  1. Incorporar `ContextoRender` dentro de `Lienzo` (conteniendo `Theme`, `area_pagina: Option<Punto>` y `numeros_en_blanco: Vec<f64>`), exponiendo métodos `c.ancho_texto(...)` y `c.area_pagina()`.
-  2. Reemplazar `LENGUAJE` en `objetos.rs` y `PARTIDO` en `recursion.rs` por campos en los structs de estado local de cada renderizador.
-- **Checkpoint medible:** `grep -rn "thread_local!" crates/dibu-core crates/dibu-cs` devuelve `0` coincidencias; un test concurrente con `std::thread::scope` renderiza simultáneamente bloques con distintos `theme`, `page` y `!blank` sin interferencia.
+  1. Incorporar `ContextoRender` dentro de `Lienzo` (conteniendo `escala_tipografia`, `factor_ancho`, `area_pagina: Option<Punto>` y `numeros_en_blanco: Vec<f64>`), exponiendo métodos `c.ancho_texto(...)` y `c.area_pagina()`.
+  2. Reemplazar `LENGUAJE` en `objetos.rs` y `PARTIDO` en `recursion.rs` por campos/parámetros explícitos.
+- **Checkpoint medible:** `grep -rn "thread_local!" crates/dibu-core crates/dibu-cs` devuelve `0` coincidencias; test concurrente `render_concurrente_con_theme_page_y_blank_sin_interferencia` con `std::thread::scope` en verde. *(Desvío menor: la función libre `dibu_core::ancho_texto` se conserva con factores base `(1.0, 0.62)` para retrocompatibilidad).*
 
-#### 2.2 Unificación del parser YAML 1.2 sobre `saphyr` con ubicación `línea:columna`
+#### 2.2 Unificación del parser YAML 1.2 sobre `saphyr` con ubicación `línea:columna` — ✅ Implementado (`c69efcb`)
 - **Causa raíz:** `dibu-core` depende de `serde_yaml = "0.9"` (archivado), que descarta las posiciones del texto fuente al convertir a `serde_json::Value` y obliga a mantener `saphyr-parser` por separado en `dibu-cli`.
 - **Solución:**
-  1. Implementar `leer_bloques_con_span` en `dibu-core` directamente sobre eventos de `saphyr-parser` (con soporte nativo de YAML 1.2 y del tag `!blank`).
-  2. Adjuntar un mapa opcional `ruta_clave -> (linea, columna)` al bloque parseado para enriquecer `ErrorDiagrama` en CLI y en el editor web (`dibu-wasm`).
-  3. Retirar `serde_yaml` de `[workspace.dependencies]`.
-- **Checkpoint medible:** `cargo tree --workspace | grep serde_yaml` vacío; ante un error en un bloque YAML, `dibu render` y `dibu-wasm` informan `línea:columna` exacta del campo inválido.
+  1. Implementar `leer_bloques_con_span` en `dibu-core` (`crates/dibu-core/src/yaml.rs`) directamente sobre eventos de `saphyr-parser` (con soporte nativo de YAML 1.2, anchors/aliases, merge `<<` y tag `!blank`).
+  2. Adjuntar `spans: BTreeMap<String, Ubicacion>` en `BloqueConSpan` para enriquecer `ErrorDiagrama` en CLI y en `dibu-wasm` (`line`/`column`).
+  3. Retirar `serde_yaml` de `[workspace.dependencies]` y de todos los crates.
+- **Checkpoint medible:** `cargo tree --workspace | grep serde_yaml` vacío; `dibu render` y `dibu-wasm` informan `línea:columna` exacta ante errores sintácticos y de campo. *(Desvío menor: `ErrorDiagrama` conserva el campo `.0: String` por retrocompatibilidad y ubica errores semánticos emparejando claves citadas contra `spans`, con fallback al inicio del bloque).*
 
-#### 2.3 Esquemas JSON Schema autogenerados desde Rust y validación nativa (`--strict` / WASM)
+#### 2.3 Esquemas JSON Schema autogenerados desde Rust y validación nativa (`--strict` / WASM) — ✅ Implementado con pendientes menores (`c6c2e35`, `6dec2c0`, `56d7447`, `2a7b906`)
 - **Causa raíz:** `docs/manual/generar.py` deduce el esquema leyendo archivos `.rs` con expresiones regulares (`RE_CLAVE`, `RE_GET`), genera un formato JSON propietario (`esquema.json`) que no es consumible por servidores de lenguaje YAML estándar, y deja fuera de validación a `dibu-wasm` (`dibu-web`, `dibu-myst`, `dibu-typst`).
 - **Solución:**
-  1. Definir descriptores tipados `EsquemaTipo` en `dibu-core` (derivados de los structs `Spec` de entrada o tablas estáticas `&'static`, manteniendo `schemars` detrás de una feature `schema` de CLI para no aumentar el peso de `dibu_wasm.wasm`).
-  2. Exportar **JSON Schema (Draft 2020-12)** por tipo (`schemas/<tipo>.schema.json` y un esquema unión discriminado por `type`) mediante `dibu schema`, alimentando autocompletado en `dibu-web` (Monaco/CodeMirror), VS Code (`yaml-language-server`) y generación estructurada en agentes de IA.
-  3. Implementar `Registro::validar(bloque) -> Vec<Aviso>` en Rust para `dibu render --strict`, `dibu batch` y `dibu_wasm::validate`, retirando el escaneo por regex de `docs/manual/generar.py`.
-- **Checkpoint medible:** Eliminación de `RE_CLAVE`/`RE_GET`/`RE_LECTOR` en `docs/manual/generar.py`; generación automática de JSON Schema válido (verificado contra Draft 2020-12) para los `80+` tipos y paridad `100%` de avisos entre CLI y WASM.
+  1. Definir descriptores estáticos `EsquemaTipo` en `dibu-core` (`esquema.rs`) y registrar tablas tipadas en todos los crates de dominio (`80` tipos, sin requerir `schemars`).
+  2. Exportar **JSON Schema (Draft 2020-12)** por tipo (`--type`, `--out-dir`) y unión mediante `dibu schema`, más `--introspect` para `docs/manual/generar.py`.
+  3. Implementar `Registro::validar` / `validar_con_span` para `dibu render --strict`, `dibu batch --strict` y `dibu_wasm::validate` / `dibu_validate`, retirando `RE_CLAVE`/`RE_GET`/`RE_LECTOR` de `docs/manual/generar.py`.
+- **Checkpoint medible:** `0` coincidencias de `RE_CLAVE`/`RE_GET`/`RE_LECTOR` en `docs/manual/generar.py`; JSON Schema Draft 2020-12 verificado para los `80` tipos; paridad `100%` de avisos de primer nivel entre CLI y WASM. *(Pendiente: portar a Rust las validaciones de subcampos anidados de `validar.py` y publicar artefactos `schemas/*.schema.json` en release).*
 
 ---
 
 ### Fase 3: Arquitectura en 3 Capas, Motores Compartidos y Rendimiento (Mediano/Largo plazo)
 
-#### 3.1 Partición de monolitos en tres capas (`Spec` → `Solver/Layout` → `SvgRenderer`)
+#### 3.1 Partición de monolitos en tres capas (`Spec` → `Solver/Layout` → `SvgRenderer`) — 🟡 Parcial (`137df13`, `0ae1572`, `084b128`, `935491a`, `816d7fb`, `51dcb07`)
 - **Causa raíz:** En los `6` archivos mayores (`3.200` a `5.027` líneas), la validación de `serde_json::Value`, la simulación algorítmica/física y el formateo de tags `<path>`/`<text>` conviven en las mismas funciones, obligando a testear matemática mediante búsquedas de subcadenas en el SVG.
-- **Solución:**
-  1. Estandarizar en los tipos algorítmicos y físicos el pipeline de tres etapas:
-     - **`Spec` (Parser/Validator):** deserializa y valida rangos/unidades desde `Bloque` (resolviendo marcas `!blank`).
-     - **`Solver` / `Layout`:** función pura `fn resolver(&Spec) -> ModeloResuelto` testeable directamente en Rust (raíces, pH, MCS, trazas, coordenadas) sin instanciar `Lienzo`.
-     - **`Renderer`:** traduce `ModeloResuelto` a primitivas semánticas de `Lienzo`. *(En diagramas puramente declarativos como `single_line` o `byte_layout`, la capa intermedia se reduce al cálculo geométrico `Layout`).*
-  2. Dividir los `6` monolitos bajo esta frontera:
-     - `crates/dibu-sheet/src/proceso/` → `spec.rs`, `puertos.rs`, `ruteo.rs`, `simbolos.rs`, `valvulas.rs`, `tabla.rs`.
-     - `crates/dibu-cs/src/lineal/` y `algos/` → un submódulo por estructura con `solver` separado de `render`.
-     - `crates/dibu-chem/src/general/` → separar cálculo químico (`equilibrio`, `cinetica`, `estereoquimica`) del trazado SVG.
-- **Checkpoint medible:** Ningún archivo `.rs` supera `1.500` líneas; los solvers matemáticos/algorítmicos cuentan con tests unitarios sobre `ModeloResuelto` independientes del SVG y `0` diffs visuales en los `898` SVGs de fixtures.
+- **Estado actual:**
+  - **Completado:** todos los monolitos `> 1.500` líneas (`proceso.rs`, `lineal.rs`, `algos.rs`, `recursion.rs`, `objetos.rs`, `structural.rs`, `plots.rs`, `chem.rs`, `inorganica.rs`, `industrial.rs`) fueron divididos en submódulos temáticos; **`0` archivos `.rs` superan `1.500` líneas** (máximo actual: `1.442` en `dibu-cs/src/esquemas.rs`) con **`0` diffs visuales** en los `323` archivos del manual y fixtures.
+  - **Pendiente (desvío):** la partición de `dibu-cs` y `dibu-chem/general` es modular por archivo, pero varios renderizadores aún mezclan parseo de `Bloque` y cálculo con llamadas directas a `Lienzo` sin una struct intermedia `ModeloResuelto` testeable sin SVG.
 
-#### 3.2 Extracción de motores compartidos basada en duplicación real (Regla de 2+ consumidores)
+#### 3.2 Extracción de motores compartidos basada en duplicación real (Regla de 2+ consumidores) — 🟡 Parcial (`55e0e61`)
 - **Causa raíz:** Varios dominios ya reimplementan la misma geometría o álgebra de grafos por separado, y la expansión hacia `>200` tipos multiplicará esa divergencia si no se consolidan primitivas transversales en crates internos o en `dibu-core`.
-- **Solución:** Extraer motores compartidos únicamente donde existen **al menos dos tipos reales** que los consumen:
-  1. **Motor de layout de árboles jerárquicos (`dibu_core::arbol`):** unifica las `4` implementaciones actuales (`tree`/`call_tree` en `dibu-cs`, `avl`/`bplus_tree`/`heap` en `dibu-comp`, `fault_tree` y `attack_tree` en `dibu-control`) y sirve de base para futuros árboles (`red_black_tree`, `trie`, `huffman`, `segment_tree`).
-  2. **Motor tabular y de grillas con trazas (`dibu_core::tabla`):** factoriza medición de columnas, cebrado, celdas en blanco y flechas de reconstrucción entre `dp_table`, `dijkstra`, `cost_table`, `trace_table` y futuros tipos tabulares (`sequence_alignment`, `string_matching`).
-  3. **Motor de redes serie-paralelo:** generaliza el árbol `series`/`parallel` ya existente en `crates/dibu-math/src/circuitos.rs` para reutilizarlo en diagramas de bloques de confiabilidad (`rbd`, complemento directo de `fault_tree`) y redes equivalentes.
-  4. **Simbología ISA-5.1 / ISO 10628 compartida:** unifica burbujas, actuadores y equipos entre `instrumentation` (`dibu-control`) y `process` (`dibu-sheet`).
-- **Checkpoint medible:** Remoción de las `4` rutinas duplicadas de medición/ubicación de árboles (`sub_w`/`medir`/`ubicar`) a favor de un único motor en `dibu-core`, consumido por `dibu-cs`, `dibu-comp` y `dibu-control`.
+- **Estado actual:**
+  1. **Motor de layout de árboles jerárquicos (`dibu_core::arbol`):** ✅ implementado y consumido por los `4` clientes (`call_tree` en `dibu-cs`, `avl`/`heap` en `dibu-comp`, `fault_tree` y `attack_tree` en `dibu-control`).
+  2. **Motor tabular (`dibu_core::tabla`):** 🟡 primitivas base extraídas en **1.2**, pero pendiente de unificar `dp_table`, `dijkstra`, `cost_table` y `trace_table` (flechas de reconstrucción y cebrado común).
+  3. **Motor de redes serie-paralelo:** ⬜ diferido por regla de 2+ consumidores (`circuit` es hoy el único consumidor hasta incorporar `rbd`).
+  4. **Simbología ISA-5.1 / ISO 10628 compartida:** ⬜ pendiente de unificar entre `instrumentation` (`dibu-control`) y `process` (`dibu-sheet`).
 
-#### 3.3 Índice espacial para cruces de líneas y paralelismo multi-hilo en CLI
-- **Causa raíz:** `trazado_con_saltos` (`crates/dibu-sheet/src/proceso.rs`) busca intersecciones en $O(S^2)$ contra todos los tramos previos, y `dibu sync-md` / `dibu render` procesan bloques en un único hilo.
+#### 3.3 Índice espacial para cruces de líneas y paralelismo multi-hilo en CLI — ✅ Implementado (`08d4271`, `707c8f7`)
+- **Causa raíz:** `trazado_con_saltos` (`crates/dibu-sheet/src/proceso/ruteo.rs`) busca intersecciones en $O(S^2)$ contra todos los tramos previos, y `dibu sync-md` / `dibu render` procesan bloques en un único hilo.
 - **Solución:**
-  1. Indexar segmentos horizontales y verticales en listas ordenadas para consultar cruces ortogonales en $O(\log S + k)$.
-  2. Tras completar **2.1**, paralelizar lotes en `dibu-cli` (`render`, `sync-md`, `batch` por ráfagas) con `rayon`.
-- **Checkpoint medible:** Reducción $\ge 40\%$ del tiempo en `stress_planta_generada_escala` (`576` equipos, `1.008` líneas) y aceleración multi-núcleo verificable en `dibu sync-md`.
+  1. `IndiceTramos` en `proceso/ruteo.rs` indexa segmentos horizontales y verticales ordenados para consultar cruces ortogonales y encimados en $O(\log S + k)$ y elimina la clonación de obstáculos por línea.
+  2. `rayon` en `dibu-cli` paraleliza `render`, `sync-md` y ráfagas de hasta `64` líneas en `batch` preservando orden determinista.
+- **Checkpoint medible:** `stress_planta_generada_escala` bajó de `0.33s` a `0.10s` (`-70%`, superando el objetivo `>= 40%`); tests de workspace y `generar.py --verificar` en verde.
 
 ---
 
 ### Fase 4: Escala >200 Tipos y Salida Profesional (Largo plazo)
 
-#### 4.1 Namespaces por dominio con alias planos retrocompatibles
+#### 4.1 Namespaces por dominio con alias planos retrocompatibles — ✅ Implementado (`c175c65`)
 - **Causa raíz:** Con `>200` tipos en `10+` disciplinas, el espacio plano de `type` producirá colisiones semánticas (p. ej. `complex` en química inorgánica vs variable compleja, `network` en redes IP vs grafos eléctricos).
 - **Solución:**
-  1. Registrar cada tipo en `Registro` bajo su identificador canónico calificado `dominio/tipo` (p. ej. `chem/complex`, `control/fault_tree`, `comp/cache`, `sheet/process`).
-  2. Mantener una tabla congelada de **alias planos** para los `80` tipos actuales y los no ambiguos, conservando compatibilidad total con bloques YAML existentes de `alucarD`, `statics`, MyST y Typst.
-- **Checkpoint medible:** Todo bloque existente renderiza idéntico tanto por alias plano como por `dominio/tipo`, y `dibu list-types` reporta ambos sin colisiones.
+  1. `Registro::en_dominio` registra cada tipo bajo su dominio (`cs`, `comp`, `control`, `chem`, `math`, `sheet`), habilitando tanto `dominio/tipo` como el alias plano retrocompatible en `render`, `disponer`, `esquema`, `validar`, `dibu schema --type` y `dibu list-types --qualified` / `--aliases`.
+- **Checkpoint medible:** `schema_y_validacion::namespaces_dominio_tipo_y_alias_planos_son_identicos` verifica `0` colisiones en `80` pares y paridad byte a byte entre `type: array` y `type: cs/array`. *(Pendiente menor: emitir `"enum": [alias, calificado]` en `properties.type` de `esquema_json_tipo` para que `yaml-language-server` acepte ambos).*
 
-#### 4.2 Perfiles normativos de cajetín (`page`) y exportación profesional a PDF vectorial
-- **Causa raíz:** `crates/dibu-sheet/src/pagina.rs` ya modela los metadatos de ingeniería (`company`, `project`, `drawing`, `revision`, `date`, `drawnBy`, `checkedBy`, `approvedBy`, `scale`, `sheet` y tabla `revisions`), pero su geometría (`180×32 mm`) y sus rótulos en español están fijos en código (`pagina.rs:546-707`), y `dibu-cli` sólo emite `.svg`.
+#### 4.2 Perfiles normativos de cajetín (`page`) y exportación profesional a PDF vectorial — ✅ Implementado con pendiente documental (`2218322`, `75ab04d`)
+- **Causa raíz:** `crates/dibu-sheet/src/pagina.rs` fijaba una única geometría (`180×32 mm`) con rótulos en español y `dibu-cli` sólo emitía `.svg`.
 - **Solución:**
-  1. Incorporar `page.titleBlock.profile` (`iso` por omisión, `iram` 4508, `ieee`/`ansi`, `compact` para A4 docente y `audit` con casillas regulatorias adicionales), `lang: es | en` y `customFields: [{label, value}]` para códigos de activo, seguridad funcional o radioprotección.
-  2. Agregar exportación vectorial directa a PDF en `dibu-cli` (`dibu render plano.yaml --format pdf`, detrás de una feature opcional `pdf` exclusiva de CLI) respetando dimensiones físicas exactas en milímetros (`A0`–`A6`) para impresión y ploteo sin depender de un navegador headless.
-- **Checkpoint medible:** Renderizado verificado de una misma lámina en perfiles `iso`, `iram` e `ieee` (`es`/`en`), y generación de PDF vectorial con dimensiones físicas exactas en `mm` verificadas en tests de integración de `dibu-sheet`.
+  1. Incorporados `page.titleBlock.profile` (`iso`, `iram`, `ieee`/`ansi`, `compact`, `audit`), `lang: es | en` y `customFields: [{label, value}]` en `crates/dibu-sheet/src/pagina.rs`.
+  2. Exportación vectorial directa a PDF (`dibu render --format pdf`) detrás de la feature `pdf` (`svg2pdf`, exclusiva de `dibu-cli`).
+- **Checkpoint medible:** `perfiles_normativos_cajetin_y_custom_fields` (en `laminas.rs`) y `render_pdf_respeta_dimensiones_fisicas_en_mm` (verificando `/MediaBox` exacto de `297×210 mm` para A4 y `420×297 mm` para A3) en verde. *(Pendiente menor: documentar `profile`, `lang` y `customFields` en `docs/manual/datos/paginas/pagina-completa.md` y sumarlos a `_CLAVES_TITLEBLOCK` en `docs/manual/datos/agentes/validar.py`).*
 
 ---
 
-### Fase 5: Base Común y Vistas Derivadas ("Single Source of Truth" Multi-Diagrama)
+### Fase 5: Base Común y Vistas Derivadas ("Single Source of Truth" Multi-Diagrama) — ⬜ Pendiente
 
 #### 5.1 Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) e invalidación canónica en `sync-md`
 - **Causa raíz:** En `crates/dibu-core/src/lib.rs:658-661`, `leer_bloques` reconoce `{blocks: [...]}`, pero descarta el resto del objeto raíz (`obj.remove("blocks")`). Esto fuerza a copiar y pegar la misma función de transferencia en `5` diagramas de control (`fixtures/diagramas_control.yaml`), el mismo lote de procesos en varios algoritmos de planificación (`fixtures/kitchen_sink/kitchen_sink.yaml:1753-1785`), el mismo `page.titleBlock` en todas las láminas de un proyecto, o el bloque entero para generar la variante `blank: true` de un examen. Además, `nombre_svg` calcula el SHA-1 sobre el texto crudo de cada bloque Markdown aislado, por lo que un cambio en datos compartidos no invalidaría `estructura-<hash>.svg`.
@@ -223,7 +215,7 @@ flowchart LR
 
 ---
 
-### Fase 6: Lazy Load WebAssembly en Bloques (`dibu-web` y `dibu-myst`)
+### Fase 6: Lazy Load WebAssembly en Bloques (`dibu-web` y `dibu-myst`) — ⬜ Pendiente
 
 > **Condición de activación y dependencia con Fase 5:** Hoy `dibu_wasm.wasm` completo (`79` tipos) mide `2,3 MB` crudo / `789,3 KB` gzip. En `wasm32-unknown-unknown` stable cada `.wasm` separado incluye su propia memoria lineal y su copia de `std` + `dibu-core` + `serde_json` + parser YAML (`~140–180 KB` gzip de piso fijo por bloque), y `dibu-typst` requiere un único `.wasm` estático sin red. Por eso esta fase se ejecuta **después de las Fases 1.2, 4.1 y 5.2** y se activa en producción para `dibu-web` / `dibu-myst` cuando el monolito supere **`~1,5 MB` gzip** (`~150+` tipos) o se incorpore una familia con solvers pesados.
 
@@ -260,23 +252,37 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 
 ---
 
-## 5. Resumen de Priorización
+## 5. Resumen de Priorización y Estado
 
-| Prioridad | Iniciativa | Esfuerzo | Riesgo de regresión | Valor principal |
-| :---: | :--- | :---: | :---: | :--- |
-| **P0** | **1.1** Compuertas `rustfmt` + `clippy -D warnings` en CI | Bajo | Muy bajo | Frena acumulación de deuda sintáctica y bugs triviales. |
-| **P0** | **1.2** `dibu_core::lectura` y corte `dibu-math` → `dibu-comp` | Bajo | Bajo | Limpia el DAG de crates y unifica lectura con `!blank`. |
-| **P1** | **1.3** `DisponerFn` en `Registro` y feature `layout` independiente | Bajo | Bajo | Habilita `dibu layout` en builds modulares y simplifica nuevos layouts. |
-| **P1** | **2.1** `ContextoRender` explícito (remoción de `thread_local!`) | Medio | Medio | Desbloquea paralelismo seguro y simplifica tests concurrentes. |
-| **P1** | **2.2** Migración `serde_yaml` → `saphyr` con `Span` de error | Medio | Medio | Remueve dependencia archivada y agrega `línea:columna` a errores. |
-| **P1** | **2.3** JSON Schema autogenerado desde Rust + validación en WASM | Medio | Bajo | Autocompletado estándar en web/IDE, agentes IA y fin de regex en `generar.py`. |
-| **P2** | **3.1** Partición `< 1.500 L` en 3 capas (`Spec` → `Solver` → `SVG`) | Medio | Bajo (con golden SVGs) | Permite testear solvers sin SVG y acelera compilación incremental. |
-| **P2** | **3.2** Motores comunes (árboles, tablas DP, serie-paralelo, ISA/ISO) | Medio | Bajo | Elimina duplicación real existente (`4` layouts de árboles, `2` motores P&ID). |
-| **P2** | **5.1** Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) + hash expandido | Medio | Bajo | Evita duplicar datos entre ejercicios/vistas y mantiene `sync-md` exacto. |
-| **P2** | **4.1** Namespaces `dominio/tipo` + tabla de alias planos | Bajo | Muy bajo | Evita colisiones semánticas al escalar a `>200` tipos manteniendo retrocompatibilidad. |
-| **P3** | **5.2** Proyectores de dominio (`1` modelo → `N` vistas) + `dibu expand` | Medio | Bajo | Genera suites coherentes (control, planta industrial, digital) desde una base única. |
-| **P3** | **5.3** Validación cruzada de integridad referencial inter-diagrama | Bajo | Muy bajo | Detecta deriva de tags, `SIL`, bornes y buses entre planos de un mismo proyecto. |
-| **P3** | **3.3** Índice ortogonal de cruces + paralelismo con `rayon` en CLI | Bajo | Bajo | Acelera láminas A0 densas y generación masiva de apuntes/manual. |
-| **P3** | **4.2** Perfiles de cajetín (`ISO`/`IRAM`/`IEEE`) y salida PDF vectorial | Medio | Bajo | Extiende `page` a normas regionales/bilingües y ploteo profesional directo. |
-| **P3** | **6.1** Partición de `dibu-wasm` (`dibu_core.wasm` + shards + monolito Typst) | Bajo | Bajo | Separa coordinador y familias en artefactos `.wasm` independientes sin imports. |
-| **P3** | **6.2** `manifest.json` + router JS streaming y apilado multi-shard | Medio | Bajo | Baja la carga inicial de `dibu-web` a `< 250 KB` gzip cuando el monolito supere `1,5 MB` gzip. |
+| Estado | Prioridad | Iniciativa | Esfuerzo | Riesgo | Valor principal |
+| :---: | :---: | :--- | :---: | :---: | :--- |
+| ✅ | **P0** | **1.1** Compuertas `rustfmt` + `clippy -D warnings` en CI | Bajo | Muy bajo | Frena acumulación de deuda sintáctica y bugs triviales. |
+| ✅ | **P0** | **1.2** `dibu_core::lectura` y corte `dibu-math` → `dibu-comp` | Bajo | Bajo | Limpia el DAG de crates y unifica lectura con `!blank`. |
+| ✅ | **P1** | **1.3** `DisponerFn` en `Registro` y feature `layout` independiente | Bajo | Bajo | Habilita `dibu layout` en builds modulares y simplifica nuevos layouts. |
+| ✅ | **P1** | **2.1** `ContextoRender` explícito (remoción de `thread_local!`) | Medio | Medio | Desbloquea paralelismo seguro y simplifica tests concurrentes. |
+| ✅ | **P1** | **2.2** Migración `serde_yaml` → `saphyr` con `Span` de error | Medio | Medio | Remueve dependencia archivada y agrega `línea:columna` a errores. |
+| ✅ | **P1** | **2.3** JSON Schema autogenerado desde Rust + validación en WASM | Medio | Bajo | Autocompletado estándar en web/IDE, agentes IA y fin de regex en `generar.py`. |
+| 🟡 | **P2** | **3.1** Partición `< 1.500 L` en 3 capas (`Spec` → `Solver` → `SVG`) | Medio | Bajo | `0` archivos `> 1.500 L`; pendiente formalizar `ModeloResuelto` en `dibu-cs` y `dibu-chem/general`. |
+| 🟡 | **P2** | **3.2** Motores comunes (árboles, tablas DP, serie-paralelo, ISA/ISO) | Medio | Bajo | `dibu_core::arbol` unificado (`4` clientes); pendientes tablas DP, serie-paralelo (`rbd`) y simbología ISA/ISO. |
+| ⬜ | **P2** | **5.1** Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) + hash expandido | Medio | Bajo | Evita duplicar datos entre ejercicios/vistas y mantiene `sync-md` exacto. |
+| ✅ | **P2** | **4.1** Namespaces `dominio/tipo` + tabla de alias planos | Bajo | Muy bajo | Evita colisiones semánticas al escalar a `>200` tipos manteniendo retrocompatibilidad. |
+| ⬜ | **P3** | **5.2** Proyectores de dominio (`1` modelo → `N` vistas) + `dibu expand` | Medio | Bajo | Genera suites coherentes (control, planta industrial, digital) desde una base única. |
+| ⬜ | **P3** | **5.3** Validación cruzada de integridad referencial inter-diagrama | Bajo | Muy bajo | Detecta deriva de tags, `SIL`, bornes y buses entre planos de un mismo proyecto. |
+| ✅ | **P3** | **3.3** Índice ortogonal de cruces + paralelismo con `rayon` en CLI | Bajo | Bajo | `-70%` en `stress_planta_generada_escala` y lotes paralelos en CLI. |
+| ✅ | **P3** | **4.2** Perfiles de cajetín (`ISO`/`IRAM`/`IEEE`) y salida PDF vectorial | Medio | Bajo | Extiende `page` a normas regionales/bilingües y ploteo profesional directo. |
+| ⬜ | **P3** | **6.1** Partición de `dibu-wasm` (`dibu_core.wasm` + shards + monolito Typst) | Bajo | Bajo | Separa coordinador y familias en artefactos `.wasm` independientes sin imports. |
+| ⬜ | **P3** | **6.2** `manifest.json` + router JS streaming y apilado multi-shard | Medio | Bajo | Baja la carga inicial de `dibu-web` a `< 250 KB` gzip cuando el monolito supere `1,5 MB` gzip. |
+
+---
+
+## 6. Desvíos y Deuda Remanente (Fases 1–4)
+
+| Ítem | Fase | Tipo | Detalle concreto |
+| :--- | :---: | :---: | :--- |
+| **`molecule` fuera de `Registro::disponer`** | 1.3 | Desvío | `dibu_chem::general::structural::disponer` devuelve `Vec<Ajuste>` (`from`/`angle`/`center`/`start`) y no `Vec<Posicion>`, por lo que `dibu-cli/src/layout.rs` mantiene su rama dedicada. |
+| **Validación de campos anidados aún en Python** | 2.3 | Pendiente | `Registro::validar` valida claves de primer nivel (`type`, desconocidas, `enum`, booleanos string), pero las reglas sobre subcampos (`page`, puertos de `process`, incompatibilidades) siguen sólo en `docs/manual/datos/agentes/validar.py`. |
+| **`properties.type` en JSON Schema** | 2.3 / 4.1 | Pendiente | `esquema_json_tipo` emite `"const": "<alias>"`; conviene cambiarlo a `"enum": ["<alias>", "<dominio>/<alias>"]` para que `yaml-language-server` valide ambos formatos. |
+| **Separación `Solver` → `ModeloResuelto` en `dibu-cs` y `dibu-chem/general`** | 3.1 | Pendiente | Se cumplió el límite `< 1.500` líneas en todo el workspace, pero varios renderizadores de `dibu-cs` y `dibu-chem/general` todavía calculan y emiten a `Lienzo` en la misma función. |
+| **Motores compartidos restantes** | 3.2 | Pendiente | Falta extender `dibu_core::tabla` a trazas DP/grafos (`dp_table`, `dijkstra`, `cost_table`, `trace_table`), unificar simbología ISA-5.1/ISO 10628 entre `instrumentation` y `process`, y extraer serie-paralelo cuando se sume `rbd`. |
+| **Documentación y `validar.py` para `titleBlock` nuevo** | 4.2 | Pendiente | Agregar `profile`, `lang` y `customFields` a `docs/manual/datos/paginas/pagina-completa.md` y a `_CLAVES_TITLEBLOCK` en `docs/manual/datos/agentes/validar.py` para evitar falsos avisos. |
+| **Publicación de `schemas/*.schema.json` en release** | 2.3 | Pendiente | `dibu schema --out-dir` ya existe en CLI, pero `.github/workflows/release.yml` aún no adjunta los `.schema.json` como artefactos de release. |
