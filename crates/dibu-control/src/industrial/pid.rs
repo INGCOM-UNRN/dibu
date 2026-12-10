@@ -803,8 +803,18 @@ pub(super) fn dibujar_instrumento(
             5..=6 => 7.0,
             _ => 6.0,
         };
-        c.t(x, y - 4.0, &letras, tam_l, 700, "textMain", "middle", SANS);
-        c.t(
+        c.t_halo(
+            x,
+            y - 4.0,
+            &letras,
+            tam_l,
+            700,
+            "textMain",
+            "middle",
+            SANS,
+            2.6,
+        );
+        c.t_halo(
             x,
             y + r * 0.55,
             &num,
@@ -813,6 +823,7 @@ pub(super) fn dibujar_instrumento(
             "textMain",
             "middle",
             SANS,
+            2.6,
         );
     }
     Ok(Pieza {

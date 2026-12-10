@@ -605,9 +605,61 @@ impl Lienzo {
         ancla: &str,
         fuente: &str,
     ) {
+        self.t_interno(x, y, texto, size, peso, color, ancla, fuente, None);
+    }
+
+    /// Igual que [`Self::t`], pero con un borde del color de fondo (`paint-order="stroke fill"`)
+    /// para que el texto siga siendo legible al superponerse con círculos, contornos o líneas.
+    #[allow(clippy::too_many_arguments)]
+    pub fn t_halo(
+        &mut self,
+        x: f64,
+        y: f64,
+        texto: &str,
+        size: f64,
+        peso: u16,
+        color: &str,
+        ancla: &str,
+        fuente: &str,
+        grosor_halo: f64,
+    ) {
+        self.t_interno(
+            x,
+            y,
+            texto,
+            size,
+            peso,
+            color,
+            ancla,
+            fuente,
+            Some(grosor_halo),
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn t_interno(
+        &mut self,
+        x: f64,
+        y: f64,
+        texto: &str,
+        size: f64,
+        peso: u16,
+        color: &str,
+        ancla: &str,
+        fuente: &str,
+        grosor_halo: Option<f64>,
+    ) {
         let fam = self.resolver_fuente(fuente).to_string();
         let sz = self.font_size(size);
         let fill = self.pal.color(color).to_string();
+        let halo = match grosor_halo {
+            Some(w) if w > 0.0 => format!(
+                r#" paint-order="stroke fill" stroke="{}" stroke-width="{}" stroke-linejoin="round""#,
+                self.pal.background,
+                fmt_num_clean(w)
+            ),
+            _ => String::new(),
+        };
         let texto_enmascarado;
         let texto = if !texto.chars().any(es_marca) && !self.ctx.numeros_en_blanco.is_empty() {
             if let Some(m) = ocultar_numeros_en_blanco(&self.ctx.numeros_en_blanco, texto) {
@@ -621,7 +673,7 @@ impl Lienzo {
         };
         if !texto.chars().any(es_marca) {
             self.add(format!(
-                r#"<text x="{x:.1}" y="{y:.1}" text-anchor="{ancla}" font-family="{fam}" font-size="{}" font-weight="{peso}" fill="{fill}">{}</text>"#,
+                r#"<text x="{x:.1}" y="{y:.1}" text-anchor="{ancla}" font-family="{fam}" font-size="{}" font-weight="{peso}" fill="{fill}"{halo}>{}</text>"#,
                 fmt_num_clean(sz),
                 esc(texto)
             ));
@@ -672,7 +724,7 @@ impl Lienzo {
                 self.vacio(xi + 1.0, xi + w - 1.0, y + 1.0);
             } else {
                 self.add(format!(
-                    r#"<text x="{xi:.1}" y="{y:.1}" text-anchor="start" font-family="{fam}" font-size="{}" font-weight="{peso}" fill="{fill}" xml:space="preserve">{}</text>"#,
+                    r#"<text x="{xi:.1}" y="{y:.1}" text-anchor="start" font-family="{fam}" font-size="{}" font-weight="{peso}" fill="{fill}"{halo} xml:space="preserve">{}</text>"#,
                     fmt_num_clean(sz),
                     esc(t)
                 ));

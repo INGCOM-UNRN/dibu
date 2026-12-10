@@ -513,13 +513,33 @@ fn dibujar_fta(c: &mut Lienzo, n: &NodoFta, es_raiz: bool, blank: bool, max_y: &
             r#"<circle cx="{:.1}" cy="{cy:.1}" r="{r}" fill="{}" stroke="{}" stroke-width="1.5"/>"#,
             n.x, c.pal.background, c.pal.stroke_main
         ));
-        c.t(n.x, cy - 2.0, &n.id, 8.5, 700, "textMain", "middle", MONO);
+        c.t_halo(
+            n.x,
+            cy - 2.0,
+            &n.id,
+            8.5,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+            3.0,
+        );
         let det = if let Some(lam) = n.lambda {
             format!("λ={}", fmt_prob(lam))
         } else {
             format!("p={}", fmt_prob(n.prob))
         };
-        c.t(n.x, cy + 9.5, &det, 7.2, 400, "textSub", "middle", MONO);
+        c.t_halo(
+            n.x,
+            cy + 9.5,
+            &det,
+            7.2,
+            400,
+            "textSub",
+            "middle",
+            MONO,
+            3.0,
+        );
         *max_y = max_y.max(cy + r + 8.0);
     }
 }

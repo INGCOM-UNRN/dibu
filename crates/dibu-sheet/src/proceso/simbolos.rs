@@ -902,7 +902,17 @@ pub(super) fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
             } else {
                 9.0
             };
-            c.t(x, y + 3.0, &letras, tam, 700, "textMain", "middle", SANS);
+            c.t_halo(
+                x,
+                y + 3.0,
+                &letras,
+                tam,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+                2.6,
+            );
         } else {
             let tam_l = if letras.chars().count() >= 4 {
                 7.2
@@ -910,8 +920,18 @@ pub(super) fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
                 8.5
             };
             let tam_n = (tam_num(&num) - 0.5).max(5.5);
-            c.t(x, y - 1.8, &letras, tam_l, 700, "textMain", "middle", SANS);
-            c.t(
+            c.t_halo(
+                x,
+                y - 1.8,
+                &letras,
+                tam_l,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+                2.6,
+            );
+            c.t_halo(
                 x,
                 y + r * 0.58,
                 &num,
@@ -920,12 +940,23 @@ pub(super) fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
                 "textMain",
                 "middle",
                 SANS,
+                2.6,
             );
         }
     } else {
         let tam = if letras.chars().count() > 3 { 7.5 } else { 9.0 };
-        c.t(x, y - 2.5, &letras, tam, 700, "textMain", "middle", SANS);
-        c.t(
+        c.t_halo(
+            x,
+            y - 2.5,
+            &letras,
+            tam,
+            700,
+            "textMain",
+            "middle",
+            SANS,
+            2.6,
+        );
+        c.t_halo(
             x,
             y + r * 0.62,
             &num,
@@ -934,6 +965,7 @@ pub(super) fn trazar_instrumento(c: &mut Lienzo, i: &Instrumento) {
             "textMain",
             "middle",
             SANS,
+            2.6,
         );
     }
     if i.sil.is_some() || i.voting.is_some() {
