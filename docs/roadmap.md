@@ -283,6 +283,14 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | ✅ | **P0** | **7.1** Exit code estricto en `dibu render`, fachada `dibu-core/src/lib.rs` (`114 L`) y paridad JSON Schema/`validar.py` | Bajo | Muy bajo | Exit `!= 0` ante fallos parciales, `lib.rs` en `114 L` (`blancos.rs`, `lienzo.rs`, `registro.rs`) y `"enum": ["<alias>", "<dominio>/<alias>"]`. |
 | ✅ | **P1** | **7.2** Migración de `123` `ancho_texto` a `c.ancho_texto` y `#![warn(clippy::unwrap_used)]` | Medio | Bajo | `0` llamadas libres a `ancho_texto` donde existe `&Lienzo`; `0` `.unwrap()` en producción en `dibu-core` y `dibu-wasm`. |
 | ✅ | **P2** | **7.3** Validaciones anidadas en `esquema.rs`, símbolos ISO 10628 compartidos y `schemas/` en release | Medio | Bajo | `page`/`titleBlock`/`process` validados en Rust, `5` símbolos ISO 10628 en `dibu_core::simbolos` y `dibu-schemas-<ver>.tar.gz` en `release.yml`. |
+| ⬜ | **P0** | **8.1** Zero-panic en todo el workspace (`65` `.unwrap()` → `0` y `[workspace.lints.clippy]`) | Medio | Bajo | Elimina riesgo de abortar instancias WASM desde shards de familia (`dibu-comp`, `dibu-control`, `dibu-cs`, `dibu-chem`, `dibu-math`). |
+| ⬜ | **P1** | **8.2** Features opcionales en `dibu-core` (`disposicion` fuera de WASM) y poda de exports en shards | Bajo | Bajo | Excluye `1.349 L` de `disposicion.rs` de todos los módulos WASM y achica la carga fría `core + 1 shard`. |
+| ⬜ | **P1** | **8.3** Descomposición de `dibu-cli/src/main.rs` (`459 L`) y top `5` funciones `> 500 L` | Medio | Bajo | Divide el CLI por subcomando y baja `trazar_equipo`, `dibujar_proceso`, `render_alcances`, `render_spectrum` y `render_kinetics` a `< 250 L`. |
+| ⬜ | **P2** | **9.1** Paridad tipográfica `100%` en `41` medidores puros (`Tipografia::ancho_texto`) | Bajo | Muy bajo | Garantiza que tablas, objetos y bloques respeten `typography.scale != 1.0` incluso fuera de `&Lienzo`. |
+| ⬜ | **P2** | **9.2** Puertos/atributos de `process` en Rust y reducción de `validar.py` (`545 L` → `< 80 L`) | Medio | Bajo | Elimina la última fuente de verdad duplicada en Python delegando en `dibu validate --json`. |
+| ⬜ | **P2** | **9.3** Gradientes multi-stop (`Shading`) y `ClipPath` (`W n`) en `pdf.rs` + tests PDF | Medio | Bajo | Cierra las limitaciones vectoriales de exportación PDF (`LinearGradient`/`RadialGradient`/`ClipPath`). |
+| ⬜ | **P3** | **10.1** Cobertura homogénea en `dibu-plot`/`dibu-math`/`dibu-comp` y tests CLI (`render`/`batch`) | Medio | Muy bajo | Eleva crates con baja densidad de tests (`2–14`) y blinda exit codes de CLI ante regresiones. |
+| ⬜ | **P3** | **10.2** Fuzzing / property-based testing sobre YAML, `$ref`, `apilar_svgs` y límites anti-DoS | Medio | Bajo | Verifica robustez ante entradas maliciosas o patológicas en CLI y navegador WASM. |
 
 ---
 
@@ -309,3 +317,59 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 - **7.1 (✅):** `dibu render` devuelve código `!= 0` ante cualquier bloque fallido en un YAML multi-bloque; `crates/dibu-core/src/lib.rs` reducido a **`114` líneas** (`< 150`); `validar.py` acepta `profile`/`lang`/`customFields` y `esquema_json_tipo_calificado` emite `"enum": ["<alias>", "<dominio>/<alias>"]`.
 - **7.2 (✅):** **`0`** llamadas a `ancho_texto(...)` libre donde exista `&Lienzo` (`123` llamadas migradas en `36` archivos; las `41` restantes viven en solvers puros sin `&Lienzo`); `#![cfg_attr(not(test), warn(clippy::unwrap_used))]` limpio en `dibu-core` y `dibu-wasm` (`0` `.unwrap()` en producción).
 - **7.3 (✅):** validaciones anidadas (`page`, `page.titleBlock`, `process`) portadas a `dibu-core::esquema`; `5` símbolos ISO 10628 comunes (`tanque_iso`, `recipiente_iso`, `bomba_iso`, `intercambiador_iso`/`intercambiador_carcasa_tubos_iso`, `valvula_monio_iso`) compartidos en `dibu_core::simbolos` y usados por `dibu-sheet` y `dibu-control`; `release.yml` publica `dibu-<ver>.schema.json` y `dibu-schemas-<ver>.tar.gz`. *(Remanente menor no bloqueante: gradientes multi-stop/`Node::Image` en `pdf.rs` y retiro final de `validar.py`).*
+
+---
+
+## 7. Auditoría Post-Fase 7 y Fases Siguientes (8–10)
+
+**Snapshot auditado (`HEAD` post-Fase 7):** `133` archivos `.rs`, `80.572` líneas totales, `357` `#[test]`, `0` archivos `> 1.500 L`, `10` bloques `unsafe` (todos concentrados en el puente C-ABI de `crates/dibu-wasm/src/lib.rs`), `0` vulnerabilidades/avisos en `cargo audit --deny warnings`.
+
+| Prio | Punto flojo / Oportunidad | Evidencia medida exacta | Fase destino |
+| :---: | :--- | :--- | :---: |
+| **P0** | **`65` `.unwrap()` en producción fuera de `dibu-core`/`dibu-wasm`** | `dibu-comp`: `27` (`estructuras.rs:9`, `so.rs:7`, `arquitectura.rs:3`), `dibu-control`: `13` (`plc.rs:7`, `pid.rs:3`), `dibu-cli`: `10` (`main.rs:9`), `dibu-cs`: `7` (`objetos/render.rs:3`), `dibu-sheet`: `4`, `dibu-chem`: `3`, `dibu-math`: `1`. En WASM (`panic = "abort"`), cualquier `.unwrap()` en un shard aborta la instancia. | **8.1** |
+| **P1** | **`dibu-core` sin features opcionales enlaza `disposicion.rs` en WASM** | `crates/dibu-core/Cargo.toml` no tiene `[features]`; `disposicion.rs` (`1.349 L`) se compila en `dibu_core.wasm` y en los `5` shards aunque `dibu-wasm` nunca expone `layout`. Carga fría actual: `348,8–448,8 KB` gzip. | **8.2** |
+| **P1** | **`35` funciones `>= 250 L` (top `5` de `530–789 L`) y `main()` de `459 L`** | `trazar_equipo` (`789 L`), `dibujar_proceso` (`787 L`), `render_alcances` (`606 L`), `render_spectrum` (`534 L`), `render_kinetics` (`530 L`), `render_matrix_dinamica` (`513 L`), `render_linked_list_inner` (`509 L`), `dibujar_molecula` (`467 L`), `main` (`459 L` en `dibu-cli/src/main.rs`). | **8.3** |
+| **P2** | **`41` llamadas libres a `ancho_texto(...)` en medidores puros** | Solvers/medidores sin `&Lienzo` (`dibu-core/src/tabla.rs`, `dibu-cs/src/objetos/render.rs`, `dibu-control/src/blocks.rs`, `dibu-sheet/src/proceso/tabla.rs`, etc.) ignoran `Theme::typography.scale` y `char_width_factor`. | **9.1** |
+| **P2** | **Reglas de puertos y atributos de `process` aún duplicadas en `validar.py`** | `docs/manual/datos/agentes/validar.py` (`545 L`) mantiene `_PUERTOS_POR_KIND`, `_ATRIB_EXCLUSIVOS` y `_EQUIPOS_PROCESS` fuera de Rust, obligando a sincronización manual. | **9.2** |
+| **P2** | **`pdf.rs` (`298 L`) sin gradientes multi-stop, `Pattern` ni `ClipPath`** | `crates/dibu-cli/src/pdf.rs:170-186` reduce `LinearGradient`/`RadialGradient` al primer stop, ignora `Node::Image` (`L123`) y no emite `ClipPath`/`Mask`. | **9.3** |
+| **P3** | **Densidad de tests desbalanceada y sin fuzzing** | `dibu-plot` (`2` `#[test]`), `dibu-wasm` (`6`), `dibu-math` (`10`), `dibu-comp` (`14`) vs `dibu-cs` (`113`) y `dibu-chem` (`89`). Sin harness de property-based/fuzzing sobre YAML, `$ref` y `apilar_svgs`. | **10.1–10.2** |
+
+### Fase 8 — Zero-Panic en Workspace, Modularidad `dibu-core` y Descomposición de Monolitos
+
+- **8.1 (`P0`) Zero-panic en todo el workspace:**
+  - Reemplazar los `65` `.unwrap()` remanentes en producción por manejo de `ErrorDiagrama` / `if let Some` / `unwrap_or`.
+  - Declarar `[workspace.lints.clippy] unwrap_used = "warn"` (con `#[cfg_attr(test, allow(clippy::unwrap_used))]` en módulos de test) para impedir regresiones en los `10` crates.
+  - **Checkpoint:** `0` `.unwrap()` en código de producción en todo el workspace; `cargo clippy --workspace --lib --bins -- -D warnings` verde.
+- **8.2 (`P1`) Features opcionales en `dibu-core` y poda de shards WASM:**
+  - Introducir `default = ["disposicion"]` en `crates/dibu-core/Cargo.toml`; en `dibu-wasm/Cargo.toml` depender de `dibu-core` con `default-features = false` (excluyendo `disposicion.rs` de `1.349 L` del target `wasm32`).
+  - Evaluar compilar shards de familia con un modo `shard` que omita exports exclusivos del coordinador (`dibu_stack`, `dibu_parse`, `dibu_themes`) conservando `dibu_render_theme`, `dibu_expand`, `dibu_validate` y `dibu_types`.
+  - **Checkpoint:** reducción medible de `dibu_core.wasm` y de los `5` shards en KB gzip, manteniendo `0` imports y `test_wasm_shards.mjs` en verde.
+- **8.3 (`P1`) Descomposición de `dibu-cli/src/main.rs` y funciones `> 500 L`:**
+  - Extraer de `crates/dibu-cli/src/main.rs` (`459 L`) los módulos `cmd_render.rs`, `cmd_batch.rs`, `cmd_sync_md.rs` y `cmd_schema.rs`, dejando `main()` `< 120 L`.
+  - Partir las `5` funciones más largas (`trazar_equipo`, `dibujar_proceso`, `render_alcances`, `render_spectrum`, `render_kinetics`) en helpers temáticos `< 250 L`.
+  - **Checkpoint:** `0` funciones `> 400 L` en `dibu-cli` y en el top 5 refactorizado; `sync-md --verificar` y `docs/manual/generar.py --verificar` sin cambios visuales.
+
+### Fase 9 — Paridad Tipográfica Total, Retiro de `validar.py` y PDF Vectorial Completo
+
+- **9.1 (`P2`) Medición tipográfica `100%` acoplada a `Tipografia`:**
+  - Agregar `Tipografia::ancho_texto(&self, texto: &str, size: f64) -> f64` en `dibu-core/src/theme.rs` y propagar `&Tipografia` a los `41` medidores puros sin `&Lienzo` (`tabla.rs`, `objetos/render.rs`, `blocks.rs`, `proceso/tabla.rs`, `flujo.rs`, `call_tree.rs`, `circuitos.rs`).
+  - **Checkpoint:** `0` llamadas a `ancho_texto(...)` libre en producción en todo el workspace (manteniendo el helper sólo como alias legacy o en tests); test de regresión verificando escalado proporcional con `typography.scale = 1.4`.
+- **9.2 (`P2`) Reglas completas de `process` en Rust y reducción de `validar.py`:**
+  - Portar `_EQUIPOS_PROCESS`, `_PUERTOS_POR_KIND`, `_ATRIB_EXCLUSIVOS` y validación de referencias de `lines[].from/to` a `dibu-core::esquema` (o callback de validación por tipo en `Registro`).
+  - Reducir `docs/manual/datos/agentes/validar.py` (`545 L`) a un wrapper `< 80 L` sobre `dibu validate --json` (o deprecarlo documentando `dibu validate`).
+  - **Checkpoint:** `dibu validate` reporta puertos desconocidos y atributos exclusivos de `process` con `línea:columna`; `validar.py` `< 80 L` sin tablas duplicadas.
+- **9.3 (`P2`) Exportación PDF vectorial completa (`crates/dibu-cli/src/pdf.rs`):**
+  - Implementar `Shading` Type 2 (axial) y Type 3 (radial) en `pdf-writer` para gradientes multi-stop (`LinearGradient`/`RadialGradient`), soporte de `ClipPath` (`W n`) y opacidad por grupo.
+  - Agregar suite de tests de integración PDF validando header `%PDF-1.7`, presencia de operadores de shading/clip y render exitoso de fixtures complejos (`composicion_fase5.yaml`, `laminas/*.yaml`).
+  - **Checkpoint:** gradientes multi-stop y `ClipPath` preservados en `--format pdf`; `>= 5` tests de integración dedicados a PDF en verde.
+
+### Fase 10 — Cobertura Homogénea y Pruebas de Robustez / Fuzzing
+
+- **10.1 (`P3`) Cobertura unitaria homogénea y tests de regresión CLI:**
+  - Elevar cobertura unitaria en los crates menos testeados: `dibu-plot` (`2` → `>= 15` tests), `dibu-math` (`10` → `>= 25`), `dibu-comp` (`14` → `>= 30`).
+  - Agregar tests de integración CLI en `crates/dibu-cli/tests/` para `dibu render` con fallo parcial (verificando exit code `!= 0` de Fase 7.1), `dibu batch` en streaming y `dibu schema --out-dir`.
+  - **Checkpoint:** ningún crate de librería por debajo de `15` tests unitarios/integración; todos los subcomandos CLI cubiertos por tests automáticos.
+- **10.2 (`P3`) Fuzzing / property-based testing y límites anti-DoS:**
+  - Incorporar tests basados en propiedades (`proptest`) o targets `cargo-fuzz` sobre `leer_documento_con_span`, `expandir_documento`, `apilar_svgs` y el parser de expresiones (`dibu-math::expr`).
+  - Fijar cuotas explícitas y configurables (tamaño máximo de entrada YAML en WASM, tope de bloques expandidos tras `extends`/`fromModel`) para prevenir bombas de expansión en navegador.
+  - **Checkpoint:** `10.000+` casos aleatorios sin ningún panic ni OOM en parser/compositor/apilador; tests de cuotas anti-DoS en `dibu-core` y `dibu-wasm`.
