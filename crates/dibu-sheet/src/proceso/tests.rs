@@ -1,4 +1,3 @@
-
 use super::*;
 use dibu_core::Registro;
 use serde_json::json;

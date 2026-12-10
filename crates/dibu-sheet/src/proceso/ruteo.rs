@@ -181,54 +181,150 @@ pub(super) type Caja = (f64, f64, f64, f64);
 /// Margen alrededor de una pieza que una línea automática no toca.
 pub(super) const HOLGURA_LINEA: f64 = 2.0;
 
+/// Índice espacial de tramos ortogonales ordenados por coordenada constante:
+/// `horizontales` ordenado por `y`, `verticales` ordenado por `x`.
+/// Permite consultar cruces ortogonales y solapes paralelos en O(log S + k).
+#[derive(Default)]
+pub(super) struct IndiceTramos {
+    pub(super) horizontales: Vec<(f64, f64, f64)>,
+    pub(super) verticales: Vec<(f64, f64, f64)>,
+}
+
+impl IndiceTramos {
+    pub(super) fn insertar(&mut self, a: Punto, b: Punto, tol: f64) {
+        if (a.1 - b.1).abs() < tol {
+            let y = a.1;
+            let seg = (y, a.0.min(b.0), a.0.max(b.0));
+            let pos = self.horizontales.partition_point(|h| h.0 < y);
+            self.horizontales.insert(pos, seg);
+        }
+        if (a.0 - b.0).abs() < tol {
+            let x = a.0;
+            let seg = (x, a.1.min(b.1), a.1.max(b.1));
+            let pos = self.verticales.partition_point(|v| v.0 < x);
+            self.verticales.insert(pos, seg);
+        }
+    }
+
+    pub(super) fn tiene_encimado_horizontal(&self, y: f64, x0: f64, x1: f64) -> bool {
+        let mut idx = self.horizontales.partition_point(|h| h.0 <= y - 2.0);
+        while idx < self.horizontales.len() {
+            let (hy, hx0, hx1) = self.horizontales[idx];
+            if hy >= y + 2.0 {
+                break;
+            }
+            if x1.min(hx1) - x0.max(hx0) > 4.0 {
+                return true;
+            }
+            idx += 1;
+        }
+        false
+    }
+
+    pub(super) fn tiene_encimado_vertical(&self, x: f64, y0: f64, y1: f64) -> bool {
+        let mut idx = self.verticales.partition_point(|v| v.0 <= x - 2.0);
+        while idx < self.verticales.len() {
+            let (vx, vy0, vy1) = self.verticales[idx];
+            if vx >= x + 2.0 {
+                break;
+            }
+            if y1.min(vy1) - y0.max(vy0) > 4.0 {
+                return true;
+            }
+            idx += 1;
+        }
+        false
+    }
+
+    pub(super) fn cruces_con_horizontal(&self, a: Punto, b: Punto, r: f64, cortes: &mut Vec<f64>) {
+        let (x0, x1) = (a.0.min(b.0), a.0.max(b.0));
+        let lo = x0 + 2.0 * r;
+        let hi = x1 - 2.0 * r;
+        if lo >= hi {
+            return;
+        }
+        let mut idx = self.verticales.partition_point(|v| v.0 <= lo);
+        while idx < self.verticales.len() {
+            let (xc, y0, y1) = self.verticales[idx];
+            if xc >= hi {
+                break;
+            }
+            if a.1 > y0 + r && a.1 < y1 - r {
+                cortes.push((xc - a.0).abs());
+            }
+            idx += 1;
+        }
+    }
+
+    pub(super) fn cruces_con_vertical(&self, a: Punto, b: Punto, r: f64, cortes: &mut Vec<f64>) {
+        let (y0, y1) = (a.1.min(b.1), a.1.max(b.1));
+        let lo = y0 + 2.0 * r;
+        let hi = y1 - 2.0 * r;
+        if lo >= hi {
+            return;
+        }
+        let mut idx = self.horizontales.partition_point(|h| h.0 <= lo);
+        while idx < self.horizontales.len() {
+            let (yc, x0, x1) = self.horizontales[idx];
+            if yc >= hi {
+                break;
+            }
+            if a.0 > x0 + r && a.0 < x1 - r {
+                cortes.push((yc - a.1).abs());
+            }
+            idx += 1;
+        }
+    }
+}
+
 /// Lo que una línea automática evita: las otras piezas (con su rótulo) y las líneas ya
 /// dibujadas.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Entorno<'a> {
-    pub(super) piezas: &'a [Caja],
-    pub(super) lineas: &'a [(Punto, Punto)],
+    pub(super) piezas: &'a [(&'a str, Caja)],
+    pub(super) ignorar: [Option<&'a str>; 2],
+    pub(super) lineas: Option<&'a IndiceTramos>,
 }
 
 impl Entorno<'_> {
     /// Lo malo de un recorrido: cada pieza atravesada pesa más que cada tramo encimado sobre
     /// otra línea.
     pub(super) fn costo(&self, puntos: &[Punto]) -> usize {
-        10 * cruces(puntos, self.piezas) + encimados(puntos, self.lineas)
+        10 * cruces(puntos, self.piezas, self.ignorar) + encimados(puntos, self.lineas)
     }
 }
 
 /// Cuántos tramos del recorrido van encima de una línea ya dibujada (paralelos, a menos de
 /// 2 px, compartiendo más de 4 px).
-pub(super) fn encimados(puntos: &[Punto], lineas: &[(Punto, Punto)]) -> usize {
+pub(super) fn encimados(puntos: &[Punto], lineas: Option<&IndiceTramos>) -> usize {
+    let Some(idx) = lineas else {
+        return 0;
+    };
     puntos
         .windows(2)
         .filter(|t| {
             let (a, b) = (t[0], t[1]);
-            lineas.iter().any(|&(c, d)| {
-                let horiz = |p: Punto, q: Punto| (p.1 - q.1).abs() < 0.5;
-                let vert = |p: Punto, q: Punto| (p.0 - q.0).abs() < 0.5;
-                let solape = |a0: f64, a1: f64, b0: f64, b1: f64| {
-                    a0.max(a1).min(b0.max(b1)) - a0.min(a1).max(b0.min(b1)) > 4.0
-                };
-                (horiz(a, b)
-                    && horiz(c, d)
-                    && (a.1 - c.1).abs() < 2.0
-                    && solape(a.0, b.0, c.0, d.0))
-                    || (vert(a, b)
-                        && vert(c, d)
-                        && (a.0 - c.0).abs() < 2.0
-                        && solape(a.1, b.1, c.1, d.1))
-            })
+            let horiz = (a.1 - b.1).abs() < 0.5;
+            let vert = (a.0 - b.0).abs() < 0.5;
+            (horiz && idx.tiene_encimado_horizontal(a.1, a.0.min(b.0), a.0.max(b.0)))
+                || (vert && idx.tiene_encimado_vertical(a.0, a.1.min(b.1), a.1.max(b.1)))
         })
         .count()
 }
 
 /// Cuántas cajas atraviesa (o roza) el recorrido (tramos ortogonales).
-pub(super) fn cruces(puntos: &[Punto], cajas: &[Caja]) -> usize {
+pub(super) fn cruces(
+    puntos: &[Punto],
+    cajas: &[(&str, Caja)],
+    ignorar: [Option<&str>; 2],
+) -> usize {
     let m = HOLGURA_LINEA;
     cajas
         .iter()
-        .filter(|c| {
+        .filter(|(id, c)| {
+            if ignorar.iter().flatten().any(|ig| ig == id) {
+                return false;
+            }
             let (x0, y0, x1, y1) = (c.0 - m, c.1 - m, c.2 + m, c.3 + m);
             puntos.windows(2).any(|t| {
                 let (a, b) = (t[0], t[1]);
@@ -376,6 +472,8 @@ pub(super) fn rutear(
                     .collect();
                 let entre: Vec<&Caja> = otras
                     .iter()
+                    .filter(|(id, _)| !entorno.ignorar.iter().flatten().any(|ig| ig == id))
+                    .map(|(_, c)| c)
                     .chain(&propias)
                     .filter(|c| c.0 < xb && c.2 > xa)
                     .collect();
@@ -389,7 +487,14 @@ pub(super) fn rutear(
                     };
                     let tocadas: Vec<&Caja> = otras
                         .iter()
-                        .filter(|c| cruces(&[(x, y0), (x, y1)], std::slice::from_ref(*c)) > 0)
+                        .filter(|entry| {
+                            cruces(
+                                &[(x, y0), (x, y1)],
+                                std::slice::from_ref(*entry),
+                                entorno.ignorar,
+                            ) > 0
+                        })
+                        .map(|(_, c)| c)
                         .collect();
                     if tocadas.is_empty() {
                         return x;
@@ -444,16 +549,10 @@ pub(super) fn rutear(
     quitar_colineales(puntos)
 }
 
-/// Un tramo recto de una línea ya dibujada.
-pub(super) struct Tramo {
-    pub(super) a: Punto,
-    pub(super) b: Punto,
-}
-
 /// El `d` de la línea, con un salto (medio círculo) donde cruza un tramo de una línea anterior.
 pub(super) fn trazado_con_saltos(
     puntos: &[Punto],
-    previos: &[Tramo],
+    previos: &IndiceTramos,
     saltar: bool,
 ) -> (String, usize) {
     let r = 4.5;
@@ -465,25 +564,11 @@ pub(super) fn trazado_con_saltos(
         let horizontal = (a.1 - b.1).abs() < 0.05;
         let vertical = (a.0 - b.0).abs() < 0.05;
         let mut cortes: Vec<f64> = Vec::new();
-        if saltar && largo > 0.0 && (horizontal || vertical) {
-            for t in previos {
-                let t_h = (t.a.1 - t.b.1).abs() < 0.05;
-                let t_v = (t.a.0 - t.b.0).abs() < 0.05;
-                if horizontal && t_v {
-                    let (y0, y1) = (t.a.1.min(t.b.1), t.a.1.max(t.b.1));
-                    let (x0, x1) = (a.0.min(b.0), a.0.max(b.0));
-                    let xc = t.a.0;
-                    if a.1 > y0 + r && a.1 < y1 - r && xc > x0 + 2.0 * r && xc < x1 - 2.0 * r {
-                        cortes.push((xc - a.0).abs());
-                    }
-                } else if vertical && t_h {
-                    let (x0, x1) = (t.a.0.min(t.b.0), t.a.0.max(t.b.0));
-                    let (y0, y1) = (a.1.min(b.1), a.1.max(b.1));
-                    let yc = t.a.1;
-                    if a.0 > x0 + r && a.0 < x1 - r && yc > y0 + 2.0 * r && yc < y1 - 2.0 * r {
-                        cortes.push((yc - a.1).abs());
-                    }
-                }
+        if saltar && largo > 0.0 {
+            if horizontal {
+                previos.cruces_con_horizontal(a, b, r, &mut cortes);
+            } else if vertical {
+                previos.cruces_con_vertical(a, b, r, &mut cortes);
             }
         }
         cortes.sort_by(f64::total_cmp);

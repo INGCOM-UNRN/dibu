@@ -367,9 +367,9 @@ fn dibujar_proceso(
                 .map(|i| (i.id.as_str(), (i.x - i.r, i.y - i.r, i.x + i.r, i.y + i.r))),
         )
         .collect();
-    let mut previos: Vec<Tramo> = Vec::new();
+    let mut previos = IndiceTramos::default();
     // Todas las líneas ya dibujadas (también las señales), para no encimarse con ellas.
-    let mut dibujadas: Vec<(Punto, Punto)> = Vec::new();
+    let mut dibujadas = IndiceTramos::default();
     let mut rotulos: Vec<(f64, f64, String, bool)> = Vec::new();
     let mut rombos: Vec<(f64, f64, String)> = Vec::new();
     let mut ancho = ancho_dibujo;
@@ -463,15 +463,13 @@ fn dibujar_proceso(
             }
         }
         // Las otras piezas (con su rótulo), para no atravesarlas.
-        let propias = [a.pieza.as_ref(), z.pieza.as_ref()];
-        let otras: Vec<Caja> = obstaculos
-            .iter()
-            .filter(|(id, _)| !propias.iter().flatten().any(|p| p.id() == *id))
-            .map(|(_, c)| *c)
-            .collect();
         let entorno = Entorno {
-            piezas: &otras,
-            lineas: &dibujadas,
+            piezas: &obstaculos,
+            ignorar: [
+                a.pieza.as_ref().map(Pieza::id),
+                z.pieza.as_ref().map(Pieza::id),
+            ],
+            lineas: Some(&dibujadas),
         };
         let puntos = rutear(&a, &z, &via, ruta.as_deref(), tramo, Auto::Normal, entorno);
         if let Some(m) = marcas.as_deref_mut() {
@@ -504,10 +502,12 @@ fn dibujar_proceso(
         }
         if es_canieria(tipo) {
             for w in puntos.windows(2) {
-                previos.push(Tramo { a: w[0], b: w[1] });
+                previos.insertar(w[0], w[1], 0.05);
             }
         }
-        dibujadas.extend(puntos.windows(2).map(|w| (w[0], w[1])));
+        for w in puntos.windows(2) {
+            dibujadas.insertar(w[0], w[1], 0.5);
+        }
         // El tramo más largo lleva el número de línea (a un tercio) y el de corriente (a dos).
         let largo = |w: &[Punto]| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
         let seg = puntos
