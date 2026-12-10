@@ -1,0 +1,1389 @@
+use super::*;
+
+// ---------------------------------------------------------------------------
+// Diagrama de flujo: secuencia, decisión y repetición
+// ---------------------------------------------------------------------------
+
+pub(super) const SEP_FLUJO: f64 = 26.0;
+pub(super) const ALTO_ROMBO: f64 = 60.0;
+pub(super) const MAX_PROF_FLUJO: usize = 64;
+
+pub(super) enum PasoFlujo {
+    Proceso {
+        texto: String,
+        en_blanco: bool,
+    },
+    Io {
+        texto: String,
+        en_blanco: bool,
+    },
+    Si {
+        texto: String,
+        a: Vec<PasoFlujo>,
+        b: Vec<PasoFlujo>,
+        en_blanco: bool,
+    },
+    Mientras {
+        texto: String,
+        a: Vec<PasoFlujo>,
+        en_blanco: bool,
+    },
+    /// `do … while`: el cuerpo se ejecuta antes de evaluar la condición.
+    Repetir {
+        texto: String,
+        a: Vec<PasoFlujo>,
+        en_blanco: bool,
+    },
+    /// `break`, `continue` o `return`: un salto a la salida o a la condición del lazo más interno,
+    /// o al final de la función.
+    Salto {
+        tipo: TipoSalto,
+        texto: String,
+        en_blanco: bool,
+    },
+    /// `try` con sus `except`, `else` y `finally`, y si se propaga una excepción no capturada.
+    Intentar {
+        cuerpo: Vec<PasoFlujo>,
+        manejadores: Vec<(String, Vec<PasoFlujo>)>,
+        sino: Vec<PasoFlujo>,
+        limpieza: Vec<PasoFlujo>,
+        propaga: bool,
+    },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum TipoSalto {
+    Break,
+    Continue,
+    Return,
+}
+
+impl PasoFlujo {
+    pub(super) fn es_salto(&self) -> bool {
+        matches!(self, Self::Salto { .. })
+    }
+}
+
+/// Si la lista termina en un salto: entonces no hay arista hacia lo que sigue.
+pub(super) fn termina_en_salto(pasos: &[PasoFlujo]) -> bool {
+    pasos.last().is_some_and(PasoFlujo::es_salto)
+}
+
+/// Los `break` y `continue` que salen de este lazo (no de uno anidado): uno por carril.
+pub(super) fn saltos_del_lazo(pasos: &[PasoFlujo]) -> usize {
+    pasos
+        .iter()
+        .map(|p| match p {
+            PasoFlujo::Salto { tipo, .. } if *tipo != TipoSalto::Return => 1,
+            PasoFlujo::Si { a, b, .. } => saltos_del_lazo(a) + saltos_del_lazo(b),
+            _ => 0,
+        })
+        .sum()
+}
+
+/// Los `return` de todo el diagrama: van al final de la función, por un carril cada uno.
+pub(super) fn retornos_flujo(pasos: &[PasoFlujo]) -> usize {
+    pasos
+        .iter()
+        .map(|p| match p {
+            PasoFlujo::Salto {
+                tipo: TipoSalto::Return,
+                ..
+            } => 1,
+            PasoFlujo::Si { a, b, .. } => retornos_flujo(a) + retornos_flujo(b),
+            PasoFlujo::Mientras { a, .. } | PasoFlujo::Repetir { a, .. } => retornos_flujo(a),
+            _ => 0,
+        })
+        .sum()
+}
+
+pub(super) const PASO_CARRIL: f64 = 8.0;
+
+/// El ancho extra, a la derecha de un lazo, para los carriles de sus saltos.
+pub(super) fn ancho_carriles(n: usize) -> f64 {
+    if n == 0 {
+        0.0
+    } else {
+        8.0 + n as f64 * PASO_CARRIL
+    }
+}
+
+impl PasoFlujo {
+    pub(super) fn texto(&self) -> &str {
+        match self {
+            Self::Proceso { texto, .. }
+            | Self::Io { texto, .. }
+            | Self::Si { texto, .. }
+            | Self::Mientras { texto, .. }
+            | Self::Repetir { texto, .. }
+            | Self::Salto { texto, .. } => texto,
+            Self::Intentar { .. } => "",
+        }
+    }
+
+    pub(super) fn en_blanco(&self) -> bool {
+        match self {
+            Self::Proceso { en_blanco, .. }
+            | Self::Io { en_blanco, .. }
+            | Self::Si { en_blanco, .. }
+            | Self::Mientras { en_blanco, .. }
+            | Self::Repetir { en_blanco, .. }
+            | Self::Salto { en_blanco, .. } => *en_blanco,
+            Self::Intentar { .. } => false,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct MedidaFlujo {
+    pub(super) izq: f64,
+    pub(super) der: f64,
+    pub(super) alto: f64,
+}
+
+/// Dónde está la lista que se lee: dentro de un lazo (admite `break` y `continue`) o de un `try`.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Ambito {
+    pub(super) en_lazo: bool,
+    pub(super) en_try: bool,
+}
+
+pub(super) fn parsear_pasos_flujo(
+    dato: Option<&Value>,
+    donde: &str,
+    prof: usize,
+    total: &mut usize,
+    ambito: Ambito,
+) -> Result<Vec<PasoFlujo>, ErrorDiagrama> {
+    if prof > MAX_PROF_FLUJO {
+        return Err(ErrorDiagrama::new(
+            "el diagrama de flujo excede la profundidad máxima permitida",
+        ));
+    }
+    let Some(v) = dato else {
+        return Ok(Vec::new());
+    };
+    if v.is_null() {
+        return Ok(Vec::new());
+    }
+    let Some(lista) = v.as_array() else {
+        return Err(ErrorDiagrama::new(format!(
+            "{donde}: los pasos van en una lista"
+        )));
+    };
+    let mut pasos = Vec::with_capacity(lista.len().min(MAX_PASOS_FLUJO));
+    for (n, p) in lista.iter().enumerate() {
+        *total += 1;
+        if *total > MAX_PASOS_FLUJO {
+            return Err(ErrorDiagrama::new(format!(
+                "el diagrama de flujo supera los {MAX_PASOS_FLUJO} pasos máximos"
+            )));
+        }
+        let lugar = format!("{donde}, paso {n}");
+        let Some(obj) = p.as_object() else {
+            pasos.push(PasoFlujo::Proceso {
+                texto: texto(p),
+                en_blanco: false,
+            });
+            continue;
+        };
+        let en_blanco = obj.get("blank").is_some_and(es_truthy);
+        if let Some(cond) = obj.get("if") {
+            let entonces = parsear_pasos_flujo(obj.get("then"), &lugar, prof + 1, total, ambito)?;
+            let sino = parsear_pasos_flujo(obj.get("else"), &lugar, prof + 1, total, ambito)?;
+            pasos.push(PasoFlujo::Si {
+                texto: texto(cond),
+                a: entonces,
+                b: sino,
+                en_blanco,
+            });
+        } else if obj.contains_key("while") || obj.contains_key("for") {
+            let cuerpo = parsear_pasos_flujo(
+                obj.get("do"),
+                &lugar,
+                prof + 1,
+                total,
+                Ambito {
+                    en_lazo: true,
+                    ..ambito
+                },
+            )?;
+            if cuerpo.is_empty() {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: la repetición no tiene cuerpo ('do')"
+                )));
+            }
+            let cond = obj
+                .get("while")
+                .or_else(|| obj.get("for"))
+                .map(texto)
+                .unwrap_or_default();
+            pasos.push(PasoFlujo::Mientras {
+                texto: cond,
+                a: cuerpo,
+                en_blanco,
+            });
+        } else if let Some(cond) = obj.get("doWhile") {
+            let cuerpo = parsear_pasos_flujo(
+                obj.get("do"),
+                &lugar,
+                prof + 1,
+                total,
+                Ambito {
+                    en_lazo: true,
+                    ..ambito
+                },
+            )?;
+            if cuerpo.is_empty() {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: la repetición no tiene cuerpo ('do')"
+                )));
+            }
+            pasos.push(PasoFlujo::Repetir {
+                texto: texto(cond),
+                a: cuerpo,
+                en_blanco,
+            });
+        } else if obj.contains_key("break") || obj.contains_key("continue") {
+            let (tipo, nombre) = if obj.contains_key("break") {
+                (TipoSalto::Break, "break")
+            } else {
+                (TipoSalto::Continue, "continue")
+            };
+            if ambito.en_try {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: '{nombre}' dentro de un try todavía no se dibuja"
+                )));
+            }
+            if !ambito.en_lazo {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: '{nombre}' fuera de un lazo"
+                )));
+            }
+            pasos.push(PasoFlujo::Salto {
+                tipo,
+                texto: nombre.to_string(),
+                en_blanco,
+            });
+        } else if let Some(r) = obj.get("return") {
+            if ambito.en_try {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: 'return' dentro de un try todavía no se dibuja"
+                )));
+            }
+            let expr = match r {
+                Value::Null | Value::Bool(true) => String::new(),
+                otro => texto(otro),
+            };
+            pasos.push(PasoFlujo::Salto {
+                tipo: TipoSalto::Return,
+                texto: if expr.is_empty() {
+                    "return".to_string()
+                } else {
+                    format!("return {expr}")
+                },
+                en_blanco,
+            });
+        } else if obj.contains_key("try") {
+            if ambito.en_try {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: un try dentro de otro todavía no se dibuja"
+                )));
+            }
+            let dentro = Ambito {
+                en_try: true,
+                ..ambito
+            };
+            let cuerpo = parsear_pasos_flujo(obj.get("try"), &lugar, prof + 1, total, dentro)?;
+            if cuerpo.is_empty() {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: el try no tiene pasos"
+                )));
+            }
+            let mut manejadores = Vec::new();
+            match obj.get("except") {
+                None | Some(Value::Null) => {}
+                Some(Value::Array(lista)) => {
+                    for (k, m) in lista.iter().enumerate() {
+                        let Some(mo) = m.as_object() else {
+                            return Err(ErrorDiagrama::new(format!(
+                                "{lugar}: cada except es un objeto con 'matches' y 'do'"
+                            )));
+                        };
+                        let rotulo = match mo.get("matches") {
+                            None | Some(Value::Null) => "except".to_string(),
+                            Some(Value::Array(tipos)) => {
+                                format!(
+                                    "except ({})",
+                                    tipos.iter().map(texto).collect::<Vec<_>>().join(", ")
+                                )
+                            }
+                            Some(t) => format!("except {}", texto(t)),
+                        };
+                        let pasos_m = parsear_pasos_flujo(
+                            mo.get("do"),
+                            &format!("{lugar}, except {k}"),
+                            prof + 1,
+                            total,
+                            dentro,
+                        )?;
+                        manejadores.push((rotulo, pasos_m));
+                    }
+                }
+                Some(_) => {
+                    return Err(ErrorDiagrama::new(format!(
+                        "{lugar}: 'except' es una lista de {{matches, do}}"
+                    )));
+                }
+            }
+            let sino = parsear_pasos_flujo(obj.get("else"), &lugar, prof + 1, total, dentro)?;
+            let limpieza =
+                parsear_pasos_flujo(obj.get("finally"), &lugar, prof + 1, total, dentro)?;
+            if !sino.is_empty() && manejadores.is_empty() {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: un else de try necesita algún except"
+                )));
+            }
+            if manejadores.is_empty() && limpieza.is_empty() {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: un try necesita except o finally"
+                )));
+            }
+            pasos.push(PasoFlujo::Intentar {
+                cuerpo,
+                manejadores,
+                sino,
+                limpieza,
+                propaga: obj.get("propagate").is_some_and(es_truthy),
+            });
+        } else if let Some(io_v) = obj.get("io") {
+            pasos.push(PasoFlujo::Io {
+                texto: texto(io_v),
+                en_blanco,
+            });
+        } else if let Some(step_v) = obj.get("step") {
+            pasos.push(PasoFlujo::Proceso {
+                texto: texto(step_v),
+                en_blanco,
+            });
+        } else {
+            return Err(ErrorDiagrama::new(format!(
+                "{lugar}: se espera un texto o una clave if, while, for, doWhile, break, continue, return, try, io o step"
+            )));
+        }
+    }
+    Ok(pasos)
+}
+
+pub(super) fn ancho_caja_flujo(p: &PasoFlujo) -> f64 {
+    (ancho_texto(p.texto(), 10.5) + 26.0).max(110.0)
+}
+
+pub(super) fn ancho_salto_flujo(p: &PasoFlujo) -> f64 {
+    (ancho_texto(p.texto(), 10.5) + 30.0).max(90.0)
+}
+
+/// Las medidas de un `try`: su región, la de `finally`, las columnas de los `except` (a la
+/// derecha) y el carril de la propagación.
+pub(super) struct GeometriaTry {
+    pub(super) cuerpo: MedidaFlujo,
+    pub(super) sino: MedidaFlujo,
+    pub(super) limpieza: MedidaFlujo,
+    pub(super) region_izq: f64,
+    pub(super) region_der: f64,
+    pub(super) final_izq: f64,
+    pub(super) final_der: f64,
+    pub(super) alto_try: f64,
+    pub(super) alto_medio: f64,
+    pub(super) alto_final: f64,
+    /// El centro de cada `except`, desde el eje, y el ancho de su rótulo.
+    pub(super) columnas: Vec<(f64, f64)>,
+    pub(super) carril: f64,
+    pub(super) ancho_aviso: f64,
+    pub(super) izq: f64,
+    pub(super) der: f64,
+    pub(super) alto: f64,
+}
+
+pub(super) const ALTO_ROTULO_TRY: f64 = 24.0;
+
+pub(super) fn geometria_try(p: &PasoFlujo) -> GeometriaTry {
+    let PasoFlujo::Intentar {
+        cuerpo,
+        manejadores,
+        sino,
+        limpieza,
+        propaga,
+    } = p
+    else {
+        unreachable!("geometria_try sólo recibe un try")
+    };
+    let cuerpo = medir_lista_flujo(cuerpo);
+    let m_sino = medir_lista_flujo(sino);
+    let m_limpieza = medir_lista_flujo(limpieza);
+    let region_izq = cuerpo.izq.max(50.0) + 14.0;
+    let region_der = cuerpo.der.max(50.0) + 14.0;
+    let (final_izq, final_der) = if limpieza.is_empty() {
+        (0.0, 0.0)
+    } else {
+        (
+            m_limpieza.izq.max(50.0) + 14.0,
+            m_limpieza.der.max(50.0) + 14.0,
+        )
+    };
+    let alto_try = 22.0 + cuerpo.alto + 12.0;
+    let alto_final = if limpieza.is_empty() {
+        0.0
+    } else {
+        22.0 + m_limpieza.alto + 12.0
+    };
+    let mut alto_medio = m_sino.alto;
+    let mut columnas = Vec::new();
+    let mut x = region_der.max(m_sino.der).max(final_der) + 46.0;
+    for (k, (rotulo, pasos)) in manejadores.iter().enumerate() {
+        let m = medir_lista_flujo(pasos);
+        let w_rotulo = ancho_texto(rotulo, 10.0) + 20.0;
+        let medio = m.izq.max(m.der).max(w_rotulo / 2.0);
+        if k > 0 {
+            x += 30.0;
+        }
+        x += medio;
+        columnas.push((x, w_rotulo));
+        x += medio;
+        let alto = ALTO_ROTULO_TRY
+            + if pasos.is_empty() {
+                0.0
+            } else {
+                SEP_FLUJO + m.alto
+            };
+        alto_medio = alto_medio.max(alto);
+    }
+    let ancho_aviso = ancho_texto("se propaga", 10.0) + 22.0;
+    let carril = x + 24.0;
+    let der = if *propaga {
+        if limpieza.is_empty() {
+            carril + ancho_aviso / 2.0 + 6.0
+        } else {
+            carril + 12.0 + ancho_aviso + 6.0
+        }
+    } else {
+        x + 6.0
+    };
+    let medio = if alto_medio > 0.0 {
+        SEP_FLUJO + alto_medio
+    } else {
+        0.0
+    };
+    let alto = alto_try + medio + SEP_FLUJO + alto_final;
+    GeometriaTry {
+        cuerpo,
+        sino: m_sino,
+        limpieza: m_limpieza,
+        region_izq,
+        region_der,
+        final_izq,
+        final_der,
+        alto_try,
+        alto_medio,
+        alto_final,
+        columnas,
+        carril,
+        ancho_aviso,
+        izq: region_izq.max(m_sino.izq).max(final_izq),
+        der,
+        alto,
+    }
+}
+
+/// Un camino con estilo propio (con guiones para las excepciones) y un `data-arista` que
+/// nombra el destino, para las pruebas.
+pub(super) fn camino_flujo_dato(c: &mut Lienzo, puntos: &[Punto], guiones: bool, arista: &str) {
+    let trazo: String = puntos
+        .iter()
+        .map(|&(x, y)| format!("{x:.1} {y:.1}"))
+        .collect::<Vec<_>>()
+        .join(" L ");
+    let dash = if guiones {
+        r#" stroke-dasharray="5 3""#
+    } else {
+        ""
+    };
+    c.add(format!(
+        r#"<path d="M {trazo}" fill="none" stroke="{}" stroke-width="1.5"{dash} marker-end="url(#flecha-main-{})" data-arista="{}"/>"#,
+        c.pal.stroke_main,
+        c.sufijo,
+        dibu_core::esc(arista)
+    ));
+}
+
+/// A dónde salta un `break` o un `continue` del lazo que se está dibujando, y los carriles a
+/// su derecha.
+pub(super) struct DestinoLazo {
+    /// La condición: el punto donde entra un `continue`, desde la derecha.
+    pub(super) continuar: Punto,
+    /// La salida: el punto donde entra un `break`, desde la derecha.
+    pub(super) salir: Punto,
+    pub(super) carril: f64,
+    pub(super) usados: usize,
+}
+
+#[derive(Default)]
+pub(super) struct CtxFlujo {
+    pub(super) lazos: Vec<DestinoLazo>,
+    /// Los `return`: el punto de salida de cada uno, para unirlos al final de la función.
+    pub(super) retornos: Vec<Punto>,
+}
+
+pub(super) fn ancho_rombo_flujo(p: &PasoFlujo) -> f64 {
+    (ancho_texto(p.texto(), 10.5) * 1.7 + 30.0).max(130.0)
+}
+
+pub(super) fn medir_lista_flujo(pasos: &[PasoFlujo]) -> MedidaFlujo {
+    if pasos.is_empty() {
+        return MedidaFlujo {
+            izq: 0.0,
+            der: 0.0,
+            alto: 0.0,
+        };
+    }
+    let mut izq = 0.0_f64;
+    let mut der = 0.0_f64;
+    let mut suma_alto = 0.0_f64;
+    for p in pasos {
+        let m = medir_paso_flujo(p);
+        izq = izq.max(m.izq);
+        der = der.max(m.der);
+        suma_alto += m.alto;
+    }
+    MedidaFlujo {
+        izq,
+        der,
+        alto: suma_alto + SEP_FLUJO * (pasos.len() - 1) as f64,
+    }
+}
+
+pub(super) fn desvios_flujo(p: &PasoFlujo) -> (f64, f64) {
+    let medio = ancho_rombo_flujo(p) / 2.0;
+    match p {
+        PasoFlujo::Si { a, b, .. } => {
+            let ma = medir_lista_flujo(a);
+            let mb = medir_lista_flujo(b);
+            (
+                (medio + 12.0).max(ma.der + 16.0),
+                (medio + 12.0).max(mb.izq + 16.0),
+            )
+        }
+        _ => (medio + 12.0, medio + 12.0),
+    }
+}
+
+pub(super) fn medir_paso_flujo(p: &PasoFlujo) -> MedidaFlujo {
+    match p {
+        PasoFlujo::Proceso { .. } => {
+            let w = ancho_caja_flujo(p);
+            MedidaFlujo {
+                izq: w / 2.0,
+                der: w / 2.0,
+                alto: 34.0,
+            }
+        }
+        PasoFlujo::Io { .. } => {
+            let w = ancho_caja_flujo(p) + 24.0;
+            MedidaFlujo {
+                izq: w / 2.0,
+                der: w / 2.0,
+                alto: 34.0,
+            }
+        }
+        PasoFlujo::Mientras { a, .. } => {
+            let medio = ancho_rombo_flujo(p) / 2.0;
+            let m = medir_lista_flujo(a);
+            MedidaFlujo {
+                izq: medio.max(m.izq) + 22.0,
+                der: medio.max(m.der) + 34.0 + ancho_carriles(saltos_del_lazo(a)),
+                alto: ALTO_ROMBO + SEP_FLUJO + m.alto + 34.0,
+            }
+        }
+        PasoFlujo::Repetir { a, .. } => {
+            let medio = ancho_rombo_flujo(p) / 2.0;
+            let m = medir_lista_flujo(a);
+            MedidaFlujo {
+                izq: medio.max(m.izq) + 22.0,
+                der: medio.max(m.der) + ancho_carriles(saltos_del_lazo(a)),
+                alto: m.alto + SEP_FLUJO + ALTO_ROMBO,
+            }
+        }
+        PasoFlujo::Salto { .. } => {
+            let w = ancho_salto_flujo(p);
+            MedidaFlujo {
+                izq: w / 2.0,
+                der: w / 2.0,
+                alto: 30.0,
+            }
+        }
+        PasoFlujo::Intentar { .. } => {
+            let g = geometria_try(p);
+            MedidaFlujo {
+                izq: g.izq,
+                der: g.der,
+                alto: g.alto,
+            }
+        }
+        PasoFlujo::Si { a, b, .. } => {
+            let ma = medir_lista_flujo(a);
+            let mb = medir_lista_flujo(b);
+            let (dx_a, dx_b) = desvios_flujo(p);
+            MedidaFlujo {
+                izq: dx_a + ma.izq,
+                der: dx_b + mb.der,
+                alto: ALTO_ROMBO + SEP_FLUJO + ma.alto.max(mb.alto) + SEP_FLUJO,
+            }
+        }
+    }
+}
+
+pub(super) fn texto_flujo(c: &mut Lienzo, p: &PasoFlujo, x: f64, y: f64, sin_valores: bool) {
+    if !p.texto().is_empty() && !(p.en_blanco() || sin_valores) {
+        c.t(x, y + 4.0, p.texto(), 10.5, 600, "textMain", "middle", MONO);
+    } else {
+        c.vacio(x - 32.0, x + 32.0, y + 6.0);
+    }
+}
+
+pub(super) fn camino_flujo(c: &mut Lienzo, puntos: &[Punto], flecha: bool) {
+    if puntos.is_empty() {
+        return;
+    }
+    let trazo: String = puntos
+        .iter()
+        .map(|&(x, y)| format!("{x:.1} {y:.1}"))
+        .collect::<Vec<_>>()
+        .join(" L ");
+    let marca = if flecha {
+        format!(r#" marker-end="url(#flecha-main-{})""#, c.sufijo)
+    } else {
+        String::new()
+    };
+    c.add(format!(
+        r#"<path d="M {trazo}" fill="none" stroke="{}" stroke-width="1.5"{marca}/>"#,
+        c.pal.stroke_main
+    ));
+}
+
+pub(super) fn rombo_flujo(c: &mut Lienzo, p: &PasoFlujo, x: f64, y: f64, sin_valores: bool) {
+    let medio = ancho_rombo_flujo(p) / 2.0;
+    let alto = ALTO_ROMBO;
+    c.add(format!(
+        r#"<polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{}" stroke="{}" stroke-width="1.6"/>"#,
+        x,
+        y,
+        x + medio,
+        y + alto / 2.0,
+        x,
+        y + alto,
+        x - medio,
+        y + alto / 2.0,
+        c.pal.fill_header,
+        c.pal.stroke_main
+    ));
+    texto_flujo(c, p, x, y + alto / 2.0, sin_valores);
+}
+
+pub(super) fn dibujar_lista_flujo(
+    c: &mut Lienzo,
+    pasos: &[PasoFlujo],
+    x: f64,
+    mut y: f64,
+    sin_valores: bool,
+    ctx: &mut CtxFlujo,
+) -> f64 {
+    for (i, p) in pasos.iter().enumerate() {
+        // Después de un salto no hay arista: lo que sigue sólo se alcanza por otro camino.
+        if i > 0 && pasos[i - 1].es_salto() {
+            y += SEP_FLUJO;
+        } else if i > 0 {
+            c.linea(
+                x,
+                y,
+                x,
+                y + SEP_FLUJO - 3.0,
+                "strokeMain",
+                1.5,
+                Some("main"),
+                "",
+            );
+            y += SEP_FLUJO;
+        }
+        y = dibujar_paso_flujo(c, p, x, y, sin_valores, ctx);
+    }
+    y
+}
+
+pub(super) fn dibujar_paso_flujo(
+    c: &mut Lienzo,
+    p: &PasoFlujo,
+    x: f64,
+    y: f64,
+    sin_valores: bool,
+    ctx: &mut CtxFlujo,
+) -> f64 {
+    match p {
+        PasoFlujo::Proceso { .. } => {
+            let w = ancho_caja_flujo(p);
+            c.r(x - w / 2.0, y, w, 34.0, "fillCell", 1.6, 0.0);
+            texto_flujo(c, p, x, y + 17.0, sin_valores);
+            y + 34.0
+        }
+        PasoFlujo::Io { .. } => {
+            let w = ancho_caja_flujo(p) + 24.0;
+            let inc = 12.0;
+            c.add(format!(
+                r#"<polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{}" stroke="{}" stroke-width="1.6"/>"#,
+                x - w / 2.0 + inc,
+                y,
+                x + w / 2.0,
+                y,
+                x + w / 2.0 - inc,
+                y + 34.0,
+                x - w / 2.0,
+                y + 34.0,
+                c.pal.fill_cell,
+                c.pal.stroke_main
+            ));
+            texto_flujo(c, p, x, y + 17.0, sin_valores);
+            y + 34.0
+        }
+        PasoFlujo::Mientras { a, .. } => {
+            let medio = ancho_rombo_flujo(p) / 2.0;
+            let medio_y = y + ALTO_ROMBO / 2.0;
+            let cuerpo_y = y + ALTO_ROMBO + SEP_FLUJO;
+            let mut m = medir_paso_flujo(p);
+            m.der -= ancho_carriles(saltos_del_lazo(a));
+            ctx.lazos.push(DestinoLazo {
+                continuar: (x, y - 11.0),
+                salir: (x + m.der - 6.0, y + m.alto - 10.0),
+                carril: x + m.der + 8.0,
+                usados: 0,
+            });
+            rombo_flujo(c, p, x, y, sin_valores);
+            c.linea(
+                x,
+                y + ALTO_ROMBO,
+                x,
+                cuerpo_y - 3.0,
+                "strokeMain",
+                1.5,
+                Some("main"),
+                "",
+            );
+            c.t(
+                x + 6.0,
+                y + ALTO_ROMBO + 15.0,
+                "Sí",
+                9.5,
+                700,
+                "textMain",
+                "start",
+                SANS,
+            );
+            let fin = dibujar_lista_flujo(c, a, x, cuerpo_y, sin_valores, ctx);
+            ctx.lazos.pop();
+            let vuelta = fin + 12.0;
+            let salida = fin + 34.0;
+            if !termina_en_salto(a) {
+                camino_flujo(
+                    c,
+                    &[
+                        (x, fin),
+                        (x, vuelta),
+                        (x - m.izq + 4.0, vuelta),
+                        (x - m.izq + 4.0, y - 11.0),
+                        (x - 3.0, y - 11.0),
+                    ],
+                    true,
+                );
+            }
+            c.t(
+                x + medio + 4.0,
+                medio_y - 6.0,
+                "No",
+                9.5,
+                700,
+                "textMain",
+                "start",
+                SANS,
+            );
+            camino_flujo(
+                c,
+                &[
+                    (x + medio, medio_y),
+                    (x + m.der - 6.0, medio_y),
+                    (x + m.der - 6.0, salida),
+                    (x, salida),
+                ],
+                false,
+            );
+            salida
+        }
+        PasoFlujo::Repetir { a, .. } => {
+            // El cuerpo va primero: se entra a él sin pasar por la condición.
+            let medio = ancho_rombo_flujo(p) / 2.0;
+            let mut m = medir_paso_flujo(p);
+            m.der -= ancho_carriles(saltos_del_lazo(a));
+            let rombo_previsto = y + medir_lista_flujo(a).alto + SEP_FLUJO;
+            ctx.lazos.push(DestinoLazo {
+                continuar: (x, rombo_previsto - 11.0),
+                salir: (x, rombo_previsto + ALTO_ROMBO + 8.0),
+                carril: x + m.der + 8.0,
+                usados: 0,
+            });
+            let fin = dibujar_lista_flujo(c, a, x, y, sin_valores, ctx);
+            ctx.lazos.pop();
+            let rombo_y = fin + SEP_FLUJO;
+            let medio_y = rombo_y + ALTO_ROMBO / 2.0;
+            if !termina_en_salto(a) {
+                c.linea(
+                    x,
+                    fin,
+                    x,
+                    rombo_y - 3.0,
+                    "strokeMain",
+                    1.5,
+                    Some("main"),
+                    "",
+                );
+            }
+            rombo_flujo(c, p, x, rombo_y, sin_valores);
+            // Verdadero: vuelve a la entrada del cuerpo, por la izquierda.
+            c.t(
+                x - medio - 4.0,
+                medio_y - 6.0,
+                "Sí",
+                9.5,
+                700,
+                "textMain",
+                "end",
+                SANS,
+            );
+            camino_flujo(
+                c,
+                &[
+                    (x - medio, medio_y),
+                    (x - m.izq + 4.0, medio_y),
+                    (x - m.izq + 4.0, y - 11.0),
+                    (x - 3.0, y - 11.0),
+                ],
+                true,
+            );
+            // Falso: sale por abajo, hacia el paso siguiente.
+            c.t(
+                x + 6.0,
+                rombo_y + ALTO_ROMBO + 15.0,
+                "No",
+                9.5,
+                700,
+                "textMain",
+                "start",
+                SANS,
+            );
+            rombo_y + ALTO_ROMBO
+        }
+        PasoFlujo::Salto { tipo, .. } => {
+            let w = ancho_salto_flujo(p);
+            c.r(x - w / 2.0, y, w, 30.0, "fillHeader", 2.0, 10.0);
+            texto_flujo(c, p, x, y + 15.0, sin_valores);
+            let desde = (x + w / 2.0, y + 15.0);
+            match tipo {
+                TipoSalto::Return => ctx.retornos.push(desde),
+                TipoSalto::Break | TipoSalto::Continue => {
+                    let lazo = ctx
+                        .lazos
+                        .last_mut()
+                        .expect("validado al leer: break/continue dentro de un lazo");
+                    let carril = lazo.carril + lazo.usados as f64 * PASO_CARRIL;
+                    lazo.usados += 1;
+                    let (destino, nombre) = if *tipo == TipoSalto::Break {
+                        (lazo.salir, "salto:break")
+                    } else {
+                        (lazo.continuar, "salto:continue")
+                    };
+                    camino_flujo_dato(
+                        c,
+                        &[
+                            desde,
+                            (carril, desde.1),
+                            (carril, destino.1),
+                            (destino.0 + 3.0, destino.1),
+                        ],
+                        false,
+                        nombre,
+                    );
+                }
+            }
+            y + 30.0
+        }
+        PasoFlujo::Intentar {
+            cuerpo,
+            manejadores,
+            sino,
+            limpieza,
+            propaga,
+        } => dibujar_try(
+            c,
+            p,
+            (cuerpo, manejadores, sino, limpieza, *propaga),
+            x,
+            y,
+            sin_valores,
+            ctx,
+        ),
+        PasoFlujo::Si { a, b, .. } => {
+            let medio = ancho_rombo_flujo(p) / 2.0;
+            let medio_y = y + ALTO_ROMBO / 2.0;
+            let cuerpo_y = y + ALTO_ROMBO + SEP_FLUJO;
+            let (dx_a, dx_b) = desvios_flujo(p);
+            rombo_flujo(c, p, x, y, sin_valores);
+            let fin_a = if a.is_empty() {
+                medio_y
+            } else {
+                dibujar_lista_flujo(c, a, x - dx_a, cuerpo_y, sin_valores, ctx)
+            };
+            let fin_b = if b.is_empty() {
+                medio_y
+            } else {
+                dibujar_lista_flujo(c, b, x + dx_b, cuerpo_y, sin_valores, ctx)
+            };
+            let union = fin_a.max(fin_b).max(cuerpo_y) + SEP_FLUJO;
+            c.t(
+                x - medio - 4.0,
+                medio_y - 6.0,
+                "Sí",
+                9.5,
+                700,
+                "textMain",
+                "end",
+                SANS,
+            );
+            c.t(
+                x + medio + 4.0,
+                medio_y - 6.0,
+                "No",
+                9.5,
+                700,
+                "textMain",
+                "start",
+                SANS,
+            );
+
+            if a.is_empty() {
+                camino_flujo(
+                    c,
+                    &[
+                        (x - medio, medio_y),
+                        (x - dx_a, medio_y),
+                        (x - dx_a, union),
+                        (x - 3.0, union),
+                    ],
+                    true,
+                );
+            } else {
+                camino_flujo(
+                    c,
+                    &[
+                        (x - medio, medio_y),
+                        (x - dx_a, medio_y),
+                        (x - dx_a, cuerpo_y - 2.0),
+                    ],
+                    true,
+                );
+                if !termina_en_salto(a) {
+                    camino_flujo(
+                        c,
+                        &[(x - dx_a, fin_a), (x - dx_a, union), (x - 3.0, union)],
+                        true,
+                    );
+                }
+            }
+
+            if b.is_empty() {
+                camino_flujo(
+                    c,
+                    &[
+                        (x + medio, medio_y),
+                        (x + dx_b, medio_y),
+                        (x + dx_b, union),
+                        (x + 3.0, union),
+                    ],
+                    true,
+                );
+            } else {
+                camino_flujo(
+                    c,
+                    &[
+                        (x + medio, medio_y),
+                        (x + dx_b, medio_y),
+                        (x + dx_b, cuerpo_y - 2.0),
+                    ],
+                    true,
+                );
+                if !termina_en_salto(b) {
+                    camino_flujo(
+                        c,
+                        &[(x + dx_b, fin_b), (x + dx_b, union), (x + 3.0, union)],
+                        true,
+                    );
+                }
+            }
+
+            union
+        }
+    }
+}
+
+pub(super) type PartesTry<'a> = (
+    &'a [PasoFlujo],
+    &'a [(String, Vec<PasoFlujo>)],
+    &'a [PasoFlujo],
+    &'a [PasoFlujo],
+    bool,
+);
+
+/// Una región con rótulo (`try`, `finally`) alrededor de sus pasos.
+pub(super) fn region_try(c: &mut Lienzo, x1: f64, y: f64, w: f64, h: f64, rotulo: &str) {
+    c.add(format!(
+        r#"<rect x="{x1:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="6" fill="none" stroke="{}" stroke-width="1.3"/>"#,
+        c.pal.stroke_sub
+    ));
+    c.t(
+        x1 + 8.0,
+        y + 14.0,
+        rotulo,
+        9.5,
+        700,
+        "textSub",
+        "start",
+        MONO,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn dibujar_try(
+    c: &mut Lienzo,
+    p: &PasoFlujo,
+    (cuerpo, manejadores, sino, limpieza, propaga): PartesTry<'_>,
+    x: f64,
+    y: f64,
+    sin_valores: bool,
+    ctx: &mut CtxFlujo,
+) -> f64 {
+    let g = geometria_try(p);
+    // try: la región y su cuerpo.
+    region_try(
+        c,
+        x - g.region_izq,
+        y,
+        g.region_izq + g.region_der,
+        g.alto_try,
+        "try",
+    );
+    c.linea(x, y, x, y + 19.0, "strokeMain", 1.5, Some("main"), "");
+    let fin_try = dibujar_lista_flujo(c, cuerpo, x, y + 22.0, sin_valores, ctx);
+    let y_medio = y + g.alto_try + SEP_FLUJO;
+    let y_union = if g.alto_medio > 0.0 {
+        y_medio + g.alto_medio + SEP_FLUJO
+    } else {
+        y + g.alto_try + SEP_FLUJO
+    };
+    let hay_final = !limpieza.is_empty();
+    // Donde se juntan los caminos: arriba del finally, o la salida del try.
+    let y_junta = if hay_final { y_union - 11.0 } else { y_union };
+
+    // Sin excepción: por el else (si hay) hacia el finally o la salida.
+    if !manejadores.is_empty() {
+        c.t(
+            x + 6.0,
+            y + g.alto_try + 13.0,
+            "sin excepción",
+            9.0,
+            700,
+            "textSub",
+            "start",
+            SANS,
+        );
+    }
+    if sino.is_empty() {
+        if hay_final {
+            camino_flujo_dato(
+                c,
+                &[(x, fin_try), (x, y_union - 3.0)],
+                false,
+                "exito:finally",
+            );
+        } else {
+            c.linea(x, fin_try, x, y_union, "strokeMain", 1.5, None, "");
+        }
+    } else {
+        camino_flujo_dato(c, &[(x, fin_try), (x, y_medio - 3.0)], false, "exito:else");
+        let fin_sino = dibujar_lista_flujo(c, sino, x, y_medio, sin_valores, ctx);
+        if hay_final {
+            camino_flujo_dato(
+                c,
+                &[(x, fin_sino), (x, y_union - 3.0)],
+                false,
+                "else:finally",
+            );
+        } else {
+            c.linea(x, fin_sino, x, y_union, "strokeMain", 1.5, None, "");
+        }
+    }
+
+    // Con excepción: desde el borde derecho del try, con guiones, a cada except.
+    let origen = (x + g.region_der, y + g.alto_try / 2.0);
+    for ((rotulo, pasos), &(cx, w_rotulo)) in manejadores.iter().zip(&g.columnas) {
+        let hx = x + cx;
+        camino_flujo_dato(
+            c,
+            &[origen, (hx, origen.1), (hx, y_medio - 3.0)],
+            true,
+            &format!("excepcion:{rotulo}"),
+        );
+        c.r(
+            hx - w_rotulo / 2.0,
+            y_medio,
+            w_rotulo,
+            ALTO_ROTULO_TRY,
+            "fillHeader",
+            1.5,
+            4.0,
+        );
+        c.t(
+            hx,
+            y_medio + 16.0,
+            rotulo,
+            10.0,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
+        let mut fin = y_medio + ALTO_ROTULO_TRY;
+        if !pasos.is_empty() {
+            c.linea(
+                hx,
+                fin,
+                hx,
+                fin + SEP_FLUJO - 3.0,
+                "strokeMain",
+                1.5,
+                Some("main"),
+                "",
+            );
+            fin = dibujar_lista_flujo(c, pasos, hx, fin + SEP_FLUJO, sin_valores, ctx);
+        }
+        let destino = if hay_final { "finally" } else { "salida" };
+        camino_flujo_dato(
+            c,
+            &[(hx, fin), (hx, y_junta), (x + 3.0, y_junta)],
+            false,
+            &format!("{rotulo}:{destino}"),
+        );
+    }
+
+    // finally: recibe todos los caminos.
+    let mut salida = y_union;
+    if hay_final {
+        region_try(
+            c,
+            x - g.final_izq,
+            y_union,
+            g.final_izq + g.final_der,
+            g.alto_final,
+            "finally",
+        );
+        c.linea(
+            x,
+            y_union,
+            x,
+            y_union + 19.0,
+            "strokeMain",
+            1.5,
+            Some("main"),
+            "",
+        );
+        let fin = dibujar_lista_flujo(c, limpieza, x, y_union + 22.0, sin_valores, ctx);
+        salida = y_union + g.alto_final;
+        c.linea(x, fin, x, salida, "strokeMain", 1.5, None, "");
+    }
+
+    // Una excepción que ningún except captura: pasa por el finally y se propaga.
+    if propaga {
+        let carril = x + g.carril;
+        c.t(
+            carril + 4.0,
+            origen.1 - 6.0,
+            "otra excepción",
+            9.0,
+            700,
+            "textSub",
+            "start",
+            SANS,
+        );
+        if hay_final {
+            let entrada = (x + g.final_der + 3.0, y_union + 14.0);
+            camino_flujo_dato(
+                c,
+                &[origen, (carril, origen.1), (carril, entrada.1), entrada],
+                true,
+                "propagacion:finally",
+            );
+            let y_sale = salida - 10.0;
+            let caja_x = carril + 12.0;
+            camino_flujo_dato(
+                c,
+                &[(x + g.final_der, y_sale), (caja_x - 3.0, y_sale)],
+                true,
+                "propagacion:afuera",
+            );
+            c.r(
+                caja_x,
+                y_sale - 12.0,
+                g.ancho_aviso,
+                24.0,
+                "fillCell",
+                1.5,
+                12.0,
+            );
+            c.t(
+                caja_x + g.ancho_aviso / 2.0,
+                y_sale + 4.0,
+                "se propaga",
+                10.0,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+            );
+        } else {
+            camino_flujo_dato(
+                c,
+                &[origen, (carril, origen.1), (carril, y_medio - 3.0)],
+                true,
+                "propagacion:afuera",
+            );
+            c.r(
+                carril - g.ancho_aviso / 2.0,
+                y_medio,
+                g.ancho_aviso,
+                24.0,
+                "fillCell",
+                1.5,
+                12.0,
+            );
+            c.t(
+                carril,
+                y_medio + 16.0,
+                "se propaga",
+                10.0,
+                700,
+                "textMain",
+                "middle",
+                SANS,
+            );
+        }
+    }
+    let _ = (g.cuerpo, g.sino, g.limpieza);
+    salida
+}
+
+pub(super) fn etiqueta_terminal(b: &Bloque, clave: &str, defecto: &str) -> Option<String> {
+    match b.get(clave) {
+        None => Some(defecto.to_string()),
+        Some(v) if es_truthy(v) => Some(texto(v)),
+        Some(_) => None,
+    }
+}
+
+pub(super) fn render_flowchart(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let pasos_val = lista_de(b, "steps", "un diagrama de flujo")?;
+    let mut total_pasos = 0usize;
+    let pasos = parsear_pasos_flujo(
+        Some(&Value::Array(pasos_val.to_vec())),
+        "diagrama de flujo",
+        0,
+        &mut total_pasos,
+        Ambito::default(),
+    )?;
+    let top = encabezado(c, b, "");
+    let sin_valores = b.get("blankValues").is_some_and(es_truthy);
+    let inicio = etiqueta_terminal(b, "start", "Inicio");
+    let fin = etiqueta_terminal(b, "end", "Fin");
+    let m = medir_lista_flujo(&pasos);
+    let x = m.izq.max(60.0) + 4.0;
+    let mut y = top + 6.0;
+    let retornos = retornos_flujo(&pasos);
+    if retornos > 0 && fin.is_none() {
+        return Err(ErrorDiagrama::new(
+            "un return necesita el fin del diagrama ('end')",
+        ));
+    }
+    let mut ctx = CtxFlujo::default();
+
+    let terminal = |c: &mut Lienzo, txt: &str, ty: f64| {
+        let w = (ancho_texto(txt, 10.5) + 30.0).max(80.0);
+        c.r(x - w / 2.0, ty, w, 30.0, "fillHeader", 1.6, 15.0);
+        c.t(x, ty + 19.0, txt, 10.5, 700, "textMain", "middle", MONO);
+    };
+
+    if let Some(ref txt) = inicio {
+        terminal(c, txt, y);
+        c.linea(
+            x,
+            y + 30.0,
+            x,
+            y + 30.0 + SEP_FLUJO - 3.0,
+            "strokeMain",
+            1.5,
+            Some("main"),
+            "",
+        );
+        y += 30.0 + SEP_FLUJO;
+    }
+    y = dibujar_lista_flujo(c, &pasos, x, y, sin_valores, &mut ctx);
+    let mut ancho = x + m.der.max(60.0) + 4.0;
+    if let Some(ref txt) = fin {
+        if !termina_en_salto(&pasos) {
+            c.linea(
+                x,
+                y,
+                x,
+                y + SEP_FLUJO - 3.0,
+                "strokeMain",
+                1.5,
+                Some("main"),
+                "",
+            );
+        }
+        y += SEP_FLUJO;
+        terminal(c, txt, y);
+        // Cada return llega al fin por un carril a la derecha de todo el diagrama.
+        let medio_fin = (ancho_texto(txt, 10.5) + 30.0).max(80.0) / 2.0;
+        for (k, desde) in ctx.retornos.iter().enumerate() {
+            let carril = x + m.der.max(60.0) + 10.0 + k as f64 * PASO_CARRIL;
+            camino_flujo_dato(
+                c,
+                &[
+                    *desde,
+                    (carril, desde.1),
+                    (carril, y + 15.0),
+                    (x + medio_fin + 3.0, y + 15.0),
+                ],
+                false,
+                "salto:return",
+            );
+            ancho = ancho.max(carril + 6.0);
+        }
+        y += 30.0;
+    }
+
+    Ok((ancho, y + 4.0))
+}
