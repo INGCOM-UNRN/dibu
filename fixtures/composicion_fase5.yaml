@@ -1,0 +1,144 @@
+# Fixture de Fase 5: Base Común y Vistas Derivadas (Single Source of Truth)
+# Ejercita: defaults, defs, $ref (RFC 6901), extends y proyectores fromModel
+# (plant_model, control_system, boolean_fn y key_sequence).
+
+defaults:
+  theme: ink
+
+defs:
+  datos_arreglo: [12, 25, 38, 41, 57]
+
+  planta_compresion:
+    title: Unidad de Compresión de Gas (Modelo Maestro)
+    equipment:
+      - { id: V-101, kind: vessel, name: Separador Entrada, at: [2, 3], area: sep }
+      - { id: P-101, kind: pump, name: Bomba Condensado, at: [6, 3], area: sep }
+      - { id: C-201, kind: compressor, name: Compresor Principal, at: [10, 3], area: comp }
+    instruments:
+      - { tag: PSHH-051, at: [2, 1.5], location: dcs, sil: 2, voting: 2oo3, p: 0.002, area: sep }
+      - { tag: PT-052, at: [6, 1.5], location: field, p: 0.005, area: sep }
+      - { tag: TT-201, at: [10, 1.5], location: dcs, p: 0.003, area: comp }
+    lines:
+      - { from: V-101.outlet, to: P-101.suction }
+    interlocks:
+      - cause: PSHH-051
+        description: Muy alta presión separador
+        sil: 2
+        voting: 2oo3
+        effects:
+          - { id: P-101, action: S }
+          - { id: C-201, action: S }
+    loops:
+      - id: L-051
+        loop: PSHH-051
+        title: Lazo de Seguridad PSHH-051
+        devices:
+          - { id: PSHH051, tag: PSHH-051, label: Presostato SIS, zone: field, terminals: ["+", "-"] }
+          - { id: DI01, tag: DI-01, label: Entrada SIS, zone: dcs, terminals: ["+", "-"] }
+        terminals:
+          - { id: JB1, label: JB-101, zone: junction_box, pins: ["1", "2"] }
+          - { id: TB1, label: TB-SIS01, zone: marshalling, pins: ["1", "2"] }
+        wires:
+          - { from: PSHH051.+, to: JB1.1, label: "24 VDC", kind: shielded }
+          - { from: PSHH051.-, to: JB1.2, kind: shielded }
+          - { from: JB1.1, to: TB1.1, kind: pair }
+          - { from: JB1.2, to: TB1.2, kind: pair }
+          - { from: TB1.1, to: DI01.+, kind: power }
+          - { from: TB1.2, to: DI01.-, kind: power }
+    buses:
+      - { id: MCC-01, label: "CCM-01 400 V", voltage: "400 V" }
+    feeders:
+      - { id: P-101, bus: MCC-01, label: "P-101 15 kW" }
+      - { id: C-201, bus: MCC-01, label: "C-201 250 kW" }
+    zones:
+      - { id: Z0, level: 0, label: Proceso y Campo, assets: [V-101, P-101, PSHH-051] }
+      - { id: Z1, level: 1, label: Control Básico y SIS, assets: [PLC-01, SIS-01] }
+      - { id: Z2, level: 2, label: Supervisión SCADA, assets: [HMI-01] }
+      - { id: Z3, level: 3, label: DMZ Industrial, assets: [HIST-01] }
+    conduits:
+      - { from: Z0, to: Z1, label: "4-20 mA / HART", protocol: HART }
+      - { from: Z1, to: Z2, label: "Modbus TCP", protocol: Modbus }
+      - { from: Z2, to: Z3, label: "OPC-UA TLS", protocol: OPC-UA }
+
+  lazo_control:
+    title: Planta de Segundo Orden
+    controller: { label: "C(s) = Kp + Ki/s" }
+    plant: { num: [10], den: [1, 3, 2], label: "G(s) = 10/(s²+3s+2)" }
+    sensor: { label: "H(s) = 1" }
+
+  funcion_logica:
+    title: Función de Mayoría
+    vars: [A, B, C]
+    minterms: [3, 5, 6, 7]
+
+  secuencia_claves:
+    title: Inserción de Claves
+    keys: [30, 10, 50, 20, 40, 60]
+
+blocks:
+  # 5.1: $ref + extends (clave docente y versión alumno)
+  - id: f5_array_clave
+    type: array
+    title: Arreglo (Clave Docente)
+    values:
+      $ref: "#/defs/datos_arreglo"
+
+  - id: f5_array_alumno
+    extends: f5_array_clave
+    title: Arreglo (Versión Alumno)
+    blankAddrs: true
+
+  # 5.2: Proyecciones desde un único plant_model (6 vistas)
+  - id: f5_plant_process
+    type: process
+    fromModel: { source: "#/defs/planta_compresion", area: sep }
+
+  - id: f5_plant_cause_effect
+    type: cause_effect
+    fromModel: "#/defs/planta_compresion"
+
+  - id: f5_plant_loop
+    type: loop_diagram
+    fromModel: { source: "#/defs/planta_compresion", loop: L-051 }
+
+  - id: f5_plant_single_line
+    type: single_line
+    fromModel: "#/defs/planta_compresion"
+
+  - id: f5_plant_fault_tree
+    type: fault_tree
+    fromModel: { source: "#/defs/planta_compresion", gate: or, topLabel: "Pérdida de Contención" }
+
+  - id: f5_plant_ics_zone
+    type: ics_zone
+    fromModel: "#/defs/planta_compresion"
+
+  # 5.2: Proyecciones desde control_system
+  - id: f5_ctrl_block
+    type: block_diagram
+    fromModel: "#/defs/lazo_control"
+
+  - id: f5_ctrl_bode
+    type: bode
+    fromModel: "#/defs/lazo_control"
+
+  - id: f5_ctrl_pole_zero
+    type: pole_zero
+    fromModel: "#/defs/lazo_control"
+
+  # 5.2: Proyecciones desde boolean_fn y key_sequence
+  - id: f5_bool_truth
+    type: truth_table
+    fromModel: "#/defs/funcion_logica"
+
+  - id: f5_bool_karnaugh
+    type: karnaugh
+    fromModel: "#/defs/funcion_logica"
+
+  - id: f5_keys_avl
+    type: avl
+    fromModel: "#/defs/secuencia_claves"
+
+  - id: f5_keys_heap
+    type: heap
+    fromModel: "#/defs/secuencia_claves"
