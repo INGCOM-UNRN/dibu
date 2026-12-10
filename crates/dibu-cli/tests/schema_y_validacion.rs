@@ -192,3 +192,81 @@ fn namespaces_dominio_tipo_y_alias_planos_son_identicos() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[cfg(feature = "pdf")]
+#[test]
+fn render_pdf_respeta_dimensiones_fisicas_en_mm() {
+    let dir = std::env::temp_dir().join(format!("dibu_pdf_test_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+
+    let yaml = dir.join("laminas.yaml");
+    fs::write(
+        &yaml,
+        r#"
+- id: hoja_a4
+  type: process
+  title: Hoja A4
+  page:
+    size: A4
+    titleBlock:
+      profile: iram
+      company: UNRN
+  equipment:
+    - { id: V1, kind: vessel, at: [3, 3] }
+- id: hoja_a3
+  type: process
+  title: Hoja A3
+  page: A3
+  equipment:
+    - { id: V1, kind: vessel, at: [3, 3] }
+"#,
+    )
+    .unwrap();
+
+    let out_dir = dir.join("pdf_out");
+    let out = Command::new(bin_dibu())
+        .args([
+            "render",
+            yaml.to_str().unwrap(),
+            "-o",
+            out_dir.to_str().unwrap(),
+            "--format",
+            "pdf",
+        ])
+        .output()
+        .expect("dibu render --format pdf");
+    assert!(
+        out.status.success(),
+        "dibu render --format pdf falló:\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let verificar_mediabox = |ruta: &std::path::Path, ancho_mm: f64, alto_mm: f64| {
+        let bytes = fs::read(ruta).expect("leer PDF");
+        assert!(bytes.starts_with(b"%PDF-"), "encabezado PDF inválido");
+        let txt = String::from_utf8_lossy(&bytes);
+        let idx = txt
+            .find("/MediaBox [")
+            .expect("el PDF debe contener /MediaBox");
+        let resto = &txt[idx + "/MediaBox [".len()..];
+        let fin = resto.find(']').expect("cierre de /MediaBox");
+        let nums: Vec<f64> = resto[..fin]
+            .split_whitespace()
+            .filter_map(|s| s.parse::<f64>().ok())
+            .collect();
+        assert_eq!(nums.len(), 4, "MediaBox debe tener 4 números: {nums:?}");
+        let w_mm = (nums[2] - nums[0]) * 25.4 / 72.0;
+        let h_mm = (nums[3] - nums[1]) * 25.4 / 72.0;
+        assert!(
+            (w_mm - ancho_mm).abs() < 0.5 && (h_mm - alto_mm).abs() < 0.5,
+            "dimensiones físicas esperadas {ancho_mm}×{alto_mm} mm, obtenidas {w_mm:.2}×{h_mm:.2} mm"
+        );
+    };
+
+    // En `page`, A4/A3 por defecto son apaisadas (landscape: 297×210 y 420×297 mm).
+    verificar_mediabox(&out_dir.join("hoja_a4.pdf"), 297.0, 210.0);
+    verificar_mediabox(&out_dir.join("hoja_a3.pdf"), 420.0, 297.0);
+
+    let _ = fs::remove_dir_all(&dir);
+}

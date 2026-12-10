@@ -15,6 +15,14 @@ use std::process::ExitCode;
 
 #[cfg(feature = "layout")]
 mod layout;
+#[cfg(feature = "pdf")]
+mod pdf;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+enum FormatoSalida {
+    Svg,
+    Pdf,
+}
 
 #[derive(Parser)]
 #[command(
@@ -65,6 +73,9 @@ enum Cmd {
         /// Valida los bloques contra sus esquemas y falla si hay avisos (campos desconocidos o valores fuera de rango).
         #[arg(long)]
         strict: bool,
+        /// Formato de salida (`svg` por omisión, o `pdf` vectorial con feature `pdf`).
+        #[arg(long, value_enum, default_value_t = FormatoSalida::Svg)]
+        format: FormatoSalida,
     },
     /// Modo lote por stdin/stdout (JSONL): 1 spawn por examen/documento.
     Batch {
@@ -571,7 +582,15 @@ fn main() -> ExitCode {
             color,
             theme,
             strict,
+            format,
         } => {
+            #[cfg(not(feature = "pdf"))]
+            if format == FormatoSalida::Pdf {
+                eprintln!(
+                    "Error: esta compilación de dibu no incluye soporte PDF (compilar con --features pdf)"
+                );
+                return ExitCode::from(2);
+            }
             let tema_base = match cargar_tema(theme.as_deref(), color) {
                 Ok(t) => t,
                 Err(e) => {
@@ -640,7 +659,11 @@ fn main() -> ExitCode {
                         }
                         None => format!("{stem}_{n}"),
                     };
-                    let destino = output_dir.join(format!("{id}.svg"));
+                    let ext = match format {
+                        FormatoSalida::Svg => "svg",
+                        FormatoSalida::Pdf => "pdf",
+                    };
+                    let destino = output_dir.join(format!("{id}.{ext}"));
                     let res = reg
                         .renderizar_con_tema(bloque, &tema_base)
                         .map_err(|e| item.ubicar_error(e));
@@ -667,7 +690,18 @@ fn main() -> ExitCode {
                         error_seguridad = true;
                     }
                     ResultadoBloque::Renderizado(destino, Ok(svg), _) => {
-                        if let Err(e) = fs::write(&destino, svg) {
+                        let res_escritura: Result<(), String> = match format {
+                            FormatoSalida::Svg => {
+                                fs::write(&destino, svg).map_err(|e| e.to_string())
+                            }
+                            #[cfg(feature = "pdf")]
+                            FormatoSalida::Pdf => pdf::svg_a_pdf(&svg).and_then(|bytes| {
+                                fs::write(&destino, bytes).map_err(|e| e.to_string())
+                            }),
+                            #[cfg(not(feature = "pdf"))]
+                            FormatoSalida::Pdf => unreachable!(),
+                        };
+                        if let Err(e) = res_escritura {
                             eprintln!("Error escribiendo {}: {e}", destino.display());
                             continue;
                         }

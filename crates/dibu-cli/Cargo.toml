@@ -11,8 +11,9 @@ name = "dibu"
 path = "src/main.rs"
 
 [features]
-default = ["cs", "control", "chem", "comp", "math", "sheet"]
+default = ["cs", "control", "chem", "comp", "math", "sheet", "pdf"]
 layout = ["dep:saphyr-parser"]
+pdf = ["dep:svg2pdf"]
 cs = ["dep:dibu-cs"]
 control = ["dep:dibu-control", "layout"]
 chem = ["dep:dibu-chem", "layout"]
@@ -35,3 +36,4 @@ regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 saphyr-parser = { workspace = true, optional = true }
+svg2pdf = { version = "0.13", optional = true }
