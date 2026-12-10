@@ -13,13 +13,13 @@ pub(super) struct Opciones {
     pub(super) zonas: Option<(String, String)>,
 }
 
-pub(super) fn ancho_valor(r: &Ranura, lang: Lenguaje) -> f64 {
+pub(super) fn ancho_valor(r: &Ranura, lang: Lenguaje, tip: &dibu_core::Tipografia) -> f64 {
     if r.indeterminado {
-        return ancho_texto(INDETERMINADO, 9.5) + 14.0;
+        return tip.ancho_texto(INDETERMINADO, 9.5) + 14.0;
     }
     match &r.valor {
-        Valor::Dato(d) => ancho_texto(d, 11.5) + 16.0,
-        Valor::Ref(None) => ancho_texto(nulo(lang), 11.0) + 16.0,
+        Valor::Dato(d) => tip.ancho_texto(d, 11.5) + 16.0,
+        Valor::Ref(None) => tip.ancho_texto(nulo(lang), 11.0) + 16.0,
         Valor::Ref(Some(_)) => 30.0,
     }
 }
@@ -106,26 +106,26 @@ pub(super) struct Destino {
     pub(super) fondo: f64,
 }
 
-pub(super) fn medir_marco(m: &Marco, lang: Lenguaje) -> (f64, f64) {
+pub(super) fn medir_marco(m: &Marco, lang: Lenguaje, tip: &dibu_core::Tipografia) -> (f64, f64) {
     let nombre = titulo_marco(&m.funcion);
     let rotulos = m
         .ranuras
         .iter()
         .map(|r| {
-            ancho_texto(&r.rotulo(lang), 10.5)
+            tip.ancho_texto(&r.rotulo(lang), 10.5)
                 + r.direccion
                     .as_ref()
-                    .map(|d| ancho_texto(d, 9.0) + 12.0)
+                    .map(|d| tip.ancho_texto(d, 9.0) + 12.0)
                     .unwrap_or(0.0)
         })
         .fold(0.0, f64::max);
     let valores = m
         .ranuras
         .iter()
-        .map(|r| ancho_valor(r, lang))
+        .map(|r| ancho_valor(r, lang, tip))
         .fold(36.0, f64::max);
     let w = (rotulos + valores + 34.0)
-        .max(ancho_texto(&nombre, 11.0) + 20.0)
+        .max(tip.ancho_texto(&nombre, 11.0) + 20.0)
         .max(110.0);
     (w, valores)
 }
@@ -139,13 +139,13 @@ pub(super) fn titulo_marco(funcion: &str) -> String {
     }
 }
 
-pub(super) fn medir_objeto(o: &Objeto, lang: Lenguaje) -> (f64, f64) {
+pub(super) fn medir_objeto(o: &Objeto, lang: Lenguaje, tip: &dibu_core::Tipografia) -> (f64, f64) {
     let direccion = o
         .direccion
         .as_ref()
-        .map(|d| ancho_texto(d, 9.5) + 12.0)
+        .map(|d| tip.ancho_texto(d, 9.5) + 12.0)
         .unwrap_or(0.0);
-    let cabecera = ancho_texto(&o.rotulo(lang), 10.5) + 20.0 + direccion;
+    let cabecera = tip.ancho_texto(&o.rotulo(lang), 10.5) + 20.0 + direccion;
     match &o.contenido {
         Contenido::Elementos(e) => {
             let w = (e.len().max(1) as f64 * ANCHO_CELDA + 16.0)
@@ -156,11 +156,11 @@ pub(super) fn medir_objeto(o: &Objeto, lang: Lenguaje) -> (f64, f64) {
         Contenido::Campos(campos) => {
             let rotulos = campos
                 .iter()
-                .map(|r| ancho_texto(&r.rotulo(lang), 10.5))
+                .map(|r| tip.ancho_texto(&r.rotulo(lang), 10.5))
                 .fold(0.0, f64::max);
             let valores = campos
                 .iter()
-                .map(|r| ancho_valor(r, lang))
+                .map(|r| ancho_valor(r, lang, tip))
                 .fold(36.0, f64::max);
             let w = (rotulos + valores + 34.0).max(cabecera).max(90.0);
             (
@@ -169,7 +169,7 @@ pub(super) fn medir_objeto(o: &Objeto, lang: Lenguaje) -> (f64, f64) {
             )
         }
         Contenido::Texto(t) => {
-            let w = (ancho_texto(t, 11.5) + 28.0).max(cabecera).max(70.0);
+            let w = (tip.ancho_texto(t, 11.5) + 28.0).max(cabecera).max(70.0);
             (w, ALTO_CABECERA + ALTO_FILA + 4.0)
         }
     }
@@ -212,9 +212,10 @@ pub(super) struct Disposicion {
 pub(super) fn alto_automaticos<'a>(
     objetos: impl Iterator<Item = &'a Objeto>,
     lang: Lenguaje,
+    tip: &dibu_core::Tipografia,
 ) -> f64 {
     objetos
-        .map(|o| medir_objeto(o, lang).1 + BAJO_AUTOMATICO + 6.0)
+        .map(|o| medir_objeto(o, lang, tip).1 + BAJO_AUTOMATICO + 6.0)
         .sum()
 }
 
@@ -230,23 +231,27 @@ pub(super) fn automaticos_de<'a>(
     })
 }
 
-pub(super) fn disponer(vistas: &[Vista], lang: Lenguaje) -> Disposicion {
+pub(super) fn disponer(
+    vistas: &[Vista],
+    lang: Lenguaje,
+    tip: &dibu_core::Tipografia,
+) -> Disposicion {
     let mut unicos: Vec<&Objeto> = Vec::new();
     let mut medida: HashMap<&str, (f64, f64)> = HashMap::new();
     let mut ancho_stack = 0.0_f64;
     for v in vistas {
         for m in &v.marcos {
-            ancho_stack = ancho_stack.max(medir_marco(m, lang).0);
+            ancho_stack = ancho_stack.max(medir_marco(m, lang, tip).0);
         }
         for f in &v.terminados {
-            ancho_stack = ancho_stack.max(ancho_texto(&rotulo_terminado(f), 11.0) + 20.0);
+            ancho_stack = ancho_stack.max(tip.ancho_texto(&rotulo_terminado(f), 11.0) + 20.0);
         }
     }
     for o in vistas.iter().flat_map(|v| &v.objetos) {
-        let (w, h) = medir_objeto(o, lang);
+        let (w, h) = medir_objeto(o, lang, tip);
         if o.en_stack() {
             let estado = if o.terminado {
-                ancho_texto(VIDA_TERMINADA, 9.5) + 12.0
+                tip.ancho_texto(VIDA_TERMINADA, 9.5) + 12.0
             } else {
                 0.0
             };
@@ -490,7 +495,7 @@ pub(super) fn dibujar_objeto(
         Contenido::Campos(campos) => {
             let ancho_valores = campos
                 .iter()
-                .map(|r| ancho_valor(r, op.lenguaje))
+                .map(|r| ancho_valor(r, op.lenguaje, &c.typography))
                 .fold(36.0, f64::max);
             for (k, r) in campos.iter().enumerate() {
                 let fy = y + ALTO_CABECERA + k as f64 * ALTO_FILA + (ALTO_FILA - ALTO_CAJA) / 2.0;
@@ -650,7 +655,9 @@ pub(super) fn dibujar_vista(
     let ancho_stack = d.ancho_stack;
     let mut y = y_inicio;
     for f in &v.terminados {
-        let alto = ALTO_CABECERA + 6.0 + alto_automaticos(automaticos_de(v, None, f), op.lenguaje);
+        let alto = ALTO_CABECERA
+            + 6.0
+            + alto_automaticos(automaticos_de(v, None, f), op.lenguaje, &c.typography);
         c.add(format!(
             r#"<rect x="0" y="{y:.1}" width="{ancho_stack:.1}" height="{alto:.1}" rx="4" fill="none" stroke="{}" stroke-width="1.4" stroke-dasharray="6 3"/>"#,
             c.pal.stroke_muted
@@ -667,7 +674,7 @@ pub(super) fn dibujar_vista(
         );
         let mut oy = y + ALTO_CABECERA + 6.0;
         for o in automaticos_de(v, None, f) {
-            let (_, h) = medir_objeto(o, op.lenguaje);
+            let (_, h) = medir_objeto(o, op.lenguaje, &c.typography);
             let estado = estado_objeto(o, &vivos, v, op);
             dibujar_objeto(
                 c,
@@ -684,11 +691,15 @@ pub(super) fn dibujar_vista(
         y += alto + SEP_MARCOS;
     }
     for (i, m) in v.marcos.iter().enumerate().rev() {
-        let ancho_valores = medir_marco(m, op.lenguaje).1;
+        let ancho_valores = medir_marco(m, op.lenguaje, &c.typography).1;
         let alto_filas =
             ALTO_CABECERA + m.ranuras.len().max(if es_c { 0 } else { 1 }) as f64 * ALTO_FILA + 4.0;
         let alto = (alto_filas
-            + alto_automaticos(automaticos_de(v, Some(i), &m.funcion), op.lenguaje))
+            + alto_automaticos(
+                automaticos_de(v, Some(i), &m.funcion),
+                op.lenguaje,
+                &c.typography,
+            ))
         .max(ALTO_CABECERA + ALTO_FILA + 4.0);
         let tope = i + 1 == v.marcos.len();
         c.r(
@@ -773,7 +784,7 @@ pub(super) fn dibujar_vista(
         }
         let mut oy = y + alto_filas + 2.0;
         for o in automaticos_de(v, Some(i), &m.funcion) {
-            let (_, h) = medir_objeto(o, op.lenguaje);
+            let (_, h) = medir_objeto(o, op.lenguaje, &c.typography);
             let estado = estado_objeto(o, &vivos, v, op);
             dibujar_objeto(
                 c,
@@ -816,7 +827,7 @@ pub(super) fn dibujar_vista(
     let mut ancho_marcas = 0.0_f64;
     for o in v.objetos.iter().filter(|o| !o.en_stack()) {
         let x = x_heap + if o.grupo.is_some() { 10.0 } else { 0.0 };
-        let (w, h) = medir_objeto(o, op.lenguaje);
+        let (w, h) = medir_objeto(o, op.lenguaje, &c.typography);
         let y = y_inicio + d.y[&o.id];
         fin_heap = fin_heap.max(y + h);
         let estado = estado_objeto(o, &vivos, v, op);
@@ -1074,7 +1085,7 @@ pub(super) fn render_con_estilo(
     };
 
     let top = encabezado(c, b, "");
-    let d = disponer(&vistas, lang);
+    let d = disponer(&vistas, lang, &c.typography);
     if vistas.len() == 1 {
         return Ok(dibujar_vista(c, &vistas[0], top, &op, &d));
     }

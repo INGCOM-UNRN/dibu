@@ -136,6 +136,20 @@ impl Default for Tipografia {
     }
 }
 
+impl Tipografia {
+    /// Ancho estimado de un texto respetando `scale` y `char_width_factor` de esta tipografía.
+    #[inline]
+    pub fn ancho_texto(&self, texto: &str, size: f64) -> f64 {
+        texto
+            .chars()
+            .filter(|c| !crate::blancos::es_marca(*c))
+            .count() as f64
+            * size
+            * self.scale
+            * self.char_width_factor
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Theme {
     pub name: Cow<'static, str>,
@@ -447,5 +461,24 @@ typography:
 
         let campo_extra = json!({"unknownKey": true});
         assert!(Theme::from_value(&campo_extra, &base).is_err());
+    }
+
+    #[test]
+    fn tipografia_escala_ancho_proporcional() {
+        let base = Tipografia::default();
+        let mut grande = Tipografia::default();
+        grande.scale = 1.4;
+        let w1 = base.ancho_texto("Intercambiador E-101", 10.0);
+        let w2 = grande.ancho_texto("Intercambiador E-101", 10.0);
+        assert!((w2 / w1 - 1.4).abs() < 1e-9);
+        // También en tabla pura vía Tipografia.
+        let enc = ["Tag", "Descripción"];
+        let filas = vec![vec!["P-101".into(), "Bomba centrífuga".into()]];
+        let a1 =
+            crate::tabla::anchos_columnas_texto(&enc, &filas, 10.0, 20.0, 16.0, 16.0, None, &base);
+        let a2 = crate::tabla::anchos_columnas_texto(
+            &enc, &filas, 10.0, 20.0, 16.0, 16.0, None, &grande,
+        );
+        assert!(a2[1] > a1[1] * 1.25);
     }
 }

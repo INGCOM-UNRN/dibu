@@ -370,7 +370,10 @@ pub fn render_ladder(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
 pub(super) const ETAPA: f64 = 34.0;
 pub(super) const ENLACE: f64 = 18.0;
 
-pub(super) fn medir_grafcet(seq: &[Value]) -> Result<(f64, f64, f64), ErrorDiagrama> {
+pub(super) fn medir_grafcet(
+    seq: &[Value],
+    tip: &dibu_core::Tipografia,
+) -> Result<(f64, f64, f64), ErrorDiagrama> {
     let (mut izq, mut der, mut alto) = (ETAPA / 2.0, ETAPA / 2.0, 0.0);
     for (i, item) in seq.iter().enumerate() {
         if i > 0 {
@@ -384,7 +387,7 @@ pub(super) fn medir_grafcet(seq: &[Value]) -> Result<(f64, f64, f64), ErrorDiagr
             let ancho_acc: f64 = match acciones {
                 Some(arr) if !arr.is_empty() => {
                     arr.iter()
-                        .map(|a| (ancho_texto(&valor_str(a), 10.0) + 18.0).max(70.0))
+                        .map(|a| (tip.ancho_texto(&valor_str(a), 10.0) + 18.0).max(70.0))
                         .sum::<f64>()
                         + 24.0
                 }
@@ -395,7 +398,7 @@ pub(super) fn medir_grafcet(seq: &[Value]) -> Result<(f64, f64, f64), ErrorDiagr
         } else if e.contains_key("transition") {
             let txt = valor_str(&e["transition"]);
             let base = if txt.is_empty() { "XXXXXXXX" } else { &txt };
-            der = der.max(18.0 + ancho_texto(base, 10.0));
+            der = der.max(18.0 + tip.ancho_texto(base, 10.0));
             alto += 4.0;
         } else if e.contains_key("or") || e.contains_key("and") {
             let doble = e.contains_key("and");
@@ -414,7 +417,7 @@ pub(super) fn medir_grafcet(seq: &[Value]) -> Result<(f64, f64, f64), ErrorDiagr
                 let ra = r
                     .as_array()
                     .ok_or_else(|| ErrorDiagrama::new("grafcet: rama inválida"))?;
-                medidas.push(medir_grafcet(ra)?);
+                medidas.push(medir_grafcet(ra, tip)?);
             }
             let ancho_total: f64 = medidas.iter().map(|(l, r, _)| l + r).sum::<f64>()
                 + 30.0 * medidas.len().saturating_sub(1) as f64;
@@ -551,7 +554,7 @@ pub(super) fn dibujar_grafcet(
                 let ra = r
                     .as_array()
                     .ok_or_else(|| ErrorDiagrama::new("grafcet: cada rama debe ser una lista"))?;
-                medidas.push(medir_grafcet(ra)?);
+                medidas.push(medir_grafcet(ra, &c.typography)?);
             }
             let mut ejes = Vec::with_capacity(ramas.len());
             let mut cx = x;
@@ -609,7 +612,7 @@ pub fn render_grafcet(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
             "grafcet: 'steps' tiene que ser una lista de step, transition, or y and",
         ));
     }
-    let (izq, der, _) = medir_grafcet(seq)?;
+    let (izq, der, _) = medir_grafcet(seq, &c.typography)?;
     let top = encabezado(c, b, "") + 18.0;
     let x = izq + 34.0;
     let mut fin = dibujar_grafcet(c, seq, x, top)?;

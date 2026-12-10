@@ -287,7 +287,7 @@ pub fn render_truth_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         separadores: &[if con_indice { n } else { n - 1 }, primera_salida - 1],
         ..Default::default()
     };
-    let mut anchos = anchos_tabla(&enc, &filas, &o);
+    let mut anchos = anchos_tabla(&enc, &filas, &o, &c.typography);
     // Las cabeceras con barra superior necesitan aire arriba: se dibujan aparte.
     let enc_vacio: Vec<String> = cab
         .iter()

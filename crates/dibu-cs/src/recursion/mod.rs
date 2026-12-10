@@ -1,9 +1,9 @@
 //! Renderizadores de recursión y árboles de `dibu-cs` (`call_stack`, `call_tree`, `tree`).
 
 use crate::common::{
-    agregar_sub_lienzo, ancho_texto, encabezado, entero, entero_b, es_truthy, fmt_hex,
-    fmt_num_clean, hex, hex_b, strings_set, sub_lienzo, texto, valores, Bloque, ErrorDiagrama,
-    Lienzo, Punto, MONO, SANS,
+    agregar_sub_lienzo, encabezado, entero, entero_b, es_truthy, fmt_hex, fmt_num_clean, hex,
+    hex_b, strings_set, sub_lienzo, texto, valores, Bloque, ErrorDiagrama, Lienzo, Punto, MONO,
+    SANS,
 };
 use dibu_core::lectura::envolver_tipo;
 use dibu_core::Registro;

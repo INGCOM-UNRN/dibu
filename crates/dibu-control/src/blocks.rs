@@ -2,7 +2,7 @@
 //! arriba, desde abajo o en el camino de realimentación), varias entradas y lazos anidados.
 
 use dibu_core::{
-    ancho_texto, bool_opt, encabezado, str_opt, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto,
+    bool_opt, encabezado, str_opt, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, Tipografia,
     MONO,
 };
 use serde_json::Value;
@@ -44,7 +44,7 @@ struct BloqueNodo {
 }
 
 impl BloqueNodo {
-    fn parse(dato: &Value, donde: &str) -> Result<Self, ErrorDiagrama> {
+    fn parse(dato: &Value, donde: &str, tip: &Tipografia) -> Result<Self, ErrorDiagrama> {
         let (texto, blanco, salida) = if let Some(obj) = dato.as_object() {
             (
                 obj.get("label").map(valor_str).unwrap_or_default(),
@@ -60,7 +60,7 @@ impl BloqueNodo {
             )));
         }
         let base_t = if texto.is_empty() { "XXXXXX" } else { &texto };
-        let w = (ancho_texto(base_t, 11.0) + 24.0).max(64.0);
+        let w = (tip.ancho_texto(base_t, 11.0) + 24.0).max(64.0);
         Ok(Self {
             texto,
             blanco,
@@ -185,7 +185,12 @@ impl PerturbacionNodo {
     }
 
     /// `rotulo` es el rótulo por omisión, que depende de cuántas perturbaciones hay.
-    fn parse(dato: &Value, donde: &str, rotulo: &str) -> Result<Self, ErrorDiagrama> {
+    fn parse(
+        dato: &Value,
+        donde: &str,
+        rotulo: &str,
+        tip: &Tipografia,
+    ) -> Result<Self, ErrorDiagrama> {
         let Some(obj) = dato.as_object() else {
             return Err(ErrorDiagrama::new(format!(
                 "{donde}: una perturbación es {{at, label, sign, block, from, path}}"
@@ -250,7 +255,7 @@ impl PerturbacionNodo {
             .unwrap_or_else(|| rotulo.to_string());
         let signo = signo_de(obj, "+", donde)?;
         let bloque = match obj.get("block") {
-            Some(v) if !v.is_null() => Some(BloqueNodo::parse(v, &format!("{donde}.block"))?),
+            Some(v) if !v.is_null() => Some(BloqueNodo::parse(v, &format!("{donde}.block"), tip)?),
             _ => None,
         };
         let mut p = Self::nuevo(texto, signo, bloque, lado);
@@ -347,7 +352,11 @@ impl ElementoRealim {
 
 /// Las perturbaciones de `disturbance`: un objeto o una lista, con rótulos D(s) o D1(s), D2(s)… y
 /// N(s) o N1(s)… en la realimentación.
-fn leer_perturbaciones(dato: &Bloque, donde: &str) -> Result<Vec<PerturbacionNodo>, ErrorDiagrama> {
+fn leer_perturbaciones(
+    dato: &Bloque,
+    donde: &str,
+    tip: &Tipografia,
+) -> Result<Vec<PerturbacionNodo>, ErrorDiagrama> {
     let lista: Vec<&Value> = match dato.get("disturbance").filter(|v| !v.is_null()) {
         None => return Ok(Vec::new()),
         Some(Value::Array(l)) => l.iter().collect(),
@@ -385,7 +394,7 @@ fn leer_perturbaciones(dato: &Bloque, donde: &str) -> Result<Vec<PerturbacionNod
                 "D(s)".to_string()
             }
         };
-        salida.push(PerturbacionNodo::parse(v, &sub, &rotulo)?);
+        salida.push(PerturbacionNodo::parse(v, &sub, &rotulo, tip)?);
     }
     Ok(salida)
 }
@@ -445,7 +454,12 @@ struct LazoNodo {
 }
 
 impl LazoNodo {
-    fn parse(dato: &Bloque, donde: &str, cerrado: bool) -> Result<Self, ErrorDiagrama> {
+    fn parse(
+        dato: &Bloque,
+        donde: &str,
+        cerrado: bool,
+        tip: &Tipografia,
+    ) -> Result<Self, ErrorDiagrama> {
         let signo = signo_de(dato, "-", donde)?;
         let error = str_opt(dato, "error").unwrap_or("").to_string();
         let medida = str_opt(dato, "measured").unwrap_or("").to_string();
@@ -468,11 +482,12 @@ impl LazoNodo {
                         lp,
                         &format!("{sub}.loop"),
                         true,
+                        tip,
                     )?)));
                     continue;
                 }
             }
-            cadena.push(Elemento::Bloque(BloqueNodo::parse(e, &sub)?));
+            cadena.push(Elemento::Bloque(BloqueNodo::parse(e, &sub, tip)?));
         }
         let mut bloques_realim = Vec::new();
         if let Some(rv) = dato.get("feedback").filter(|v| !v.is_null()) {
@@ -482,12 +497,16 @@ impl LazoNodo {
                 )));
             };
             for (i, e) in arr.iter().enumerate() {
-                bloques_realim.push(BloqueNodo::parse(e, &format!("{donde}.feedback[{i}]"))?);
+                bloques_realim.push(BloqueNodo::parse(
+                    e,
+                    &format!("{donde}.feedback[{i}]"),
+                    tip,
+                )?);
             }
         }
         // Cada perturbación va antes del bloque `at` de su camino; varias en el mismo lugar, en el
         // orden en que se escribieron.
-        let perturbaciones = leer_perturbaciones(dato, donde)?;
+        let perturbaciones = leer_perturbaciones(dato, donde, tip)?;
         let n_directo = cadena.len();
         let n_realim = bloques_realim.len();
         let mut antes_directo: Vec<Vec<PerturbacionNodo>> =
@@ -562,7 +581,7 @@ impl LazoNodo {
             if sal.is_empty() {
                 base
             } else {
-                base.max(ancho_texto(sal, 10.0) + 18.0)
+                base.max(tip.ancho_texto(sal, 10.0) + 18.0)
             }
         };
         let flechas: f64 = (0..cadena.len().saturating_sub(1)).map(largo_flecha).sum();
@@ -570,7 +589,7 @@ impl LazoNodo {
         let flecha_ini = if error.is_empty() {
             FLECHA
         } else {
-            FLECHA.max(ancho_texto(&error, 10.0) + 18.0)
+            FLECHA.max(tip.ancho_texto(&error, 10.0) + 18.0)
         };
         let inicio = if cerrado {
             2.0 * RADIO + flecha_ini
@@ -582,7 +601,7 @@ impl LazoNodo {
             if sal_fin.is_empty() {
                 FLECHA
             } else {
-                FLECHA.max(ancho_texto(sal_fin, 10.0) + 18.0)
+                FLECHA.max(tip.ancho_texto(sal_fin, 10.0) + 18.0)
             }
         } else {
             0.0
@@ -622,7 +641,7 @@ impl LazoNodo {
         })
     }
 
-    fn flecha(&self, i: usize) -> f64 {
+    fn flecha(&self, i: usize, tip: &Tipografia) -> f64 {
         let base = FLECHA
             + if self.cadena[i + 1].es_perturbacion() {
                 14.0
@@ -633,7 +652,7 @@ impl LazoNodo {
         if sal.is_empty() {
             base
         } else {
-            base.max(ancho_texto(sal, 10.0) + 18.0)
+            base.max(tip.ancho_texto(sal, 10.0) + 18.0)
         }
     }
 
@@ -680,7 +699,7 @@ impl LazoNodo {
             }
             xi += e.w();
             if i + 1 < self.cadena.len() {
-                let largo = self.flecha(i);
+                let largo = self.flecha(i, &c.typography);
                 c.linea(xi, y, xi + largo, y, "accentPrimary", 1.6, Some("main"), "");
                 let sal = e.salida();
                 if !sal.is_empty() {
@@ -773,7 +792,7 @@ impl LazoNodo {
 
 /// Las entradas que se suman a la principal antes del comparador: `inputs`, cada una con `label`,
 /// `sign`, `block` y `from`.
-fn leer_entradas(b: &Bloque) -> Result<Vec<PerturbacionNodo>, ErrorDiagrama> {
+fn leer_entradas(b: &Bloque, tip: &Tipografia) -> Result<Vec<PerturbacionNodo>, ErrorDiagrama> {
     let lista = match b.get("inputs").filter(|v| !v.is_null()) {
         None => return Ok(Vec::new()),
         Some(Value::Array(l)) => l,
@@ -816,6 +835,7 @@ fn leer_entradas(b: &Bloque) -> Result<Vec<PerturbacionNodo>, ErrorDiagrama> {
             &Value::Object(obj),
             &donde,
             &format!("R{}(s)", i + 2),
+            tip,
         )?);
     }
     Ok(salida)
@@ -823,8 +843,8 @@ fn leer_entradas(b: &Bloque) -> Result<Vec<PerturbacionNodo>, ErrorDiagrama> {
 
 pub fn render_block_diagram(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let cerrado = b.contains_key("feedback");
-    let lazo = LazoNodo::parse(b, "block_diagram", cerrado)?;
-    let entradas = leer_entradas(b)?;
+    let lazo = LazoNodo::parse(b, "block_diagram", cerrado, &c.typography)?;
+    let entradas = leer_entradas(b, &c.typography)?;
     let top = encabezado(c, b, "");
     let entrada = str_opt(b, "input").unwrap_or("R(s)");
     let salida = str_opt(b, "output").unwrap_or("Y(s)");

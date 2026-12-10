@@ -5,7 +5,7 @@
 use crate::math::numero;
 use dibu_core::lectura::texto_opt;
 use dibu_core::{
-    ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+    bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
 use serde_json::Value;
 
@@ -37,6 +37,7 @@ struct NodoAtk {
     x: f64,
     y: f64,
     sub_w: f64,
+    ancho: f64,
 }
 
 fn parse_nodo(v: &Value, contador: &mut usize, donde: &str) -> Result<NodoAtk, ErrorDiagrama> {
@@ -81,6 +82,7 @@ fn parse_nodo(v: &Value, contador: &mut usize, donde: &str) -> Result<NodoAtk, E
             x: 0.0,
             y: 0.0,
             sub_w: 0.0,
+            ancho: 0.0,
         })
     } else {
         let costo = m
@@ -112,6 +114,7 @@ fn parse_nodo(v: &Value, contador: &mut usize, donde: &str) -> Result<NodoAtk, E
             x: 0.0,
             y: 0.0,
             sub_w: 0.0,
+            ancho: 0.0,
         })
     }
 }
@@ -197,9 +200,18 @@ const BOX_H: f64 = 38.0;
 const SEP_X: f64 = 20.0;
 const LEVEL_H: f64 = 84.0;
 
+impl NodoAtk {
+    fn ajustar_anchos(&mut self, tip: &dibu_core::Tipografia) {
+        self.ancho = (tip.ancho_texto(&self.label, 8.5) + 20.0).max(BOX_W);
+        for h in &mut self.hijos {
+            h.ajustar_anchos(tip);
+        }
+    }
+}
+
 impl dibu_core::arbol::NodoJerarquico for NodoAtk {
     fn ancho_propio(&self) -> f64 {
-        (ancho_texto(&self.label, 8.5) + 20.0).max(BOX_W)
+        self.ancho
     }
     fn hijos(&self) -> &[Self] {
         &self.hijos
@@ -358,6 +370,7 @@ pub fn render_attack_tree(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
 
     let blank = bool_opt(b, "blank", false);
     let top = encabezado(c, b, "");
+    raiz.ajustar_anchos(&c.typography);
     let ancho_arbol = dibu_core::arbol::medir_jerarquico(&mut raiz, SEP_X);
     dibu_core::arbol::ubicar_jerarquico(
         &mut raiz,

@@ -11,8 +11,8 @@
 //! indeterminados, fugas y direcciones simbólicas.
 
 use crate::common::{
-    agregar_sub_lienzo, ancho_texto, encabezado, es_truthy, nombres_de_zonas, sub_lienzo, texto,
-    zona, Bloque, ErrorDiagrama, Lienzo, Punto, ALTO_ZONA, MONO, SANS,
+    agregar_sub_lienzo, encabezado, es_truthy, nombres_de_zonas, sub_lienzo, texto, zona, Bloque,
+    ErrorDiagrama, Lienzo, Punto, ALTO_ZONA, MONO, SANS,
 };
 use dibu_core::Registro;
 use serde_json::Value;

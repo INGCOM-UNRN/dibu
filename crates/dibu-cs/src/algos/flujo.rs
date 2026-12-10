@@ -375,12 +375,12 @@ pub(super) fn parsear_pasos_flujo(
     Ok(pasos)
 }
 
-pub(super) fn ancho_caja_flujo(p: &PasoFlujo) -> f64 {
-    (ancho_texto(p.texto(), 10.5) + 26.0).max(110.0)
+pub(super) fn ancho_caja_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> f64 {
+    (tip.ancho_texto(p.texto(), 10.5) + 26.0).max(110.0)
 }
 
-pub(super) fn ancho_salto_flujo(p: &PasoFlujo) -> f64 {
-    (ancho_texto(p.texto(), 10.5) + 30.0).max(90.0)
+pub(super) fn ancho_salto_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> f64 {
+    (tip.ancho_texto(p.texto(), 10.5) + 30.0).max(90.0)
 }
 
 /// Las medidas de un `try`: su región, la de `finally`, las columnas de los `except` (a la
@@ -407,7 +407,7 @@ pub(super) struct GeometriaTry {
 
 pub(super) const ALTO_ROTULO_TRY: f64 = 24.0;
 
-pub(super) fn geometria_try(p: &PasoFlujo) -> GeometriaTry {
+pub(super) fn geometria_try(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> GeometriaTry {
     let PasoFlujo::Intentar {
         cuerpo,
         manejadores,
@@ -418,9 +418,9 @@ pub(super) fn geometria_try(p: &PasoFlujo) -> GeometriaTry {
     else {
         unreachable!("geometria_try sólo recibe un try")
     };
-    let cuerpo = medir_lista_flujo(cuerpo);
-    let m_sino = medir_lista_flujo(sino);
-    let m_limpieza = medir_lista_flujo(limpieza);
+    let cuerpo = medir_lista_flujo(cuerpo, tip);
+    let m_sino = medir_lista_flujo(sino, tip);
+    let m_limpieza = medir_lista_flujo(limpieza, tip);
     let region_izq = cuerpo.izq.max(50.0) + 14.0;
     let region_der = cuerpo.der.max(50.0) + 14.0;
     let (final_izq, final_der) = if limpieza.is_empty() {
@@ -441,8 +441,8 @@ pub(super) fn geometria_try(p: &PasoFlujo) -> GeometriaTry {
     let mut columnas = Vec::new();
     let mut x = region_der.max(m_sino.der).max(final_der) + 46.0;
     for (k, (rotulo, pasos)) in manejadores.iter().enumerate() {
-        let m = medir_lista_flujo(pasos);
-        let w_rotulo = ancho_texto(rotulo, 10.0) + 20.0;
+        let m = medir_lista_flujo(pasos, tip);
+        let w_rotulo = tip.ancho_texto(rotulo, 10.0) + 20.0;
         let medio = m.izq.max(m.der).max(w_rotulo / 2.0);
         if k > 0 {
             x += 30.0;
@@ -458,7 +458,7 @@ pub(super) fn geometria_try(p: &PasoFlujo) -> GeometriaTry {
             };
         alto_medio = alto_medio.max(alto);
     }
-    let ancho_aviso = ancho_texto("se propaga", 10.0) + 22.0;
+    let ancho_aviso = tip.ancho_texto("se propaga", 10.0) + 22.0;
     let carril = x + 24.0;
     let der = if *propaga {
         if limpieza.is_empty() {
@@ -534,11 +534,11 @@ pub(super) struct CtxFlujo {
     pub(super) retornos: Vec<Punto>,
 }
 
-pub(super) fn ancho_rombo_flujo(p: &PasoFlujo) -> f64 {
-    (ancho_texto(p.texto(), 10.5) * 1.7 + 30.0).max(130.0)
+pub(super) fn ancho_rombo_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> f64 {
+    (tip.ancho_texto(p.texto(), 10.5) * 1.7 + 30.0).max(130.0)
 }
 
-pub(super) fn medir_lista_flujo(pasos: &[PasoFlujo]) -> MedidaFlujo {
+pub(super) fn medir_lista_flujo(pasos: &[PasoFlujo], tip: &dibu_core::Tipografia) -> MedidaFlujo {
     if pasos.is_empty() {
         return MedidaFlujo {
             izq: 0.0,
@@ -550,7 +550,7 @@ pub(super) fn medir_lista_flujo(pasos: &[PasoFlujo]) -> MedidaFlujo {
     let mut der = 0.0_f64;
     let mut suma_alto = 0.0_f64;
     for p in pasos {
-        let m = medir_paso_flujo(p);
+        let m = medir_paso_flujo(p, tip);
         izq = izq.max(m.izq);
         der = der.max(m.der);
         suma_alto += m.alto;
@@ -562,12 +562,12 @@ pub(super) fn medir_lista_flujo(pasos: &[PasoFlujo]) -> MedidaFlujo {
     }
 }
 
-pub(super) fn desvios_flujo(p: &PasoFlujo) -> (f64, f64) {
-    let medio = ancho_rombo_flujo(p) / 2.0;
+pub(super) fn desvios_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> (f64, f64) {
+    let medio = ancho_rombo_flujo(p, tip) / 2.0;
     match p {
         PasoFlujo::Si { a, b, .. } => {
-            let ma = medir_lista_flujo(a);
-            let mb = medir_lista_flujo(b);
+            let ma = medir_lista_flujo(a, tip);
+            let mb = medir_lista_flujo(b, tip);
             (
                 (medio + 12.0).max(ma.der + 16.0),
                 (medio + 12.0).max(mb.izq + 16.0),
@@ -577,10 +577,10 @@ pub(super) fn desvios_flujo(p: &PasoFlujo) -> (f64, f64) {
     }
 }
 
-pub(super) fn medir_paso_flujo(p: &PasoFlujo) -> MedidaFlujo {
+pub(super) fn medir_paso_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> MedidaFlujo {
     match p {
         PasoFlujo::Proceso { .. } => {
-            let w = ancho_caja_flujo(p);
+            let w = ancho_caja_flujo(p, tip);
             MedidaFlujo {
                 izq: w / 2.0,
                 der: w / 2.0,
@@ -588,7 +588,7 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo) -> MedidaFlujo {
             }
         }
         PasoFlujo::Io { .. } => {
-            let w = ancho_caja_flujo(p) + 24.0;
+            let w = ancho_caja_flujo(p, tip) + 24.0;
             MedidaFlujo {
                 izq: w / 2.0,
                 der: w / 2.0,
@@ -596,8 +596,8 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo) -> MedidaFlujo {
             }
         }
         PasoFlujo::Mientras { a, .. } => {
-            let medio = ancho_rombo_flujo(p) / 2.0;
-            let m = medir_lista_flujo(a);
+            let medio = ancho_rombo_flujo(p, tip) / 2.0;
+            let m = medir_lista_flujo(a, tip);
             MedidaFlujo {
                 izq: medio.max(m.izq) + 22.0,
                 der: medio.max(m.der) + 34.0 + ancho_carriles(saltos_del_lazo(a)),
@@ -605,8 +605,8 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo) -> MedidaFlujo {
             }
         }
         PasoFlujo::Repetir { a, .. } => {
-            let medio = ancho_rombo_flujo(p) / 2.0;
-            let m = medir_lista_flujo(a);
+            let medio = ancho_rombo_flujo(p, tip) / 2.0;
+            let m = medir_lista_flujo(a, tip);
             MedidaFlujo {
                 izq: medio.max(m.izq) + 22.0,
                 der: medio.max(m.der) + ancho_carriles(saltos_del_lazo(a)),
@@ -614,7 +614,7 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo) -> MedidaFlujo {
             }
         }
         PasoFlujo::Salto { .. } => {
-            let w = ancho_salto_flujo(p);
+            let w = ancho_salto_flujo(p, tip);
             MedidaFlujo {
                 izq: w / 2.0,
                 der: w / 2.0,
@@ -622,7 +622,7 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo) -> MedidaFlujo {
             }
         }
         PasoFlujo::Intentar { .. } => {
-            let g = geometria_try(p);
+            let g = geometria_try(p, tip);
             MedidaFlujo {
                 izq: g.izq,
                 der: g.der,
@@ -630,9 +630,9 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo) -> MedidaFlujo {
             }
         }
         PasoFlujo::Si { a, b, .. } => {
-            let ma = medir_lista_flujo(a);
-            let mb = medir_lista_flujo(b);
-            let (dx_a, dx_b) = desvios_flujo(p);
+            let ma = medir_lista_flujo(a, tip);
+            let mb = medir_lista_flujo(b, tip);
+            let (dx_a, dx_b) = desvios_flujo(p, tip);
             MedidaFlujo {
                 izq: dx_a + ma.izq,
                 der: dx_b + mb.der,
@@ -671,7 +671,7 @@ pub(super) fn camino_flujo(c: &mut Lienzo, puntos: &[Punto], flecha: bool) {
 }
 
 pub(super) fn rombo_flujo(c: &mut Lienzo, p: &PasoFlujo, x: f64, y: f64, sin_valores: bool) {
-    let medio = ancho_rombo_flujo(p) / 2.0;
+    let medio = ancho_rombo_flujo(p, &c.typography) / 2.0;
     let alto = ALTO_ROMBO;
     c.add(format!(
         r#"<polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{}" stroke="{}" stroke-width="1.6"/>"#,
@@ -729,13 +729,13 @@ pub(super) fn dibujar_paso_flujo(
 ) -> f64 {
     match p {
         PasoFlujo::Proceso { .. } => {
-            let w = ancho_caja_flujo(p);
+            let w = ancho_caja_flujo(p, &c.typography);
             c.r(x - w / 2.0, y, w, 34.0, "fillCell", 1.6, 0.0);
             texto_flujo(c, p, x, y + 17.0, sin_valores);
             y + 34.0
         }
         PasoFlujo::Io { .. } => {
-            let w = ancho_caja_flujo(p) + 24.0;
+            let w = ancho_caja_flujo(p, &c.typography) + 24.0;
             let inc = 12.0;
             c.add(format!(
                 r#"<polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{}" stroke="{}" stroke-width="1.6"/>"#,
@@ -754,10 +754,10 @@ pub(super) fn dibujar_paso_flujo(
             y + 34.0
         }
         PasoFlujo::Mientras { a, .. } => {
-            let medio = ancho_rombo_flujo(p) / 2.0;
+            let medio = ancho_rombo_flujo(p, &c.typography) / 2.0;
             let medio_y = y + ALTO_ROMBO / 2.0;
             let cuerpo_y = y + ALTO_ROMBO + SEP_FLUJO;
-            let mut m = medir_paso_flujo(p);
+            let mut m = medir_paso_flujo(p, &c.typography);
             m.der -= ancho_carriles(saltos_del_lazo(a));
             ctx.lazos.push(DestinoLazo {
                 continuar: (x, y - 11.0),
@@ -827,10 +827,10 @@ pub(super) fn dibujar_paso_flujo(
         }
         PasoFlujo::Repetir { a, .. } => {
             // El cuerpo va primero: se entra a él sin pasar por la condición.
-            let medio = ancho_rombo_flujo(p) / 2.0;
-            let mut m = medir_paso_flujo(p);
+            let medio = ancho_rombo_flujo(p, &c.typography) / 2.0;
+            let mut m = medir_paso_flujo(p, &c.typography);
             m.der -= ancho_carriles(saltos_del_lazo(a));
-            let rombo_previsto = y + medir_lista_flujo(a).alto + SEP_FLUJO;
+            let rombo_previsto = y + medir_lista_flujo(a, &c.typography).alto + SEP_FLUJO;
             ctx.lazos.push(DestinoLazo {
                 continuar: (x, rombo_previsto - 11.0),
                 salir: (x, rombo_previsto + ALTO_ROMBO + 8.0),
@@ -889,7 +889,7 @@ pub(super) fn dibujar_paso_flujo(
             rombo_y + ALTO_ROMBO
         }
         PasoFlujo::Salto { tipo, .. } => {
-            let w = ancho_salto_flujo(p);
+            let w = ancho_salto_flujo(p, &c.typography);
             c.r(x - w / 2.0, y, w, 30.0, "fillHeader", 2.0, 10.0);
             texto_flujo(c, p, x, y + 15.0, sin_valores);
             let desde = (x + w / 2.0, y + 15.0);
@@ -938,10 +938,10 @@ pub(super) fn dibujar_paso_flujo(
             ctx,
         ),
         PasoFlujo::Si { a, b, .. } => {
-            let medio = ancho_rombo_flujo(p) / 2.0;
+            let medio = ancho_rombo_flujo(p, &c.typography) / 2.0;
             let medio_y = y + ALTO_ROMBO / 2.0;
             let cuerpo_y = y + ALTO_ROMBO + SEP_FLUJO;
-            let (dx_a, dx_b) = desvios_flujo(p);
+            let (dx_a, dx_b) = desvios_flujo(p, &c.typography);
             rombo_flujo(c, p, x, y, sin_valores);
             let fin_a = if a.is_empty() {
                 medio_y
@@ -1076,7 +1076,7 @@ pub(super) fn dibujar_try(
     sin_valores: bool,
     ctx: &mut CtxFlujo,
 ) -> f64 {
-    let g = geometria_try(p);
+    let g = geometria_try(p, &c.typography);
     // try: la región y su cuerpo.
     region_try(
         c,
@@ -1317,7 +1317,7 @@ pub(super) fn render_flowchart(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Erro
     let sin_valores = b.get("blankValues").is_some_and(es_truthy);
     let inicio = etiqueta_terminal(b, "start", "Inicio");
     let fin = etiqueta_terminal(b, "end", "Fin");
-    let m = medir_lista_flujo(&pasos);
+    let m = medir_lista_flujo(&pasos, &c.typography);
     let x = m.izq.max(60.0) + 4.0;
     let mut y = top + 6.0;
     let retornos = retornos_flujo(&pasos);

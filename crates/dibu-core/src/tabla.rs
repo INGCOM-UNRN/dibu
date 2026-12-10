@@ -1,6 +1,6 @@
 //! Tablas con celdas resaltadas o en blanco y utilidades de trazado compartidas.
 
-use crate::{ancho_texto, fmt_num_clean, Lienzo, Punto, MONO};
+use crate::{fmt_num_clean, Lienzo, Punto, Tipografia, MONO};
 
 #[derive(Debug, Clone, Default)]
 pub struct Celda {
@@ -59,6 +59,7 @@ impl Default for OpcTabla<'_> {
 }
 
 /// Calcula anchos de columnas para tablas de texto plano (con anchos fijos opcionales por columna).
+#[allow(clippy::too_many_arguments)]
 pub fn anchos_columnas_texto(
     encabezados: &[&str],
     filas: &[Vec<String>],
@@ -67,16 +68,17 @@ pub fn anchos_columnas_texto(
     pad_enc: f64,
     pad_celda: f64,
     fijos: Option<&[f64]>,
+    tip: &Tipografia,
 ) -> Vec<f64> {
     let mut anchos = Vec::with_capacity(encabezados.len());
     for (j, enc) in encabezados.iter().enumerate() {
         if let Some(a) = fijos.and_then(|s| s.get(j).copied()) {
             anchos.push(a);
         } else {
-            let mut w = min_w.max(ancho_texto(enc, size) + pad_enc);
+            let mut w = min_w.max(tip.ancho_texto(enc, size) + pad_enc);
             for f in filas {
                 if let Some(celda) = f.get(j) {
-                    w = w.max(ancho_texto(celda, size) + pad_celda);
+                    w = w.max(tip.ancho_texto(celda, size) + pad_celda);
                 }
             }
             anchos.push(w);
@@ -85,15 +87,20 @@ pub fn anchos_columnas_texto(
     anchos
 }
 
-pub fn anchos_tabla(enc: &[String], filas: &[Vec<Celda>], o: &OpcTabla<'_>) -> Vec<f64> {
+pub fn anchos_tabla(
+    enc: &[String],
+    filas: &[Vec<Celda>],
+    o: &OpcTabla<'_>,
+    tip: &Tipografia,
+) -> Vec<f64> {
     let mut anchos: Vec<f64> = enc
         .iter()
-        .map(|e| o.min_w.max(ancho_texto(e, o.size) + 16.0))
+        .map(|e| o.min_w.max(tip.ancho_texto(e, o.size) + 16.0))
         .collect();
     for f in filas {
         for (j, cel) in f.iter().enumerate() {
             if j < anchos.len() {
-                anchos[j] = anchos[j].max(ancho_texto(&cel.texto, o.size) + 16.0);
+                anchos[j] = anchos[j].max(tip.ancho_texto(&cel.texto, o.size) + 16.0);
             }
         }
     }
@@ -109,7 +116,7 @@ pub fn tabla(
     filas: &[Vec<Celda>],
     o: &OpcTabla<'_>,
 ) -> Punto {
-    let anchos = anchos_tabla(enc, filas, o);
+    let anchos = anchos_tabla(enc, filas, o, &c.typography);
     tabla_con_anchos(c, x, y, enc, filas, &anchos, o)
 }
 

@@ -1,9 +1,8 @@
 //! Renderizadores de structs, TADs y algoritmos de `dibu-cs` (`struct`, `adt`, `complexity`, `flowchart`, `cost_table`, `trace_table`).
 
 use crate::common::{
-    ancho_panel, ancho_texto, encabezado, entero, entero_b, es_truthy, fmt_hex, hex_b, lista_de,
-    lista_o_vacia, panel, str_o, tabla, texto, Bloque, ErrorDiagrama, Lienzo, Punto, TablaOpts,
-    MONO, SANS,
+    ancho_panel, encabezado, entero, entero_b, es_truthy, fmt_hex, hex_b, lista_de, lista_o_vacia,
+    panel, str_o, tabla, texto, Bloque, ErrorDiagrama, Lienzo, Punto, TablaOpts, MONO, SANS,
 };
 use dibu_core::lectura::envolver_tipo;
 use dibu_core::Registro;

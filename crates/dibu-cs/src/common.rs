@@ -458,6 +458,7 @@ pub fn tabla(
         16.0,
         18.0,
         opts.anchos,
+        &c.typography,
     );
 
     let mut cx = x;
@@ -579,10 +580,10 @@ pub fn panel(
     h
 }
 
-pub fn ancho_panel(titulo: &str, lineas: &[String]) -> f64 {
-    let mut max_w = ancho_texto(titulo, 11.0) + 20.0;
+pub fn ancho_panel(titulo: &str, lineas: &[String], tip: &dibu_core::Tipografia) -> f64 {
+    let mut max_w = tip.ancho_texto(titulo, 11.0) + 20.0;
     for linea in lineas {
-        max_w = max_w.max(ancho_texto(linea, 10.5) + 22.0);
+        max_w = max_w.max(tip.ancho_texto(linea, 10.5) + 22.0);
     }
     max_w
 }
@@ -911,7 +912,7 @@ mod tests {
         assert!(tsvg.contains(r#"stroke-dasharray="4 3""#)); // tenue
 
         let lineas = vec!["  if (x)".to_string(), "".to_string()];
-        let pw = ancho_panel("TAD", &lineas);
+        let pw = ancho_panel("TAD", &lineas, &c.typography);
         assert!((pw - (8.0 * 10.5 * 0.62 + 22.0)).abs() < 1e-6);
         let mut cp = Lienzo::new(PALETA_TINTA.clone(), "test".to_string());
         let ph = panel(&mut cp, 0.0, 0.0, pw, "TAD", &lineas, None);

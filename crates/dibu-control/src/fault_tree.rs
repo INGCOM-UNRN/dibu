@@ -5,7 +5,7 @@
 use crate::math::numero;
 use dibu_core::lectura::texto_opt;
 use dibu_core::{
-    ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+    bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -60,6 +60,7 @@ struct NodoFta {
     x: f64,
     y: f64,
     sub_w: f64,
+    ancho: f64,
 }
 
 fn parse_gate(
@@ -175,6 +176,7 @@ fn parse_nodo_fta(
             x: 0.0,
             y: 0.0,
             sub_w: 0.0,
+            ancho: 0.0,
         })
     } else {
         let lambda = m
@@ -222,6 +224,7 @@ fn parse_nodo_fta(
             x: 0.0,
             y: 0.0,
             sub_w: 0.0,
+            ancho: 0.0,
         })
     }
 }
@@ -362,9 +365,18 @@ const GATE_H: f64 = 26.0;
 const SEP_X: f64 = 22.0;
 const LEVEL_H: f64 = 92.0;
 
+impl NodoFta {
+    fn ajustar_anchos(&mut self, tip: &dibu_core::Tipografia) {
+        self.ancho = (tip.ancho_texto(&self.label, 8.5) + 18.0).max(BOX_W);
+        for h in &mut self.hijos {
+            h.ajustar_anchos(tip);
+        }
+    }
+}
+
 impl dibu_core::arbol::NodoJerarquico for NodoFta {
     fn ancho_propio(&self) -> f64 {
-        (ancho_texto(&self.label, 8.5) + 18.0).max(BOX_W)
+        self.ancho
     }
     fn hijos(&self) -> &[Self] {
         &self.hijos
@@ -831,6 +843,7 @@ pub fn render_fault_tree(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
 
     let blank = bool_opt(b, "blank", false);
     let top = encabezado(c, b, "");
+    raiz.ajustar_anchos(&c.typography);
     let ancho_arbol = dibu_core::arbol::medir_jerarquico(&mut raiz, SEP_X);
     dibu_core::arbol::ubicar_jerarquico(
         &mut raiz,

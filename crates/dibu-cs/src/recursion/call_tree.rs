@@ -43,14 +43,14 @@ pub(super) fn lista_nodo(
     }
 }
 
-pub(super) fn ancho_celda_nodo(vals: &[String]) -> f64 {
+pub(super) fn ancho_celda_nodo(vals: &[String], tip: &dibu_core::Tipografia) -> f64 {
     vals.iter()
-        .map(|v| ancho_texto(v, 11.0) + 12.0)
+        .map(|v| tip.ancho_texto(v, 11.0) + 12.0)
         .fold(24.0, f64::max)
 }
 
-pub(super) fn ancho_celdas_nodo(vals: &[String]) -> f64 {
-    ancho_celda_nodo(vals) * vals.len().max(1) as f64
+pub(super) fn ancho_celdas_nodo(vals: &[String], tip: &dibu_core::Tipografia) -> f64 {
+    ancho_celda_nodo(vals, tip) * vals.len().max(1) as f64
 }
 
 /// Una fila de celdas centrada en `cx`; una lista vacía es una celda vacía (`[]`).
@@ -62,7 +62,7 @@ pub(super) fn dibujar_celdas_nodo(
     relleno: &str,
     en_blanco: bool,
 ) {
-    let w = ancho_celda_nodo(vals);
+    let w = ancho_celda_nodo(vals, &c.typography);
     let x0 = cx - w * vals.len().max(1) as f64 / 2.0;
     if vals.is_empty() {
         c.r(x0, y, w, ALTO_CELDA_NODO, relleno, 1.2, 0.0);
@@ -198,31 +198,31 @@ pub(super) fn numerar_preorden(
     }
 }
 
-pub(super) fn ancho_nodo_llamada(n: &Llamada) -> f64 {
+pub(super) fn ancho_nodo_llamada(n: &Llamada, tip: &dibu_core::Tipografia) -> f64 {
     let ret = format!("→ {}", n.retorno);
     let celdas = n
         .valores
         .as_deref()
-        .map(|v| ancho_celdas_nodo(v) + 16.0)
+        .map(|v| ancho_celdas_nodo(v, tip) + 16.0)
         .unwrap_or(0.0);
     58.0_f64
-        .max(ancho_texto(&n.texto, 11.0) + 18.0)
-        .max(ancho_texto(&ret, 10.0) + 16.0)
+        .max(tip.ancho_texto(&n.texto, 11.0) + 18.0)
+        .max(tip.ancho_texto(&ret, 10.0) + 16.0)
         .max(celdas)
 }
 
 /// En `split_merge`, el ancho de la columna de un nodo: su caja o la de su fusión.
-pub(super) fn ancho_columna(n: &Llamada, partido: bool) -> f64 {
+pub(super) fn ancho_columna(n: &Llamada, partido: bool, tip: &dibu_core::Tipografia) -> f64 {
     let fusion = match (&n.fusion, partido) {
-        (Some(f), true) => ancho_celdas_nodo(f) + 16.0,
+        (Some(f), true) => ancho_celdas_nodo(f, tip) + 16.0,
         _ => 0.0,
     };
-    ancho_nodo_llamada(n).max(fusion)
+    ancho_nodo_llamada(n, tip).max(fusion)
 }
 
 impl dibu_core::arbol::NodoJerarquico for Llamada {
     fn ancho_propio(&self) -> f64 {
-        ancho_nodo_llamada(self)
+        ancho_nodo_llamada(self, &dibu_core::Tipografia::default())
     }
     fn hijos(&self) -> &[Self] {
         &self.hijos
@@ -283,7 +283,7 @@ pub(super) fn dibujar_nodos_llamada(
     con_orden: bool,
     resaltados: &std::collections::HashSet<String>,
 ) {
-    let w = ancho_nodo_llamada(n);
+    let w = ancho_nodo_llamada(n, &c.typography);
     let y = y0 + n.prof as f64 * nivel_h;
     let marcada = resaltados.contains(&n.texto);
     let relleno = if marcada { "fillHighlight" } else { "fillCell" };
@@ -488,7 +488,9 @@ pub(super) fn arbol_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorD
     };
     let sep = 14.0_f64;
 
-    dibu_core::arbol::medir_jerarquico_con(&mut raiz, sep, &|n| ancho_columna(n, partido));
+    dibu_core::arbol::medir_jerarquico_con(&mut raiz, sep, &|n| {
+        ancho_columna(n, partido, &c.typography)
+    });
     let margen = if partido {
         74.0
     } else if con_orden {
@@ -663,7 +665,7 @@ pub(super) fn dibujar_fusion(
         }
         let yf = y_fusion(n.prof);
         let vals = n.fusion.as_deref().unwrap_or_default();
-        let w = ancho_celdas_nodo(vals) + 16.0;
+        let w = ancho_celdas_nodo(vals, &c.typography) + 16.0;
         for h in &n.hijos {
             recorrer(
                 c,

@@ -10,8 +10,8 @@
 //! diagrama llene el área de dibujo; las letras y los trazos mantienen su tamaño.
 
 use dibu_core::{
-    ancho_texto, bool_opt, encabezado, esc, fmt_num_clean, valor_str, Bloque, ErrorDiagrama,
-    Lienzo, Punto, MONO, SANS,
+    bool_opt, encabezado, esc, fmt_num_clean, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto,
+    MONO, SANS,
 };
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
@@ -216,7 +216,7 @@ fn dibujar_proceso(
     };
     let (ancho_tabla, alto_tabla) = match &tabla {
         Some(t) => {
-            let (_, w, h) = medir_tabla(t);
+            let (_, w, h) = medir_tabla(t, &c.typography);
             (
                 w,
                 (h + 14.0).max(if con_leyenda {
@@ -277,7 +277,7 @@ fn dibujar_proceso(
     for _ in 0..3 {
         if con_banda {
             ubicar(&mut equipos, &mut instrumentos, g, 0.0);
-            let items = items_banda(&equipos, false);
+            let items = items_banda(&equipos, false, &c.typography);
             let ancho_banda = c
                 .area_pagina()
                 .map(|(aw, _)| aw - 16.0)
@@ -358,7 +358,7 @@ fn dibujar_proceso(
     trazar_equipos_y_rotulos(c, &equipos, &instrumentos, con_banda, &rotulos, &rombos)?;
     // La banda de equipos, arriba.
     if con_banda {
-        let items = items_banda(&equipos, false);
+        let items = items_banda(&equipos, false, &c.typography);
         let ancho_banda = c
             .area_pagina()
             .map(|(aw, _)| aw - 16.0)

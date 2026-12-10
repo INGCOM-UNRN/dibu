@@ -337,7 +337,8 @@ pub(super) fn tam_disposicion(e: &Equipo) -> Punto {
         .get("label")
         .map(valor_str)
         .unwrap_or_else(|| e.tag.clone());
-    let ancho = ancho_texto(&dibu_core::sin_marcas(&t), 9.0) + e.tam.1 * g * 0.6 + 14.0;
+    let tip = dibu_core::Tipografia::default();
+    let ancho = tip.ancho_texto(&dibu_core::sin_marcas(&t), 9.0) + e.tam.1 * g * 0.6 + 14.0;
     (e.tam.0.max(ancho / g), e.tam.1)
 }
 

@@ -753,10 +753,10 @@ pub(super) fn render_tipo_opaco(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
     ];
     let titulo_u = format!("{cliente} (cliente)");
 
-    let w_u = ancho_panel(&titulo_u, &uso);
-    let w_c_base = ancho_panel(&titulo_c, &privado);
+    let w_u = ancho_panel(&titulo_u, &uso, &c.typography);
+    let w_c_base = ancho_panel(&titulo_c, &privado, &c.typography);
     let sep = 130.0_f64;
-    let w_h = ancho_panel(&titulo_h, &publico).max(w_u + sep + w_c_base);
+    let w_h = ancho_panel(&titulo_h, &publico, &c.typography).max(w_u + sep + w_c_base);
     let w_c = w_h - w_u - sep;
 
     let y = top + 4.0;
@@ -986,7 +986,7 @@ pub(super) fn render_adt(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
     } else {
         representaciones
             .iter()
-            .map(|(t, ls)| ancho_panel(t, ls).max(130.0) + 24.0)
+            .map(|(t, ls)| ancho_panel(t, ls, &c.typography).max(130.0) + 24.0)
             .sum::<f64>()
             - 24.0
     };
@@ -994,7 +994,7 @@ pub(super) fn render_adt(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
 
     if !uso.is_empty() {
         let titulo_u = "Cliente: sólo usa las operaciones";
-        let ancho_u = ancho_panel(titulo_u, &uso);
+        let ancho_u = ancho_panel(titulo_u, &uso, &c.typography);
         let alto_u = panel(c, 0.0, y, ancho_u, titulo_u, &uso, None);
         ancho = ancho.max(ancho_u);
         c.linea(
@@ -1060,7 +1060,7 @@ pub(super) fn render_adt(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
             .fold(0.0_f64, f64::max);
         let mut x = 0.0;
         for (titulo, lineas) in &representaciones {
-            let w = ancho_panel(titulo, lineas).max(130.0);
+            let w = ancho_panel(titulo, lineas, &c.typography).max(130.0);
             panel(c, x, y_rep, w, titulo, lineas, Some(alto_rep));
             x += w + 24.0;
         }

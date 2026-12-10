@@ -10,7 +10,11 @@ pub(super) struct ItemBanda {
     pub(super) renglones: Vec<(String, f64, u16, &'static str, &'static str)>,
 }
 
-pub(super) fn items_banda(equipos: &[Equipo], en_blanco: bool) -> Vec<ItemBanda> {
+pub(super) fn items_banda(
+    equipos: &[Equipo],
+    en_blanco: bool,
+    tip: &dibu_core::Tipografia,
+) -> Vec<ItemBanda> {
     let mut v = Vec::new();
     for e in equipos.iter().filter(|e| !es_de_linea(e.kind)) {
         let mut r = vec![(e.tag.clone(), 11.0, 700u16, "textMain", MONO)];
@@ -36,7 +40,7 @@ pub(super) fn items_banda(equipos: &[Equipo], en_blanco: bool) -> Vec<ItemBanda>
         }
         let ancho = r
             .iter()
-            .map(|(t, s, ..)| ancho_texto(&dibu_core::sin_marcas(t), *s))
+            .map(|(t, s, ..)| tip.ancho_texto(&dibu_core::sin_marcas(t), *s))
             .fold(0.0, f64::max)
             + 12.0;
         v.push(ItemBanda {
@@ -196,17 +200,17 @@ pub(super) fn leer_tabla(b: &Bloque) -> Result<Option<Tabla>, ErrorDiagrama> {
 
 pub(super) const FILA_TABLA: f64 = 15.0;
 
-pub(super) fn medir_tabla(t: &Tabla) -> (Vec<f64>, f64, f64) {
+pub(super) fn medir_tabla(t: &Tabla, tip: &dibu_core::Tipografia) -> (Vec<f64>, f64, f64) {
     let anchos: Vec<f64> = (0..t.columnas.len())
         .map(|k| {
-            let cab = ancho_texto(&t.columnas[k], 8.5);
+            let cab = tip.ancho_texto(&t.columnas[k], 8.5);
             let celdas = t
                 .filas
                 .iter()
                 .filter_map(|f| f.get(k))
-                .map(|s| ancho_texto(&dibu_core::sin_marcas(s), 8.5))
+                .map(|s| tip.ancho_texto(&dibu_core::sin_marcas(s), 8.5))
                 .fold(0.0, f64::max);
-            cab.max(celdas).max(ancho_texto("000", 8.5)) + 12.0
+            cab.max(celdas).max(tip.ancho_texto("000", 8.5)) + 12.0
         })
         .collect();
     let ancho = anchos.iter().sum();
@@ -215,7 +219,7 @@ pub(super) fn medir_tabla(t: &Tabla) -> (Vec<f64>, f64, f64) {
 }
 
 pub(super) fn dibujar_tabla(c: &mut Lienzo, t: &Tabla, x0: f64, y0: f64) {
-    let (anchos, ancho, _) = medir_tabla(t);
+    let (anchos, ancho, _) = medir_tabla(t, &c.typography);
     c.t(
         x0,
         y0 + 10.0,

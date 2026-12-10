@@ -5,7 +5,7 @@ use crate::expr::valor_si;
 use dibu_core::lectura::*;
 use dibu_core::tabla::*;
 use dibu_core::{
-    ancho_texto, bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+    bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
 use serde_json::Value;
 use std::f64::consts::PI;
@@ -217,14 +217,18 @@ const SEP_PAR: f64 = 14.0;
 const PUNTA: f64 = 16.0;
 
 /// (ancho, alto, desplazamiento vertical del cable de entrada/salida).
-fn medir(r: &Red) -> (f64, f64, f64) {
+fn medir(r: &Red, tip: &dibu_core::Tipografia) -> (f64, f64, f64) {
     match r {
         Red::Comp { nombre, texto, .. } => {
-            let w = COMP_W.max(ancho_texto(nombre, 10.0).max(ancho_texto(texto, 9.5)) + 10.0);
+            let w = COMP_W.max(
+                tip.ancho_texto(nombre, 10.0)
+                    .max(tip.ancho_texto(texto, 9.5))
+                    + 10.0,
+            );
             (w, COMP_H, COMP_H / 2.0)
         }
         Red::Serie(v) => {
-            let medidas: Vec<_> = v.iter().map(medir).collect();
+            let medidas: Vec<_> = v.iter().map(|h| medir(h, tip)).collect();
             let arriba = medidas.iter().map(|m| m.2).fold(0.0, f64::max);
             let abajo = medidas.iter().map(|m| m.1 - m.2).fold(0.0, f64::max);
             (
@@ -234,7 +238,7 @@ fn medir(r: &Red) -> (f64, f64, f64) {
             )
         }
         Red::Paralelo(v) => {
-            let medidas: Vec<_> = v.iter().map(medir).collect();
+            let medidas: Vec<_> = v.iter().map(|h| medir(h, tip)).collect();
             let w = medidas.iter().map(|m| m.0).fold(0.0, f64::max) + 2.0 * PUNTA;
             let h = medidas.iter().map(|m| m.1).sum::<f64>() + SEP_PAR * (medidas.len() - 1) as f64;
             (w, h, medidas[0].2)
@@ -347,7 +351,7 @@ fn dibujar_red(c: &mut Lienzo, r: &Red, x: f64, y: f64, iec: bool, blanco_val: b
             texto,
             ..
         } => {
-            let (w, _, off) = medir(r);
+            let (w, _, off) = medir(r, &c.typography);
             let yc = y + off;
             simbolo(c, *tipo, x, yc, w, iec);
             c.t(
@@ -374,20 +378,20 @@ fn dibujar_red(c: &mut Lienzo, r: &Red, x: f64, y: f64, iec: bool, blanco_val: b
             }
         }
         Red::Serie(v) => {
-            let (_, _, off) = medir(r);
+            let (_, _, off) = medir(r, &c.typography);
             let mut xx = x;
             for hijo in v {
-                let (w, _, o) = medir(hijo);
+                let (w, _, o) = medir(hijo, &c.typography);
                 dibujar_red(c, hijo, xx, y + off - o, iec, blanco_val);
                 xx += w;
             }
         }
         Red::Paralelo(v) => {
-            let (w, _, _) = medir(r);
+            let (w, _, _) = medir(r, &c.typography);
             let mut yy = y;
             let mut ys = Vec::new();
             for hijo in v {
-                let (wh, hh, o) = medir(hijo);
+                let (wh, hh, o) = medir(hijo, &c.typography);
                 let yc = yy + o;
                 ys.push(yc);
                 // Centrar la rama y completar con cable.
@@ -430,7 +434,7 @@ pub fn render_circuit(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
         .get("frequency")
         .and_then(|v| num(v).or_else(|| valor_si(&valor_str(v))));
     let y0 = encabezado(c, b, "");
-    let (w, h, off) = medir(&red);
+    let (w, h, off) = medir(&red, &c.typography);
     let rotulo_fuente = match &fuente {
         Some(Red::Comp { nombre, texto, .. }) => {
             c.ancho_texto(nombre, 10.0).max(c.ancho_texto(texto, 9.5))
