@@ -117,3 +117,78 @@ fn render_strict_falla_con_ubicacion_ante_campo_desconocido() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn namespaces_dominio_tipo_y_alias_planos_son_identicos() {
+    let aliases_out = Command::new(bin_dibu())
+        .args(["list-types", "--aliases"])
+        .output()
+        .expect("list-types --aliases");
+    assert!(aliases_out.status.success());
+    let stdout = String::from_utf8(aliases_out.stdout).unwrap();
+    let pares: Vec<(&str, &str)> = stdout.lines().filter_map(|l| l.split_once('\t')).collect();
+    assert!(pares.len() >= 80);
+    assert!(pares.contains(&("cs/array", "array")));
+    assert!(pares.contains(&("control/fault_tree", "fault_tree")));
+    assert!(pares.contains(&("chem/complex", "complex")));
+    assert!(pares.contains(&("sheet/process", "process")));
+
+    // Sin colisiones en calificados ni en alias.
+    let mut cal_set = std::collections::HashSet::new();
+    let mut alias_set = std::collections::HashSet::new();
+    for &(cal, alias) in &pares {
+        assert!(cal_set.insert(cal), "colisión en calificado: {cal}");
+        assert!(alias_set.insert(alias), "colisión en alias: {alias}");
+    }
+
+    // Mismo SVG byte a byte con alias plano y con dominio/tipo.
+    let dir = std::env::temp_dir().join(format!("dibu_ns_test_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let y1 = dir.join("plano.yaml");
+    let y2 = dir.join("calificado.yaml");
+    fs::write(&y1, "id: fig\ntype: array\nvalues: [10, 20, 30]\n").unwrap();
+    fs::write(&y2, "id: fig\ntype: cs/array\nvalues: [10, 20, 30]\n").unwrap();
+
+    let o1 = dir.join("o1");
+    let o2 = dir.join("o2");
+    assert!(Command::new(bin_dibu())
+        .args([
+            "render",
+            y1.to_str().unwrap(),
+            "-o",
+            o1.to_str().unwrap(),
+            "--strict"
+        ])
+        .status()
+        .unwrap()
+        .success());
+    assert!(Command::new(bin_dibu())
+        .args([
+            "render",
+            y2.to_str().unwrap(),
+            "-o",
+            o2.to_str().unwrap(),
+            "--strict"
+        ])
+        .status()
+        .unwrap()
+        .success());
+    let svg1 = fs::read_to_string(o1.join("fig.svg")).unwrap();
+    let svg2 = fs::read_to_string(o2.join("fig.svg")).unwrap();
+    assert_eq!(svg1, svg2);
+
+    // `dibu schema --type cs/array` equivale a `dibu schema --type array`.
+    let s1 = Command::new(bin_dibu())
+        .args(["schema", "--type", "array"])
+        .output()
+        .unwrap();
+    let s2 = Command::new(bin_dibu())
+        .args(["schema", "--type", "cs/array"])
+        .output()
+        .unwrap();
+    assert!(s1.status.success() && s2.status.success());
+    assert_eq!(s1.stdout, s2.stdout);
+
+    let _ = fs::remove_dir_all(&dir);
+}

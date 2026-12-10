@@ -815,6 +815,9 @@ type EntradaDisposicion = (DisponerFn, Option<(RutasAutoFn, &'static str)>);
 #[derive(Default)]
 pub struct Registro {
     mapa: BTreeMap<&'static str, RenderFn>,
+    dominios: BTreeMap<&'static str, &'static str>,
+    calificados: BTreeMap<String, &'static str>,
+    dominio_actual: Option<&'static str>,
     pagina: Option<(MedirPaginaFn, ComponerPaginaFn)>,
     disposiciones: BTreeMap<&'static str, EntradaDisposicion>,
     esquemas: BTreeMap<&'static str, EsquemaTipo>,
@@ -825,8 +828,51 @@ impl Registro {
         Self::default()
     }
 
+    /// Ejecuta `f` asociando al dominio `dominio` todos los tipos registrados dentro del bloque.
+    /// Cada tipo queda accesible tanto por su identificador calificado (`dominio/tipo`) como por
+    /// su alias plano retrocompatible (`tipo`).
+    pub fn en_dominio(&mut self, dominio: &'static str, f: impl FnOnce(&mut Self)) {
+        let anterior = self.dominio_actual.replace(dominio);
+        f(self);
+        self.dominio_actual = anterior;
+    }
+
     pub fn registrar(&mut self, tipo: &'static str, f: RenderFn) {
         self.mapa.insert(tipo, f);
+        if let Some(dom) = self.dominio_actual {
+            self.dominios.insert(tipo, dom);
+            self.calificados.insert(format!("{dom}/{tipo}"), tipo);
+        }
+    }
+
+    /// Resuelve un identificador de tipo (alias plano como `"array"` o calificado como
+    /// `"cs/array"`) a la clave registrada en el mapa interno.
+    pub fn resolver_tipo(&self, tipo: &str) -> Option<&'static str> {
+        if let Some((&k, _)) = self.mapa.get_key_value(tipo) {
+            return Some(k);
+        }
+        self.calificados.get(tipo).copied()
+    }
+
+    /// Devuelve el identificador calificado `dominio/tipo` de un tipo registrado, si pertenece a un dominio.
+    pub fn nombre_calificado(&self, tipo: &str) -> Option<String> {
+        let alias = self.resolver_tipo(tipo)?;
+        let dom = self.dominios.get(alias)?;
+        Some(format!("{dom}/{alias}"))
+    }
+
+    /// Pares `(calificado, alias)` ordenados alfabéticamente para todos los tipos registrados.
+    pub fn tipos_calificados(&self) -> Vec<(String, &'static str)> {
+        self.mapa
+            .keys()
+            .map(|&alias| {
+                let cal = match self.dominios.get(alias) {
+                    Some(&dom) => format!("{dom}/{alias}"),
+                    None => alias.to_string(),
+                };
+                (cal, alias)
+            })
+            .collect()
     }
 
     /// Registra un motor de disposición automática (`dibu layout`) para un tipo.
@@ -845,7 +891,10 @@ impl Registro {
         bloque: &Bloque,
         todas: bool,
     ) -> Result<Option<DisposicionResultado>, ErrorDiagrama> {
-        let Some(tipo) = bloque.get("type").and_then(Value::as_str) else {
+        let Some(tipo_raw) = bloque.get("type").and_then(Value::as_str) else {
+            return Ok(None);
+        };
+        let Some(tipo) = self.resolver_tipo(tipo_raw) else {
             return Ok(None);
         };
         let Some(&(disponer, rutas)) = self.disposiciones.get(tipo) else {
@@ -874,7 +923,7 @@ impl Registro {
     }
 
     pub fn contiene(&self, tipo: &str) -> bool {
-        self.mapa.contains_key(tipo)
+        self.resolver_tipo(tipo).is_some()
     }
 
     /// Registra el descriptor de esquema para un tipo de diagrama.
@@ -890,7 +939,8 @@ impl Registro {
     }
 
     pub fn esquema(&self, tipo: &str) -> Option<&EsquemaTipo> {
-        self.esquemas.get(tipo)
+        let alias = self.resolver_tipo(tipo)?;
+        self.esquemas.get(alias)
     }
 
     pub fn esquemas(&self) -> impl Iterator<Item = &EsquemaTipo> {
@@ -1005,16 +1055,28 @@ impl Registro {
         for val in bloque.values() {
             recolectar_numeros_en_blanco(val, &mut numeros_en_blanco);
         }
-        let tipo = bloque
+        let tipo_raw = bloque
             .get("type")
             .and_then(Value::as_str)
             .ok_or_else(|| ErrorDiagrama::new("el bloque tiene que tener 'type'"))?;
-        let render_fn = self.mapa.get(tipo).ok_or_else(|| {
+        let tipo = self.resolver_tipo(tipo_raw).ok_or_else(|| {
             ErrorDiagrama::new(format!(
-                "tipo de bloque no soportado: {tipo:?} (disponibles: {})",
+                "tipo de bloque no soportado: {tipo_raw:?} (disponibles: {})",
                 self.tipos().join(", ")
             ))
         })?;
+        // Si el bloque usa un nombre calificado (`dominio/tipo`), normalizamos `type` al alias
+        // interno para garantizar salida SVG idéntica byte a byte.
+        let bloque_norm;
+        let bloque = if tipo_raw != tipo {
+            let mut copia = bloque.clone();
+            copia.insert("type".into(), Value::String(tipo.to_string()));
+            bloque_norm = copia;
+            &bloque_norm
+        } else {
+            bloque
+        };
+        let render_fn = self.mapa.get(tipo).expect("tipo resuelto presente en mapa");
         let tema = if let Some(val) = bloque.get("theme") {
             Theme::from_value(val, tema_base)?
         } else if let Some(ink_saver) = bloque.get("inkSaver").and_then(Value::as_bool) {

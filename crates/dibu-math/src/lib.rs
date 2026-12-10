@@ -18,15 +18,17 @@ macro_rules! registrar_tipos {
 }
 
 pub fn registrar(reg: &mut Registro) {
-    registrar_tipos!(reg,
-        "signal" => senales::render_signal,
-        "convolution" => senales::render_convolution,
-        "fourier" => senales::render_fourier,
-        "sampling" => senales::render_sampling,
-        "distribution" => probabilidad::render_distribution,
-        "venn" => probabilidad::render_venn,
-        "circuit" => circuitos::render_circuit,
-        "phasor" => circuitos::render_phasor,
-    );
-    reg.registrar_esquemas(esquemas::ESQUEMAS);
+    reg.en_dominio("math", |reg| {
+        registrar_tipos!(reg,
+            "signal" => senales::render_signal,
+            "convolution" => senales::render_convolution,
+            "fourier" => senales::render_fourier,
+            "sampling" => senales::render_sampling,
+            "distribution" => probabilidad::render_distribution,
+            "venn" => probabilidad::render_venn,
+            "circuit" => circuitos::render_circuit,
+            "phasor" => circuitos::render_phasor,
+        );
+        reg.registrar_esquemas(esquemas::ESQUEMAS);
+    });
 }

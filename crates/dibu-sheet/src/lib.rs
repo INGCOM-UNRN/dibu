@@ -11,12 +11,14 @@ pub mod proceso;
 use dibu_core::Registro;
 
 pub fn registrar(reg: &mut Registro) {
-    reg.registrar_pagina(pagina::medir, pagina::componer);
-    reg.registrar("process", proceso::render_process);
-    reg.registrar_disposicion(
-        "process",
-        proceso::disponer,
-        Some((proceso::rutas_automaticas, "auto")),
-    );
-    reg.registrar_esquemas(esquemas::ESQUEMAS);
+    reg.en_dominio("sheet", |reg| {
+        reg.registrar_pagina(pagina::medir, pagina::componer);
+        reg.registrar("process", proceso::render_process);
+        reg.registrar_disposicion(
+            "process",
+            proceso::disponer,
+            Some((proceso::rutas_automaticas, "auto")),
+        );
+        reg.registrar_esquemas(esquemas::ESQUEMAS);
+    });
 }

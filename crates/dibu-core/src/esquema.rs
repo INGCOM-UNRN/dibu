@@ -179,15 +179,22 @@ pub fn validar_bloque(reg: &Registro, bloque: &Bloque) -> Vec<Aviso> {
             Some("type".into()),
         )];
     };
-    if !reg.contiene(tipo) {
-        let sugerencia = sugerir_parecidos(tipo, &reg.tipos());
+    let Some(tipo_canonico) = reg.resolver_tipo(tipo) else {
+        let mut opciones: Vec<String> = reg.tipos().into_iter().map(str::to_string).collect();
+        for (cal, _) in reg.tipos_calificados() {
+            if !opciones.contains(&cal) {
+                opciones.push(cal);
+            }
+        }
+        let refs: Vec<&str> = opciones.iter().map(String::as_str).collect();
+        let sugerencia = sugerir_parecidos(tipo, &refs);
         return vec![Aviso::error(
             format!("no existe el tipo '{tipo}'{sugerencia}"),
             Some("type".into()),
         )];
-    }
+    };
 
-    let Some(esquema) = reg.esquema(tipo) else {
+    let Some(esquema) = reg.esquema(tipo_canonico) else {
         return Vec::new();
     };
 

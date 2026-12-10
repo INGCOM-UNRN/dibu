@@ -17,27 +17,29 @@ pub mod single_line;
 use dibu_core::Registro;
 
 pub fn registrar(reg: &mut Registro) {
-    reg.registrar("block_diagram", blocks::render_block_diagram);
-    reg.registrar("time_response", plots::render_time_response);
-    reg.registrar("bode", plots::render_bode);
-    reg.registrar("nyquist", plots::render_nyquist);
-    reg.registrar("pole_zero", plots::render_pole_zero);
-    reg.registrar("root_locus", plots::render_root_locus);
-    reg.registrar("instrumentation", industrial::render_instrumentation);
-    reg.registrar_disposicion(
-        "instrumentation",
-        industrial::disponer,
-        Some((industrial::rutas_automaticas, "vh")),
-    );
-    reg.registrar("ladder", industrial::render_ladder);
-    reg.registrar("grafcet", industrial::render_grafcet);
-    reg.registrar("cause_effect", cause_effect::render_cause_effect);
-    reg.registrar("loop_diagram", loop_diagram::render_loop_diagram);
-    reg.registrar("single_line", single_line::render_single_line);
-    reg.registrar("fault_tree", fault_tree::render_fault_tree);
-    reg.registrar("attack_tree", attack_tree::render_attack_tree);
-    reg.registrar("ics_zone", ics_zone::render_ics_zone);
-    reg.registrar_esquemas(esquemas::ESQUEMAS);
+    reg.en_dominio("control", |reg| {
+        reg.registrar("block_diagram", blocks::render_block_diagram);
+        reg.registrar("time_response", plots::render_time_response);
+        reg.registrar("bode", plots::render_bode);
+        reg.registrar("nyquist", plots::render_nyquist);
+        reg.registrar("pole_zero", plots::render_pole_zero);
+        reg.registrar("root_locus", plots::render_root_locus);
+        reg.registrar("instrumentation", industrial::render_instrumentation);
+        reg.registrar_disposicion(
+            "instrumentation",
+            industrial::disponer,
+            Some((industrial::rutas_automaticas, "vh")),
+        );
+        reg.registrar("ladder", industrial::render_ladder);
+        reg.registrar("grafcet", industrial::render_grafcet);
+        reg.registrar("cause_effect", cause_effect::render_cause_effect);
+        reg.registrar("loop_diagram", loop_diagram::render_loop_diagram);
+        reg.registrar("single_line", single_line::render_single_line);
+        reg.registrar("fault_tree", fault_tree::render_fault_tree);
+        reg.registrar("attack_tree", attack_tree::render_attack_tree);
+        reg.registrar("ics_zone", ics_zone::render_ics_zone);
+        reg.registrar_esquemas(esquemas::ESQUEMAS);
+    });
 }
 
 #[cfg(test)]

@@ -10,8 +10,10 @@ pub mod inorganica;
 pub mod organica;
 
 pub fn registrar(reg: &mut dibu_core::Registro) {
-    general::registrar(reg);
-    organica::registrar(reg);
-    inorganica::registrar(reg);
-    reg.registrar_esquemas(esquemas::ESQUEMAS);
+    reg.en_dominio("chem", |reg| {
+        general::registrar(reg);
+        organica::registrar(reg);
+        inorganica::registrar(reg);
+        reg.registrar_esquemas(esquemas::ESQUEMAS);
+    });
 }

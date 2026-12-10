@@ -30,7 +30,14 @@ struct Cli {
 #[derive(Subcommand)]
 enum Cmd {
     /// Lista los tipos de diagramas compilados en este binario.
-    ListTypes,
+    ListTypes {
+        /// Muestra los identificadores calificados (`dominio/tipo`).
+        #[arg(long)]
+        qualified: bool,
+        /// Muestra cada identificador calificado junto con su alias plano (`dominio/tipo\talias`).
+        #[arg(long)]
+        aliases: bool,
+    },
     /// Lista los presets de theme disponibles.
     ListThemes,
     /// Exporta JSON Schema (Draft 2020-12) para los tipos registrados.
@@ -481,9 +488,19 @@ fn main() -> ExitCode {
             reset,
             check,
         } => comando_layout(&reg, &rutas, write, reset, check),
-        Cmd::ListTypes => {
-            for t in reg.tipos() {
-                println!("{t}");
+        Cmd::ListTypes { qualified, aliases } => {
+            if aliases {
+                for (cal, alias) in reg.tipos_calificados() {
+                    println!("{cal}\t{alias}");
+                }
+            } else if qualified {
+                for (cal, _) in reg.tipos_calificados() {
+                    println!("{cal}");
+                }
+            } else {
+                for t in reg.tipos() {
+                    println!("{t}");
+                }
             }
             ExitCode::SUCCESS
         }
