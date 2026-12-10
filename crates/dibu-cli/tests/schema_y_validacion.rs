@@ -56,7 +56,15 @@ fn schema_union_y_por_tipo_cumplen_draft_2020_12() {
         );
         let sub = &defs[t];
         assert_eq!(sub["type"], "object");
-        assert_eq!(sub["properties"]["type"]["const"], t.as_str());
+        let type_prop = &sub["properties"]["type"];
+        let acepta_alias = type_prop["const"].as_str() == Some(t.as_str())
+            || type_prop["enum"]
+                .as_array()
+                .is_some_and(|arr| arr.iter().any(|v| v.as_str() == Some(t.as_str())));
+        assert!(
+            acepta_alias,
+            "el esquema de '{t}' no acepta el alias plano en properties.type: {type_prop}"
+        );
         assert_eq!(sub["additionalProperties"], false);
     }
 
@@ -68,7 +76,11 @@ fn schema_union_y_por_tipo_cumplen_draft_2020_12() {
     assert!(single.status.success());
     let s: Value = serde_json::from_slice(&single.stdout).unwrap();
     assert_eq!(s["$schema"], "https://json-schema.org/draft/2020-12/schema");
-    assert_eq!(s["properties"]["type"]["const"], "array");
+    let array_enum = s["properties"]["type"]["enum"]
+        .as_array()
+        .expect("enum en properties.type para array");
+    assert!(array_enum.iter().any(|v| v == "array"));
+    assert!(array_enum.iter().any(|v| v == "cs/array"));
     assert!(s["properties"]["values"].is_object());
 }
 
