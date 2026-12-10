@@ -101,6 +101,95 @@ pub(crate) fn comando_expand(reg: &Registro, archivo: &Path) -> ExitCode {
     }
 }
 
+pub(crate) fn comando_validate(
+    reg: &Registro,
+    archivo: &Path,
+    como_json: bool,
+    check_coverage: bool,
+) -> ExitCode {
+    let exp = if archivo == Path::new("-") {
+        let mut buf = String::new();
+        if let Err(e) = io::Read::read_to_string(&mut io::stdin(), &mut buf) {
+            eprintln!("Error leyendo stdin: {e}");
+            return ExitCode::from(2);
+        }
+        match dibu_core::leer_documento_con_span(&buf)
+            .and_then(|doc| dibu_core::expandir_documento(&doc, None, Some(reg)))
+        {
+            Ok(e) => e,
+            Err(e) => {
+                if como_json {
+                    println!(
+                        "{}",
+                        serde_json::json!({ "error": e.to_string(), "blocks": [] })
+                    );
+                } else {
+                    eprintln!("stdin:{e}");
+                }
+                return ExitCode::from(2);
+            }
+        }
+    } else {
+        match cargar_y_expandir(reg, archivo) {
+            Ok(e) => e,
+            Err(e) => {
+                if como_json {
+                    println!(
+                        "{}",
+                        serde_json::json!({ "error": e.to_string(), "blocks": [] })
+                    );
+                } else {
+                    eprintln!("{}:{e}", archivo.display());
+                }
+                return ExitCode::from(2);
+            }
+        }
+    };
+
+    let mut total_avisos = 0usize;
+    let mut bloques_json = Vec::with_capacity(exp.bloques.len());
+    for item in &exp.bloques {
+        let tipo = item
+            .bloque
+            .get("type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let avisos = reg.validar_con_span(item);
+        total_avisos += avisos.len();
+        if como_json {
+            let ws: Vec<serde_json::Value> = avisos.iter().map(|a| a.a_json()).collect();
+            bloques_json.push(serde_json::json!({ "type": tipo, "warnings": ws }));
+        } else {
+            for a in &avisos {
+                eprintln!("{}:{a}", archivo.display());
+            }
+        }
+    }
+    let cruzados = validar_conjunto(&exp, OpcIntegridad { check_coverage });
+    total_avisos += cruzados.len();
+    if como_json {
+        let cw: Vec<serde_json::Value> = cruzados.iter().map(|a| a.a_json()).collect();
+        let salida = if cw.is_empty() {
+            serde_json::json!({ "blocks": bloques_json })
+        } else {
+            serde_json::json!({ "blocks": bloques_json, "crossWarnings": cw })
+        };
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&salida).unwrap_or_default()
+        );
+    } else {
+        for a in &cruzados {
+            eprintln!("{}:{a}", archivo.display());
+        }
+    }
+    if total_avisos == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn comando_render(
     reg: &Registro,

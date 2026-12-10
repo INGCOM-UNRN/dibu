@@ -65,6 +65,17 @@ enum Cmd {
     /// Expande un documento con `defaults`, `defs`, `$ref`, `extends`, `imports` o `fromModel`
     /// a bloques JSON planos autocontenidos.
     Expand { archivo: PathBuf },
+    /// Valida uno o varios bloques YAML/JSON (`-` para stdin) contra los esquemas e integridad cruzada.
+    Validate {
+        /// Archivo YAML/JSON (o `-` para leer desde stdin).
+        archivo: PathBuf,
+        /// Emite el resultado en JSON (`{"blocks":[...],"crossWarnings":[...]}`).
+        #[arg(long)]
+        json: bool,
+        /// Advierte sobre entidades de `defs` no cubiertas en ninguna vista.
+        #[arg(long)]
+        check_coverage: bool,
+    },
     /// Renderiza un archivo YAML/JSON con uno o varios bloques a SVG.
     Render {
         archivo: PathBuf,
@@ -609,6 +620,11 @@ fn main() -> ExitCode {
             introspect,
         } => comandos::comando_schema(&reg, tipo, out_dir, introspect),
         Cmd::Expand { archivo } => comandos::comando_expand(&reg, &archivo),
+        Cmd::Validate {
+            archivo,
+            json,
+            check_coverage,
+        } => comandos::comando_validate(&reg, &archivo, json, check_coverage),
         Cmd::Render {
             archivo,
             output_dir,

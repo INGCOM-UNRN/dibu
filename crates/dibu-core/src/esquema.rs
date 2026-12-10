@@ -410,31 +410,337 @@ fn validar_anidados(bloque: &Bloque, tipo: &str, hallazgos: &mut Vec<Aviso>) {
         }
     }
 
-    // 2. Validaciones anidadas básicas para `process`.
+    // 2. Validaciones anidadas completas para `process`.
     if tipo == "process" {
-        if let Some(instrs) = bloque.get("instruments").and_then(Value::as_array) {
-            for (i, inst) in instrs.iter().enumerate() {
-                if let Some(loc) = inst.get("location").and_then(Value::as_str) {
-                    if !UBICACIONES_PROCESS.contains(&loc) {
-                        let sug = sugerir_parecidos(loc, UBICACIONES_PROCESS);
-                        hallazgos.push(Aviso::advertencia(
-                            format!("process.instruments[{i}].location: '{loc}' desconocido{sug}"),
-                            Some("instruments".into()),
-                        ));
+        validar_process_anidado(bloque, hallazgos);
+    }
+}
+
+const EQUIPOS_PROCESS: &[&str] = &[
+    "tank",
+    "vessel",
+    "separator_3phase",
+    "reactor",
+    "column",
+    "cooling_tower",
+    "dryer",
+    "adsorber",
+    "flare",
+    "pump",
+    "compressor",
+    "blower",
+    "heat_exchanger",
+    "reboiler",
+    "exchanger",
+    "air_cooler",
+    "furnace",
+    "filter",
+    "cyclone",
+    "mixer",
+    "silo",
+    "conveyor",
+    "motor",
+    "valve",
+    "globe_valve",
+    "ball_valve",
+    "butterfly_valve",
+    "check_valve",
+    "control_valve",
+    "motor_valve",
+    "solenoid_valve",
+    "three_way_valve",
+    "safety_valve",
+    "orifice",
+    "flow_meter",
+    "analyzer",
+    "steam_trap",
+    "rupture_disk",
+    "reducer",
+    "spectacle_blind",
+    "offpage",
+    "offpage_in",
+    "offpage_out",
+    "node",
+];
+
+const VALVULAS_PROCESS: &[&str] = &[
+    "valve",
+    "globe_valve",
+    "ball_valve",
+    "butterfly_valve",
+    "check_valve",
+    "control_valve",
+    "motor_valve",
+    "solenoid_valve",
+    "three_way_valve",
+    "safety_valve",
+];
+
+const CLAVES_EQUIPO_PROCESS: &[&str] = &[
+    "id",
+    "kind",
+    "at",
+    "tag",
+    "name",
+    "specs",
+    "size",
+    "orientation",
+    "labelAt",
+    "blank",
+    "open",
+    "level",
+    "jacket",
+    "agitator",
+    "packed",
+    "trays",
+    "boot",
+    "subtype",
+    "style",
+    "tubeSide",
+    "direction",
+    "actuator",
+    "fail",
+    "normal",
+    "closed",
+    "label",
+    "role",
+    "note",
+];
+
+const CLAVES_INSTR_PROCESS: &[&str] = &["id", "tag", "at", "location", "blank", "sil", "voting"];
+
+const CLAVES_LINEA_PROCESS: &[&str] = &[
+    "from",
+    "to",
+    "kind",
+    "label",
+    "stream",
+    "via",
+    "route",
+    "arrow",
+    "size",
+    "service",
+    "number",
+    "spec",
+    "insulation",
+    "labelAt",
+    "labelOffset",
+    "note",
+];
+
+fn puertos_por_kind(kind: &str) -> Option<&'static [&'static str]> {
+    Some(match kind {
+        "pump" | "compressor" | "blower" => &["suction", "discharge"],
+        "heat_exchanger" | "exchanger" => &["tube_in", "tube_out", "shell_in", "shell_out"],
+        "reboiler" => &["inlet", "vapor_out", "bottoms", "utility_in", "utility_out"],
+        "column" => &[
+            "overhead",
+            "bottoms",
+            "feed",
+            "reflux",
+            "reboil",
+            "side_draw",
+        ],
+        "cooling_tower" => &["inlet", "outlet", "makeup", "blowdown"],
+        "flare" => &["inlet"],
+        "dryer" | "adsorber" => &["inlet", "outlet", "regen_in", "regen_out"],
+        "separator_3phase" => &["inlet", "gas_out", "oil_out", "water_out"],
+        "tank" | "silo" => &["inlet", "outlet"],
+        "vessel" => &["inlet", "outlet", "vent", "gas_out", "oil_out", "water_out"],
+        "reactor" => &["inlet", "outlet", "vent", "jacket_in", "jacket_out"],
+        "furnace" => &["inlet", "outlet", "fuel", "stack"],
+        "cyclone" => &["inlet", "gas_out", "solids_out"],
+        "air_cooler" | "mixer" | "filter" | "conveyor" | "orifice" | "steam_trap"
+        | "rupture_disk" | "reducer" | "spectacle_blind" | "safety_valve" | "offpage"
+        | "offpage_in" | "offpage_out" => &["in", "out"],
+        "flow_meter" | "analyzer" => &["in", "out", "sample"],
+        "three_way_valve" => &["in", "out1", "out2", "actuator"],
+        k if VALVULAS_PROCESS.contains(&k) => &["in", "out", "actuator"],
+        _ => return None,
+    })
+}
+
+fn es_puerto_cardinal(p: &str) -> bool {
+    const CARDINALES: &[&str] = &["n", "s", "e", "w", "o", "top", "bottom", "left", "right"];
+    let (base, frac) = match p.split_once('@') {
+        Some((b, f)) => (b, Some(f)),
+        None => (p, None),
+    };
+    if !CARDINALES.contains(&base) {
+        return false;
+    }
+    match frac {
+        Some(f) => f.parse::<f64>().is_ok_and(|x| (0.0..=1.0).contains(&x)),
+        None => true,
+    }
+}
+
+fn atrib_permitido_en_kind(clave: &str, kind: &str) -> Option<&'static [&'static str]> {
+    let permitidos: &'static [&'static str] = match clave {
+        "trays" | "packed" => &["column"],
+        "jacket" | "agitator" => &["reactor"],
+        "open" => &["tank"],
+        "level" => &["tank", "vessel", "silo", "separator_3phase"],
+        "boot" => &["vessel"],
+        "tubeSide" => &["heat_exchanger"],
+        "subtype" => &["compressor"],
+        "closed" => &["spectacle_blind"],
+        "fail" | "actuator" | "normal" => VALVULAS_PROCESS,
+        _ => return None,
+    };
+    if permitidos.contains(&kind) {
+        None
+    } else {
+        Some(permitidos)
+    }
+}
+
+fn validar_process_anidado(bloque: &Bloque, hallazgos: &mut Vec<Aviso>) {
+    let mut equipos_por_id: BTreeMap<String, String> = BTreeMap::new();
+    let mut instr_ids: BTreeSet<String> = BTreeSet::new();
+
+    if let Some(eqs) = bloque.get("equipment").and_then(Value::as_array) {
+        for (i, item) in eqs.iter().enumerate() {
+            let Some(obj) = item.as_object() else {
+                continue;
+            };
+            for k in obj.keys() {
+                if !CLAVES_EQUIPO_PROCESS.contains(&k.as_str()) {
+                    let sug = sugerir_parecidos(k, CLAVES_EQUIPO_PROCESS);
+                    hallazgos.push(Aviso::advertencia(
+                        format!("process.equipment[{i}]: campo desconocido '{k}'{sug}"),
+                        Some("equipment".into()),
+                    ));
+                }
+            }
+            let kind = obj.get("kind").and_then(Value::as_str);
+            if let Some(k) = kind {
+                if !EQUIPOS_PROCESS.contains(&k) {
+                    let sug = sugerir_parecidos(k, EQUIPOS_PROCESS);
+                    hallazgos.push(Aviso::advertencia(
+                        format!("process.equipment[{i}].kind: '{k}' desconocido{sug}"),
+                        Some("equipment".into()),
+                    ));
+                } else {
+                    for attr in obj.keys() {
+                        if let Some(permitidos) = atrib_permitido_en_kind(attr, k) {
+                            hallazgos.push(Aviso::advertencia(
+                                format!(
+                                    "process.equipment[{i}]: '{attr}' no aplica a kind='{k}' (solo {})",
+                                    permitidos.join(", ")
+                                ),
+                                Some("equipment".into()),
+                            ));
+                        }
                     }
+                }
+                if let Some(id) = obj
+                    .get("id")
+                    .or_else(|| obj.get("tag"))
+                    .and_then(Value::as_str)
+                {
+                    equipos_por_id.insert(id.to_string(), k.to_string());
                 }
             }
         }
-        if let Some(lines) = bloque.get("lines").and_then(Value::as_array) {
-            for (i, ln) in lines.iter().enumerate() {
-                if let Some(kind) = ln.get("kind").and_then(Value::as_str) {
-                    if !TIPOS_LINEA_PROCESS.contains(&kind) {
-                        let sug = sugerir_parecidos(kind, TIPOS_LINEA_PROCESS);
-                        hallazgos.push(Aviso::advertencia(
-                            format!("process.lines[{i}].kind: '{kind}' desconocido{sug}"),
-                            Some("lines".into()),
-                        ));
+    }
+
+    if let Some(instrs) = bloque.get("instruments").and_then(Value::as_array) {
+        for (i, inst) in instrs.iter().enumerate() {
+            let Some(obj) = inst.as_object() else {
+                continue;
+            };
+            for k in obj.keys() {
+                if !CLAVES_INSTR_PROCESS.contains(&k.as_str()) {
+                    let sug = sugerir_parecidos(k, CLAVES_INSTR_PROCESS);
+                    hallazgos.push(Aviso::advertencia(
+                        format!("process.instruments[{i}]: campo desconocido '{k}'{sug}"),
+                        Some("instruments".into()),
+                    ));
+                }
+            }
+            if let Some(id) = obj
+                .get("id")
+                .or_else(|| obj.get("tag"))
+                .and_then(Value::as_str)
+            {
+                instr_ids.insert(id.to_string());
+            }
+            if let Some(loc) = obj.get("location").and_then(Value::as_str) {
+                if !UBICACIONES_PROCESS.contains(&loc) {
+                    let sug = sugerir_parecidos(loc, UBICACIONES_PROCESS);
+                    hallazgos.push(Aviso::advertencia(
+                        format!("process.instruments[{i}].location: '{loc}' desconocido{sug}"),
+                        Some("instruments".into()),
+                    ));
+                }
+            }
+        }
+    }
+
+    if let Some(lines) = bloque.get("lines").and_then(Value::as_array) {
+        for (i, ln) in lines.iter().enumerate() {
+            let Some(obj) = ln.as_object() else {
+                continue;
+            };
+            for k in obj.keys() {
+                if !CLAVES_LINEA_PROCESS.contains(&k.as_str()) {
+                    let sug = sugerir_parecidos(k, CLAVES_LINEA_PROCESS);
+                    hallazgos.push(Aviso::advertencia(
+                        format!("process.lines[{i}]: campo desconocido '{k}'{sug}"),
+                        Some("lines".into()),
+                    ));
+                }
+            }
+            if let Some(kind) = obj.get("kind").and_then(Value::as_str) {
+                if !TIPOS_LINEA_PROCESS.contains(&kind) {
+                    let sug = sugerir_parecidos(kind, TIPOS_LINEA_PROCESS);
+                    hallazgos.push(Aviso::advertencia(
+                        format!("process.lines[{i}].kind: '{kind}' desconocido{sug}"),
+                        Some("lines".into()),
+                    ));
+                }
+            }
+            for extremo in ["from", "to"] {
+                let Some(ref_txt) = obj.get(extremo).and_then(Value::as_str) else {
+                    continue;
+                };
+                let (id, puerto_opt) = match ref_txt.split_once('.') {
+                    Some((a, b)) => (a, Some(b)),
+                    None => (ref_txt, None),
+                };
+                if let Some(kind) = equipos_por_id.get(id) {
+                    if let Some(puerto) = puerto_opt {
+                        if !es_puerto_cardinal(puerto) {
+                            if let Some(validos) = puertos_por_kind(kind) {
+                                if !validos.contains(&puerto) {
+                                    let sug = sugerir_parecidos(puerto, validos);
+                                    hallazgos.push(Aviso::advertencia(
+                                        format!(
+                                            "process.lines[{i}].{extremo}: puerto '{puerto}' desconocido para {id} ({kind}){sug}"
+                                        ),
+                                        Some("lines".into()),
+                                    ));
+                                }
+                            }
+                        }
                     }
+                } else if instr_ids.contains(id) {
+                    if let Some(puerto) = puerto_opt {
+                        if !es_puerto_cardinal(puerto) {
+                            hallazgos.push(Aviso::advertencia(
+                                format!(
+                                    "process.lines[{i}].{extremo}: puerto '{puerto}' inválido para instrumento {id}"
+                                ),
+                                Some("lines".into()),
+                            ));
+                        }
+                    }
+                } else if !equipos_por_id.is_empty() || !instr_ids.is_empty() {
+                    hallazgos.push(Aviso::advertencia(
+                        format!("process.lines[{i}].{extremo}: referencia '{id}' no existe en equipment ni instruments"),
+                        Some("lines".into()),
+                    ));
                 }
             }
         }
@@ -747,5 +1053,36 @@ page:
         assert!(avisos.iter().any(|a| a.mensaje.contains("campoMalo")));
         assert!(!avisos.iter().any(|a| a.mensaje.contains("profile")));
         assert!(!avisos.iter().any(|a| a.mensaje.contains("customFields")));
+    }
+
+    #[test]
+    fn valida_puertos_y_atributos_exclusivos_de_process() {
+        const ESQ_PROC: EsquemaTipo = EsquemaTipo {
+            tipo: "process",
+            campos: &[],
+            aceptados: &["equipment", "instruments", "lines"],
+        };
+        let mut reg = Registro::new();
+        reg.registrar("process", dummy);
+        reg.registrar_esquema(ESQ_PROC);
+
+        let yaml = r#"
+type: process
+equipment:
+  - { id: P-101, kind: pump, trays: 5 }
+  - { id: V-101, kind: vessel }
+lines:
+  - { from: P-101.salida_mala, to: V-101.inlet }
+  - { from: P-101.discharge, to: V-101.n@0.5 }
+"#;
+        let items = leer_bloques_con_span(yaml).unwrap();
+        let avisos = validar_bloque_con_span(&reg, &items[0]);
+        assert!(avisos.iter().any(
+            |a| a.mensaje.contains("'trays' no aplica a kind='pump'") && a.ubicacion.is_some()
+        ));
+        assert!(avisos.iter().any(
+            |a| a.mensaje.contains("puerto 'salida_mala' desconocido") && a.ubicacion.is_some()
+        ));
+        assert!(!avisos.iter().any(|a| a.mensaje.contains("n@0.5")));
     }
 }
