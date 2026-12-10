@@ -61,7 +61,7 @@ use energia_celda::*;
 use molecula::*;
 use reaccion_orbitales::*;
 
-pub use molecula::{disponer, ubicar, Ajuste, AtomoUbicado, Enlaces};
+pub use molecula::{disponer, ubicar, Ajuste, AtomoUbicado, Enlaces, Valor};
 
 #[cfg(test)]
 mod tests;
