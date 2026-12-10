@@ -16,8 +16,8 @@
 
 pub use dibu_core::Theme;
 use dibu_core::{
-    apilar_svgs, leer_bloques, leer_bloques_con_span, nombre_svg, yaml_a_json_ordenado,
-    ErrorDiagrama, Registro,
+    apilar_svgs, leer_bloques, nombre_svg, validar_conjunto, yaml_a_json_ordenado, ErrorDiagrama,
+    OpcIntegridad, Registro,
 };
 use serde_json::{json, Value};
 use std::sync::OnceLock;
@@ -79,12 +79,13 @@ fn json_error(e: &ErrorDiagrama) -> Value {
 /// Renderiza un texto YAML/JSON con uno o varios bloques, cada uno por separado.
 /// Respuesta: `{"blocks":[{"type","id","title","svg"}|{"type","id","title","error","line"?,"column"?}]}` o `{"error","line"?,"column"?}`.
 pub fn render(texto: &str, tema: &Theme) -> Value {
-    let bloques = match leer_bloques_con_span(texto) {
-        Ok(b) => b,
+    let reg = registro();
+    let exp = match reg.expandir_texto(texto, None) {
+        Ok(e) => e,
         Err(e) => return json_error(&e),
     };
-    let reg = registro();
-    let salida: Vec<Value> = bloques
+    let salida: Vec<Value> = exp
+        .bloques
         .iter()
         .map(|item| {
             let b = &item.bloque;
@@ -154,16 +155,34 @@ pub fn stack(lista_json: &str) -> Value {
     }
 }
 
-/// Valida uno o varios bloques YAML/JSON contra los esquemas registrados sin renderizarlos.
-/// Respuesta: `{"blocks":[{"type","warnings":[{"level","message","key"?,"line"?,"column"?}]}]}`
-/// o `{"error","line"?,"column"?}`.
+/// Expande un documento YAML/JSON (`defaults`, `defs`, `$ref`, `extends`, `fromModel`)
+/// a bloques planos autocontenidos. Respuesta: `{"blocks":[...]}` o `{"error","line"?,"column"?}`.
+pub fn expand(texto: &str) -> Value {
+    let reg = registro();
+    match reg.expandir_texto(texto, None) {
+        Ok(exp) => {
+            let bloques: Vec<Value> = exp
+                .bloques
+                .into_iter()
+                .map(|b| Value::Object(b.bloque))
+                .collect();
+            json!({ "blocks": bloques })
+        }
+        Err(e) => json_error(&e),
+    }
+}
+
+/// Valida uno o varios bloques YAML/JSON contra los esquemas registrados sin renderizarlos,
+/// incluyendo integridad referencial cruzada cuando hay modelos en `defs`.
+/// Respuesta: `{"blocks":[{"type","warnings":[...]}],"crossWarnings"?:[...]}` o `{"error","line"?,"column"?}`.
 pub fn validate(texto: &str) -> Value {
-    let bloques = match leer_bloques_con_span(texto) {
-        Ok(b) => b,
+    let reg = registro();
+    let exp = match reg.expandir_texto(texto, None) {
+        Ok(e) => e,
         Err(e) => return json_error(&e),
     };
-    let reg = registro();
-    let salida: Vec<Value> = bloques
+    let salida: Vec<Value> = exp
+        .bloques
         .iter()
         .map(|item| {
             let tipo = item
@@ -179,7 +198,15 @@ pub fn validate(texto: &str) -> Value {
             json!({ "type": tipo, "warnings": avisos })
         })
         .collect();
-    json!({ "blocks": salida })
+    let cruzados: Vec<Value> = validar_conjunto(&exp, OpcIntegridad::default())
+        .into_iter()
+        .map(|a| a.a_json())
+        .collect();
+    if cruzados.is_empty() {
+        json!({ "blocks": salida })
+    } else {
+        json!({ "blocks": salida, "crossWarnings": cruzados })
+    }
 }
 
 /// Parsea YAML/JSON y devuelve la raíz tal cual, `{"root": …}`, con el orden de claves
@@ -303,6 +330,13 @@ mod abi {
     /// # Safety
     /// `ptr` debe venir de `dibu_alloc(len)`.
     #[no_mangle]
+    pub unsafe extern "C" fn dibu_expand(ptr: *mut u8, len: usize) -> usize {
+        con_texto(ptr, len, expand)
+    }
+
+    /// # Safety
+    /// `ptr` debe venir de `dibu_alloc(len)`.
+    #[no_mangle]
     pub unsafe extern "C" fn dibu_validate(ptr: *mut u8, len: usize) -> usize {
         con_texto(ptr, len, validate)
     }
@@ -377,12 +411,30 @@ mod tests {
         assert_eq!(warnings[0]["column"], 1);
 
         // Paridad exacta con Registro::validar_con_span (mismo motor usado por CLI).
-        let item = &leer_bloques_con_span(yaml).unwrap()[0];
+        let item = &dibu_core::leer_bloques_con_span(yaml).unwrap()[0];
         let cli_warnings: Vec<Value> = reg
             .validar_con_span(item)
             .into_iter()
             .map(|a| a.a_json())
             .collect();
         assert_eq!(warnings, &cli_warnings);
+
+        // `expand` y validación cruzada en WASM.
+        let doc = r##"
+defs:
+  sistema:
+    plant: { num: [1], den: [1, 1] }
+blocks:
+  - type: bode
+    fromModel: "#/defs/sistema"
+"##;
+        let exp = expand(doc);
+        assert_eq!(exp["blocks"][0]["type"], "bode");
+        assert_eq!(exp["blocks"][0]["systems"][0]["num"], json!([1]));
+        let rendered = render(doc, &Theme::para_tinta(true));
+        assert!(rendered["blocks"][0]["svg"]
+            .as_str()
+            .unwrap()
+            .starts_with("<svg"));
     }
 }

@@ -2,7 +2,8 @@
 
 use clap::{Parser, Subcommand};
 use dibu_core::{
-    leer_bloques_con_span, nombre_svg, Bloque, ErrorDiagrama, Registro, Theme, PRESETS,
+    expandir_documento, leer_documento_con_span, nombre_svg, nombre_svg_canonico, validar_conjunto,
+    Bloque, DocumentoExpandido, ErrorDiagrama, OpcIntegridad, Registro, Theme, PRESETS,
 };
 use rayon::prelude::*;
 use regex::Regex;
@@ -60,6 +61,9 @@ enum Cmd {
         #[arg(long)]
         introspect: bool,
     },
+    /// Expande un documento con `defaults`, `defs`, `$ref`, `extends`, `imports` o `fromModel`
+    /// a bloques JSON planos autocontenidos.
+    Expand { archivo: PathBuf },
     /// Renderiza un archivo YAML/JSON con uno o varios bloques a SVG.
     Render {
         archivo: PathBuf,
@@ -73,6 +77,9 @@ enum Cmd {
         /// Valida los bloques contra sus esquemas y falla si hay avisos (campos desconocidos o valores fuera de rango).
         #[arg(long)]
         strict: bool,
+        /// Con `--strict`, advierte sobre entidades del modelo maestro no cubiertas por ningún diagrama.
+        #[arg(long)]
+        check_coverage: bool,
         /// Formato de salida (`svg` por omisión, o `pdf` vectorial con feature `pdf`).
         #[arg(long, value_enum, default_value_t = FormatoSalida::Svg)]
         format: FormatoSalida,
@@ -220,6 +227,42 @@ fn extraer_cuerpos_markdown(texto: &str) -> Vec<String> {
     cuerpos
 }
 
+fn cargar_y_expandir(reg: &Registro, archivo: &Path) -> Result<DocumentoExpandido, ErrorDiagrama> {
+    let texto = fs::read_to_string(archivo)
+        .map_err(|e| ErrorDiagrama::new(format!("error leyendo {}: {e}", archivo.display())))?;
+    let doc = leer_documento_con_span(&texto)?;
+    let mut defs_ext = serde_json::Map::new();
+    let dir_base = archivo.parent().unwrap_or_else(|| Path::new("."));
+    for rel in &doc.imports {
+        let ruta_imp = dir_base.join(rel);
+        let contenido_imp = fs::read_to_string(&ruta_imp).map_err(|e| {
+            ErrorDiagrama::new(format!(
+                "imports: no se pudo leer {}: {e}",
+                ruta_imp.display()
+            ))
+        })?;
+        let doc_imp = leer_documento_con_span(&contenido_imp)?;
+        for (k, v) in doc_imp.defs {
+            defs_ext.insert(k, v);
+        }
+        for item in doc_imp.bloques {
+            if item.bloque.get("type").and_then(|v| v.as_str()) == Some("defs") {
+                for (k, v) in item.bloque {
+                    if k != "type" && k != "id" {
+                        defs_ext.insert(k, v);
+                    }
+                }
+            }
+        }
+    }
+    let ext_opt = if defs_ext.is_empty() {
+        None
+    } else {
+        Some(&defs_ext)
+    };
+    expandir_documento(&doc, ext_opt, Some(reg))
+}
+
 fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> (usize, usize) {
     let destino = dir.join("diagramas");
     let mut esperados: BTreeMap<String, String> = BTreeMap::new();
@@ -240,29 +283,62 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
     mds.sort();
 
     let mut vistos: BTreeSet<String> = BTreeSet::new();
-    let mut pendientes: Vec<(String, String, PathBuf)> = Vec::new();
+    let mut pendientes: Vec<(String, Vec<Bloque>, PathBuf)> = Vec::new();
     for md in mds {
         let Ok(contenido) = fs::read_to_string(&md) else {
             eprintln!("Error: no se pudo leer {}", md.display());
             errores += 1;
             continue;
         };
+        let mut defs_sesion: Bloque = serde_json::Map::new();
         for cuerpo in extraer_cuerpos_markdown(&contenido) {
-            let nombre = nombre_svg(&cuerpo);
+            let doc = match leer_documento_con_span(&cuerpo) {
+                Ok(d) => d,
+                Err(e) => {
+                    eprintln!("Error: {}: {e}", md.display());
+                    errores += 1;
+                    continue;
+                }
+            };
+            let usa_ctx = doc.usa_composicion();
+            let ext = if defs_sesion.is_empty() {
+                None
+            } else {
+                Some(&defs_sesion)
+            };
+            let exp = match expandir_documento(&doc, ext, Some(reg)) {
+                Ok(e) => e,
+                Err(e) => {
+                    eprintln!("Error: {}: {e}", md.display());
+                    errores += 1;
+                    continue;
+                }
+            };
+            defs_sesion = exp.defs;
+            if exp.bloques.is_empty() {
+                continue;
+            }
+            let planos: Vec<Bloque> = exp.bloques.into_iter().map(|b| b.bloque).collect();
+            let nombre = if usa_ctx {
+                nombre_svg_canonico(&planos)
+            } else {
+                nombre_svg(&cuerpo)
+            };
             if vistos.insert(nombre.clone()) {
-                pendientes.push((nombre, cuerpo, md.clone()));
+                pendientes.push((nombre, planos, md.clone()));
             }
         }
     }
 
     let resultados: Vec<_> = pendientes
         .par_iter()
-        .map(|(nombre, cuerpo, md)| {
-            (
-                nombre,
-                md,
-                reg.renderizar_bloque_markdown_con_tema(cuerpo, tema),
-            )
+        .map(|(nombre, bloques, md)| {
+            let res: Result<String, ErrorDiagrama> = bloques
+                .iter()
+                .map(|b| reg.renderizar_con_tema(b, tema))
+                .collect::<Result<Vec<_>, _>>()
+                .and_then(|svgs| dibu_core::apilar_svgs(&svgs));
+            (nombre, md, res)
         })
         .collect();
 
@@ -576,12 +652,29 @@ fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
         }
+        Cmd::Expand { archivo } => match cargar_y_expandir(&reg, &archivo) {
+            Ok(exp) => {
+                let bloques: Vec<serde_json::Value> = exp
+                    .bloques
+                    .into_iter()
+                    .map(|b| serde_json::Value::Object(b.bloque))
+                    .collect();
+                let salida = serde_json::json!({ "blocks": bloques });
+                println!("{}", serde_json::to_string_pretty(&salida).unwrap());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("{}:{e}", archivo.display());
+                ExitCode::from(2)
+            }
+        },
         Cmd::Render {
             archivo,
             output_dir,
             color,
             theme,
             strict,
+            check_coverage,
             format,
         } => {
             #[cfg(not(feature = "pdf"))]
@@ -598,20 +691,24 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
             };
-            let texto = match fs::read_to_string(&archivo) {
-                Ok(t) => t,
-                Err(e) => {
-                    eprintln!("Error leyendo {}: {e}", archivo.display());
-                    return ExitCode::from(2);
-                }
-            };
-            let bloques = match leer_bloques_con_span(&texto) {
-                Ok(b) => b,
+            let exp = match cargar_y_expandir(&reg, &archivo) {
+                Ok(e) => e,
                 Err(e) => {
                     eprintln!("{}:{e}", archivo.display());
                     return ExitCode::from(2);
                 }
             };
+            let mut fallo_estricto = false;
+            if strict {
+                let cruzados = validar_conjunto(&exp, OpcIntegridad { check_coverage });
+                if !cruzados.is_empty() {
+                    for a in &cruzados {
+                        eprintln!("{}:{a}", archivo.display());
+                    }
+                    fallo_estricto = true;
+                }
+            }
+            let bloques = exp.bloques;
             if let Err(e) = fs::create_dir_all(&output_dir) {
                 eprintln!("Error creando {}: {e}", output_dir.display());
                 return ExitCode::from(2);
@@ -673,7 +770,6 @@ fn main() -> ExitCode {
 
             let mut escritos = 0usize;
             let mut error_seguridad = false;
-            let mut fallo_estricto = false;
             for r in resultados {
                 match r {
                     ResultadoBloque::Saltado(n, tipo) => {
