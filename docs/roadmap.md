@@ -1,7 +1,7 @@
 # Roadmap de Mejora Arquitectónica — `dibu`
 
 **Base inicial auditada:** `main` (`63.967` líneas de Rust en `10` crates, `80` tipos registrados, `dibu_wasm.wasm` de `2,3 MB`, `323` artefactos en `docs/manual/`).  
-**Última actualización de avance:** Fases **1**, **2**, **3** y **4** implementadas; Fases **5** y **6** pendientes.  
+**Última actualización de avance:** Fases **1**, **2**, **3**, **4** y **5** implementadas; Fase **6** pendiente.  
 **Documentos relacionados:** [Arquitectura actual](arquitectura/README.md) · [Informe de brechas industriales](industrial.md)
 
 ---
@@ -181,9 +181,9 @@ flowchart LR
 
 ---
 
-### Fase 5: Base Común y Vistas Derivadas ("Single Source of Truth" Multi-Diagrama) — ⬜ Pendiente
+### Fase 5: Base Común y Vistas Derivadas ("Single Source of Truth" Multi-Diagrama) — ✅ Implementado
 
-#### 5.1 Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) e invalidación canónica en `sync-md`
+#### 5.1 Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) e invalidación canónica en `sync-md` — ✅ Implementado
 - **Causa raíz:** En `crates/dibu-core/src/lib.rs:658-661`, `leer_bloques` reconoce `{blocks: [...]}`, pero descarta el resto del objeto raíz (`obj.remove("blocks")`). Esto fuerza a copiar y pegar la misma función de transferencia en `5` diagramas de control (`fixtures/diagramas_control.yaml`), el mismo lote de procesos en varios algoritmos de planificación (`fixtures/kitchen_sink/kitchen_sink.yaml:1753-1785`), el mismo `page.titleBlock` en todas las láminas de un proyecto, o el bloque entero para generar la variante `blank: true` de un examen. Además, `nombre_svg` calcula el SHA-1 sobre el texto crudo de cada bloque Markdown aislado, por lo que un cambio en datos compartidos no invalidaría `estructura-<hash>.svg`.
 - **Solución:**
   1. Preservar en `leer_bloques` las claves de nivel documento `{defaults?, defs?, blocks: [...]}`:
@@ -194,7 +194,7 @@ flowchart LR
   3. Calcular `nombre_svg` sobre la representación canónica **ya expandida** del bloque para que cualquier edición en `defs` o `defaults` regenere automáticamente los SVGs afectados en `dibu sync-md`.
 - **Checkpoint medible:** Un único archivo `{defaults, defs, blocks}` genera clave docente + versión `blank` + múltiples vistas sin repetir datos; modificar un valor en `defs` actualiza el hash `estructura-<sha1>.svg` detectado por `dibu sync-md --verificar`.
 
-#### 5.2 Proyectores de dominio ("Un Modelo → Múltiples Vistas") y subcomando `dibu expand`
+#### 5.2 Proyectores de dominio ("Un Modelo → Múltiples Vistas") y subcomando `dibu expand` — ✅ Implementado
 - **Causa raíz:** Las referencias `$ref` resuelven sub-árboles con idéntica estructura sintáctica, pero distintos tipos de diagrama representan facetas diferentes de una misma entidad real (por ejemplo, en una planta industrial —como los `14` diagramas de `docs/industrial.md:3`— un mismo equipo o instrumento participa con su topología en `process`, sus bornes en `loop_diagram`, sus enclavamientos en `cause_effect`, su tasa $\lambda$ en `fault_tree`, su motor/barra en `single_line` y su zona en `ics_zone`).
 - **Solución:**
   1. Introducir modelos compartidos tipados en `defs` y funciones puras de proyección registradas en `dibu-core` (`ProyectorFn = fn(&Value, &Bloque) -> Result<Bloque, ErrorDiagrama>`) invocadas mediante `fromModel: {source: "#/defs/...", ...filtro}`, que transforman el modelo común en un `Bloque` estándar antes de pasar a `Spec` → `Solver` → `Renderer` (**3.1**):
@@ -204,7 +204,7 @@ flowchart LR
   2. Agregar `dibu expand <archivo>` en `dibu-cli` (y `dibu_expand` en `dibu-wasm`) para emitir el YAML/JSON plano ya proyectado y autocontenido de cualquier bloque (habilitando enlaces «Abrir en el editor» independientes e inspección directa).
 - **Checkpoint medible:** A partir de `1` `plant_model` compartido se renderizan sin duplicar tags al menos `5` tipos distintos (`process`, `cause_effect`, `loop_diagram`, `single_line`, `fault_tree`), y `dibu expand` produce bloques planos que renderizan byte a byte el mismo SVG.
 
-#### 5.3 Validación cruzada de integridad referencial inter-diagrama
+#### 5.3 Validación cruzada de integridad referencial inter-diagrama — ✅ Implementado
 - **Causa raíz:** En documentación técnica multi-lámina, el defecto más frecuente es la deriva de identificadores y especificaciones entre planos (un sensor figura como `PSHH-051A` con `SIL 2` en el P&ID, como `PSHH-051` en la Matriz Causa-Efecto, con otra bornera en el Diagrama de Lazo o con distinta potencia en el Unifilar).
 - **Solución:**
   1. Implementar un pase de auditoría de conjunto (`Registro::validar_conjunto`) sobre todos los bloques que referencian un mismo `defs` / `model`:
@@ -264,10 +264,10 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | ✅ | **P1** | **2.3** JSON Schema autogenerado desde Rust + validación en WASM | Medio | Bajo | Autocompletado estándar en web/IDE, agentes IA y fin de regex en `generar.py`. |
 | ✅ | **P2** | **3.1** Partición `< 1.500 L` en 3 capas (`Spec` → `Solver` → `SVG`) | Medio | Bajo | `0` archivos `> 1.500 L` y solvers algorítmicos/químicos testeados sin SVG. |
 | ✅ | **P2** | **3.2** Motores comunes (`arbol`, `tabla`, `simbolos` ISA-5.1) | Medio | Bajo | Unifica `4` layouts de árboles, tablas `dibu-comp`/`dibu-cs` y burbujas ISA-5.1 (serie-paralelo diferido por YAGNI). |
-| ⬜ | **P2** | **5.1** Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) + hash expandido | Medio | Bajo | Evita duplicar datos entre ejercicios/vistas y mantiene `sync-md` exacto. |
+| ✅ | **P2** | **5.1** Contexto compartido (`defaults`, `defs`, `$ref`, `extends`) + hash expandido | Medio | Bajo | Evita duplicar datos entre ejercicios/vistas y mantiene `sync-md` exacto. |
 | ✅ | **P2** | **4.1** Namespaces `dominio/tipo` + tabla de alias planos | Bajo | Muy bajo | Evita colisiones semánticas al escalar a `>200` tipos manteniendo retrocompatibilidad. |
-| ⬜ | **P3** | **5.2** Proyectores de dominio (`1` modelo → `N` vistas) + `dibu expand` | Medio | Bajo | Genera suites coherentes (control, planta industrial, digital) desde una base única. |
-| ⬜ | **P3** | **5.3** Validación cruzada de integridad referencial inter-diagrama | Bajo | Muy bajo | Detecta deriva de tags, `SIL`, bornes y buses entre planos de un mismo proyecto. |
+| ✅ | **P3** | **5.2** Proyectores de dominio (`1` modelo → `N` vistas) + `dibu expand` | Medio | Bajo | Genera suites coherentes (control, planta industrial, digital) desde una base única. |
+| ✅ | **P3** | **5.3** Validación cruzada de integridad referencial inter-diagrama | Bajo | Muy bajo | Detecta deriva de tags, `SIL`, bornes y buses entre planos de un mismo proyecto. |
 | ✅ | **P3** | **3.3** Índice ortogonal de cruces + paralelismo con `rayon` en CLI | Bajo | Bajo | `-70%` en `stress_planta_generada_escala` y lotes paralelos en CLI. |
 | ✅ | **P3** | **4.2** Perfiles de cajetín (`ISO`/`IRAM`/`IEEE`) y salida PDF vectorial | Medio | Bajo | Extiende `page` a normas regionales/bilingües y ploteo profesional directo. |
 | ⬜ | **P3** | **6.1** Partición de `dibu-wasm` (`dibu_core.wasm` + shards + monolito Typst) | Bajo | Bajo | Separa coordinador y familias en artefactos `.wasm` independientes sin imports. |
