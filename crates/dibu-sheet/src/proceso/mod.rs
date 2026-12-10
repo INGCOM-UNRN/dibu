@@ -86,7 +86,7 @@ pub fn render_process(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama
 fn dibujar_proceso(
     c: &mut Lienzo,
     b: &Bloque,
-    mut marcas: Option<&mut Vec<usize>>,
+    marcas: Option<&mut Vec<usize>>,
 ) -> Result<Punto, ErrorDiagrama> {
     for k in b.keys() {
         if !CLAVES.contains(&k.as_str()) {
@@ -342,7 +342,132 @@ fn dibujar_proceso(
         }
     }
 
-    // Líneas.
+    let (mut ancho, fondo_lineas, rotulos, rombos) = trazar_lineas_proceso(
+        c,
+        &equipos,
+        &instrumentos,
+        &lineas,
+        g,
+        x_min,
+        y_min,
+        y_dibujo,
+        con_saltos,
+        ancho_dibujo,
+        marcas,
+    )?;
+    trazar_equipos_y_rotulos(c, &equipos, &instrumentos, con_banda, &rotulos, &rombos)?;
+    // La banda de equipos, arriba.
+    if con_banda {
+        let items = items_banda(&equipos, false);
+        let ancho_banda = c
+            .area_pagina()
+            .map(|(aw, _)| aw - 16.0)
+            .unwrap_or(ancho_dibujo)
+            .max(ancho_dibujo);
+        let (filas, n) = filas_banda(&items, ancho_banda);
+        let altos: Vec<f64> = (0..n)
+            .map(|k| {
+                items
+                    .iter()
+                    .zip(&filas)
+                    .filter(|(_, f)| f.0 == k)
+                    .map(|(it, _)| alto_item(it))
+                    .fold(0.0, f64::max)
+            })
+            .collect();
+        for (it, (fila, x)) in items.iter().zip(&filas) {
+            let mut y = top + altos[..*fila].iter().sum::<f64>();
+            for (t, s, p, col, f) in &it.renglones {
+                y += s + 4.0;
+                c.t(*x, y, t, *s, *p, col, "middle", f);
+            }
+            ancho = ancho.max(x + it.ancho / 2.0);
+        }
+        c.linea(
+            0.0,
+            y_dibujo - 8.0,
+            ancho_dibujo,
+            y_dibujo - 8.0,
+            "strokeMuted",
+            0.8,
+            None,
+            "2 3",
+        );
+    }
+
+    let mut y = (y_dibujo + alto_dibujo + alto_rotulos).max(fondo_lineas + 24.0);
+    if con_leyenda && leyenda_al_lado {
+        let x0 = ancho_tabla + 40.0;
+        c.t(x0, y + 10.0, "Líneas", 10.0, 700, "textMain", "start", SANS);
+        for (k, (tipo, nombre, _)) in items_leyenda.iter().enumerate() {
+            let yl = y + 28.0 + k as f64 * 17.0;
+            muestra_linea(c, x0, yl, 40.0, tipo);
+            c.t(
+                x0 + 48.0,
+                yl + 3.5,
+                nombre,
+                9.0,
+                400,
+                "textSub",
+                "start",
+                SANS,
+            );
+            ancho = ancho.max(x0 + 48.0 + c.ancho_texto(nombre, 9.0));
+        }
+    } else if con_leyenda {
+        c.t(0.0, y + 4.0, "Líneas:", 9.0, 700, "textSub", "start", SANS);
+        let (mut x, mut yl) = (46.0, y);
+        let tope = ancho_leyenda_max.max(400.0);
+        for (k, nombre, w) in &items_leyenda {
+            if x + w > tope && x > 46.0 {
+                x = 46.0;
+                yl += 18.0;
+            }
+            muestra_linea(c, x, yl, 40.0, k);
+            c.t(
+                x + 46.0,
+                yl + 3.5,
+                nombre,
+                9.0,
+                400,
+                "textSub",
+                "start",
+                SANS,
+            );
+            x += w;
+            ancho = ancho.max(x - 18.0);
+        }
+        y += alto_leyenda;
+    }
+    if let Some(t) = &tabla {
+        dibujar_tabla(c, t, 0.0, y);
+        ancho = ancho.max(ancho_tabla);
+        y += alto_tabla;
+    }
+    Ok((ancho.max(ancho_dibujo), y))
+}
+
+type ResultadoLineas = (
+    f64,
+    f64,
+    Vec<(f64, f64, String, bool)>,
+    Vec<(f64, f64, String)>,
+);
+
+#[allow(clippy::too_many_arguments)]
+fn trazar_lineas_proceso(
+    c: &mut Lienzo,
+    equipos: &[Equipo],
+    instrumentos: &[Instrumento],
+    lineas: &[Bloque],
+    g: f64,
+    x_min: f64,
+    y_min: f64,
+    y_dibujo: f64,
+    con_saltos: bool,
+    ancho_dibujo: f64,
+    mut marcas: Option<&mut Vec<usize>>,
+) -> Result<ResultadoLineas, ErrorDiagrama> {
     let por_id_e: HashMap<&str, &Equipo> = equipos.iter().map(|e| (e.id.as_str(), e)).collect();
     let por_id_i: HashMap<&str, &Instrumento> =
         instrumentos.iter().map(|i| (i.id.as_str(), i)).collect();
@@ -627,16 +752,26 @@ fn dibujar_proceso(
         }
     }
 
-    // Equipos e instrumentos, encima de las líneas.
-    for e in &equipos {
+    Ok((ancho, fondo_lineas, rotulos, rombos))
+}
+
+fn trazar_equipos_y_rotulos(
+    c: &mut Lienzo,
+    equipos: &[Equipo],
+    instrumentos: &[Instrumento],
+    con_banda: bool,
+    rotulos: &[(f64, f64, String, bool)],
+    rombos: &[(f64, f64, String)],
+) -> Result<(), ErrorDiagrama> {
+    for e in equipos {
         trazar_equipo(c, e)?;
     }
-    for i in &instrumentos {
+    for i in instrumentos {
         trazar_instrumento(c, i);
     }
 
     // Rótulos de los equipos (al lado, o en la banda).
-    for e in &equipos {
+    for e in equipos {
         let en_blanco = bool_opt(&e.datos, "blank", false);
         let marcar = |t: &str| {
             if en_blanco {
@@ -763,7 +898,7 @@ fn dibujar_proceso(
             );
         }
     }
-    for (x, y, rot, vertical) in rotulos {
+    for &(x, y, ref rot, vertical) in rotulos {
         if vertical {
             c.add(format!(
                 r#"<text x="{:.1}" y="{y:.1}" transform="rotate(-90 {:.1} {y:.1})" text-anchor="middle" font-family="{}" font-size="{}" fill="{}">{}</text>"#,
@@ -772,105 +907,17 @@ fn dibujar_proceso(
                 c.font_mono(),
                 fmt_num_clean(c.font_size(8.5)),
                 c.pal.text_sub,
-                esc(&rot)
+                esc(rot)
             ));
         } else {
-            c.t(x, y - 5.0, &rot, 8.5, 400, "textSub", "middle", MONO);
+            c.t(x, y - 5.0, rot, 8.5, 400, "textSub", "middle", MONO);
         }
     }
-    for (x, y, n) in rombos {
-        rombo(c, x, y, &n);
+    for &(x, y, ref n) in rombos {
+        rombo(c, x, y, n);
     }
 
-    // La banda de equipos, arriba.
-    if con_banda {
-        let items = items_banda(&equipos, false);
-        let ancho_banda = c
-            .area_pagina()
-            .map(|(aw, _)| aw - 16.0)
-            .unwrap_or(ancho_dibujo)
-            .max(ancho_dibujo);
-        let (filas, n) = filas_banda(&items, ancho_banda);
-        let altos: Vec<f64> = (0..n)
-            .map(|k| {
-                items
-                    .iter()
-                    .zip(&filas)
-                    .filter(|(_, f)| f.0 == k)
-                    .map(|(it, _)| alto_item(it))
-                    .fold(0.0, f64::max)
-            })
-            .collect();
-        for (it, (fila, x)) in items.iter().zip(&filas) {
-            let mut y = top + altos[..*fila].iter().sum::<f64>();
-            for (t, s, p, col, f) in &it.renglones {
-                y += s + 4.0;
-                c.t(*x, y, t, *s, *p, col, "middle", f);
-            }
-            ancho = ancho.max(x + it.ancho / 2.0);
-        }
-        c.linea(
-            0.0,
-            y_dibujo - 8.0,
-            ancho_dibujo,
-            y_dibujo - 8.0,
-            "strokeMuted",
-            0.8,
-            None,
-            "2 3",
-        );
-    }
-
-    let mut y = (y_dibujo + alto_dibujo + alto_rotulos).max(fondo_lineas + 24.0);
-    if con_leyenda && leyenda_al_lado {
-        let x0 = ancho_tabla + 40.0;
-        c.t(x0, y + 10.0, "Líneas", 10.0, 700, "textMain", "start", SANS);
-        for (k, (tipo, nombre, _)) in items_leyenda.iter().enumerate() {
-            let yl = y + 28.0 + k as f64 * 17.0;
-            muestra_linea(c, x0, yl, 40.0, tipo);
-            c.t(
-                x0 + 48.0,
-                yl + 3.5,
-                nombre,
-                9.0,
-                400,
-                "textSub",
-                "start",
-                SANS,
-            );
-            ancho = ancho.max(x0 + 48.0 + c.ancho_texto(nombre, 9.0));
-        }
-    } else if con_leyenda {
-        c.t(0.0, y + 4.0, "Líneas:", 9.0, 700, "textSub", "start", SANS);
-        let (mut x, mut yl) = (46.0, y);
-        let tope = ancho_leyenda_max.max(400.0);
-        for (k, nombre, w) in &items_leyenda {
-            if x + w > tope && x > 46.0 {
-                x = 46.0;
-                yl += 18.0;
-            }
-            muestra_linea(c, x, yl, 40.0, k);
-            c.t(
-                x + 46.0,
-                yl + 3.5,
-                nombre,
-                9.0,
-                400,
-                "textSub",
-                "start",
-                SANS,
-            );
-            x += w;
-            ancho = ancho.max(x - 18.0);
-        }
-        y += alto_leyenda;
-    }
-    if let Some(t) = &tabla {
-        dibujar_tabla(c, t, 0.0, y);
-        ancho = ancho.max(ancho_tabla);
-        y += alto_tabla;
-    }
-    Ok((ancho.max(ancho_dibujo), y))
+    Ok(())
 }
 
 #[cfg(test)]

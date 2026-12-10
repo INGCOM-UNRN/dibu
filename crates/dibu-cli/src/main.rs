@@ -2,18 +2,19 @@
 
 use clap::{Parser, Subcommand};
 use dibu_core::{
-    expandir_documento, leer_documento_con_span, nombre_svg, nombre_svg_canonico, validar_conjunto,
-    Bloque, DocumentoExpandido, ErrorDiagrama, OpcIntegridad, Registro, Theme, PRESETS,
+    expandir_documento, leer_documento_con_span, nombre_svg, nombre_svg_canonico, Bloque,
+    DocumentoExpandido, ErrorDiagrama, Registro, Theme, PRESETS,
 };
 use rayon::prelude::*;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{self, BufRead, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod comandos;
 #[cfg(feature = "layout")]
 mod layout;
 #[cfg(feature = "pdf")]
@@ -606,85 +607,8 @@ fn main() -> ExitCode {
             tipo,
             out_dir,
             introspect,
-        } => {
-            if introspect {
-                let v = dibu_core::esquema::esquema_introspectivo(&reg);
-                println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
-                return ExitCode::SUCCESS;
-            }
-            if let Some(dir) = out_dir {
-                if let Err(e) = fs::create_dir_all(&dir) {
-                    eprintln!("Error creando {}: {e}", dir.display());
-                    return ExitCode::from(2);
-                }
-                for esq in reg.esquemas() {
-                    let cal = reg.nombre_calificado(esq.tipo);
-                    let s = dibu_core::esquema::esquema_json_tipo_calificado(esq, cal.as_deref());
-                    let ruta = dir.join(format!("{}.schema.json", esq.tipo));
-                    if let Err(e) = fs::write(
-                        &ruta,
-                        format!("{}\n", serde_json::to_string_pretty(&s).unwrap_or_default()),
-                    ) {
-                        eprintln!("Error escribiendo {}: {e}", ruta.display());
-                        return ExitCode::from(2);
-                    }
-                }
-                let union = dibu_core::esquema::esquema_json_union(&reg);
-                let ruta_union = dir.join("dibu.schema.json");
-                if let Err(e) = fs::write(
-                    &ruta_union,
-                    format!(
-                        "{}\n",
-                        serde_json::to_string_pretty(&union).unwrap_or_default()
-                    ),
-                ) {
-                    eprintln!("Error escribiendo {}: {e}", ruta_union.display());
-                    return ExitCode::from(2);
-                }
-                return ExitCode::SUCCESS;
-            }
-            if let Some(t) = tipo {
-                match reg.esquema(&t) {
-                    Some(esq) => {
-                        let cal = reg.nombre_calificado(esq.tipo);
-                        let s =
-                            dibu_core::esquema::esquema_json_tipo_calificado(esq, cal.as_deref());
-                        println!("{}", serde_json::to_string_pretty(&s).unwrap_or_default());
-                        ExitCode::SUCCESS
-                    }
-                    None => {
-                        eprintln!("Error: no existe el tipo '{t}'");
-                        ExitCode::from(2)
-                    }
-                }
-            } else {
-                let union = dibu_core::esquema::esquema_json_union(&reg);
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&union).unwrap_or_default()
-                );
-                ExitCode::SUCCESS
-            }
-        }
-        Cmd::Expand { archivo } => match cargar_y_expandir(&reg, &archivo) {
-            Ok(exp) => {
-                let bloques: Vec<serde_json::Value> = exp
-                    .bloques
-                    .into_iter()
-                    .map(|b| serde_json::Value::Object(b.bloque))
-                    .collect();
-                let salida = serde_json::json!({ "blocks": bloques });
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&salida).unwrap_or_default()
-                );
-                ExitCode::SUCCESS
-            }
-            Err(e) => {
-                eprintln!("{}:{e}", archivo.display());
-                ExitCode::from(2)
-            }
-        },
+        } => comandos::comando_schema(&reg, tipo, out_dir, introspect),
+        Cmd::Expand { archivo } => comandos::comando_expand(&reg, &archivo),
         Cmd::Render {
             archivo,
             output_dir,
@@ -693,349 +617,22 @@ fn main() -> ExitCode {
             strict,
             check_coverage,
             format,
-        } => {
-            #[cfg(not(feature = "pdf"))]
-            if format == FormatoSalida::Pdf {
-                eprintln!(
-                    "Error: esta compilación de dibu no incluye soporte PDF (compilar con --features pdf)"
-                );
-                return ExitCode::from(2);
-            }
-            let tema_base = match cargar_tema(theme.as_deref(), color) {
-                Ok(t) => t,
-                Err(e) => {
-                    eprintln!("Error: {e}");
-                    return ExitCode::from(2);
-                }
-            };
-            let exp = match cargar_y_expandir(&reg, &archivo) {
-                Ok(e) => e,
-                Err(e) => {
-                    eprintln!("{}:{e}", archivo.display());
-                    return ExitCode::from(2);
-                }
-            };
-            let mut fallo_estricto = false;
-            if strict {
-                let cruzados = validar_conjunto(&exp, OpcIntegridad { check_coverage });
-                if !cruzados.is_empty() {
-                    for a in &cruzados {
-                        eprintln!("{}:{a}", archivo.display());
-                    }
-                    fallo_estricto = true;
-                }
-            }
-            let bloques = exp.bloques;
-            if let Err(e) = fs::create_dir_all(&output_dir) {
-                eprintln!("Error creando {}: {e}", output_dir.display());
-                return ExitCode::from(2);
-            }
-            let stem = archivo
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("bloque");
-            enum ResultadoBloque {
-                Saltado(usize, String),
-                ErrorEstricto(Vec<dibu_core::Aviso>),
-                ErrorSeguridad(usize, ErrorDiagrama),
-                Renderizado(PathBuf, Result<String, ErrorDiagrama>, usize),
-            }
-
-            let resultados: Vec<ResultadoBloque> = bloques
-                .par_iter()
-                .enumerate()
-                .map(|(idx, item)| {
-                    let n = idx + 1;
-                    let bloque = &item.bloque;
-                    if strict {
-                        let avisos = reg.validar_con_span(item);
-                        if !avisos.is_empty() {
-                            return ResultadoBloque::ErrorEstricto(avisos);
-                        }
-                    }
-                    let tipo = bloque.get("type").and_then(|v| v.as_str()).unwrap_or("");
-                    if !reg.contiene(tipo) {
-                        return ResultadoBloque::Saltado(n, tipo.to_string());
-                    }
-                    let id = match bloque
-                        .get("id")
-                        .and_then(|v| v.as_str())
-                        .filter(|s| !s.is_empty())
-                    {
-                        Some(raw_id) => {
-                            if !id_archivo_seguro(raw_id) {
-                                let e = item.ubicar_error(ErrorDiagrama::new(format!(
-                                    "id inválido {raw_id:?} (no puede contener rutas ni '..')"
-                                )));
-                                return ResultadoBloque::ErrorSeguridad(n, e);
-                            }
-                            raw_id.to_string()
-                        }
-                        None => format!("{stem}_{n}"),
-                    };
-                    let ext = match format {
-                        FormatoSalida::Svg => "svg",
-                        FormatoSalida::Pdf => "pdf",
-                    };
-                    let destino = output_dir.join(format!("{id}.{ext}"));
-                    let res = reg
-                        .renderizar_con_tema(bloque, &tema_base)
-                        .map_err(|e| item.ubicar_error(e));
-                    ResultadoBloque::Renderizado(destino, res, n)
-                })
-                .collect();
-
-            let mut escritos = 0usize;
-            let mut errores = 0usize;
-            let mut error_seguridad = false;
-            for r in resultados {
-                match r {
-                    ResultadoBloque::Saltado(n, tipo) => {
-                        eprintln!("Aviso: bloque {n} ({tipo:?}) no soportado; se saltea.");
-                    }
-                    ResultadoBloque::ErrorEstricto(avisos) => {
-                        for a in &avisos {
-                            eprintln!("{}:{a}", archivo.display());
-                        }
-                        fallo_estricto = true;
-                    }
-                    ResultadoBloque::ErrorSeguridad(n, e) => {
-                        eprintln!("Error: {}:{e} (bloque {n})", archivo.display());
-                        error_seguridad = true;
-                    }
-                    ResultadoBloque::Renderizado(destino, Ok(svg), _) => {
-                        let res_escritura: Result<(), String> = match format {
-                            FormatoSalida::Svg => {
-                                fs::write(&destino, svg).map_err(|e| e.to_string())
-                            }
-                            #[cfg(feature = "pdf")]
-                            FormatoSalida::Pdf => pdf::svg_a_pdf(&svg).and_then(|bytes| {
-                                fs::write(&destino, bytes).map_err(|e| e.to_string())
-                            }),
-                            #[cfg(not(feature = "pdf"))]
-                            FormatoSalida::Pdf => unreachable!(),
-                        };
-                        if let Err(e) = res_escritura {
-                            eprintln!("Error escribiendo {}: {e}", destino.display());
-                            errores += 1;
-                            continue;
-                        }
-                        println!("✓ {}", destino.display());
-                        escritos += 1;
-                    }
-                    ResultadoBloque::Renderizado(_, Err(e), n) => {
-                        eprintln!("Error: {}:{e} (bloque {n})", archivo.display());
-                        errores += 1;
-                    }
-                }
-            }
-            if escritos > 0 && errores == 0 && !error_seguridad && !fallo_estricto {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            }
-        }
-        Cmd::Batch { theme, strict } => {
-            let tema_sesion = match cargar_tema(theme.as_deref(), false) {
-                Ok(t) => t,
-                Err(e) => {
-                    eprintln!("Error: {e}");
-                    return ExitCode::from(2);
-                }
-            };
-            let stdin = io::stdin();
-            let mut reader = io::BufReader::new(stdin.lock());
-            let stdout = io::stdout();
-            let mut out = io::BufWriter::new(stdout.lock());
-            let procesar_linea = |raw: &[u8]| -> Option<BatchResp> {
-                match std::str::from_utf8(raw) {
-                    Ok(linea) => {
-                        let trimmed = linea.trim();
-                        if trimmed.is_empty() {
-                            return None;
-                        }
-                        Some(match serde_json::from_str::<BatchReq>(trimmed) {
-                            Ok(req) => {
-                                let tema_res = if let Some(ref tv) = req.theme {
-                                    let base = match req.tinta {
-                                        Some(t) => Theme::para_tinta(t),
-                                        None => tema_sesion.clone(),
-                                    };
-                                    Theme::from_value(tv, &base)
-                                } else if let Some(t) = req.tinta {
-                                    if theme.is_some() && t {
-                                        Ok(tema_sesion.clone())
-                                    } else {
-                                        Ok(Theme::para_tinta(t))
-                                    }
-                                } else {
-                                    Ok(tema_sesion.clone())
-                                };
-                                let avisos: Vec<serde_json::Value> = if strict || req.strict {
-                                    reg.validar(&req.block)
-                                        .into_iter()
-                                        .map(|a| a.a_json())
-                                        .collect()
-                                } else {
-                                    Vec::new()
-                                };
-                                if !avisos.is_empty() {
-                                    BatchResp {
-                                        id: req.id,
-                                        svg: None,
-                                        error: Some("validación estricta fallida".into()),
-                                        warnings: avisos,
-                                    }
-                                } else {
-                                    match tema_res
-                                        .and_then(|t| reg.renderizar_con_tema(&req.block, &t))
-                                    {
-                                        Ok(svg) => BatchResp {
-                                            id: req.id,
-                                            svg: Some(svg),
-                                            error: None,
-                                            warnings: Vec::new(),
-                                        },
-                                        Err(e) => BatchResp {
-                                            id: req.id,
-                                            svg: None,
-                                            error: Some(e.to_string()),
-                                            warnings: Vec::new(),
-                                        },
-                                    }
-                                }
-                            }
-                            Err(e) => BatchResp {
-                                id: String::new(),
-                                svg: None,
-                                error: Some(format!("JSON inválido: {e}")),
-                                warnings: Vec::new(),
-                            },
-                        })
-                    }
-                    Err(e) => Some(BatchResp {
-                        id: String::new(),
-                        svg: None,
-                        error: Some(format!("UTF-8 inválido: {e}")),
-                        warnings: Vec::new(),
-                    }),
-                }
-            };
-            let mut rafaga: Vec<Vec<u8>> = Vec::with_capacity(64);
-            loop {
-                rafaga.clear();
-                let mut buf = Vec::new();
-                match reader.read_until(b'\n', &mut buf) {
-                    Ok(0) => break,
-                    Ok(_) => rafaga.push(buf),
-                    Err(e) => {
-                        eprintln!("Error leyendo stdin: {e}");
-                        break;
-                    }
-                }
-                // Drena líneas ya disponibles en el buffer sin bloquear clientes interactivos.
-                while rafaga.len() < 64 && !reader.buffer().is_empty() {
-                    let mut extra = Vec::new();
-                    match reader.read_until(b'\n', &mut extra) {
-                        Ok(0) | Err(_) => break,
-                        Ok(_) => rafaga.push(extra),
-                    }
-                }
-                let resps: Vec<Option<BatchResp>> = if rafaga.len() > 1 {
-                    rafaga.par_iter().map(|b| procesar_linea(b)).collect()
-                } else {
-                    rafaga.iter().map(|b| procesar_linea(b)).collect()
-                };
-                let mut roto = false;
-                for resp in resps.into_iter().flatten() {
-                    let Ok(linea_json) = serde_json::to_string(&resp) else {
-                        continue;
-                    };
-                    if writeln!(out, "{linea_json}").is_err() {
-                        roto = true;
-                        break;
-                    }
-                }
-                if roto {
-                    break;
-                }
-                let _ = out.flush();
-            }
-            let _ = out.flush();
-            ExitCode::SUCCESS
-        }
+        } => comandos::comando_render(
+            &reg,
+            archivo,
+            output_dir,
+            color,
+            theme,
+            strict,
+            check_coverage,
+            format,
+        ),
+        Cmd::Batch { theme, strict } => comandos::comando_batch(&reg, theme, strict),
         Cmd::SyncMd {
             rutas,
             verificar,
             color,
             theme,
-        } => {
-            let tema_base = match cargar_tema(theme.as_deref(), color) {
-                Ok(t) => t,
-                Err(e) => {
-                    eprintln!("Error: {e}");
-                    return ExitCode::from(2);
-                }
-            };
-            let mut dirs: BTreeSet<PathBuf> = BTreeSet::new();
-            let mut errores = 0usize;
-            for r in rutas {
-                if !r.exists() {
-                    eprintln!("Error: ruta no encontrada: {}", r.display());
-                    errores += 1;
-                    continue;
-                }
-                if r.is_dir() {
-                    match r.canonicalize() {
-                        Ok(c) => {
-                            dirs.insert(c);
-                        }
-                        Err(e) => {
-                            eprintln!("Error: no se pudo resolver {}: {e}", r.display());
-                            errores += 1;
-                        }
-                    }
-                } else if r
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .is_some_and(|e| e.eq_ignore_ascii_case("md"))
-                {
-                    let parent = match r.parent() {
-                        Some(p) if !p.as_os_str().is_empty() => p,
-                        _ => Path::new("."),
-                    };
-                    match parent.canonicalize() {
-                        Ok(p) => {
-                            dirs.insert(p);
-                        }
-                        Err(e) => {
-                            eprintln!("Error: no se pudo resolver {}: {e}", r.display());
-                            errores += 1;
-                        }
-                    }
-                } else {
-                    eprintln!(
-                        "Aviso: {} no es un directorio ni un archivo .md; se ignora.",
-                        r.display()
-                    );
-                }
-            }
-            let mut cambios = 0usize;
-            for d in dirs {
-                let (c, e) = sincronizar_dir(&reg, &d, &tema_base, !verificar);
-                cambios += c;
-                errores += e;
-            }
-            if cambios > 0 && !verificar {
-                eprintln!(
-                    "Se actualizaron los SVG de los diagramas: agregalos al commit (git add)."
-                );
-            }
-            if cambios > 0 || errores > 0 {
-                ExitCode::FAILURE
-            } else {
-                ExitCode::SUCCESS
-            }
-        }
+        } => comandos::comando_sync_md(&reg, rutas, verificar, color, theme),
     }
 }

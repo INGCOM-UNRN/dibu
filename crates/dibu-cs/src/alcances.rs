@@ -568,190 +568,26 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         }
     }
     let cad = cadena(&alcances, actual, leng);
-    let busquedas: Vec<String> = match b.get("lookup").filter(|v| !v.is_null()) {
-        None => Vec::new(),
-        Some(Value::Array(l)) => l.iter().map(texto).filter(|s| !s.is_empty()).collect(),
-        Some(v) => texto(v)
-            .split(',')
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect(),
-    };
-    if busquedas.len() > MAX_BUSQUEDAS {
-        return Err(error_alcances(format!(
-            "hay {} búsquedas; el máximo es {MAX_BUSQUEDAS}",
-            busquedas.len()
-        )));
-    }
+    let busquedas = leer_busquedas(b)?;
     let sin_valores = b.get("blankValues").is_some_and(es_truthy);
     let sin_visibilidad = b.get("blankVisibility").is_some_and(es_truthy);
     let sin_busquedas = b.get("blankLookup").is_some_and(es_truthy);
-
-    // Qué nombres de la cadena quedan ocultos por otro del mismo nombre más cerca.
-    let mut oculto_por: Vec<Vec<Option<usize>>> = alcances
-        .iter()
-        .map(|a| vec![None; a.nombres.len()])
-        .collect();
-    let mut vistos: Vec<(String, usize)> = Vec::new();
-    for &a in &cad {
-        for (k, nm) in alcances[a].nombres.iter().enumerate() {
-            if let Some((_, quien)) = vistos.iter().find(|(v, _)| *v == nm.nombre) {
-                oculto_por[a][k] = Some(*quien);
-            } else if nm.declaracion == Declaracion::Propia {
-                vistos.push((nm.nombre.clone(), a));
-            } else {
-                // `global x` o `nonlocal x` no ocultan: el nombre es el de afuera.
-                vistos.push((nm.nombre.clone(), usize::MAX));
-            }
-        }
-    }
-    for fila in oculto_por.iter_mut() {
-        for o in fila.iter_mut() {
-            if *o == Some(usize::MAX) {
-                *o = None;
-            }
-        }
-    }
+    let oculto_por = calcular_ocultos(&alcances, &cad);
 
     let top = encabezado(c, b, "");
     let con_codigo = n > 0;
-    // ---------- Código, con las barras de los ámbitos y las flechas de línea ----------
-    let con_rango: Vec<usize> = (0..alcances.len())
-        .filter(|&a| alcances[a].lineas.is_some())
-        .collect();
-    let x_barras = 4.0;
-    let x_flecha = x_barras + con_rango.len() as f64 * PASO_BARRA + 8.0;
-    let x_num = x_flecha + 30.0;
-    let x_cod = x_num + 10.0;
-    let y0 = top + 22.0;
-    let ancho_cod = lineas
-        .iter()
-        .map(|l| c.ancho_texto(&espacios_duros(l), 11.0))
-        .fold(160.0, f64::max);
-    let fin_cod = x_cod + ancho_cod + 14.0;
-    if con_codigo {
-        c.r(
-            x_num - 26.0,
-            y0 - 6.0,
-            fin_cod - x_num + 26.0,
-            n as f64 * ALTO_LINEA + 12.0,
-            "fillCell",
-            1.2,
-            4.0,
-        );
-    }
-    for (i, l) in lineas.iter().enumerate() {
-        let y = y0 + i as f64 * ALTO_LINEA;
-        let ln = i + 1;
-        if Some(ln) == actual_linea {
-            c.add(format!(
-                r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{ALTO_LINEA:.1}" fill="{}"/>"#,
-                x_num - 25.0,
-                y,
-                fin_cod - x_num + 24.0,
-                c.pal.fill_badge
-            ));
-        }
-        c.t(
-            x_num,
-            y + 13.0,
-            &ln.to_string(),
-            9.5,
-            400,
-            "textMuted",
-            "end",
-            MONO,
-        );
-        linea_codigo(c, x_cod, y + 13.0, l);
-        if Some(ln) == previa {
-            c.linea(
-                x_flecha,
-                y + 9.0,
-                x_num - 28.0,
-                y + 9.0,
-                "strokeSub",
-                1.6,
-                Some("sub"),
-                "4 2",
-            );
-        }
-        if Some(ln) == actual_linea {
-            c.linea(
-                x_flecha,
-                y + 9.0,
-                x_num - 28.0,
-                y + 9.0,
-                "accentPrimary",
-                2.2,
-                Some("main"),
-                "",
-            );
-        }
-    }
-    for (pos, &a) in con_rango.iter().enumerate() {
-        let Some((desde, hasta)) = alcances[a].lineas else {
-            continue;
-        };
-        let x = x_barras + pos as f64 * PASO_BARRA;
-        let ya = y0 + (desde - 1) as f64 * ALTO_LINEA + 2.0;
-        let yz = y0 + hasta as f64 * ALTO_LINEA - 2.0;
-        let visible = cad.contains(&a);
-        let guiones = if visible || sin_visibilidad {
-            ""
-        } else {
-            "3 2"
-        };
-        c.linea(
-            x,
-            ya,
-            x,
-            yz,
-            "strokeMain",
-            if a == actual { 2.4 } else { 1.3 },
-            None,
-            guiones,
-        );
-        c.linea(x, ya, x + 4.0, ya, "strokeMain", 1.3, None, "");
-        c.linea(x, yz, x + 4.0, yz, "strokeMain", 1.3, None, "");
-    }
-    // Números de ámbito sobre sus barras.
-    for (pos, &a) in con_rango.iter().enumerate() {
-        let Some((desde, _)) = alcances[a].lineas else {
-            continue;
-        };
-        let x = x_barras + pos as f64 * PASO_BARRA;
-        let y = y0 + (desde - 1) as f64 * ALTO_LINEA + 1.0;
-        c.t(
-            x + 1.0,
-            y - 1.0,
-            &(a + 1).to_string(),
-            7.5,
-            700,
-            "textSub",
-            "middle",
-            SANS,
-        );
-    }
-    let mut y_ley = if con_codigo {
-        y0 + n as f64 * ALTO_LINEA + 22.0
-    } else {
-        top
-    };
-    let leyendas: &[&str] = if con_codigo {
-        &[
-            "flecha llena: la próxima línea",
-            "punteada: la recién ejecutada",
-            "barras: los ámbitos [1], [2]…",
-        ]
-    } else {
-        &[]
-    };
-    let mut fin_izq = if con_codigo { fin_cod } else { 0.0 };
-    for &l in leyendas {
-        c.t(x_flecha, y_ley, l, 8.5, 400, "textMuted", "start", SANS);
-        fin_izq = fin_izq.max(x_flecha + c.ancho_texto(l, 8.5));
-        y_ley += 12.0;
-    }
+    let (fin_izq, y_ley) = dibujar_panel_codigo(
+        c,
+        top,
+        con_codigo,
+        &lineas,
+        &alcances,
+        &cad,
+        actual,
+        actual_linea,
+        previa,
+        sin_visibilidad,
+    );
     let mut ancho = fin_izq;
 
     // ---------- Los ámbitos: primero la cadena de búsqueda, después los que no se ven ----------
@@ -1054,12 +890,239 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     ancho = ancho.max(x_caja + ancho_caja + ancho_marca);
     let mut alto_total = y.max(y_ley);
 
-    // ---------- Resolución de cada nombre de `lookup` ----------
+    dibujar_resolucion_lookup(
+        c,
+        &busquedas,
+        &alcances,
+        &cad,
+        leng,
+        actual_linea,
+        sin_busquedas,
+        sin_valores,
+        &mut ancho,
+        &mut alto_total,
+    );
+    Ok((ancho + 6.0, alto_total + 4.0))
+}
+
+fn leer_busquedas(b: &Bloque) -> Result<Vec<String>, ErrorDiagrama> {
+    let busquedas: Vec<String> = match b.get("lookup").filter(|v| !v.is_null()) {
+        None => Vec::new(),
+        Some(Value::Array(l)) => l.iter().map(texto).filter(|s| !s.is_empty()).collect(),
+        Some(v) => texto(v)
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect(),
+    };
+    if busquedas.len() > MAX_BUSQUEDAS {
+        return Err(error_alcances(format!(
+            "hay {} búsquedas; el máximo es {MAX_BUSQUEDAS}",
+            busquedas.len()
+        )));
+    }
+    Ok(busquedas)
+}
+
+fn calcular_ocultos(alcances: &[Alcance], cad: &[usize]) -> Vec<Vec<Option<usize>>> {
+    let mut oculto_por: Vec<Vec<Option<usize>>> = alcances
+        .iter()
+        .map(|a| vec![None; a.nombres.len()])
+        .collect();
+    let mut vistos: Vec<(String, usize)> = Vec::new();
+    for &a in cad {
+        for (k, nm) in alcances[a].nombres.iter().enumerate() {
+            if let Some((_, quien)) = vistos.iter().find(|(v, _)| *v == nm.nombre) {
+                oculto_por[a][k] = Some(*quien);
+            } else if nm.declaracion == Declaracion::Propia {
+                vistos.push((nm.nombre.clone(), a));
+            } else {
+                vistos.push((nm.nombre.clone(), usize::MAX));
+            }
+        }
+    }
+    for fila in oculto_por.iter_mut() {
+        for o in fila.iter_mut() {
+            if *o == Some(usize::MAX) {
+                *o = None;
+            }
+        }
+    }
+    oculto_por
+}
+
+#[allow(clippy::too_many_arguments)]
+fn dibujar_panel_codigo(
+    c: &mut Lienzo,
+    top: f64,
+    con_codigo: bool,
+    lineas: &[&str],
+    alcances: &[Alcance],
+    cad: &[usize],
+    actual: usize,
+    actual_linea: Option<usize>,
+    previa: Option<usize>,
+    sin_visibilidad: bool,
+) -> (f64, f64) {
+    let n = lineas.len();
+    let con_rango: Vec<usize> = (0..alcances.len())
+        .filter(|&a| alcances[a].lineas.is_some())
+        .collect();
+    let x_barras = 4.0;
+    let x_flecha = x_barras + con_rango.len() as f64 * PASO_BARRA + 8.0;
+    let x_num = x_flecha + 30.0;
+    let x_cod = x_num + 10.0;
+    let y0 = top + 22.0;
+    let ancho_cod = lineas
+        .iter()
+        .map(|l| c.ancho_texto(&espacios_duros(l), 11.0))
+        .fold(160.0, f64::max);
+    let fin_cod = x_cod + ancho_cod + 14.0;
+    if con_codigo {
+        c.r(
+            x_num - 26.0,
+            y0 - 6.0,
+            fin_cod - x_num + 26.0,
+            n as f64 * ALTO_LINEA + 12.0,
+            "fillCell",
+            1.2,
+            4.0,
+        );
+    }
+    for (i, l) in lineas.iter().enumerate() {
+        let y = y0 + i as f64 * ALTO_LINEA;
+        let ln = i + 1;
+        if Some(ln) == actual_linea {
+            c.add(format!(
+                r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{ALTO_LINEA:.1}" fill="{}"/>"#,
+                x_num - 25.0,
+                y,
+                fin_cod - x_num + 24.0,
+                c.pal.fill_badge
+            ));
+        }
+        c.t(
+            x_num,
+            y + 13.0,
+            &ln.to_string(),
+            9.5,
+            400,
+            "textMuted",
+            "end",
+            MONO,
+        );
+        linea_codigo(c, x_cod, y + 13.0, l);
+        if Some(ln) == previa {
+            c.linea(
+                x_flecha,
+                y + 9.0,
+                x_num - 28.0,
+                y + 9.0,
+                "strokeSub",
+                1.6,
+                Some("sub"),
+                "4 2",
+            );
+        }
+        if Some(ln) == actual_linea {
+            c.linea(
+                x_flecha,
+                y + 9.0,
+                x_num - 28.0,
+                y + 9.0,
+                "accentPrimary",
+                2.2,
+                Some("main"),
+                "",
+            );
+        }
+    }
+    for (pos, &a) in con_rango.iter().enumerate() {
+        let Some((desde, hasta)) = alcances[a].lineas else {
+            continue;
+        };
+        let x = x_barras + pos as f64 * PASO_BARRA;
+        let ya = y0 + (desde - 1) as f64 * ALTO_LINEA + 2.0;
+        let yz = y0 + hasta as f64 * ALTO_LINEA - 2.0;
+        let visible = cad.contains(&a);
+        let guiones = if visible || sin_visibilidad {
+            ""
+        } else {
+            "3 2"
+        };
+        c.linea(
+            x,
+            ya,
+            x,
+            yz,
+            "strokeMain",
+            if a == actual { 2.4 } else { 1.3 },
+            None,
+            guiones,
+        );
+        c.linea(x, ya, x + 4.0, ya, "strokeMain", 1.3, None, "");
+        c.linea(x, yz, x + 4.0, yz, "strokeMain", 1.3, None, "");
+    }
+    // Números de ámbito sobre sus barras.
+    for (pos, &a) in con_rango.iter().enumerate() {
+        let Some((desde, _)) = alcances[a].lineas else {
+            continue;
+        };
+        let x = x_barras + pos as f64 * PASO_BARRA;
+        let y = y0 + (desde - 1) as f64 * ALTO_LINEA + 1.0;
+        c.t(
+            x + 1.0,
+            y - 1.0,
+            &(a + 1).to_string(),
+            7.5,
+            700,
+            "textSub",
+            "middle",
+            SANS,
+        );
+    }
+    let mut y_ley = if con_codigo {
+        y0 + n as f64 * ALTO_LINEA + 22.0
+    } else {
+        top
+    };
+    let leyendas: &[&str] = if con_codigo {
+        &[
+            "flecha llena: la próxima línea",
+            "punteada: la recién ejecutada",
+            "barras: los ámbitos [1], [2]…",
+        ]
+    } else {
+        &[]
+    };
+    let mut fin_izq = if con_codigo { fin_cod } else { 0.0 };
+    for &l in leyendas {
+        c.t(x_flecha, y_ley, l, 8.5, 400, "textMuted", "start", SANS);
+        fin_izq = fin_izq.max(x_flecha + c.ancho_texto(l, 8.5));
+        y_ley += 12.0;
+    }
+
+    (fin_izq, y_ley)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn dibujar_resolucion_lookup(
+    c: &mut Lienzo,
+    busquedas: &[String],
+    alcances: &[Alcance],
+    cad: &[usize],
+    leng: Lenguaje,
+    actual_linea: Option<usize>,
+    sin_busquedas: bool,
+    sin_valores: bool,
+    ancho: &mut f64,
+    alto_total: &mut f64,
+) {
     if !busquedas.is_empty() {
         let mut filas: Vec<Vec<String>> = Vec::new();
         let mut tenues: Vec<usize> = Vec::new();
         for (i, nombre) in busquedas.iter().enumerate() {
-            let r = resolver(&alcances, &cad, nombre, leng);
+            let r = resolver(alcances, cad, nombre, leng);
             let (donde, valor) = if sin_busquedas {
                 (String::new(), String::new())
             } else {
@@ -1093,7 +1156,7 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
             };
             filas.push(vec![nombre.clone(), donde, valor]);
         }
-        let titulo_y = alto_total + 6.0;
+        let titulo_y = *alto_total + 6.0;
         let desde = actual_linea
             .map(|l| format!(" en la línea {l}"))
             .unwrap_or_default();
@@ -1121,10 +1184,9 @@ fn render_alcances(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 ..TablaOpts::default()
             },
         );
-        ancho = ancho.max(w);
-        alto_total = titulo_y + 10.0 + h + 6.0;
+        *ancho = (*ancho).max(w);
+        *alto_total = titulo_y + 10.0 + h + 6.0;
     }
-    Ok((ancho + 6.0, alto_total + 4.0))
 }
 
 fn rotulo_nombre(nm: &Nombre) -> String {

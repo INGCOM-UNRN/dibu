@@ -5,6 +5,30 @@ use super::*;
 pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagrama> {
     let p = Pluma::de(c, 1.8);
     let fino = Pluma::de(c, 1.0);
+    match e.kind {
+        "tank" | "vessel" | "reactor" | "column" | "separator_3phase" | "cooling_tower"
+        | "dryer" | "adsorber" | "flare" => trazar_recipientes(c, e, &p, &fino)?,
+        "pump" | "compressor" | "blower" | "heat_exchanger" | "reboiler" | "exchanger"
+        | "air_cooler" | "furnace" => trazar_rotativos_y_termicos(c, e, &p, &fino),
+        "filter" | "cyclone" | "mixer" | "silo" | "conveyor" | "motor" => {
+            trazar_solidos(c, e, &p, &fino)?;
+        }
+        "orifice" | "flow_meter" | "analyzer" | "steam_trap" | "rupture_disk" | "reducer"
+        | "spectacle_blind" | "offpage" | "offpage_in" | "offpage_out" | "node" => {
+            trazar_accesorios(c, e, &p, &fino);
+        }
+        k if VALVULAS.contains(&k) => dibujar_valvula(c, e, &p),
+        _ => {}
+    }
+    Ok(())
+}
+
+fn trazar_recipientes(
+    c: &mut Lienzo,
+    e: &Equipo,
+    p: &Pluma,
+    fino: &Pluma,
+) -> Result<(), ErrorDiagrama> {
     let (x, y, w, h) = (e.x, e.y, e.w, e.h);
     let (izq, der, arr, aba) = (x - w / 2.0, x + w / 2.0, y - h / 2.0, y + h / 2.0);
     match e.kind {
@@ -35,7 +59,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     // Dos lechos de relleno.
                     for (a, b) in [(0.12, 0.45), (0.55, 0.88)] {
                         let (ya, yb) = (y0 + (y1 - y0) * a, y0 + (y1 - y0) * b);
-                        camino(c, &format!("M {izq:.1} {ya:.1} L {der:.1} {ya:.1} M {izq:.1} {yb:.1} L {der:.1} {yb:.1} M {izq:.1} {ya:.1} L {der:.1} {yb:.1} M {der:.1} {ya:.1} L {izq:.1} {yb:.1}"), "none", &fino);
+                        camino(c, &format!("M {izq:.1} {ya:.1} L {der:.1} {ya:.1} M {izq:.1} {yb:.1} L {der:.1} {yb:.1} M {izq:.1} {ya:.1} L {der:.1} {yb:.1} M {der:.1} {ya:.1} L {izq:.1} {yb:.1}"), "none", fino);
                     }
                 } else {
                     let defecto = ((y1 - y0) / 22.0).clamp(4.0, 30.0) as i64;
@@ -54,7 +78,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                             c,
                             &format!("M {xa:.1} {yk:.1} L {xb:.1} {yk:.1}"),
                             "none",
-                            &fino,
+                            fino,
                         );
                     }
                 }
@@ -62,7 +86,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
             if e.kind == "reactor" && bool_opt(&e.datos, "agitator", true) {
                 let r = (w * 0.12).clamp(7.0, 14.0);
                 let ym = arr - r - 6.0;
-                circulo(c, x, ym, r, &p);
+                circulo(c, x, ym, r, p);
                 c.t(
                     x,
                     ym + r * 0.4,
@@ -77,7 +101,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     c,
                     &format!("M {x:.1} {:.1} L {x:.1} {:.1}", ym + r, y + h * 0.28),
                     "none",
-                    &p,
+                    p,
                 );
                 let (pa, pb) = (w * 0.22, h * 0.06);
                 camino(
@@ -94,7 +118,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                         y + h * 0.28 - pb
                     ),
                     "none",
-                    &p,
+                    p,
                 );
             }
             if e.kind == "vessel" {
@@ -135,7 +159,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                 c,
                 &format!("M {x_weir:.1} {aba:.1} L {x_weir:.1} {:.1}", y - h * 0.05),
                 "none",
-                &fino,
+                fino,
             );
             let x_baffle = izq + w * 0.14;
             camino(
@@ -146,7 +170,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     y + h * 0.28
                 ),
                 "none",
-                &fino,
+                fino,
             );
             nivel(
                 c,
@@ -172,7 +196,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     izq + top_in * 0.5
                 ),
                 &p.fondo,
-                &p,
+                p,
             );
             // Nivel pileta inferior y relleno en cruz.
             camino(
@@ -183,7 +207,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     der - w * 0.16, neck_y + h * 0.08, izq + w * 0.16, basin_y - h * 0.06
                 ),
                 "none",
-                &fino,
+                fino,
             );
             // Aspas del ventilador arriba.
             camino(
@@ -196,7 +220,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     arr + h * 0.12
                 ),
                 "none",
-                &fino,
+                fino,
             );
         }
         "dryer" | "adsorber" => {
@@ -213,7 +237,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                 c,
                 &format!("M {izq:.1} {y0:.1} L {der:.1} {ym:.1} L {izq:.1} {y1:.1} M {der:.1} {y0:.1} L {izq:.1} {ym:.1} L {der:.1} {y1:.1}"),
                 "none",
-                &fino,
+                fino,
             );
         }
         "flare" => {
@@ -230,7 +254,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     x + tw * 0.65
                 ),
                 &p.fondo,
-                &p,
+                p,
             );
             // Llama en la punta.
             camino(
@@ -245,9 +269,18 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     x + tw * 0.5
                 ),
                 &p.fondo,
-                &p,
+                p,
             );
         }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn trazar_rotativos_y_termicos(c: &mut Lienzo, e: &Equipo, p: &Pluma, fino: &Pluma) {
+    let (x, y, w, h) = (e.x, e.y, e.w, e.h);
+    let (izq, der, arr, aba) = (x - w / 2.0, x + w / 2.0, y - h / 2.0, y + h / 2.0);
+    match e.kind {
         "pump" => {
             let r = w / 2.0;
             camino(
@@ -262,7 +295,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     aba + r * 0.3
                 ),
                 "none",
-                &p,
+                p,
             );
             camino(
                 c,
@@ -276,7 +309,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     aba + r * 0.3
                 ),
                 "none",
-                &p,
+                p,
             );
             dibu_core::simbolos::bomba_iso(c, x, y, r, w * 0.55, 1.8);
             // El rodete: un triángulo que apunta a la descarga.
@@ -292,7 +325,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     y + r * 0.6
                 ),
                 "none",
-                &fino,
+                fino,
             );
         }
         "compressor" => {
@@ -316,16 +349,16 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                             aba - h * 0.22
                         ),
                         "none",
-                        &p,
+                        p,
                     );
                 }
                 "screw" => {
-                    circulo(c, x, y, r, &p);
-                    circulo(c, x - r * 0.28, y, r * 0.42, &fino);
-                    circulo(c, x + r * 0.28, y, r * 0.42, &fino);
+                    circulo(c, x, y, r, p);
+                    circulo(c, x - r * 0.28, y, r * 0.42, fino);
+                    circulo(c, x + r * 0.28, y, r * 0.42, fino);
                 }
                 _ => {
-                    circulo(c, x, y, r, &p);
+                    circulo(c, x, y, r, p);
                     camino(
                         c,
                         &format!(
@@ -340,14 +373,14 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                             y + r * 0.35
                         ),
                         "none",
-                        &p,
+                        p,
                     );
                 }
             }
         }
         "blower" => {
             let r = w / 2.0;
-            circulo(c, x, y, r, &p);
+            circulo(c, x, y, r, p);
             for k in 0..3 {
                 let ang = k as f64 * std::f64::consts::TAU / 3.0 - std::f64::consts::FRAC_PI_2;
                 let (cx, cy) = (x + ang.cos() * r * 0.45, y + ang.sin() * r * 0.45);
@@ -362,7 +395,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
             let estilo = e.datos.get("style").map(texto_plano).unwrap_or_default();
             if estilo == "thermosiphon" {
                 let rr = h / 2.0;
-                camino(c, &format!("M {izq:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 1 {:.1} {aba:.1} L {izq:.1} {aba:.1} Z", der - rr, der - rr), &p.fondo, &p);
+                camino(c, &format!("M {izq:.1} {arr:.1} L {:.1} {arr:.1} A {rr:.1} {rr:.1} 0 0 1 {:.1} {aba:.1} L {izq:.1} {aba:.1} Z", der - rr, der - rr), &p.fondo, p);
                 camino(
                     c,
                     &format!(
@@ -375,7 +408,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                         y - h * 0.22
                     ),
                     "none",
-                    &fino,
+                    fino,
                 );
             } else {
                 // Kettle reboiler: cuello angosto a la izquierda expandido a cuerpo mayor con vertedero.
@@ -392,7 +425,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                         der - rr
                     ),
                     &p.fondo,
-                    &p,
+                    p,
                 );
                 // Haz de tubos en U y vertedero.
                 let ya = cuello_arr + cuello_h * 0.28;
@@ -406,21 +439,21 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                         (yb - ya) / 2.0
                     ),
                     "none",
-                    &fino,
+                    fino,
                 );
                 let x_weir = der - w * 0.22;
                 camino(
                     c,
                     &format!("M {x_weir:.1} {aba:.1} L {x_weir:.1} {:.1}", y - h * 0.05),
                     "none",
-                    &fino,
+                    fino,
                 );
             }
         }
         "exchanger" => {
             let r = w / 2.0;
-            circulo(c, x, y, r, &p);
-            camino(c, &format!("M {:.1} {y:.1} L {:.1} {y:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {y:.1} L {:.1} {y:.1}", x - r, x - r * 0.5, x - r * 0.25, y - r * 0.45, x + r * 0.25, y + r * 0.45, x + r * 0.5, x + r), "none", &p);
+            circulo(c, x, y, r, p);
+            camino(c, &format!("M {:.1} {y:.1} L {:.1} {y:.1} L {:.1} {:.1} L {:.1} {:.1} L {:.1} {y:.1} L {:.1} {y:.1}", x - r, x - r * 0.5, x - r * 0.25, y - r * 0.45, x + r * 0.25, y + r * 0.45, x + r * 0.5, x + r), "none", p);
         }
         "air_cooler" => {
             c.add(format!(
@@ -439,10 +472,10 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                 d.push_str(&format!(" L {xk:.1} {yk:.1}"));
             }
             d.push_str(&format!(" L {:.1} {y:.1}", der - w * 0.06));
-            camino(c, &d, "none", &fino);
+            camino(c, &d, "none", fino);
             let r = h * 0.4;
             let yf = aba + r + 2.0;
-            circulo(c, x, yf, r, &fino);
+            circulo(c, x, yf, r, fino);
             camino(
                 c,
                 &format!(
@@ -457,7 +490,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     yf - r * 0.7
                 ),
                 "none",
-                &fino,
+                fino,
             );
         }
         "furnace" => {
@@ -470,7 +503,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                 p.fondo,
                 p.trazo
             ));
-            camino(c, &format!("M {izq:.1} {aba:.1} L {izq:.1} {:.1} L {:.1} {arr:.1} L {:.1} {arr:.1} L {der:.1} {:.1} L {der:.1} {aba:.1} Z", arr + h * 0.18, x - cw / 2.0, x + cw / 2.0, arr + h * 0.18), &p.fondo, &p);
+            camino(c, &format!("M {izq:.1} {aba:.1} L {izq:.1} {:.1} L {:.1} {arr:.1} L {:.1} {arr:.1} L {der:.1} {:.1} L {der:.1} {aba:.1} Z", arr + h * 0.18, x - cw / 2.0, x + cw / 2.0, arr + h * 0.18), &p.fondo, p);
             // Serpentín de la carga.
             let mut d = format!("M {izq:.1} {:.1}", y + h * 0.25);
             let n = 5;
@@ -487,7 +520,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                 " L {der:.1} {:.1}",
                 y + h * 0.25 - n as f64 * h * 0.08
             ));
-            camino(c, &d, "none", &fino);
+            camino(c, &d, "none", fino);
             // Quemadores.
             for k in [-1.0, 0.0, 1.0] {
                 let xq = x + k * w * 0.25;
@@ -504,10 +537,23 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                         xq + w * 0.06
                     ),
                     "none",
-                    &fino,
+                    fino,
                 );
             }
         }
+        _ => {}
+    }
+}
+
+fn trazar_solidos(
+    c: &mut Lienzo,
+    e: &Equipo,
+    p: &Pluma,
+    fino: &Pluma,
+) -> Result<(), ErrorDiagrama> {
+    let (x, y, w, h) = (e.x, e.y, e.w, e.h);
+    let (izq, der, arr, aba) = (x - w / 2.0, x + w / 2.0, y - h / 2.0, y + h / 2.0);
+    match e.kind {
         "filter" => {
             c.add(format!(
                 r#"<rect x="{izq:.1}" y="{arr:.1}" width="{w:.1}" height="{h:.1}" fill="{}" {}/>"#,
@@ -521,7 +567,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
         "cyclone" => {
             let alto_cil = h * 0.38;
             let salida = w * 0.18;
-            camino(c, &format!("M {izq:.1} {arr:.1} L {der:.1} {arr:.1} L {der:.1} {:.1} L {:.1} {aba:.1} L {:.1} {aba:.1} L {izq:.1} {:.1} Z", arr + alto_cil, x + salida / 2.0, x - salida / 2.0, arr + alto_cil), &p.fondo, &p);
+            camino(c, &format!("M {izq:.1} {arr:.1} L {der:.1} {arr:.1} L {der:.1} {:.1} L {:.1} {aba:.1} L {:.1} {aba:.1} L {izq:.1} {:.1} Z", arr + alto_cil, x + salida / 2.0, x - salida / 2.0, arr + alto_cil), &p.fondo, p);
             let tubo = w * 0.22;
             camino(
                 c,
@@ -537,7 +583,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     arr + alto_cil * 0.7
                 ),
                 "none",
-                &p,
+                p,
             );
         }
         "mixer" => {
@@ -554,18 +600,18 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     "M {xa:.1} {arr:.1} L {xb:.1} {aba:.1} M {xa:.1} {aba:.1} L {xb:.1} {arr:.1} "
                 ));
             }
-            camino(c, d.trim_end(), "none", &fino);
+            camino(c, d.trim_end(), "none", fino);
         }
         "silo" => {
             let cono = h * 0.3;
             let boca = w * 0.22;
-            camino(c, &format!("M {izq:.1} {arr:.1} L {der:.1} {arr:.1} L {der:.1} {:.1} L {:.1} {aba:.1} L {:.1} {aba:.1} L {izq:.1} {:.1} Z", aba - cono, x + boca / 2.0, x - boca / 2.0, aba - cono), &p.fondo, &p);
+            camino(c, &format!("M {izq:.1} {arr:.1} L {der:.1} {arr:.1} L {der:.1} {:.1} L {:.1} {aba:.1} L {:.1} {aba:.1} L {izq:.1} {:.1} Z", aba - cono, x + boca / 2.0, x - boca / 2.0, aba - cono), &p.fondo, p);
             nivel(c, e, izq, der, arr, aba - cono)?;
         }
         "conveyor" => {
             let r = h / 2.0;
-            circulo(c, izq + r, y, r, &p);
-            circulo(c, der - r, y, r, &p);
+            circulo(c, izq + r, y, r, p);
+            circulo(c, der - r, y, r, p);
             camino(
                 c,
                 &format!(
@@ -576,12 +622,12 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     der - r
                 ),
                 "none",
-                &p,
+                p,
             );
         }
         "motor" => {
             let r = w / 2.0;
-            circulo(c, x, y, r, &p);
+            circulo(c, x, y, r, p);
             c.t(
                 x,
                 y + r * 0.4,
@@ -593,6 +639,15 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                 SANS,
             );
         }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn trazar_accesorios(c: &mut Lienzo, e: &Equipo, p: &Pluma, fino: &Pluma) {
+    let (x, y, w, h) = (e.x, e.y, e.w, e.h);
+    let (izq, der, arr, aba) = (x - w / 2.0, x + w / 2.0, y - h / 2.0, y + h / 2.0);
+    match e.kind {
         "orifice" => {
             if e.vertical {
                 camino(
@@ -605,7 +660,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                         y + 2.5
                     ),
                     "none",
-                    &p,
+                    p,
                 );
             } else {
                 camino(
@@ -618,7 +673,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                         x + 2.5
                     ),
                     "none",
-                    &p,
+                    p,
                 );
             }
         }
@@ -635,11 +690,11 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                         c,
                         &format!("M {izq:.1} {y:.1} Q {x:.1} {:.1} {der:.1} {y:.1} M {izq:.1} {y:.1} Q {x:.1} {:.1} {der:.1} {y:.1}", arr + h * 0.1, aba - h * 0.1),
                         "none",
-                        &fino,
+                        fino,
                     );
                 }
                 "turbine" => {
-                    circulo(c, x, y, r * 0.65, &fino);
+                    circulo(c, x, y, r * 0.65, fino);
                     camino(
                         c,
                         &format!(
@@ -654,7 +709,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                             y - r * 0.45
                         ),
                         "none",
-                        &fino,
+                        fino,
                     );
                 }
                 "vortex" => {
@@ -669,7 +724,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                             x + r * 0.2
                         ),
                         &p.fondo,
-                        &fino,
+                        fino,
                     );
                 }
                 _ => {
@@ -688,7 +743,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                             arr + 3.0
                         ),
                         "none",
-                        &fino,
+                        fino,
                     );
                 }
             }
@@ -702,7 +757,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
         }
         "steam_trap" => {
             let r = w / 2.0;
-            circulo(c, x, y, r, &p);
+            circulo(c, x, y, r, p);
             c.t(
                 x,
                 y + r * 0.4,
@@ -721,7 +776,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     "M {izq:.1} {arr:.1} L {izq:.1} {aba:.1} M {der:.1} {arr:.1} L {der:.1} {aba:.1} M {izq:.1} {arr:.1} L {x:.1} {y:.1} L {der:.1} {arr:.1} M {izq:.1} {aba:.1} L {x:.1} {y:.1} L {der:.1} {aba:.1}"
                 ),
                 "none",
-                &p,
+                p,
             );
         }
         "reducer" => {
@@ -733,7 +788,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                     y + h * 0.25
                 ),
                 &p.fondo,
-                &p,
+                p,
             );
         }
         "spectacle_blind" => {
@@ -759,7 +814,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
                 c,
                 &format!("M {x:.1} {:.1} L {x:.1} {:.1}", y - r * 0.15, y + r * 0.15),
                 "none",
-                &p,
+                p,
             );
         }
         "offpage" | "offpage_in" | "offpage_out" => {
@@ -770,7 +825,7 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
             } else {
                 format!("M {izq:.1} {arr:.1} L {:.1} {arr:.1} L {der:.1} {y:.1} L {:.1} {aba:.1} L {izq:.1} {aba:.1} Z", der - punta, der - punta)
             };
-            camino(c, &d, &p.fondo, &p);
+            camino(c, &d, &p.fondo, p);
             let t = e
                 .datos
                 .get("label")
@@ -786,10 +841,8 @@ pub(super) fn trazar_equipo(c: &mut Lienzo, e: &Equipo) -> Result<(), ErrorDiagr
         "node" => {
             c.punto(x, y, "strokeMain", 3.2);
         }
-        k if VALVULAS.contains(&k) => dibujar_valvula(c, e, &p),
         _ => {}
     }
-    Ok(())
 }
 
 /// La línea de nivel (`level`, de 0 a 1) de un tanque, recipiente o silo, con su triángulo.

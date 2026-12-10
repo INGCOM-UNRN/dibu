@@ -489,263 +489,306 @@ pub(super) fn render_kinetics(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Error
     let pedidas = leer_anotaciones(b, "kinetics.annotations", &[])?;
 
     if grafico == "arrhenius" {
-        let ea = chem_pos_o_def(b, "Ea", "Ea (kJ/mol)", 50.0)? * 1000.0;
-        let a = chem_pos_o_def(b, "A", "A", 1e10)?;
-        if !ea.is_finite() || !a.ln().is_finite() {
+        return render_kinetics_arrhenius(c, b, x0, y0, w, h, blanco);
+    }
+    match modelo.as_str() {
+        "consecutive" => render_kinetics_consecutive(c, b, x0, y0, w, h, blanco),
+        "reversible" => render_kinetics_reversible(c, b, x0, y0, w, h, blanco),
+        "simple" => render_kinetics_simple(c, b, x0, y0, w, h, &grafico, blanco, &pedidas),
+        otro => Err(ErrorDiagrama::new(format!(
+            "kinetics: model '{otro}' (vale simple, consecutive o reversible)"
+        ))),
+    }
+}
+
+fn render_kinetics_arrhenius(
+    c: &mut Lienzo,
+    b: &Bloque,
+    x0: f64,
+    y0: f64,
+    w: f64,
+    h: f64,
+    blanco: bool,
+) -> Result<Punto, ErrorDiagrama> {
+    let ea = chem_pos_o_def(b, "Ea", "Ea (kJ/mol)", 50.0)? * 1000.0;
+    let a = chem_pos_o_def(b, "A", "A", 1e10)?;
+    if !ea.is_finite() || !a.ln().is_finite() {
+        return Err(ErrorDiagrama::new(
+            "kinetics: parámetros Ea o A fuera de rango finito",
+        ));
+    }
+    let (t1, t2) = match b.get("T").filter(|v| !v.is_null()) {
+        Some(v) => extraer_rango(v, "kinetics.T")?,
+        None => (280.0, 380.0),
+    };
+    if !(t1 > 0.0 && t2 > 0.0 && t1 != t2) {
+        return Err(ErrorDiagrama::new(
+            "kinetics: T requiere dos temperaturas positivas distintas [T1, T2]",
+        ));
+    }
+    let mut xs = Vec::with_capacity(101);
+    let mut ys = Vec::with_capacity(101);
+    for i in 0..=100 {
+        let t_val = t1 + (t2 - t1) * (i as f64 / 100.0);
+        let x = 1000.0 / t_val;
+        let y = a.ln() - ea / (chem::R * t_val);
+        if !x.is_finite() || !y.is_finite() {
             return Err(ErrorDiagrama::new(
-                "kinetics: parámetros Ea o A fuera de rango finito",
+                "kinetics: valores de Arrhenius fuera de rango finito",
             ));
         }
-        let (t1, t2) = match b.get("T").filter(|v| !v.is_null()) {
-            Some(v) => extraer_rango(v, "kinetics.T")?,
-            None => (280.0, 380.0),
-        };
-        if !(t1 > 0.0 && t2 > 0.0 && t1 != t2) {
+        xs.push(x);
+        ys.push(y);
+    }
+    let min_x = xs.iter().copied().fold(f64::INFINITY, f64::min);
+    let max_x = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let min_y = ys.iter().copied().fold(f64::INFINITY, f64::min);
+    let max_y = ys.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let (y_lo, y_hi) = (min_y - 0.5, max_y + 0.5);
+    if !(min_x < max_x
+        && y_lo < y_hi
+        && rango_ejes_valido(min_x, max_x)
+        && rango_ejes_valido(y_lo, y_hi))
+    {
+        return Err(ErrorDiagrama::new(
+            "kinetics: rango degenerado en gráfico de Arrhenius",
+        ));
+    }
+    let ejes = Ejes::dibujar(
+        c,
+        EjesConfig {
+            x0,
+            y0,
+            w,
+            h,
+            xr: (min_x, max_x),
+            yr: (y_lo, y_hi),
+            xlabel: "1000/T (K⁻¹)",
+            ylabel: "ln k",
+            log: false,
+            grilla: true,
+            origen: false,
+            ypaso: None,
+        },
+    );
+    let pts: Vec<Punto> = xs.into_iter().zip(ys).collect();
+    for &(x, y) in &pts {
+        if !(ejes.px(x).is_finite() && ejes.py(y).is_finite()) {
             return Err(ErrorDiagrama::new(
-                "kinetics: T requiere dos temperaturas positivas distintas [T1, T2]",
+                "kinetics: coordenadas de Arrhenius fuera de rango finito",
             ));
         }
-        let mut xs = Vec::with_capacity(101);
-        let mut ys = Vec::with_capacity(101);
-        for i in 0..=100 {
-            let t_val = t1 + (t2 - t1) * (i as f64 / 100.0);
-            let x = 1000.0 / t_val;
-            let y = a.ln() - ea / (chem::R * t_val);
-            if !x.is_finite() || !y.is_finite() {
-                return Err(ErrorDiagrama::new(
-                    "kinetics: valores de Arrhenius fuera de rango finito",
-                ));
-            }
-            xs.push(x);
-            ys.push(y);
-        }
-        let min_x = xs.iter().copied().fold(f64::INFINITY, f64::min);
-        let max_x = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let min_y = ys.iter().copied().fold(f64::INFINITY, f64::min);
-        let max_y = ys.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let (y_lo, y_hi) = (min_y - 0.5, max_y + 0.5);
-        if !(min_x < max_x
-            && y_lo < y_hi
-            && rango_ejes_valido(min_x, max_x)
-            && rango_ejes_valido(y_lo, y_hi))
+    }
+    curva_segura(c, &ejes, &pts, 0, 2.0, "strokeMain");
+    let pendiente = -ea / chem::R;
+    if !pendiente.is_finite() {
+        return Err(ErrorDiagrama::new(
+            "kinetics: pendiente de Arrhenius no finita",
+        ));
+    }
+    let y = y0 + 18.0;
+    let val_txt = format!("{pendiente:.0} K").replace('-', "−");
+    rotulo_q(
+        c,
+        x0 + w - 200.0,
+        y,
+        "pendiente = −Ea/R",
+        Some(&val_txt),
+        blanco,
+        "start",
+        10.0,
+    );
+    c.t(
+        x0 + w - 200.0,
+        y + 15.0,
+        "(el eje x es 1000/T: la recta baja Ea/R por cada 1000)",
+        8.5,
+        400,
+        "textSub",
+        "start",
+        SANS,
+    );
+    Ok((x0 + w + 10.0, y0 + h + 40.0))
+}
+
+fn render_kinetics_consecutive(
+    c: &mut Lienzo,
+    b: &Bloque,
+    x0: f64,
+    y0: f64,
+    w: f64,
+    h: f64,
+    blanco: bool,
+) -> Result<Punto, ErrorDiagrama> {
+    let k1 = chem_pos_o_def(b, "k1", "k1", 1.0)?;
+    let k2 = chem_pos_o_def(b, "k2", "k2", 0.5)?;
+    let a0 = chem_pos_o_def(b, "A0", "A0", 1.0)?;
+    let t_fin = leer_t_end(b, 5.0 / k1.min(k2))?;
+    let y_top = a0 * 1.08;
+    if !rango_ejes_valido(0.0, t_fin) || !rango_ejes_valido(0.0, y_top) || y_top <= 0.0 {
+        return Err(ErrorDiagrama::new(
+            "kinetics: parámetros fuera de rango finito",
+        ));
+    }
+    let ts: Vec<f64> = (0..=300).map(|i| t_fin * (i as f64 / 300.0)).collect();
+    let valores: Vec<(f64, f64, f64)> = ts
+        .iter()
+        .map(|&t| chem::consecutiva(k1, k2, a0, t))
+        .collect();
+    let xlabel = opt_texto(b, "xLabel").unwrap_or_else(|| "t (s)".to_string());
+    let ylabel = opt_texto(b, "yLabel").unwrap_or_else(|| "concentración (M)".to_string());
+    let ejes = Ejes::dibujar(
+        c,
+        EjesConfig {
+            x0,
+            y0,
+            w,
+            h,
+            xr: (0.0, t_fin),
+            yr: (0.0, y_top),
+            xlabel: &xlabel,
+            ylabel: &ylabel,
+            log: false,
+            grilla: true,
+            origen: false,
+            ypaso: None,
+        },
+    );
+    let nombres: Vec<String> = match opt_lista(b, "species", "kinetics.species")? {
+        Some(arr) if !arr.is_empty() => arr.iter().map(valor_str).collect(),
+        _ => vec!["A".to_string(), "B".to_string(), "C".to_string()],
+    };
+    for j in 0..3 {
+        let pts: Vec<Punto> = ts
+            .iter()
+            .copied()
+            .zip(valores.iter().map(|v| match j {
+                0 => v.0,
+                1 => v.1,
+                _ => v.2,
+            }))
+            .collect();
+        curva_segura(c, &ejes, &pts, j, 1.8, "strokeMain");
+    }
+    let etiquetas: Vec<String> = nombres.iter().map(|n| format!("[{n}]")).collect();
+    leyenda_q(c, x0 + w - 70.0, y0 + 14.0, &etiquetas);
+    let tmax = chem::t_maximo_intermediario(k1, k2);
+    if tmax.is_finite() && tmax <= t_fin {
+        let bmax = chem::consecutiva(k1, k2, a0, tmax).1;
+        let (px_t, py_b, py_0) = (ejes.px(tmax), ejes.py(bmax), ejes.py(0.0));
+        if bmax.is_finite()
+            && px_t.is_finite()
+            && py_b.is_finite()
+            && py_0.is_finite()
+            && (px_t + 6.0).is_finite()
+            && (py_b - 8.0).is_finite()
         {
-            return Err(ErrorDiagrama::new(
-                "kinetics: rango degenerado en gráfico de Arrhenius",
-            ));
+            ejes.guia(c, tmax, 0.0, tmax, bmax, "4 3", "strokeSub");
+            c.punto(px_t, py_b, "accentPrimary", 3.0);
+            rotulo_q(
+                c,
+                px_t + 6.0,
+                py_b - 8.0,
+                "t máx",
+                Some(&fmt_g(Some(tmax), 3)),
+                blanco,
+                "start",
+                9.5,
+            );
         }
-        let ejes = Ejes::dibujar(
-            c,
-            EjesConfig {
-                x0,
-                y0,
-                w,
-                h,
-                xr: (min_x, max_x),
-                yr: (y_lo, y_hi),
-                xlabel: "1000/T (K⁻¹)",
-                ylabel: "ln k",
-                log: false,
-                grilla: true,
-                origen: false,
-                ypaso: None,
-            },
-        );
-        let pts: Vec<Punto> = xs.into_iter().zip(ys).collect();
-        for &(x, y) in &pts {
-            if !(ejes.px(x).is_finite() && ejes.py(y).is_finite()) {
-                return Err(ErrorDiagrama::new(
-                    "kinetics: coordenadas de Arrhenius fuera de rango finito",
-                ));
-            }
-        }
-        curva_segura(c, &ejes, &pts, 0, 2.0, "strokeMain");
-        let pendiente = -ea / chem::R;
-        if !pendiente.is_finite() {
-            return Err(ErrorDiagrama::new(
-                "kinetics: pendiente de Arrhenius no finita",
-            ));
-        }
-        let y = y0 + 18.0;
-        let val_txt = format!("{pendiente:.0} K").replace('-', "−");
-        rotulo_q(
-            c,
-            x0 + w - 200.0,
-            y,
-            "pendiente = −Ea/R",
-            Some(&val_txt),
-            blanco,
-            "start",
-            10.0,
-        );
-        c.t(
-            x0 + w - 200.0,
-            y + 15.0,
-            "(el eje x es 1000/T: la recta baja Ea/R por cada 1000)",
-            8.5,
-            400,
-            "textSub",
-            "start",
-            SANS,
-        );
-        return Ok((x0 + w + 10.0, y0 + h + 40.0));
     }
+    Ok((x0 + w + 10.0, y0 + h + 40.0))
+}
 
-    if modelo == "consecutive" {
-        let k1 = chem_pos_o_def(b, "k1", "k1", 1.0)?;
-        let k2 = chem_pos_o_def(b, "k2", "k2", 0.5)?;
-        let a0 = chem_pos_o_def(b, "A0", "A0", 1.0)?;
-        let t_fin = leer_t_end(b, 5.0 / k1.min(k2))?;
-        let y_top = a0 * 1.08;
-        if !rango_ejes_valido(0.0, t_fin) || !rango_ejes_valido(0.0, y_top) || y_top <= 0.0 {
-            return Err(ErrorDiagrama::new(
-                "kinetics: parámetros fuera de rango finito",
-            ));
-        }
-        let ts: Vec<f64> = (0..=300).map(|i| t_fin * (i as f64 / 300.0)).collect();
-        let valores: Vec<(f64, f64, f64)> = ts
+fn render_kinetics_reversible(
+    c: &mut Lienzo,
+    b: &Bloque,
+    x0: f64,
+    y0: f64,
+    w: f64,
+    h: f64,
+    blanco: bool,
+) -> Result<Punto, ErrorDiagrama> {
+    let kf = chem_pos_o_def(b, "kf", "kf", 1.0)?;
+    let kb = chem_pos_o_def(b, "kb", "kb", 0.5)?;
+    let a0 = chem_pos_o_def(b, "A0", "A0", 1.0)?;
+    let k_eq = kf / kb;
+    if !(kf + kb).is_finite() || !k_eq.is_finite() {
+        return Err(ErrorDiagrama::new(
+            "kinetics: constantes kf/kb fuera de rango finito",
+        ));
+    }
+    let t_fin = leer_t_end(b, 5.0 / (kf + kb))?;
+    let y_top = a0 * 1.08;
+    if !rango_ejes_valido(0.0, t_fin) || !rango_ejes_valido(0.0, y_top) || y_top <= 0.0 {
+        return Err(ErrorDiagrama::new(
+            "kinetics: parámetros fuera de rango finito",
+        ));
+    }
+    let ts: Vec<f64> = (0..=300).map(|i| t_fin * (i as f64 / 300.0)).collect();
+    let valores: Vec<(f64, f64)> = ts
+        .iter()
+        .map(|&t| chem::reversible(kf, kb, a0, t))
+        .collect();
+    let xlabel = opt_texto(b, "xLabel").unwrap_or_else(|| "t (s)".to_string());
+    let ylabel = opt_texto(b, "yLabel").unwrap_or_else(|| "concentración (M)".to_string());
+    let ejes = Ejes::dibujar(
+        c,
+        EjesConfig {
+            x0,
+            y0,
+            w,
+            h,
+            xr: (0.0, t_fin),
+            yr: (0.0, y_top),
+            xlabel: &xlabel,
+            ylabel: &ylabel,
+            log: false,
+            grilla: true,
+            origen: false,
+            ypaso: None,
+        },
+    );
+    let nombres: Vec<String> = match opt_lista(b, "species", "kinetics.species")? {
+        Some(arr) if !arr.is_empty() => arr.iter().map(valor_str).collect(),
+        _ => vec!["A".to_string(), "B".to_string()],
+    };
+    for j in 0..2 {
+        let pts: Vec<Punto> = ts
             .iter()
-            .map(|&t| chem::consecutiva(k1, k2, a0, t))
+            .copied()
+            .zip(valores.iter().map(|v| if j == 0 { v.0 } else { v.1 }))
             .collect();
-        let xlabel = opt_texto(b, "xLabel").unwrap_or_else(|| "t (s)".to_string());
-        let ylabel = opt_texto(b, "yLabel").unwrap_or_else(|| "concentración (M)".to_string());
-        let ejes = Ejes::dibujar(
-            c,
-            EjesConfig {
-                x0,
-                y0,
-                w,
-                h,
-                xr: (0.0, t_fin),
-                yr: (0.0, y_top),
-                xlabel: &xlabel,
-                ylabel: &ylabel,
-                log: false,
-                grilla: true,
-                origen: false,
-                ypaso: None,
-            },
-        );
-        let nombres: Vec<String> = match opt_lista(b, "species", "kinetics.species")? {
-            Some(arr) if !arr.is_empty() => arr.iter().map(valor_str).collect(),
-            _ => vec!["A".to_string(), "B".to_string(), "C".to_string()],
-        };
-        for j in 0..3 {
-            let pts: Vec<Punto> = ts
-                .iter()
-                .copied()
-                .zip(valores.iter().map(|v| match j {
-                    0 => v.0,
-                    1 => v.1,
-                    _ => v.2,
-                }))
-                .collect();
-            curva_segura(c, &ejes, &pts, j, 1.8, "strokeMain");
-        }
-        let etiquetas: Vec<String> = nombres.iter().map(|n| format!("[{n}]")).collect();
-        leyenda_q(c, x0 + w - 70.0, y0 + 14.0, &etiquetas);
-        let tmax = chem::t_maximo_intermediario(k1, k2);
-        if tmax.is_finite() && tmax <= t_fin {
-            let bmax = chem::consecutiva(k1, k2, a0, tmax).1;
-            let (px_t, py_b, py_0) = (ejes.px(tmax), ejes.py(bmax), ejes.py(0.0));
-            if bmax.is_finite()
-                && px_t.is_finite()
-                && py_b.is_finite()
-                && py_0.is_finite()
-                && (px_t + 6.0).is_finite()
-                && (py_b - 8.0).is_finite()
-            {
-                ejes.guia(c, tmax, 0.0, tmax, bmax, "4 3", "strokeSub");
-                c.punto(px_t, py_b, "accentPrimary", 3.0);
-                rotulo_q(
-                    c,
-                    px_t + 6.0,
-                    py_b - 8.0,
-                    "t máx",
-                    Some(&fmt_g(Some(tmax), 3)),
-                    blanco,
-                    "start",
-                    9.5,
-                );
-            }
-        }
-        return Ok((x0 + w + 10.0, y0 + h + 40.0));
+        curva_segura(c, &ejes, &pts, j, 1.8, "strokeMain");
     }
+    let etiquetas: Vec<String> = nombres.iter().map(|n| format!("[{n}]")).collect();
+    leyenda_q(c, x0 + w - 70.0, y0 + 14.0, &etiquetas);
+    let k_eq = kf / kb;
+    rotulo_q(
+        c,
+        x0 + w - 150.0,
+        y0 + h - 14.0,
+        "K = kf/kb",
+        Some(&fmt_g(Some(k_eq), 3)),
+        blanco,
+        "start",
+        10.0,
+    );
+    Ok((x0 + w + 10.0, y0 + h + 40.0))
+}
 
-    if modelo == "reversible" {
-        let kf = chem_pos_o_def(b, "kf", "kf", 1.0)?;
-        let kb = chem_pos_o_def(b, "kb", "kb", 0.5)?;
-        let a0 = chem_pos_o_def(b, "A0", "A0", 1.0)?;
-        let k_eq = kf / kb;
-        if !(kf + kb).is_finite() || !k_eq.is_finite() {
-            return Err(ErrorDiagrama::new(
-                "kinetics: constantes kf/kb fuera de rango finito",
-            ));
-        }
-        let t_fin = leer_t_end(b, 5.0 / (kf + kb))?;
-        let y_top = a0 * 1.08;
-        if !rango_ejes_valido(0.0, t_fin) || !rango_ejes_valido(0.0, y_top) || y_top <= 0.0 {
-            return Err(ErrorDiagrama::new(
-                "kinetics: parámetros fuera de rango finito",
-            ));
-        }
-        let ts: Vec<f64> = (0..=300).map(|i| t_fin * (i as f64 / 300.0)).collect();
-        let valores: Vec<(f64, f64)> = ts
-            .iter()
-            .map(|&t| chem::reversible(kf, kb, a0, t))
-            .collect();
-        let xlabel = opt_texto(b, "xLabel").unwrap_or_else(|| "t (s)".to_string());
-        let ylabel = opt_texto(b, "yLabel").unwrap_or_else(|| "concentración (M)".to_string());
-        let ejes = Ejes::dibujar(
-            c,
-            EjesConfig {
-                x0,
-                y0,
-                w,
-                h,
-                xr: (0.0, t_fin),
-                yr: (0.0, y_top),
-                xlabel: &xlabel,
-                ylabel: &ylabel,
-                log: false,
-                grilla: true,
-                origen: false,
-                ypaso: None,
-            },
-        );
-        let nombres: Vec<String> = match opt_lista(b, "species", "kinetics.species")? {
-            Some(arr) if !arr.is_empty() => arr.iter().map(valor_str).collect(),
-            _ => vec!["A".to_string(), "B".to_string()],
-        };
-        for j in 0..2 {
-            let pts: Vec<Punto> = ts
-                .iter()
-                .copied()
-                .zip(valores.iter().map(|v| if j == 0 { v.0 } else { v.1 }))
-                .collect();
-            curva_segura(c, &ejes, &pts, j, 1.8, "strokeMain");
-        }
-        let etiquetas: Vec<String> = nombres.iter().map(|n| format!("[{n}]")).collect();
-        leyenda_q(c, x0 + w - 70.0, y0 + 14.0, &etiquetas);
-        let k_eq = kf / kb;
-        rotulo_q(
-            c,
-            x0 + w - 150.0,
-            y0 + h - 14.0,
-            "K = kf/kb",
-            Some(&fmt_g(Some(k_eq), 3)),
-            blanco,
-            "start",
-            10.0,
-        );
-        return Ok((x0 + w + 10.0, y0 + h + 40.0));
-    }
-
-    if modelo != "simple" {
-        return Err(ErrorDiagrama::new(format!(
-            "kinetics: model '{modelo}' (vale simple, consecutive o reversible)"
-        )));
-    }
-
+#[allow(clippy::too_many_arguments)]
+fn render_kinetics_simple(
+    c: &mut Lienzo,
+    b: &Bloque,
+    x0: f64,
+    y0: f64,
+    w: f64,
+    h: f64,
+    grafico: &str,
+    blanco: bool,
+    pedidas: &[String],
+) -> Result<Punto, ErrorDiagrama> {
     let raiz_curva;
     let curvas_refs: Vec<&Bloque> = match opt_lista(b, "curves", "kinetics.curves")? {
         Some(arr) if !arr.is_empty() => {
