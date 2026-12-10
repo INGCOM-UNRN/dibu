@@ -626,21 +626,99 @@ pub fn parsear_yaml_a_json(texto: &str) -> Result<Value, ErrorDiagrama> {
     Ok(nodo_a_json(&nodo, "", None))
 }
 
-/// Parsea YAML o JSON en bloques con su mapa `ruta_clave -> Ubicacion` (`línea:columna`).
-pub fn leer_bloques_con_span(texto: &str) -> Result<Vec<BloqueConSpan>, ErrorDiagrama> {
+/// Parsea YAML o JSON como un [`crate::DocumentoFuente`] preservando `defaults`, `defs`,
+/// `imports` y los `spans` de cada bloque sin expandir todavía.
+pub fn leer_documento_con_span(texto: &str) -> Result<crate::DocumentoFuente, ErrorDiagrama> {
     let texto = texto.strip_prefix('\u{feff}').unwrap_or(texto);
     let raiz = EstadoParser::nuevo(texto).parsear_documento()?;
 
+    let mut defaults: Option<Bloque> = None;
+    let mut defs = Map::new();
+    let mut imports: Vec<String> = Vec::new();
+    let mut tiene_contexto_raiz = false;
+
     let nodos_bloque: Vec<NodoYaml> = match raiz.valor {
         ValorYaml::Map(ref pares) => {
-            if let Some((_, val_blocks)) = pares
-                .iter()
-                .find(|(k, _)| k.clave_como_string() == "blocks")
-            {
-                match &val_blocks.valor {
-                    ValorYaml::Seq(items) => items.clone(),
-                    _ => vec![val_blocks.clone()],
+            let tiene_blocks = pares.iter().any(|(k, _)| k.clave_como_string() == "blocks");
+            let tiene_meta = pares.iter().any(|(k, _)| {
+                matches!(
+                    k.clave_como_string().as_str(),
+                    "defaults" | "defs" | "imports"
+                )
+            });
+            if tiene_blocks || tiene_meta {
+                let mut bloques_nodo: Option<Vec<NodoYaml>> = None;
+                for (k, v) in pares {
+                    match k.clave_como_string().as_str() {
+                        "defaults" => {
+                            tiene_contexto_raiz = true;
+                            let val = normalizar_blancos(nodo_a_json(v, "", None));
+                            match val {
+                                Value::Object(m) => defaults = Some(m),
+                                Value::Null => {}
+                                _ => {
+                                    return Err(ErrorDiagrama::new(
+                                        "'defaults' tiene que ser un objeto",
+                                    )
+                                    .con_ubicacion(k.ubicacion));
+                                }
+                            }
+                        }
+                        "defs" => {
+                            tiene_contexto_raiz = true;
+                            let val = normalizar_blancos(nodo_a_json(v, "", None));
+                            match val {
+                                Value::Object(m) => defs = m,
+                                Value::Null => {}
+                                _ => {
+                                    return Err(ErrorDiagrama::new(
+                                        "'defs' tiene que ser un objeto",
+                                    )
+                                    .con_ubicacion(k.ubicacion));
+                                }
+                            }
+                        }
+                        "imports" => {
+                            tiene_contexto_raiz = true;
+                            let val = nodo_a_json(v, "", None);
+                            match val {
+                                Value::Array(arr) => {
+                                    for item in arr {
+                                        let Some(s) = item.as_str() else {
+                                            return Err(ErrorDiagrama::new(
+                                                "'imports' tiene que ser una lista de rutas",
+                                            )
+                                            .con_ubicacion(k.ubicacion));
+                                        };
+                                        imports.push(s.to_string());
+                                    }
+                                }
+                                Value::String(s) => imports.push(s),
+                                Value::Null => {}
+                                _ => {
+                                    return Err(ErrorDiagrama::new(
+                                        "'imports' tiene que ser una lista de rutas",
+                                    )
+                                    .con_ubicacion(k.ubicacion));
+                                }
+                            }
+                        }
+                        "blocks" => {
+                            bloques_nodo = Some(match &v.valor {
+                                ValorYaml::Seq(items) => items.clone(),
+                                _ => vec![v.clone()],
+                            });
+                        }
+                        _ => {}
+                    }
                 }
+                bloques_nodo.unwrap_or_else(|| {
+                    if tiene_blocks {
+                        Vec::new()
+                    } else {
+                        vec![raiz.clone()]
+                    }
+                })
             } else {
                 vec![raiz]
             }
@@ -649,12 +727,12 @@ pub fn leer_bloques_con_span(texto: &str) -> Result<Vec<BloqueConSpan>, ErrorDia
         _ => vec![raiz],
     };
 
-    let mut salida = Vec::with_capacity(nodos_bloque.len());
+    let mut bloques = Vec::with_capacity(nodos_bloque.len());
     for nodo in nodos_bloque {
         let mut spans = BTreeMap::new();
         let json_val = normalizar_blancos(nodo_a_json(&nodo, "", Some(&mut spans)));
         match json_val {
-            Value::Object(bloque) => salida.push(BloqueConSpan {
+            Value::Object(bloque) => bloques.push(BloqueConSpan {
                 bloque,
                 ubicacion: nodo.ubicacion,
                 spans,
@@ -667,7 +745,25 @@ pub fn leer_bloques_con_span(texto: &str) -> Result<Vec<BloqueConSpan>, ErrorDia
             }
         }
     }
-    Ok(salida)
+
+    Ok(crate::DocumentoFuente {
+        defaults,
+        defs,
+        imports,
+        bloques,
+        tiene_contexto_raiz,
+    })
+}
+
+/// Parsea YAML o JSON en bloques con su mapa `ruta_clave -> Ubicacion` (`línea:columna`),
+/// expandiendo `defaults`, `defs`, `$ref`, `extends` y bloques `type: defs`.
+pub fn leer_bloques_con_span(texto: &str) -> Result<Vec<BloqueConSpan>, ErrorDiagrama> {
+    let doc = leer_documento_con_span(texto)?;
+    if doc.usa_composicion() {
+        Ok(crate::composicion::expandir_documento(&doc, None, None)?.bloques)
+    } else {
+        Ok(doc.bloques)
+    }
 }
 
 /// Parsea YAML/JSON y serializa el documento raíz a JSON conservando el orden de claves

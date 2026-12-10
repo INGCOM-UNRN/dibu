@@ -31,6 +31,16 @@ pub const CAMPOS_COMUNES: &[(&str, TipoValor, &str)] = &[
         TipoValor::Cualquiera,
         "Formato de página completa (`A4`, o `{size, orientation, titleBlock, ...}`).",
     ),
+    (
+        "extends",
+        TipoValor::Texto,
+        "Id de un bloque previo del documento del cual heredar campos.",
+    ),
+    (
+        "fromModel",
+        TipoValor::Cualquiera,
+        "Proyección desde un modelo compartido en `defs` (`#/defs/...` o `{source, ...}`).",
+    ),
 ];
 
 /// Tipo JSON esperado para un campo de bloque.

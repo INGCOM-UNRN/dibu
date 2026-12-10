@@ -8,20 +8,27 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 pub mod arbol;
+pub mod composicion;
 pub mod disposicion;
 pub mod esquema;
+pub mod integridad;
 pub mod lectura;
 pub mod simbolos;
 pub mod tabla;
 pub mod theme;
 pub mod yaml;
+pub use composicion::{
+    expandir_documento, nombre_svg_canonico, DocumentoExpandido, DocumentoFuente, ProyectorFn,
+};
 pub use esquema::{Aviso, CampoEsquema, EsquemaTipo, NivelAviso, TipoValor};
+pub use integridad::{validar_conjunto, OpcIntegridad};
 pub use theme::{
     Paleta, Theme, Tipografia, PALETA_COLOR, PALETA_DARK, PALETA_HIGH_CONTRAST, PALETA_TINTA,
     PRESETS,
 };
 pub use yaml::{
-    leer_bloques_con_span, parsear_yaml_a_json, yaml_a_json_ordenado, BloqueConSpan, Ubicacion,
+    leer_bloques_con_span, leer_documento_con_span, parsear_yaml_a_json, yaml_a_json_ordenado,
+    BloqueConSpan, Ubicacion,
 };
 
 pub const MONO: &str = "DejaVu Sans Mono, Menlo, Consolas, Courier New, monospace";
@@ -822,6 +829,7 @@ pub struct Registro {
     pagina: Option<(MedirPaginaFn, ComponerPaginaFn)>,
     disposiciones: BTreeMap<&'static str, EntradaDisposicion>,
     esquemas: BTreeMap<&'static str, EsquemaTipo>,
+    proyectores: BTreeMap<&'static str, ProyectorFn>,
 }
 
 impl Registro {
@@ -946,6 +954,41 @@ impl Registro {
 
     pub fn esquemas(&self) -> impl Iterator<Item = &EsquemaTipo> {
         self.esquemas.values()
+    }
+
+    /// Registra un proyector (`fromModel`) para el tipo `tipo`.
+    pub fn registrar_proyector(&mut self, tipo: &'static str, f: ProyectorFn) {
+        self.proyectores.insert(tipo, f);
+    }
+
+    /// Ejecuta el proyector registrado para `tipo` sobre `modelo` y `params`.
+    pub fn proyectar(
+        &self,
+        tipo: &str,
+        modelo: &Value,
+        params: &Bloque,
+        bloque: &Bloque,
+    ) -> Result<Bloque, ErrorDiagrama> {
+        let canon = self
+            .resolver_tipo(tipo)
+            .ok_or_else(|| ErrorDiagrama::new(format!("tipo de bloque no soportado: {tipo:?}")))?;
+        let f = self.proyectores.get(canon).ok_or_else(|| {
+            ErrorDiagrama::new(format!(
+                "el tipo '{canon}' no tiene un proyector fromModel registrado"
+            ))
+        })?;
+        f(modelo, params, bloque)
+    }
+
+    /// Parsea y expande un texto YAML/JSON (resolviendo `defaults`, `defs`, `$ref`, `extends`,
+    /// `type: defs` y `fromModel`) con definiciones externas opcionales.
+    pub fn expandir_texto(
+        &self,
+        texto: &str,
+        defs_externos: Option<&Bloque>,
+    ) -> Result<DocumentoExpandido, ErrorDiagrama> {
+        let doc = leer_documento_con_span(texto)?;
+        expandir_documento(&doc, defs_externos, Some(self))
     }
 
     /// Valida un bloque contra su esquema registrado y devuelve errores/avisos.
@@ -1248,9 +1291,9 @@ impl Registro {
         cuerpo: &str,
         tema_base: &Theme,
     ) -> Result<String, ErrorDiagrama> {
-        let bloques = leer_bloques_con_span(cuerpo)?;
-        let mut svgs = Vec::with_capacity(bloques.len());
-        for item in &bloques {
+        let exp = self.expandir_texto(cuerpo, None)?;
+        let mut svgs = Vec::with_capacity(exp.bloques.len());
+        for item in &exp.bloques {
             let svg = self
                 .renderizar_con_tema(&item.bloque, tema_base)
                 .map_err(|e| item.ubicar_error(e))?;
