@@ -30,6 +30,7 @@ dibu-comp = { workspace = true, optional = true }
 dibu-math = { workspace = true, optional = true }
 dibu-sheet = { workspace = true, optional = true }
 clap.workspace = true
+rayon.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

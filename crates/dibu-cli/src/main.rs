@@ -4,6 +4,7 @@ use clap::{Parser, Subcommand};
 use dibu_core::{
     leer_bloques_con_span, nombre_svg, Bloque, ErrorDiagrama, Registro, Theme, PRESETS,
 };
+use rayon::prelude::*;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -220,6 +221,8 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
         .collect();
     mds.sort();
 
+    let mut vistos: BTreeSet<String> = BTreeSet::new();
+    let mut pendientes: Vec<(String, String, PathBuf)> = Vec::new();
     for md in mds {
         let Ok(contenido) = fs::read_to_string(&md) else {
             eprintln!("Error: no se pudo leer {}", md.display());
@@ -228,17 +231,31 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
         };
         for cuerpo in extraer_cuerpos_markdown(&contenido) {
             let nombre = nombre_svg(&cuerpo);
-            if esperados.contains_key(&nombre) {
-                continue;
+            if vistos.insert(nombre.clone()) {
+                pendientes.push((nombre, cuerpo, md.clone()));
             }
-            match reg.renderizar_bloque_markdown_con_tema(&cuerpo, tema) {
-                Ok(svg) => {
-                    esperados.insert(nombre, svg);
-                }
-                Err(e) => {
-                    eprintln!("Error: {}: {e}", md.display());
-                    errores += 1;
-                }
+        }
+    }
+
+    let resultados: Vec<_> = pendientes
+        .par_iter()
+        .map(|(nombre, cuerpo, md)| {
+            (
+                nombre,
+                md,
+                reg.renderizar_bloque_markdown_con_tema(cuerpo, tema),
+            )
+        })
+        .collect();
+
+    for (nombre, md, res) in resultados {
+        match res {
+            Ok(svg) => {
+                esperados.insert(nombre.clone(), svg);
+            }
+            Err(e) => {
+                eprintln!("Error: {}: {e}", md.display());
+                errores += 1;
             }
         }
     }
@@ -567,48 +584,72 @@ fn main() -> ExitCode {
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("bloque");
+            enum ResultadoBloque {
+                Saltado(usize, String),
+                ErrorEstricto(Vec<dibu_core::Aviso>),
+                ErrorSeguridad(usize, ErrorDiagrama),
+                Renderizado(PathBuf, Result<String, ErrorDiagrama>, usize),
+            }
+
+            let resultados: Vec<ResultadoBloque> = bloques
+                .par_iter()
+                .enumerate()
+                .map(|(idx, item)| {
+                    let n = idx + 1;
+                    let bloque = &item.bloque;
+                    if strict {
+                        let avisos = reg.validar_con_span(item);
+                        if !avisos.is_empty() {
+                            return ResultadoBloque::ErrorEstricto(avisos);
+                        }
+                    }
+                    let tipo = bloque.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                    if !reg.contiene(tipo) {
+                        return ResultadoBloque::Saltado(n, tipo.to_string());
+                    }
+                    let id = match bloque
+                        .get("id")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                    {
+                        Some(raw_id) => {
+                            if !id_archivo_seguro(raw_id) {
+                                let e = item.ubicar_error(ErrorDiagrama::new(format!(
+                                    "id inválido {raw_id:?} (no puede contener rutas ni '..')"
+                                )));
+                                return ResultadoBloque::ErrorSeguridad(n, e);
+                            }
+                            raw_id.to_string()
+                        }
+                        None => format!("{stem}_{n}"),
+                    };
+                    let destino = output_dir.join(format!("{id}.svg"));
+                    let res = reg
+                        .renderizar_con_tema(bloque, &tema_base)
+                        .map_err(|e| item.ubicar_error(e));
+                    ResultadoBloque::Renderizado(destino, res, n)
+                })
+                .collect();
+
             let mut escritos = 0usize;
             let mut error_seguridad = false;
             let mut fallo_estricto = false;
-            for (idx, item) in bloques.iter().enumerate() {
-                let n = idx + 1;
-                let bloque = &item.bloque;
-                if strict {
-                    let avisos = reg.validar_con_span(item);
-                    if !avisos.is_empty() {
+            for r in resultados {
+                match r {
+                    ResultadoBloque::Saltado(n, tipo) => {
+                        eprintln!("Aviso: bloque {n} ({tipo:?}) no soportado; se saltea.");
+                    }
+                    ResultadoBloque::ErrorEstricto(avisos) => {
                         for a in &avisos {
                             eprintln!("{}:{a}", archivo.display());
                         }
                         fallo_estricto = true;
-                        continue;
                     }
-                }
-                let tipo = bloque.get("type").and_then(|v| v.as_str()).unwrap_or("");
-                if !reg.contiene(tipo) {
-                    eprintln!("Aviso: bloque {n} ({tipo:?}) no soportado; se saltea.");
-                    continue;
-                }
-                let id = match bloque
-                    .get("id")
-                    .and_then(|v| v.as_str())
-                    .filter(|s| !s.is_empty())
-                {
-                    Some(raw_id) => {
-                        if !id_archivo_seguro(raw_id) {
-                            let e = item.ubicar_error(ErrorDiagrama::new(format!(
-                                "id inválido {raw_id:?} (no puede contener rutas ni '..')"
-                            )));
-                            eprintln!("Error: {}:{e} (bloque {n})", archivo.display());
-                            error_seguridad = true;
-                            continue;
-                        }
-                        raw_id.to_string()
+                    ResultadoBloque::ErrorSeguridad(n, e) => {
+                        eprintln!("Error: {}:{e} (bloque {n})", archivo.display());
+                        error_seguridad = true;
                     }
-                    None => format!("{stem}_{n}"),
-                };
-                let destino = output_dir.join(format!("{id}.svg"));
-                match reg.renderizar_con_tema(bloque, &tema_base) {
-                    Ok(svg) => {
+                    ResultadoBloque::Renderizado(destino, Ok(svg), _) => {
                         if let Err(e) = fs::write(&destino, svg) {
                             eprintln!("Error escribiendo {}: {e}", destino.display());
                             continue;
@@ -616,8 +657,7 @@ fn main() -> ExitCode {
                         println!("✓ {}", destino.display());
                         escritos += 1;
                     }
-                    Err(e) => {
-                        let e = item.ubicar_error(e);
+                    ResultadoBloque::Renderizado(_, Err(e), n) => {
                         eprintln!("Error: {}:{e} (bloque {n})", archivo.display());
                     }
                 }
@@ -640,24 +680,14 @@ fn main() -> ExitCode {
             let mut reader = io::BufReader::new(stdin.lock());
             let stdout = io::stdout();
             let mut out = io::BufWriter::new(stdout.lock());
-            let mut buf = Vec::new();
-            loop {
-                buf.clear();
-                match reader.read_until(b'\n', &mut buf) {
-                    Ok(0) => break,
-                    Ok(_) => {}
-                    Err(e) => {
-                        eprintln!("Error leyendo stdin: {e}");
-                        break;
-                    }
-                }
-                let resp = match std::str::from_utf8(&buf) {
+            let procesar_linea = |raw: &[u8]| -> Option<BatchResp> {
+                match std::str::from_utf8(raw) {
                     Ok(linea) => {
                         let trimmed = linea.trim();
                         if trimmed.is_empty() {
-                            continue;
+                            return None;
                         }
-                        match serde_json::from_str::<BatchReq>(trimmed) {
+                        Some(match serde_json::from_str::<BatchReq>(trimmed) {
                             Ok(req) => {
                                 let tema_res = if let Some(ref tv) = req.theme {
                                     let base = match req.tinta {
@@ -714,18 +744,52 @@ fn main() -> ExitCode {
                                 error: Some(format!("JSON inválido: {e}")),
                                 warnings: Vec::new(),
                             },
-                        }
+                        })
                     }
-                    Err(e) => BatchResp {
+                    Err(e) => Some(BatchResp {
                         id: String::new(),
                         svg: None,
                         error: Some(format!("UTF-8 inválido: {e}")),
                         warnings: Vec::new(),
-                    },
+                    }),
+                }
+            };
+            let mut rafaga: Vec<Vec<u8>> = Vec::with_capacity(64);
+            loop {
+                rafaga.clear();
+                let mut buf = Vec::new();
+                match reader.read_until(b'\n', &mut buf) {
+                    Ok(0) => break,
+                    Ok(_) => rafaga.push(buf),
+                    Err(e) => {
+                        eprintln!("Error leyendo stdin: {e}");
+                        break;
+                    }
+                }
+                // Drena líneas ya disponibles en el buffer sin bloquear clientes interactivos.
+                while rafaga.len() < 64 && !reader.buffer().is_empty() {
+                    let mut extra = Vec::new();
+                    match reader.read_until(b'\n', &mut extra) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => rafaga.push(extra),
+                    }
+                }
+                let resps: Vec<Option<BatchResp>> = if rafaga.len() > 1 {
+                    rafaga.par_iter().map(|b| procesar_linea(b)).collect()
+                } else {
+                    rafaga.iter().map(|b| procesar_linea(b)).collect()
                 };
-                if writeln!(out, "{}", serde_json::to_string(&resp).unwrap()).is_err() {
+                let mut roto = false;
+                for resp in resps.into_iter().flatten() {
+                    if writeln!(out, "{}", serde_json::to_string(&resp).unwrap()).is_err() {
+                        roto = true;
+                        break;
+                    }
+                }
+                if roto {
                     break;
                 }
+                let _ = out.flush();
             }
             let _ = out.flush();
             ExitCode::SUCCESS

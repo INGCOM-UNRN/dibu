@@ -37,6 +37,7 @@ clap = { version = "4", features = ["derive"] }
 regex = "1"
 thiserror = "2"
 num-complex = "0.4"
+rayon = "1"
 
 [profile.release]
 lto = "thin"
