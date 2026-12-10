@@ -140,7 +140,7 @@ def validar_bloque(bloque, esquema: dict) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------
 
 _CLAVES_PAGE = {"size", "orientation", "margin", "frame", "zones", "titleBlock", "revisions", "notes", "scale", "maxScale"}
-_CLAVES_TITLEBLOCK = {"company", "project", "drawing", "revision", "date", "drawnBy", "checkedBy", "approvedBy", "scale", "sheet"}
+_CLAVES_TITLEBLOCK = {"company", "project", "drawing", "revision", "date", "drawnBy", "checkedBy", "approvedBy", "scale", "sheet", "profile", "lang", "customFields"}
 _FORMATOS_PAGE = {"A0", "A1", "A2", "A3", "A4", "A5", "A6"}
 
 _EQUIPOS_PROCESS = {

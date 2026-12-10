@@ -280,9 +280,9 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | ✅ | **P3** | **4.2** Perfiles de cajetín (`ISO`/`IRAM`/`IEEE`) y salida PDF vectorial | Medio | Bajo | Extiende `page` a normas regionales/bilingües y ploteo profesional directo. |
 | ✅ | **P3** | **6.1** Partición de `dibu-wasm` (`dibu_core.wasm` + shards + monolito Typst) | Bajo | Bajo | `dibu_core.wasm` (`136,6 KB` gzip) + `5` shards sin imports; monolito (`712,4 KB` gzip) y tarball de shards en `release.yml`. |
 | ✅ | **P3** | **6.2** `manifest.json` + router JS streaming y apilado multi-shard | Medio | Bajo | `router.mjs` con `fromModel`, `crossWarnings` y paridad byte a byte en CI; carga fría `348,8–448,8 KB` gzip (`-37%` a `-51%`). |
-| ⬜ | **P0** | **7.1** Exit code estricto en `dibu render`, fachada `dibu-core/src/lib.rs` (`< 150 L`) y paridad JSON Schema/`validar.py` | Bajo | Muy bajo | Evita fallos silenciosos en lotes multi-bloque, despeja el techo de `1.500 L` y alinea `validar.py` con `titleBlock` y namespaces. |
-| ⬜ | **P1** | **7.2** Migración de `167` `ancho_texto` a `c.ancho_texto` y eliminación de `75` `.unwrap()` en prod | Medio | Bajo | Garantiza fidelidad tipográfica con `typography.scale != 1.0` y elimina pánicos en `dibu-wasm`. |
-| ⬜ | **P2** | **7.3** Validaciones anidadas en Rust, equipos ISO 10628 compartidos, `pdf.rs` gradientes y `schemas/` en release | Medio | Bajo | Retira la lógica duplicada de `validar.py`, reduce funciones de `467–842 L` y publica JSON Schemas en releases. |
+| ✅ | **P0** | **7.1** Exit code estricto en `dibu render`, fachada `dibu-core/src/lib.rs` (`114 L`) y paridad JSON Schema/`validar.py` | Bajo | Muy bajo | Exit `!= 0` ante fallos parciales, `lib.rs` en `114 L` (`blancos.rs`, `lienzo.rs`, `registro.rs`) y `"enum": ["<alias>", "<dominio>/<alias>"]`. |
+| ✅ | **P1** | **7.2** Migración de `123` `ancho_texto` a `c.ancho_texto` y `#![warn(clippy::unwrap_used)]` | Medio | Bajo | `0` llamadas libres a `ancho_texto` donde existe `&Lienzo`; `0` `.unwrap()` en producción en `dibu-core` y `dibu-wasm`. |
+| ✅ | **P2** | **7.3** Validaciones anidadas en `esquema.rs`, símbolos ISO 10628 compartidos y `schemas/` en release | Medio | Bajo | `page`/`titleBlock`/`process` validados en Rust, `5` símbolos ISO 10628 en `dibu_core::simbolos` y `dibu-schemas-<ver>.tar.gz` en `release.yml`. |
 
 ---
 
@@ -304,8 +304,8 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 | **P3** | **`molecule` fuera de `Registro::disponer`** | 1.3 | Desvío | `dibu_chem::general::structural::disponer` devuelve `Vec<Ajuste>` (`from`/`angle`/`center`/`start`) y no `Vec<Posicion>`, por lo que `layout.rs` mantiene su rama dedicada. |
 | **P3** | **Motor serie-paralelo diferido** | 3.2 | Desvío (YAGNI) | `circuit` (`dibu-math`) sigue siendo el único consumidor; se extraerá al incorporar `rbd` (guardarraíl #2). |
 
-### Checkpoints de Fase 7 (Endurecimiento)
+### Checkpoints de Fase 7 (Endurecimiento) — ✅ Implementado
 
-- **7.1:** `dibu render` devuelve código `!= 0` ante cualquier bloque fallido en un YAML multi-bloque; `crates/dibu-core/src/lib.rs` `< 150` líneas; `validar.py` acepta `profile`/`lang`/`customFields` y `esquema_json_tipo` admite alias y `dominio/tipo`.
-- **7.2:** `0` llamadas a `ancho_texto(...)` libre donde exista `&Lienzo`; `#![warn(clippy::unwrap_used)]` limpio en `dibu-core` y `dibu-wasm` (`0` `.unwrap()` en producción).
-- **7.3:** validaciones anidadas portadas a `dibu-core::esquema`; símbolos ISO 10628 comunes (`tank`, `vessel`, `pump`, `heat_exchanger`, `valve`) compartidos en `dibu_core::simbolos`; `release.yml` publica `schemas/*.schema.json`.
+- **7.1 (✅):** `dibu render` devuelve código `!= 0` ante cualquier bloque fallido en un YAML multi-bloque; `crates/dibu-core/src/lib.rs` reducido a **`114` líneas** (`< 150`); `validar.py` acepta `profile`/`lang`/`customFields` y `esquema_json_tipo_calificado` emite `"enum": ["<alias>", "<dominio>/<alias>"]`.
+- **7.2 (✅):** **`0`** llamadas a `ancho_texto(...)` libre donde exista `&Lienzo` (`123` llamadas migradas en `36` archivos; las `41` restantes viven en solvers puros sin `&Lienzo`); `#![cfg_attr(not(test), warn(clippy::unwrap_used))]` limpio en `dibu-core` y `dibu-wasm` (`0` `.unwrap()` en producción).
+- **7.3 (✅):** validaciones anidadas (`page`, `page.titleBlock`, `process`) portadas a `dibu-core::esquema`; `5` símbolos ISO 10628 comunes (`tanque_iso`, `recipiente_iso`, `bomba_iso`, `intercambiador_iso`/`intercambiador_carcasa_tubos_iso`, `valvula_monio_iso`) compartidos en `dibu_core::simbolos` y usados por `dibu-sheet` y `dibu-control`; `release.yml` publica `dibu-<ver>.schema.json` y `dibu-schemas-<ver>.tar.gz`. *(Remanente menor no bloqueante: gradientes multi-stop/`Node::Image` en `pdf.rs` y retiro final de `validar.py`).*
