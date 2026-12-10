@@ -577,4 +577,263 @@ mod tests {
         assert!(!svg.contains("NaN") && !svg.contains("inf"));
         assert!(svg.contains(">0<") && svg.contains(">10<"));
     }
+
+    #[test]
+    fn fmt_g_negativos_nan_inf_y_pequenios() {
+        assert_eq!(fmt_g(Some(f64::NAN), 3), "—");
+        assert_eq!(fmt_g(Some(f64::INFINITY), 3), "—");
+        assert_eq!(fmt_g(Some(-0.0), 3), "0");
+        assert_eq!(fmt_g(Some(-2.5), 3), "-2,5");
+        assert_eq!(fmt_g(Some(0.005), 3), "0,005");
+    }
+
+    #[test]
+    fn paso_lindo_valores_estandar_y_bordes() {
+        assert!((paso_lindo(10.0, 5) - 2.0).abs() < 1e-9);
+        assert!((paso_lindo(100.0, 5) - 20.0).abs() < 1e-9);
+        assert!((paso_lindo(1.0, 5) - 0.2).abs() < 1e-9);
+        assert!(paso_lindo(0.0, 5) > 0.0);
+        assert!(paso_lindo(-10.0, 5) > 0.0);
+        assert!(paso_lindo(f64::NAN, 5).is_finite());
+    }
+
+    #[test]
+    fn marcas_rango_lineal_ascendente_y_descendente() {
+        let m1 = marcas(0.0, 10.0, 5, None);
+        assert_eq!(m1.first(), Some(&0.0));
+        assert_eq!(m1.last(), Some(&10.0));
+        assert!(m1.len() >= 3);
+
+        let m2 = marcas(10.0, 0.0, 5, None);
+        assert!(m2.is_empty());
+    }
+
+    #[test]
+    fn marcas_con_paso_explicito() {
+        let m = marcas(-4.0, 4.0, 5, Some(2.0));
+        assert_eq!(m, vec![-4.0, -2.0, 0.0, 2.0, 4.0]);
+    }
+
+    #[test]
+    fn marcas_con_paso_invalido_o_no_finito_no_cuelga() {
+        let m0 = marcas(0.0, 10.0, 5, Some(0.0));
+        assert!(m0.iter().all(|v| v.is_finite()));
+        let mn = marcas(0.0, 10.0, 5, Some(-1.0));
+        assert!(mn.iter().all(|v| v.is_finite()));
+        assert!(marcas(f64::NAN, 10.0, 5, None).is_empty());
+    }
+
+    #[test]
+    fn ejes_lineales_proyeccion_px_y_py() {
+        let mut c = Lienzo::new(dibu_core::Paleta::para(true), "lin".into());
+        let e = Ejes::dibujar(
+            &mut c,
+            EjesConfig {
+                x0: 60.0,
+                y0: 20.0,
+                w: 200.0,
+                h: 100.0,
+                xr: (0.0, 10.0),
+                yr: (0.0, 5.0),
+                xlabel: "t",
+                ylabel: "v",
+                log: false,
+                grilla: false,
+                origen: false,
+                ypaso: None,
+            },
+        );
+        assert!((e.px(0.0) - 60.0).abs() < 1e-6);
+        assert!((e.px(10.0) - 260.0).abs() < 1e-6);
+        assert!((e.px(5.0) - 160.0).abs() < 1e-6);
+        assert!((e.py(0.0) - 120.0).abs() < 1e-6);
+        assert!((e.py(5.0) - 20.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn ejes_logaritmicos_proyectan_decadas_equidistantes() {
+        let mut c = Lienzo::new(dibu_core::Paleta::para(true), "log".into());
+        let e = Ejes::dibujar(
+            &mut c,
+            EjesConfig {
+                x0: 50.0,
+                y0: 20.0,
+                w: 300.0,
+                h: 150.0,
+                xr: (1.0, 1000.0),
+                yr: (-60.0, 20.0),
+                xlabel: "f",
+                ylabel: "dB",
+                log: true,
+                grilla: true,
+                origen: true,
+                ypaso: Some(20.0),
+            },
+        );
+        let d1 = e.px(10.0) - e.px(1.0);
+        let d2 = e.px(100.0) - e.px(10.0);
+        let d3 = e.px(1000.0) - e.px(100.0);
+        assert!((d1 - 100.0).abs() < 1e-6);
+        assert!((d1 - d2).abs() < 1e-6);
+        assert!((d2 - d3).abs() < 1e-6);
+    }
+
+    #[test]
+    fn ejes_curva_segmenta_nans_y_emite_path() {
+        let mut c = Lienzo::new(dibu_core::Paleta::para(true), "curva".into());
+        let e = Ejes::dibujar(
+            &mut c,
+            EjesConfig {
+                x0: 40.0,
+                y0: 20.0,
+                w: 200.0,
+                h: 100.0,
+                xr: (0.0, 4.0),
+                yr: (0.0, 4.0),
+                xlabel: "",
+                ylabel: "",
+                log: false,
+                grilla: false,
+                origen: false,
+                ypaso: None,
+            },
+        );
+        e.curva(
+            &mut c,
+            &[
+                (0.0, 0.0),
+                (1.0, 1.0),
+                (2.0, f64::NAN),
+                (3.0, 3.0),
+                (4.0, 4.0),
+            ],
+            0,
+            1.8,
+            "strokeMain",
+        );
+        let svg = c.partes.join("");
+        assert!(svg.contains("<polyline"));
+        assert!(!svg.contains("NaN"));
+    }
+
+    #[test]
+    fn ejes_curva_con_estilo_punteado_emite_dasharray() {
+        let mut c = Lienzo::new(dibu_core::Paleta::para(true), "dash".into());
+        let e = Ejes::dibujar(
+            &mut c,
+            EjesConfig {
+                x0: 40.0,
+                y0: 20.0,
+                w: 200.0,
+                h: 100.0,
+                xr: (0.0, 2.0),
+                yr: (0.0, 2.0),
+                xlabel: "",
+                ylabel: "",
+                log: false,
+                grilla: false,
+                origen: false,
+                ypaso: None,
+            },
+        );
+        e.curva(
+            &mut c,
+            &[(0.0, 1.0), (1.0, 2.0), (2.0, 1.0)],
+            1,
+            1.5,
+            "accentPrimary",
+        );
+        assert!(c.partes.join("").contains("stroke-dasharray=\"7 3\""));
+    }
+
+    #[test]
+    fn ejes_guia_recorta_a_la_caja_del_grafico() {
+        let mut c = Lienzo::new(dibu_core::Paleta::para(true), "guia".into());
+        let e = Ejes::dibujar(
+            &mut c,
+            EjesConfig {
+                x0: 40.0,
+                y0: 20.0,
+                w: 200.0,
+                h: 100.0,
+                xr: (0.0, 10.0),
+                yr: (0.0, 10.0),
+                xlabel: "",
+                ylabel: "",
+                log: false,
+                grilla: false,
+                origen: false,
+                ypaso: None,
+            },
+        );
+        e.guia(&mut c, -5.0, 5.0, 15.0, 5.0, "4 2", "strokeSub");
+        e.guia(&mut c, 5.0, -5.0, 5.0, 15.0, "4 2", "strokeSub");
+        let svg = c.partes.join("");
+        assert!(svg.contains("stroke-dasharray=\"4 2\""));
+        assert!(!svg.contains("NaN"));
+    }
+
+    #[test]
+    fn ejes_recortar_descarta_segmento_fuera_de_caja() {
+        let mut c = Lienzo::new(dibu_core::Paleta::para(true), "clip".into());
+        let e = Ejes::dibujar(
+            &mut c,
+            EjesConfig {
+                x0: 40.0,
+                y0: 20.0,
+                w: 200.0,
+                h: 100.0,
+                xr: (0.0, 10.0),
+                yr: (0.0, 10.0),
+                xlabel: "",
+                ylabel: "",
+                log: false,
+                grilla: false,
+                origen: false,
+                ypaso: None,
+            },
+        );
+        assert!(e.recortar((0.0, 0.0), (10.0, 10.0)).is_none());
+        let seg = e.recortar((0.0, 70.0), (300.0, 70.0)).unwrap();
+        assert!((seg.0 .0 - 40.0).abs() < 1e-6);
+        assert!((seg.1 .0 - 240.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn rotulo_respeta_modo_blanco_y_alineacion() {
+        let mut c = Lienzo::new(dibu_core::Paleta::para(true), "rot".into());
+        let w1 = rotulo(&mut c, 100.0, 50.0, "fc", "1 kHz", false, "middle", 10.0);
+        let w2 = rotulo(&mut c, 100.0, 70.0, "fc", "secreto", true, "start", 10.0);
+        assert!(w1 > 0.0 && w2 > 0.0);
+        let svg = c.partes.join("");
+        assert!(svg.contains("1 kHz"));
+        assert!(!svg.contains("secreto"));
+    }
+
+    #[test]
+    fn leyenda_calcula_alto_y_emite_entradas() {
+        let mut c = Lienzo::new(dibu_core::Paleta::para(false), "ley".into());
+        let h = leyenda(
+            &mut c,
+            20.0,
+            20.0,
+            &["Serie A".into(), "Serie B".into(), "Serie C".into()],
+        );
+        assert!(h > 0.0);
+        let svg = c.partes.join("");
+        assert!(svg.contains("Serie A") && svg.contains("Serie C"));
+    }
+
+    #[test]
+    fn leyenda_vacia_devuelve_cero() {
+        let mut c = Lienzo::new(dibu_core::Paleta::para(true), "ley0".into());
+        assert_eq!(leyenda(&mut c, 20.0, 20.0, &[]), 0.0);
+    }
+
+    #[test]
+    fn guiones_contiene_cinco_patrones_distintos() {
+        assert_eq!(GUIONES.len(), 5);
+        assert_eq!(GUIONES[0], "");
+        assert!(GUIONES[1..].iter().all(|g| !g.is_empty()));
+    }
 }

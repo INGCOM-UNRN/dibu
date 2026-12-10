@@ -32,3 +32,179 @@ pub fn registrar(reg: &mut Registro) {
         reg.registrar_esquemas(esquemas::ESQUEMAS);
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dibu_core::leer_bloques;
+
+    fn reg() -> Registro {
+        let mut r = Registro::new();
+        registrar(&mut r);
+        r
+    }
+
+    #[test]
+    fn registra_los_8_tipos_en_dominio_math() {
+        let r = reg();
+        for t in [
+            "signal",
+            "convolution",
+            "fourier",
+            "sampling",
+            "distribution",
+            "venn",
+            "circuit",
+            "phasor",
+        ] {
+            assert!(r.contiene(t), "falta alias {t}");
+            assert!(r.contiene(&format!("math/{t}")), "falta math/{t}");
+        }
+    }
+
+    #[test]
+    fn expr_parsea_y_evalua_funciones_trigonometricas_y_potencias() {
+        let e = expr::parsear("2*sin(pi*t/2) + t^2", "t").unwrap();
+        assert!((expr::evaluar(&e, 1.0) - 3.0).abs() < 1e-9);
+        assert!((expr::evaluar(&e, 0.0) - 0.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn expr_rechaza_sintaxis_invalida_y_parentesis_desbalanceados() {
+        assert!(expr::parsear("sin(t", "t").is_err());
+        assert!(expr::parsear("2 + * 3", "t").is_err());
+        assert!(expr::parsear("", "t").is_err());
+    }
+
+    #[test]
+    fn expr_valor_si_parsea_prefijos_ingenieria() {
+        assert!((expr::valor_si("4.7k").unwrap() - 4700.0).abs() < 1e-9);
+        assert!((expr::valor_si("10u").unwrap() - 1e-5).abs() < 1e-12);
+        assert!((expr::valor_si("2.2M").unwrap() - 2.2e6).abs() < 1e-3);
+        assert!((expr::valor_si("100n").unwrap() - 1e-7).abs() < 1e-14);
+        assert!(expr::valor_si("abc").is_none());
+    }
+
+    #[test]
+    fn circuitos_impedancia_rlc_en_resonancia() {
+        // f = 1/(2*pi*sqrt(L*C)), w = 1000 rad/s, L = 1 mH, C = 1 mF -> X_L = 1, X_C = -1
+        let red = circuitos::Red::Serie(vec![
+            circuitos::Red::Comp {
+                tipo: 'R',
+                nombre: "R1".into(),
+                texto: "10".into(),
+                valor: Some(10.0),
+            },
+            circuitos::Red::Comp {
+                tipo: 'L',
+                nombre: "L1".into(),
+                texto: "1m".into(),
+                valor: Some(1e-3),
+            },
+            circuitos::Red::Comp {
+                tipo: 'C',
+                nombre: "C1".into(),
+                texto: "1m".into(),
+                valor: Some(1e-3),
+            },
+        ]);
+        let z = circuitos::impedancia(&red, 1000.0).unwrap();
+        assert!((z.0 - 10.0).abs() < 1e-9);
+        assert!(z.1.abs() < 1e-9);
+    }
+
+    #[test]
+    fn circuitos_fmt_cx_y_fmt_si_formatean_unidades() {
+        let s = circuitos::fmt_si(4700.0, "Ω");
+        assert!(s.contains("4,7") || s.contains("4.7"));
+        let z = circuitos::fmt_cx(circuitos::Cx(3.0, -4.0), "Ω");
+        assert!(z.contains('j'));
+    }
+
+    #[test]
+    fn probabilidad_normal_estandar_simetria_y_colas() {
+        assert!((probabilidad::phi(0.0) - 0.5).abs() < 1e-9);
+        let p_pos = probabilidad::phi(1.96);
+        let p_neg = probabilidad::phi(-1.96);
+        assert!((p_pos + p_neg - 1.0).abs() < 1e-9);
+        assert!((p_pos - 0.975).abs() < 1e-3);
+    }
+
+    #[test]
+    fn probabilidad_ln_gamma_gamma_p_y_beta_i_valores_conocidos() {
+        // Gamma(5) = 4! = 24
+        assert!((probabilidad::ln_gamma(5.0).exp() - 24.0).abs() < 1e-7);
+        assert!((probabilidad::gamma_p(1.0, 0.0) - 0.0).abs() < 1e-9);
+        assert!((probabilidad::beta_i(1.0, 1.0, 0.35) - 0.35).abs() < 1e-7);
+    }
+
+    #[test]
+    fn probabilidad_venn_regiones_operadores_conjuntos() {
+        let nombres = vec!["A".into(), "B".into()];
+        let inter = probabilidad::regiones("A & B", &nombres).unwrap();
+        assert_eq!(inter, vec![3]);
+        let union = probabilidad::regiones("A | B", &nombres).unwrap();
+        assert_eq!(union.len(), 3);
+    }
+
+    #[test]
+    fn senales_convolucion_conmutativa_y_identidad() {
+        let x = [1.0, 2.0, 3.0];
+        let h = [0.5, -1.0];
+        assert_eq!(senales::convolucion(&x, &h), senales::convolucion(&h, &x));
+        assert_eq!(senales::convolucion(&x, &[1.0]), vec![1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn senales_dft_constante_concentra_energia_en_dc() {
+        let spec = senales::dft(&[2.0, 2.0, 2.0, 2.0]);
+        assert!((spec[0].0 - 8.0).abs() < 1e-9);
+        for &(re, im) in &spec[1..] {
+            assert!(re.hypot(im) < 1e-9);
+        }
+    }
+
+    #[test]
+    fn senales_rango_y_incluye_cero_cuando_se_pide() {
+        let (lo, hi) = senales::rango_y([2.0, 5.0].into_iter(), true);
+        assert!(lo <= 0.0 && hi >= 5.0);
+    }
+
+    #[test]
+    fn render_signal_continuo_y_discreto() {
+        let r = reg();
+        let b = &leer_bloques(
+            "type: signal\ndomain: continuous\nexpr: \"sin(2*pi*t)\"\nrange: [0, 1]\n",
+        )
+        .unwrap()[0];
+        let svg = r.renderizar(b, true).unwrap();
+        assert!(svg.contains("<svg"));
+    }
+
+    #[test]
+    fn render_fourier_y_sampling() {
+        let r = reg();
+        let bf = &leer_bloques("type: fourier\nsequence: [1, 0, -1, 0]\n").unwrap()[0];
+        assert!(r.renderizar(bf, true).unwrap().contains("<svg"));
+        let bs = &leer_bloques("type: sampling\nfrequency: 1\nfs: 8\n").unwrap()[0];
+        assert!(r.renderizar(bs, true).unwrap().contains("<svg"));
+    }
+
+    #[test]
+    fn render_distribution_y_venn() {
+        let r = reg();
+        let bd = &leer_bloques("type: distribution\nfamily: normal\nmu: 0\nsigma: 1\n").unwrap()[0];
+        assert!(r.renderizar(bd, true).unwrap().contains("<svg"));
+        let bv = &leer_bloques("type: venn\nsets: [A, B]\nshade: \"A & B\"\n").unwrap()[0];
+        assert!(r.renderizar(bv, true).unwrap().contains("<svg"));
+    }
+
+    #[test]
+    fn render_phasor_y_circuit() {
+        let r = reg();
+        let bp = &leer_bloques("type: phasor\nphasors:\n  - { label: V, magnitude: 10, angle: 0 }\n  - { label: I, magnitude: 5, angle: -30 }\n").unwrap()[0];
+        assert!(r.renderizar(bp, false).unwrap().contains("<svg"));
+        let bc = &leer_bloques("type: circuit\nnetwork:\n  parallel:\n    - { kind: R, label: R1, value: 1k }\n    - { kind: C, label: C1, value: 10u }\n").unwrap()[0];
+        assert!(r.renderizar(bc, true).unwrap().contains("<svg"));
+    }
+}
