@@ -248,71 +248,70 @@ pub fn expandir_documento(
         }
 
         // 4. Resolver proyección `fromModel` si está presente y hay `Registro`.
-        if let Some(fm_val) = bloque.remove("fromModel") {
-            let (source_ref, params_fm) = match fm_val {
-                Value::String(s) => (s, Map::new()),
-                Value::Object(mut m) => {
-                    let src = m
-                        .remove("source")
-                        .and_then(|v| v.as_str().map(str::to_string))
-                        .ok_or_else(|| {
-                            ErrorDiagrama::new("fromModel: falta 'source' (ej. '#/defs/planta')")
+        // Si `reg` es `None` (p. ej. `dibu_core.wasm` sin familias), se preserva `fromModel`
+        // para que el shard correspondiente resuelva la proyección.
+        if let Some(registro) = reg {
+            if let Some(fm_val) = bloque.remove("fromModel") {
+                let (source_ref, params_fm) = match fm_val {
+                    Value::String(s) => (s, Map::new()),
+                    Value::Object(mut m) => {
+                        let src = m
+                            .remove("source")
+                            .and_then(|v| v.as_str().map(str::to_string))
+                            .ok_or_else(|| {
+                                ErrorDiagrama::new(
+                                    "fromModel: falta 'source' (ej. '#/defs/planta')",
+                                )
                                 .con_ubicacion(
                                     item.ubicacion_de("fromModel").unwrap_or(item.ubicacion),
                                 )
-                        })?;
-                    (src, m)
-                }
-                _ => {
-                    return Err(ErrorDiagrama::new(
-                        "fromModel tiene que ser un texto '#.../defs/...' o un objeto {source, ...}",
-                    )
-                    .con_ubicacion(item.ubicacion_de("fromModel").unwrap_or(item.ubicacion)));
-                }
-            };
+                            })?;
+                        (src, m)
+                    }
+                    _ => {
+                        return Err(ErrorDiagrama::new(
+                            "fromModel tiene que ser un texto '#.../defs/...' o un objeto {source, ...}",
+                        )
+                        .con_ubicacion(item.ubicacion_de("fromModel").unwrap_or(item.ubicacion)));
+                    }
+                };
 
-            let modelo_val = resolver_puntero(&defs, &source_ref).map_err(|e| {
-                e.con_ubicacion(item.ubicacion_de("fromModel").unwrap_or(item.ubicacion))
-            })?;
-            let modelo_resuelto = {
-                let mut v2 = BTreeSet::new();
-                resolver_refs_valor(modelo_val, &defs, 0, &mut v2).map_err(|e| {
+                let modelo_val = resolver_puntero(&defs, &source_ref).map_err(|e| {
                     e.con_ubicacion(item.ubicacion_de("fromModel").unwrap_or(item.ubicacion))
-                })?
-            };
+                })?;
+                let modelo_resuelto = {
+                    let mut v2 = BTreeSet::new();
+                    resolver_refs_valor(modelo_val, &defs, 0, &mut v2).map_err(|e| {
+                        e.con_ubicacion(item.ubicacion_de("fromModel").unwrap_or(item.ubicacion))
+                    })?
+                };
 
-            let tipo_dest = bloque
-                .get("type")
-                .and_then(Value::as_str)
-                .ok_or_else(|| {
-                    ErrorDiagrama::new("fromModel: el bloque tiene que especificar 'type'")
-                        .con_ubicacion(item.ubicacion)
-                })?
-                .to_string();
+                let tipo_dest = bloque
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        ErrorDiagrama::new("fromModel: el bloque tiene que especificar 'type'")
+                            .con_ubicacion(item.ubicacion)
+                    })?
+                    .to_string();
 
-            let Some(registro) = reg else {
-                return Err(ErrorDiagrama::new(
-                    "fromModel requiere expandir el documento con un Registro",
-                )
-                .con_ubicacion(item.ubicacion_de("fromModel").unwrap_or(item.ubicacion)));
-            };
+                let tipo_canon = registro.resolver_tipo(&tipo_dest).ok_or_else(|| {
+                    ErrorDiagrama::new(format!("tipo de bloque no soportado: {tipo_dest:?}"))
+                        .con_ubicacion(item.ubicacion_de("type").unwrap_or(item.ubicacion))
+                })?;
 
-            let tipo_canon = registro.resolver_tipo(&tipo_dest).ok_or_else(|| {
-                ErrorDiagrama::new(format!("tipo de bloque no soportado: {tipo_dest:?}"))
-                    .con_ubicacion(item.ubicacion_de("type").unwrap_or(item.ubicacion))
-            })?;
+                let proyectado = registro
+                    .proyectar(tipo_canon, &modelo_resuelto, &params_fm, &bloque)
+                    .map_err(|e| item.ubicar_error(e))?;
+                // El bloque explícito conserva prioridad sobre campos generados por el proyector.
+                bloque = fusionar_bloques(&proyectado, &bloque);
 
-            let proyectado = registro
-                .proyectar(tipo_canon, &modelo_resuelto, &params_fm, &bloque)
-                .map_err(|e| item.ubicar_error(e))?;
-            // El bloque explícito conserva prioridad sobre campos generados por el proyector.
-            bloque = fusionar_bloques(&proyectado, &bloque);
-
-            let clave_modelo = source_ref
-                .strip_prefix("#/defs/")
-                .unwrap_or(&source_ref)
-                .to_string();
-            origenes_modelo.insert(bloques_salida.len(), clave_modelo);
+                let clave_modelo = source_ref
+                    .strip_prefix("#/defs/")
+                    .unwrap_or(&source_ref)
+                    .to_string();
+                origenes_modelo.insert(bloques_salida.len(), clave_modelo);
+            }
         }
 
         if let Some(id) = bloque.get("id").and_then(Value::as_str) {

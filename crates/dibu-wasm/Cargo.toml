@@ -13,15 +13,20 @@ description = "Motor de dibu para WebAssembly: API pura y puente C-ABI (dibu-web
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = ["abi-c"]
+default = ["abi-c", "cs", "control", "chem", "comp", "math"]
 # Exporta las funciones `dibu_*` con el protocolo de memoria compartida (ver lib.rs).
 abi-c = []
+cs = ["dep:dibu-cs"]
+control = ["dep:dibu-control"]
+chem = ["dep:dibu-chem"]
+comp = ["dep:dibu-comp"]
+math = ["dep:dibu-math"]
 
 [dependencies]
 dibu-core.workspace = true
-dibu-cs.workspace = true
-dibu-control.workspace = true
-dibu-chem.workspace = true
-dibu-comp.workspace = true
-dibu-math.workspace = true
+dibu-cs = { workspace = true, optional = true }
+dibu-control = { workspace = true, optional = true }
+dibu-chem = { workspace = true, optional = true }
+dibu-comp = { workspace = true, optional = true }
+dibu-math = { workspace = true, optional = true }
 serde_json.workspace = true

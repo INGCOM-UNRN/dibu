@@ -16,21 +16,28 @@
 
 pub use dibu_core::Theme;
 use dibu_core::{
-    apilar_svgs, leer_bloques, nombre_svg, validar_conjunto, yaml_a_json_ordenado, ErrorDiagrama,
-    OpcIntegridad, Registro,
+    apilar_svgs, expandir_documento, leer_bloques, leer_documento_con_span, nombre_svg,
+    nombre_svg_canonico, validar_conjunto, yaml_a_json_ordenado, ErrorDiagrama, OpcIntegridad,
+    Registro,
 };
 use serde_json::{json, Value};
 use std::sync::OnceLock;
 
-/// El registro con todas las familias de diagramas.
+/// El registro con las familias de diagramas habilitadas en esta compilación.
 pub fn registro() -> &'static Registro {
     static REG: OnceLock<Registro> = OnceLock::new();
     REG.get_or_init(|| {
+        #[allow(unused_mut)]
         let mut reg = Registro::new();
+        #[cfg(feature = "cs")]
         dibu_cs::registrar(&mut reg);
+        #[cfg(feature = "control")]
         dibu_control::registrar(&mut reg);
+        #[cfg(feature = "chem")]
         dibu_chem::registrar(&mut reg);
+        #[cfg(feature = "comp")]
         dibu_comp::registrar(&mut reg);
+        #[cfg(feature = "math")]
         dibu_math::registrar(&mut reg);
         reg
     })
@@ -156,17 +163,36 @@ pub fn stack(lista_json: &str) -> Value {
 }
 
 /// Expande un documento YAML/JSON (`defaults`, `defs`, `$ref`, `extends`, `fromModel`)
-/// a bloques planos autocontenidos. Respuesta: `{"blocks":[...]}` o `{"error","line"?,"column"?}`.
+/// a bloques planos autocontenidos. En `dibu_core.wasm` (sin familias compiladas) resuelve
+/// `defaults`, `defs`, `$ref` y `extends` y conserva `defs` para que el shard resuelva `fromModel`.
+/// Respuesta: `{"blocks":[...],"name":"estructura-<sha1>.svg","defs"?:{...}}` o `{"error","line"?,"column"?}`.
 pub fn expand(texto: &str) -> Value {
     let reg = registro();
-    match reg.expandir_texto(texto, None) {
+    let doc = match leer_documento_con_span(texto) {
+        Ok(d) => d,
+        Err(e) => return json_error(&e),
+    };
+    let usa_ctx = doc.usa_composicion();
+    let reg_opt = if reg.tipos().is_empty() {
+        None
+    } else {
+        Some(reg)
+    };
+    match expandir_documento(&doc, None, reg_opt) {
         Ok(exp) => {
-            let bloques: Vec<Value> = exp
-                .bloques
-                .into_iter()
-                .map(|b| Value::Object(b.bloque))
-                .collect();
-            json!({ "blocks": bloques })
+            let planos: Vec<dibu_core::Bloque> =
+                exp.bloques.into_iter().map(|b| b.bloque).collect();
+            let nombre = if usa_ctx {
+                nombre_svg_canonico(&planos)
+            } else {
+                nombre_svg(texto)
+            };
+            let bloques: Vec<Value> = planos.into_iter().map(Value::Object).collect();
+            if exp.defs.is_empty() {
+                json!({ "blocks": bloques, "name": nombre })
+            } else {
+                json!({ "blocks": bloques, "name": nombre, "defs": exp.defs })
+            }
         }
         Err(e) => json_error(&e),
     }
@@ -357,6 +383,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn core_parse_stack_y_expand_sin_familias() {
+        let (t, _) = leer_sobre(r#"{"text":"type: stack","theme":"dark"}"#).unwrap();
+        assert_eq!(t, "type: stack");
+        assert!(leer_sobre(r#"{"text":"","theme":"inexistente"}"#).is_err());
+        assert_eq!(parse("b: 1\na: 2"), r#"{"root":{"b":1,"a":2}}"#);
+        // `!blank` llega al editor como el sufijo `.blank`, que dibu lee igual.
+        assert_eq!(
+            parse("v: [1, !blank 40, !blank [2, ddf], x.blank]"),
+            r#"{"root":{"v":[1,"40.blank",["2.blank","ddf.blank"],"x.blank"]}}"#
+        );
+        let exp =
+            expand("defaults:\n  theme: dark\nblocks:\n  - type: array\n    values: [1, 2]\n");
+        assert_eq!(exp["blocks"][0]["theme"], "dark");
+        assert!(exp["name"].as_str().unwrap().starts_with("estructura-"));
+    }
+
+    #[cfg(all(
+        feature = "cs",
+        feature = "control",
+        feature = "chem",
+        feature = "comp",
+        feature = "math"
+    ))]
+    #[test]
     fn render_y_errores() {
         let tema = Theme::para_tinta(true);
         let v = render("type: stack\nvalues: [1, 2]\n", &tema);
@@ -377,22 +427,16 @@ mod tests {
         assert!(v["line"].as_u64().unwrap() >= 2);
         let v = render_md("type: stack\nvalues: [1]\n", &tema);
         assert!(v["name"].as_str().unwrap().starts_with("estructura-"));
-    }
-
-    #[test]
-    fn sobre_y_parse() {
-        let (t, _) = leer_sobre(r#"{"text":"type: stack","theme":"dark"}"#).unwrap();
-        assert_eq!(t, "type: stack");
-        assert!(leer_sobre(r#"{"text":"","theme":"inexistente"}"#).is_err());
-        assert_eq!(parse("b: 1\na: 2"), r#"{"root":{"b":1,"a":2}}"#);
-        // `!blank` llega al editor como el sufijo `.blank`, que dibu lee igual.
-        assert_eq!(
-            parse("v: [1, !blank 40, !blank [2, ddf], x.blank]"),
-            r#"{"root":{"v":[1,"40.blank",["2.blank","ddf.blank"],"x.blank"]}}"#
-        );
         assert!(tipos().as_array().unwrap().len() >= 73);
     }
 
+    #[cfg(all(
+        feature = "cs",
+        feature = "control",
+        feature = "chem",
+        feature = "comp",
+        feature = "math"
+    ))]
     #[test]
     fn validate_paridad_y_cobertura_total() {
         let reg = registro();

@@ -48,6 +48,6 @@ strip = true
 #   cargo build --profile wasm -p dibu-wasm --target wasm32-unknown-unknown
 [profile.wasm]
 inherits = "release"
-opt-level = "s"
+opt-level = "z"
 lto = true
 panic = "abort"
