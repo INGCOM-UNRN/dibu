@@ -392,6 +392,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
   - `try` con `except`/`finally` y `do … while` tienen sus rótulos (test `flujo_blockly_try_y_do_while_con_rotulos_python`).
   - Sin `style`, los diagramas no cambian: pasan los tests de paridad de `dibu-cs` y `docs/manual/generar.py --verificar`.
 - **Fuera de alcance por ahora:** `propagate` no se dibuja en este estilo → tarea `12.2`.
+- **Revisión (tercera pasada):** los bloques tienen borde (un tono más oscuro que el relleno); cada estructura en C es un solo contorno, sin juntas entre el brazo, las barras y el pie; inicio y fin son bloques con el mismo contorno en gris neutro; y `monochrome: true` dibuja todo en blanco y negro. Tests `flujo_blockly_inicio_y_fin_son_bloques_como_los_demas` y `flujo_blockly_monocromo_sin_colores_de_categoria`.
 - **Revisión (segunda pasada):** una llamada como sentencia pasó de funciones (`290`) a E/S (`30`), como `py_expr` en hijitus. Test `flujo_blockly_llamada_es_de_entrada_salida_como_en_hijitus`.
 
 #### 11.2 Resaltar un camino en el diagrama de flujo — ✅
