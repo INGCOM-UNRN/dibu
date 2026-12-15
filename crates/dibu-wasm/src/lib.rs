@@ -106,6 +106,20 @@ fn json_error(e: &ErrorDiagrama) -> Value {
     Value::Object(obj)
 }
 
+/// El primer bloque que no se dibuja por sí solo: su índice (0-based) y su tipo.
+fn primer_bloque_fallido(
+    reg: &Registro,
+    bloques: &[dibu_core::Bloque],
+    tema: &Theme,
+) -> Option<(usize, String)> {
+    bloques.iter().enumerate().find_map(|(i, b)| {
+        reg.renderizar_con_tema(b, tema).err().map(|_| {
+            let tipo = b.get("type").and_then(Value::as_str).unwrap_or("");
+            (i, tipo.to_string())
+        })
+    })
+}
+
 /// Renderiza un texto YAML/JSON con uno o varios bloques, cada uno por separado.
 /// Respuesta: `{"blocks":[{"type","id","title","svg"}|{"type","id","title","error","line"?,"column"?}]}` o `{"error","line"?,"column"?}`.
 #[cfg(any(
@@ -127,7 +141,8 @@ pub fn render(texto: &str, tema: &Theme) -> Value {
     let salida: Vec<Value> = exp
         .bloques
         .iter()
-        .map(|item| {
+        .enumerate()
+        .map(|(i, item)| {
             let b = &item.bloque;
             let tipo = b.get("type").and_then(Value::as_str).unwrap_or("");
             let id = b.get("id").and_then(Value::as_str).unwrap_or("");
@@ -140,6 +155,7 @@ pub fn render(texto: &str, tema: &Theme) -> Value {
                     obj.insert("type".into(), json!(tipo));
                     obj.insert("id".into(), json!(id));
                     obj.insert("title".into(), json!(titulo));
+                    obj.insert("bloque".into(), json!(i + 1));
                     obj.insert("error".into(), json!(e.to_string()));
                     if let Some(u) = e.ubicacion() {
                         obj.insert("line".into(), json!(u.linea));
@@ -216,6 +232,12 @@ pub fn render_md(cuerpo: &str, tema: &Theme) -> Value {
             if let Some(u) = e.ubicacion() {
                 obj.insert("line".into(), json!(u.linea));
                 obj.insert("column".into(), json!(u.columna));
+            }
+            // Qué bloque del cuerpo falla (1-based, de cuántos) y de qué tipo.
+            obj.insert("bloques".into(), json!(bloques.len()));
+            if let Some((i, tipo)) = primer_bloque_fallido(reg, &bloques, tema) {
+                obj.insert("bloque".into(), json!(i + 1));
+                obj.insert("tipo".into(), json!(tipo));
             }
             Value::Object(obj)
         }
@@ -543,6 +565,16 @@ mod tests {
         let v = render_md("type: stack\nvalues: [1]\n", &tema);
         assert!(v["name"].as_str().unwrap().starts_with("estructura-"));
         assert!(tipos().as_array().unwrap().len() >= 73);
+        // El bloque que falla se identifica (1-based, y de cuántos), con su tipo.
+        let cuerpo =
+            "- type: array\n  values: [1]\n- type: no_existe\n- type: array\n  values: [2]\n";
+        let v = render_md(cuerpo, &tema);
+        assert!(v["error"].is_string());
+        assert_eq!(v["bloque"], 2);
+        assert_eq!(v["tipo"], "no_existe");
+        assert_eq!(v["bloques"], 3);
+        let v = render(cuerpo, &tema);
+        assert_eq!(v["blocks"][1]["bloque"], 2);
     }
 
     #[cfg(all(
