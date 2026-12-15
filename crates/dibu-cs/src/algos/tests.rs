@@ -1397,3 +1397,21 @@ fn flujo_errores_de_estilo_highlight_y_side() {
     v["steps"][0]["then"][0]["side"] = json!("arriba");
     assert!(render_val(v, true).is_err());
 }
+
+#[test]
+fn flujo_blockly_inicio_y_fin_son_bloques_como_los_demas() {
+    // Sin la píldora del estilo clásico (rx="15"): inicio y fin tienen el contorno de bloque.
+    let svg = render_val(ejemplo_dividir_seguro(Value::Null, Some("blockly")), true).unwrap();
+    assert!(!svg.contains("rx=\"15\""));
+    assert!(svg.contains("#707070"), "gris neutro para inicio y fin");
+}
+
+#[test]
+fn flujo_blockly_monocromo_sin_colores_de_categoria() {
+    let mut v = ejemplo_dividir_seguro(Value::Null, Some("blockly"));
+    v["monochrome"] = json!(true);
+    let svg = render_val(v, true).unwrap();
+    assert!(!svg.contains("#466380") && !svg.contains("#764680") && !svg.contains("#707070"));
+    assert!(svg.contains("stroke=\"#000000\""));
+    assert_eq!(contar_cruces(&svg), 0);
+}

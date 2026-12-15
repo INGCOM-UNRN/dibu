@@ -552,6 +552,12 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
                 valores: &["blockly"],
                 defecto: None,
             },
+            CampoEsquema {
+                nombre: "monochrome",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
         ],
         aceptados: &[],
     },

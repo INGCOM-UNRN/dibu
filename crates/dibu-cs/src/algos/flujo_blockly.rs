@@ -6,7 +6,7 @@
 // rombos y flechas. Sin conectores no hay cruces, así que `return`, `break` y `continue` son
 // bloques comunes. Los colores salen de `hijitus/src/blocks/palette.ts`.
 
-use super::flujo::{caja_flujo, PasoFlujo, TipoSalto, SEP_FLUJO};
+use super::flujo::{PasoFlujo, TipoSalto};
 use super::*;
 
 /// Tonos por categoría de hijitus (`palette.ts`, `HUE`).
@@ -224,22 +224,90 @@ fn ancho_caja(k: &Caja, c: &Lienzo) -> f64 {
     }
 }
 
-/// Un texto blanco sobre un bloque (`c.t` usa la paleta, y aquí el color es fijo).
-fn texto_blanco(c: &mut Lienzo, x: f64, y: f64, txt: &str, peso: u16, ancla: &str) {
+/// Colores de un diagrama Blockly: los tonos de hijitus, o blanco y negro.
+#[derive(Clone, Copy)]
+struct Tinta {
+    mono: bool,
+}
+
+impl Tinta {
+    /// Relleno de un bloque de tono `tono` (`None`: el gris neutro de inicio y fin).
+    fn relleno(self, tono: Option<f64>) -> String {
+        if self.mono {
+            "#ffffff".to_string()
+        } else {
+            match tono {
+                Some(t) => hsv_a_hex(t, HSV_S, HSV_V),
+                None => GRIS_NEUTRO.to_string(),
+            }
+        }
+    }
+
+    /// Borde del bloque: un tono más oscuro que el relleno, o negro en blanco y negro.
+    fn borde(self, tono: Option<f64>) -> String {
+        if self.mono {
+            "#000000".to_string()
+        } else {
+            oscurecer(&self.relleno(tono), 0.7)
+        }
+    }
+
+    fn texto(self, relleno_oscuro: bool) -> &'static str {
+        if self.mono || !relleno_oscuro {
+            "#000000"
+        } else {
+            "#ffffff"
+        }
+    }
+
+    /// Grosor del borde: más marcado en blanco y negro, donde el contraste lo da el trazo.
+    fn grosor(self) -> f64 {
+        if self.mono {
+            1.6
+        } else {
+            1.4
+        }
+    }
+}
+
+/// Gris de `GREY.comment` de hijitus: el de los bloques que no son de una categoría.
+const GRIS_NEUTRO: &str = "#707070";
+
+/// Un color `#rrggbb` multiplicado por `f` en cada canal.
+fn oscurecer(hex: &str, f: f64) -> String {
+    let canal = |i: usize| {
+        let v = u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0);
+        format!("{:02x}", (f64::from(v) * f).round() as u8)
+    };
+    format!("#{}{}{}", canal(1), canal(3), canal(5))
+}
+
+/// Un texto sobre un bloque, en el color de su relleno.
+fn texto_bloque(c: &mut Lienzo, x: f64, y: f64, txt: &str, peso: u16, ancla: &str, color: &str) {
     let fam = c.resolver_fuente(MONO).to_string();
     let sz = c.font_size(10.5);
     c.add(format!(
-        r##"<text x="{x:.1}" y="{y:.1}" font-family="{}" font-size="{sz}" font-weight="{peso}" fill="#ffffff" text-anchor="{ancla}">{}</text>"##,
+        r##"<text x="{x:.1}" y="{y:.1}" font-family="{}" font-size="{sz}" font-weight="{peso}" fill="{color}" text-anchor="{ancla}">{}</text>"##,
         dibu_core::esc(&fam),
         dibu_core::esc(txt)
     ));
 }
 
-/// Un bloque de hijitus: rectángulo redondeado con la muesca de arriba y la lengüeta de abajo.
-fn dibujar_bloque(c: &mut Lienzo, x: f64, y: f64, w: f64, texto: &str, tono: f64, resaltar: bool) {
+/// El contorno de un bloque de hijitus: rectángulo redondeado, con la muesca de arriba y la
+/// lengüeta de abajo, que encajan con el bloque siguiente.
+#[allow(clippy::too_many_arguments)]
+fn dibujar_bloque(
+    c: &mut Lienzo,
+    tinta: Tinta,
+    x: f64,
+    y: f64,
+    w: f64,
+    texto: &str,
+    tono: Option<f64>,
+    resaltar: bool,
+) {
     let h = ALTO_BLOQUE;
     let r = 4.0;
-    let (relleno, trazo, grosor, clase) = estilo_bloque(c, tono, resaltar);
     let t = TAB_PROFUNDIDAD;
     let (n0, n1) = (x + 14.0, x + 24.0);
     let d = format!(
@@ -265,42 +333,98 @@ fn dibujar_bloque(c: &mut Lienzo, x: f64, y: f64, w: f64, texto: &str, tono: f64
         x, y + r,
         x + r, y,
     );
+    let relleno = tinta.relleno(tono);
+    let (trazo, grosor, clase) = trazo_de(c, tinta, tono, resaltar);
     c.add(format!(
         r##"<path d="{d}" fill="{relleno}" stroke="{trazo}" stroke-width="{grosor}"{clase}/>"##
     ));
-    texto_blanco(c, x + 12.0, y + 19.0, texto, 600, "start");
+    let color = tinta.texto(tono.is_some());
+    texto_bloque(c, x + 12.0, y + 19.0, texto, 600, "start", color);
 }
 
-/// Color de relleno y de trazo de un bloque, con el resaltado.
-fn estilo_bloque(
+/// Trazo, grosor y clase de un borde, con el resaltado (borde grueso de acento).
+fn trazo_de(
     c: &Lienzo,
-    tono: f64,
+    tinta: Tinta,
+    tono: Option<f64>,
     resaltar: bool,
-) -> (String, String, &'static str, &'static str) {
-    let relleno = hsv_a_hex(tono, HSV_S, HSV_V);
+) -> (String, String, &'static str) {
     if resaltar {
         (
-            relleno,
             c.pal.accent_primary.to_string(),
-            "3",
+            "3".to_string(),
             r#" class="resaltado""#,
         )
     } else {
-        (relleno, "none".to_string(), "0", "")
+        (tinta.borde(tono), format!("{}", tinta.grosor()), "")
     }
 }
 
-/// Un rectángulo de color (una pieza de una estructura en C).
-#[allow(clippy::too_many_arguments)]
-fn rect_color(c: &mut Lienzo, x: f64, y: f64, w: f64, h: f64, tono: f64, resaltar: bool, rx: f64) {
-    let (relleno, trazo, grosor, clase) = estilo_bloque(c, tono, resaltar);
+/// El contorno de una estructura en C como una sola forma: la cabecera, las barras de las
+/// secciones, los brazos de la izquierda y el pie. El interior de los cuerpos queda abierto, y
+/// los pasos del cuerpo se dibujan dentro, sin juntas.
+fn dibujar_marco(c: &mut Lienzo, tinta: Tinta, x: f64, y: f64, k: &Caja) {
+    let Caja::Marco {
+        cabecera,
+        tono,
+        resaltar,
+        secciones,
+    } = k
+    else {
+        return;
+    };
+    let w = ancho_caja(k, c);
+    // Franjas de arriba abajo: (alto, borde derecho). Las franjas de cuerpo sólo tienen brazo.
+    let mut franjas: Vec<(f64, f64)> = vec![(ALTO_CABECERA, x + w)];
+    for (i, (rotulo, cuerpo)) in secciones.iter().enumerate() {
+        if i > 0 || rotulo.is_some() {
+            franjas.push((ALTO_ROTULO, x + w));
+        }
+        franjas.push((alto_pila(cuerpo, c).max(ALTO_CUERPO_VACIO), x + SANGRIA));
+    }
+    franjas.push((ALTO_PIE, x + w));
+
+    // Un solo contorno: se baja por el borde derecho (con los escalones de los cuerpos) y se
+    // vuelve por el izquierdo, que es recto.
+    let mut pts = vec![(x, y), (x + w, y)];
+    let mut yc = y;
+    for (alto, borde) in &franjas {
+        pts.push((*borde, yc));
+        yc += alto;
+        pts.push((*borde, yc));
+    }
+    pts.push((x, yc));
+    let d: String = pts
+        .iter()
+        .enumerate()
+        .map(|(i, (px, py))| format!("{} {px:.1} {py:.1}", if i == 0 { "M" } else { "L" }))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let (trazo, grosor, clase) = trazo_de(c, tinta, Some(*tono), *resaltar);
+    let relleno = tinta.relleno(Some(*tono));
     c.add(format!(
-        r##"<rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="{rx:.1}" fill="{relleno}" stroke="{trazo}" stroke-width="{grosor}"{clase}/>"##
+        r##"<path d="{d} Z" fill="{relleno}" stroke="{trazo}" stroke-width="{grosor}" stroke-linejoin="round"{clase}/>"##
     ));
+
+    // Los textos de la cabecera y de las barras, y los cuerpos.
+    let color = tinta.texto(true);
+    texto_bloque(c, x + 10.0, y + 17.0, cabecera, 700, "start", color);
+    let mut yc = y + ALTO_CABECERA;
+    for (i, (rotulo, cuerpo)) in secciones.iter().enumerate() {
+        if i > 0 || rotulo.is_some() {
+            if let Some(t) = rotulo {
+                texto_bloque(c, x + 10.0, yc + 16.0, t, 700, "start", color);
+            }
+            yc += ALTO_ROTULO;
+        }
+        let cuerpo_alto = alto_pila(cuerpo, c).max(ALTO_CUERPO_VACIO);
+        dibujar_pila(c, tinta, cuerpo, x + SANGRIA, yc);
+        yc += cuerpo_alto;
+    }
 }
 
 /// Dibuja una pila de bloques en `(x, y)` y devuelve su `y` final.
-fn dibujar_pila(c: &mut Lienzo, cajas: &[Caja], x: f64, mut y: f64) -> f64 {
+fn dibujar_pila(c: &mut Lienzo, tinta: Tinta, cajas: &[Caja], x: f64, mut y: f64) -> f64 {
     for k in cajas {
         match k {
             Caja::Bloque {
@@ -309,60 +433,22 @@ fn dibujar_pila(c: &mut Lienzo, cajas: &[Caja], x: f64, mut y: f64) -> f64 {
                 resaltar,
             } => {
                 let w = ancho_caja(k, c);
-                dibujar_bloque(c, x, y, w, texto, *tono, *resaltar);
+                dibujar_bloque(c, tinta, x, y, w, texto, Some(*tono), *resaltar);
                 y += ALTO_BLOQUE;
             }
-            Caja::Marco {
-                cabecera,
-                tono,
-                resaltar,
-                secciones,
-            } => {
-                let w = ancho_caja(k, c);
-                let alto = alto_caja(k, c);
-                // La cabecera, la columna izquierda de cada sección y el pie, como piezas de color.
-                rect_color(c, x, y, w, ALTO_CABECERA, *tono, *resaltar, 4.0);
-                texto_blanco(c, x + 10.0, y + 17.0, cabecera, 700, "start");
-                let mut yc = y + ALTO_CABECERA;
-                for (i, (rotulo, cuerpo)) in secciones.iter().enumerate() {
-                    if i > 0 || rotulo.is_some() {
-                        rect_color(c, x, yc, w, ALTO_ROTULO, *tono, *resaltar, 4.0);
-                        if let Some(t) = rotulo {
-                            texto_blanco(c, x + 10.0, yc + 16.0, t, 700, "start");
-                        }
-                        yc += ALTO_ROTULO;
-                    }
-                    let cuerpo_alto = alto_pila(cuerpo, c).max(ALTO_CUERPO_VACIO);
-                    rect_color(c, x, yc, SANGRIA, cuerpo_alto, *tono, *resaltar, 0.0);
-                    dibujar_pila(c, cuerpo, x + SANGRIA, yc);
-                    yc += cuerpo_alto;
-                }
-                rect_color(c, x, yc, w, ALTO_PIE, *tono, *resaltar, 4.0);
-                y += alto;
+            Caja::Marco { .. } => {
+                dibujar_marco(c, tinta, x, y, k);
+                y += alto_caja(k, c);
             }
         }
     }
     y
 }
 
-/// El punto de partida y el de llegada, como píldoras grises, como en el estilo clásico.
-fn pildora(c: &mut Lienzo, x: f64, y: f64, txt: &str, resaltar: bool) -> f64 {
-    let w = (c.ancho_texto(txt, 10.5) + 30.0).max(80.0);
-    caja_flujo(c, x, y, w, 30.0, "fillHeader", 1.6, 15.0, resaltar);
-    c.t(
-        x + w / 2.0,
-        y + 19.0,
-        txt,
-        10.5,
-        700,
-        "textMain",
-        "middle",
-        MONO,
-    );
-    w
-}
-
 /// Dibuja el diagrama en estilo Blockly y devuelve `(ancho, alto)`.
+///
+/// Inicio y fin son bloques más, con el mismo contorno, en gris neutro: así el diagrama es una
+/// sola pila. `monochrome` dibuja todo en blanco y negro.
 pub(super) fn render_blockly(
     c: &mut Lienzo,
     pasos: &[PasoFlujo],
@@ -370,25 +456,30 @@ pub(super) fn render_blockly(
     sin_valores: bool,
     inicio: Option<&str>,
     fin: Option<&str>,
+    monochrome: bool,
 ) -> Punto {
+    let tinta = Tinta { mono: monochrome };
     let cajas = bloques_de(pasos, sin_valores);
     let x = 6.0;
     let mut y = top + 6.0;
     let mut ancho = 0.0_f64;
     if let Some(txt) = inicio {
         let hl = pasos.first().is_some_and(PasoFlujo::resaltado);
-        ancho = ancho.max(pildora(c, x, y, txt, hl));
-        y += 30.0 + SEP_FLUJO;
+        let w = (c.ancho_texto(txt, 10.5) + 24.0).max(96.0);
+        dibujar_bloque(c, tinta, x, y, w, txt, None, hl);
+        ancho = ancho.max(w);
+        y += ALTO_BLOQUE;
     }
     for k in &cajas {
         ancho = ancho.max(ancho_caja(k, c));
     }
-    y = dibujar_pila(c, &cajas, x, y);
+    y = dibujar_pila(c, tinta, &cajas, x, y);
     if let Some(txt) = fin {
         let hl = pasos.last().is_some_and(PasoFlujo::resaltado);
-        y += SEP_FLUJO;
-        ancho = ancho.max(pildora(c, x, y, txt, hl));
-        y += 30.0;
+        let w = (c.ancho_texto(txt, 10.5) + 24.0).max(96.0);
+        dibujar_bloque(c, tinta, x, y, w, txt, None, hl);
+        ancho = ancho.max(w);
+        y += ALTO_BLOQUE;
     }
     (x + ancho + 6.0, y + 4.0)
 }

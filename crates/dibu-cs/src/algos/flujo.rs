@@ -1556,6 +1556,7 @@ pub(super) fn render_flowchart(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Erro
             sin_valores,
             inicio.as_deref(),
             fin.as_deref(),
+            b.get("monochrome").is_some_and(es_truthy),
         ));
     }
     let m = medir_lista_flujo(&pasos, &c.typography);
