@@ -1,0 +1,35 @@
+# Fixtures de la fase 11 (diagramas de flujo): claves que la referencia de alucarD no implementa,
+# por eso no van en diagramas_cs.yaml, que se compara en paridad.
+- id: flowchart-resaltado-camino
+  type: flowchart
+  title: "camino resaltado: b == 0 → return None"
+  start: 'dividir_seguro(a, b)'
+  end: 'Fin de la función'
+  steps:
+    - if: 'b == 0'
+      highlight: true
+      then:
+        - return: 'None'
+          highlight: true
+    - return: 'a / b'
+- id: flowchart-blockly-hijitus
+  type: flowchart
+  title: "estilo Blockly: pilas de bloques de hijitus"
+  style: blockly
+  steps:
+    - {io: "leer n"}
+    - "i = 0"
+    - while: "i < n"
+      do:
+        - if: "par(i)"
+          then: ["s = s + i"]
+          else: ["s = s - i"]
+        - "i = i + 1"
+    - try: ["x = int(entrada)"]
+      except:
+        - matches: ValueError
+          do: ["x = 0"]
+      finally: ["cerrar()"]
+    - doWhile: "i < 3"
+      do: ["procesar(i)"]
+    - return: "s"

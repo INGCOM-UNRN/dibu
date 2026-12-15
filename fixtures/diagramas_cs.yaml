@@ -593,6 +593,16 @@
     - "max = v[0]"
     - while: "i < n"
       do: ["i = i + 1"]
+- id: flowchart-retornos-por-lado
+  type: flowchart
+  title: "return a la izquierda y a la derecha, sin cruces"
+  start: 'dividir_seguro(a, b)'
+  end: 'Fin de la función'
+  steps:
+    - if: 'b == 0'
+      then:
+        - return: 'None'
+    - return: 'a / b'
 - id: cost-table-simple
   type: cost_table
   lines:
