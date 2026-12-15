@@ -367,3 +367,119 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 - **10.2 (`P3`, ✅) Fuzzing / property-based testing y límites anti-DoS:**
   - `11.000` casos aleatorios determinísticos sin pánicos ni OOM en `crates/dibu-core/tests/fuzz_propiedades.rs` (`4.000` sobre `leer_documento_con_span`/`expandir_documento` + `3.500` sobre `apilar_svgs`) y `crates/dibu-math/tests/fuzz_expr.rs` (`3.500` sobre `dibu_math::expr`).
   - Cuotas explícitas anti-DoS implementadas y testeadas: `MAX_BLOQUES_EXPANDIDOS = 256` en `crates/dibu-core/src/composicion.rs` y `MAX_INPUT_BYTES = 2 MiB` en `crates/dibu-wasm/src/lib.rs`.
+
+---
+
+### Fase 11 — Diagramas de flujo: estilo Blockly, caminos resaltados, cruces y errores en Myst — ✅ Implementado (con alcance acotado)
+
+> **Origen:** notas de revisión sobre `flowchart` (`crates/dibu-cs/src/algos/flujo.rs`), expandidas antes de implementarlas. Las claves nuevas siguen la convención de dibu (inglés, como `blankValues` o `inkSaver`): `style`, `highlight` y `side`.
+>
+> **Medido antes de cambiar nada:** el diagrama de ejemplo del pedido (`11.4`) renderizaba con **`2` cruces**: (a) el carril de `return None` (`y≈480`) cortaba la rama `No` (`x≈610`); (b) el carril de `return a / b` (`y≈710`) cortaba el carril de `return None` (`x≈637`).
+>
+> **Estado final:** el mismo ejemplo renderiza con **`0` cruces** (test `flujo_ejemplo_dividir_seguro_sin_cruces`).
+
+#### 11.1 Diagrama de flujo con estilo Blockly (alineado con hijitus) — ✅
+
+- **Pedido original:** "Implementar un diagrama de flujo 'blockly' alineado con los bloques disponibles de hijitus, para poder mostrar estáticamente diagramas de este tipo."
+- **Causa raíz:** `flowchart` sólo dibujaba la notación clásica (rombos, cajas y flechas). En hijitus los algoritmos son bloques con rótulos Python (`if b == 0:`, `return None`), y el diagrama estático no se parecía a lo que el alumno resuelve.
+- **Solución implementada:** `style: blockly` en `flowchart` (`crates/dibu-cs/src/algos/flujo_blockly.rs`).
+  - Tonos de `hijitus/src/blocks/palette.ts`, por tipo de bloque de hijitus: control `210` (`py_if`, `py_while`, `py_for`, `py_try`, `break`, `continue`), funciones `290` (`py_return`), variables `330` (`py_assign`, detectada por `=` que no es `==`, `<=`, `>=`, `!=`), y E/S `30` (`py_expr`: una llamada usada como sentencia, como `print(...)`, y las entradas). Color final con `S = 0,45` y `V = 0,50`, con el mismo cálculo que `hsvToHex`.
+  - `if`/`else`, `while`, `try`/`except`/`else`/`finally` son bloques en C con su rótulo Python. `do … while` se dibuja como `while True:` con un `if not (cond): break` al final.
+  - Sin flechas, no hay cruces. `start` y `end` son píldoras, como en el estilo clásico.
+- **Checkpoints verificados:**
+  - El ejemplo del pedido con `style: blockly` no tiene `data-arista` ni `<line>` (test `flujo_blockly_pilas_con_rotulos_python_y_colores_de_hijitus`).
+  - Los colores coinciden con `hsvToHex` (test `colores_de_hijitus`).
+  - `try` con `except`/`finally` y `do … while` tienen sus rótulos (test `flujo_blockly_try_y_do_while_con_rotulos_python`).
+  - Sin `style`, los diagramas no cambian: pasan los tests de paridad de `dibu-cs` y `docs/manual/generar.py --verificar`.
+- **Fuera de alcance por ahora:** `propagate` no se dibuja en este estilo → tarea `12.2`.
+- **Revisión (segunda pasada):** una llamada como sentencia pasó de funciones (`290`) a E/S (`30`), como `py_expr` en hijitus. Test `flujo_blockly_llamada_es_de_entrada_salida_como_en_hijitus`.
+
+#### 11.2 Resaltar un camino en el diagrama de flujo — ✅
+
+- **Pedido original:** "Incluir una forma de 'resaltar un camino' en diagramas de flujo."
+- **Causa raíz:** no había forma de señalar la secuencia de pasos que recorre un caso concreto (por ejemplo, `b == 0`). El docente tenía que marcarla a mano o duplicar el diagrama.
+- **Solución implementada:** `highlight: true` en un paso (texto, `if`, `while`, `for`, `doWhile`, `break`, `continue`, `return`).
+  - Un paso resaltado usa el relleno `fill_highlight` y el trazo de acento de 2,6 px (clase `resaltado` en el SVG).
+  - Un conector se resalta si **ambos** extremos lo están. Para la entrada a una rama, el extremo es el rombo y el primer paso de la rama. Para el cierre de una rama, el último paso de la rama y el rombo.
+  - Una rama vacía **no** se resalta: no se sabe si es la que se recorre.
+  - El inicio se resalta si lo está el primer paso; el fin, si lo está el último paso de primer nivel o algún `return` que llega a él.
+  - Un `return` resaltado resalta su carril. En `style: blockly`, el bloque resaltado tiene borde de acento.
+- **Checkpoints verificados:**
+  - El ejemplo `if b == 0 → return None` con `highlight` en el `if` y en el `return` marca 7 elementos (test `flujo_resaltado_marca_solo_el_camino`).
+  - Sin `highlight`, el SVG no cambia (paridad de los tests existentes).
+  - `highlight` con un valor que no es booleano es un error de lectura (test `flujo_errores_de_estilo_highlight_y_side`).
+- **Fuera de alcance por ahora:** `try` no se resalta (`highlight` se ignora) → tarea `12.1`.
+
+#### 11.3 Mejor reporte de errores en la integración con Myst — ✅
+
+- **Pedido original:** "Mejorar el reporte de errores en la integración con Myst."
+- **Causa raíz (medida):**
+  - `dibu-wasm` (`render_md`) devolvía `line`/`column` relativos al cuerpo del bloque, sin decir qué bloque del documento falla ni de qué tipo.
+  - `dibu-myst` (`nodoDiagrama`) mostraba esa línea como si fuera la del Markdown: la línea `3` del YAML aparecía como `línea 3` del `.md`.
+  - `nodoError` mostraba el cuerpo entero del bloque, no el contexto del error.
+  - `validarYReportar` descartaba en silencio el `error` de `validar`.
+- **Solución implementada:**
+  - `dibu-wasm`: los errores de `render`/`render_md` agregan `bloque` (1-based), `tipo` y `bloques` (cantidad). `render_md` identifica el primer bloque que no dibuja por sí solo.
+  - `dibu-myst`: `mensajeDeError` convierte la línea del cuerpo en línea del Markdown (la valla o la directiva más el desplazamiento) y dice `bloque 2 de 3 (no_existe)`. El nodo de error muestra las líneas alrededor del error. Un `validar` con error se reporta.
+- **Checkpoints verificados:**
+  - `crates/dibu-wasm`: `render_md` con tres bloques y el segundo inválido reporta `bloque: 2`, `tipo` y `bloques: 3` (test `render_y_errores`).
+  - `dibu-myst/pruebas/plugin.test.mjs`: un bloque en la línea 3 de una valla en la línea 4 se reporta en la línea 7 del Markdown, como `bloque 2 de 2 (no_existe)` (test `un error dice qué bloque falla…`).
+  - El motor WebAssembly se recompiló para estas pruebas (`cargo build --profile wasm -p dibu-wasm --target wasm32-unknown-unknown`). `wasm-opt` no está instalado, así que el `dibu.wasm` de `dist/` del plugin no se regeneró.
+- **Pendiente:** el `dibu-myst` real (mystmd) no se probó con un sitio completo; las pruebas usan árboles mdast armados a mano.
+
+#### 11.4 Reducir los cruces del diagrama de flujo — ✅
+
+- **Pedido original:** "Este diagrama tiene muchos cruces" (diagrama de `dividir_seguro`), con la nota: "Explora soluciones posibles para su mitigación; quizás, un 'hint' sobre el lado del que conecta o sale."
+- **Causa raíz (medida):**
+  - Todos los `return` salían por un carril a la derecha del diagrama, aunque estuvieran en la rama `Sí` de la izquierda: su carril cruzaba la rama `No`.
+  - El orden de los carriles era el inverso del necesario: el `return` de arriba quedaba por dentro, y su tramo horizontal cortaba el vertical del de abajo.
+- **Solución implementada:**
+  1. **Lado automático:** un `return` sale por la izquierda si su caja queda a la izquierda del eje del diagrama. Para saberlo se hace una pasada de prueba en un lienzo descartable (las posiciones relativas no cambian al mover el eje) y el margen izquierdo se reserva sólo si hay carriles a la izquierda.
+  2. **Orden de carriles:** los de arriba van por fuera, los de abajo por dentro. Ningún tramo horizontal corta el vertical de un carril más alto.
+  3. **Hint:** `side: left` o `side: right` en un `return` fuerza el lado.
+- **Checkpoints verificados:**
+  - El ejemplo del pedido renderiza con `0` cruces (test geométrico `flujo_ejemplo_dividir_seguro_sin_cruces`, que compara los segmentos de `<line>` y `<path fill="none">`).
+  - `side: right` en el `return` de la rama izquierda reproduce el cruce, y `side: left` da el mismo diagrama que el automático (test `flujo_side_explicito_gana_sobre_el_automatico`).
+  - Cambió `docs/manual/estructuras/algoritmos/img/ks_cs_flowchart_return_blank.svg`: ese diagrama tiene `return` a los dos lados, y el resultado tiene un cruce menos (el de la vuelta del lazo, que es inherente).
+- **Límites conocidos (pasan a la fase 12):**
+  - Un carril que sale de un lazo puede cruzar la vuelta de ese mismo lazo → tarea `12.4`.
+  - `break` y `continue` no tienen hint de lado → tarea `12.3`.
+
+---
+
+### Fase 12 — Pendientes de la fase 11 (diagramas de flujo)
+
+> **Origen:** lo que quedó fuera de alcance al cerrar la fase 11. Cada tarea se expande con el mismo formato (causa raíz → solución → checkpoint) y se implementa por separado.
+
+#### 12.1 Resaltar un `try` en el diagrama de flujo
+
+- **Causa raíz:** `dibujar_try` no recibe el indicador de `highlight`: la región del `try`, sus `except` y sus conectores se dibujan siempre con el color normal, y el `highlight` sobre un `try` se ignora en silencio.
+- **Solución:** pasar `resaltar` a `dibujar_try` y `region_try`. Resaltar el marco de la región y su rótulo, y los conectores de entrada y salida del `try` según la regla de la fase 11 (un extremo resaltado con el otro resaltado). Los `except` se resaltan sólo si su propio `do` lo está.
+- **Checkpoints:**
+  - Un `try` con `highlight: true` y su `except` resaltado produce `class="resaltado"` en el marco y en el conector de entrada.
+  - Sin `highlight`, el SVG de los `try` existentes (fixtures de `dibu-cs`) no cambia.
+
+#### 12.2 `propagate` en el estilo Blockly
+
+- **Causa raíz:** `propagate: true` (una excepción no capturada que sigue hacia afuera) no tiene representación en `style: blockly`; el diagrama lo omite.
+- **Solución:** cuando `propagate` es verdadero, agregar después del bloque `try` un bloque `raise` de la categoría de control (`210`), como `py_raise` en hijitus si existe; si no existe, documentarlo y usar el texto `raise`.
+- **Checkpoints:**
+  - Un `try` con `propagate: true` en `style: blockly` produce un bloque con el texto `raise`, después del `try`.
+  - Sin `propagate`, el diagrama no cambia.
+
+#### 12.3 Hint de lado (`side`) para `break` y `continue`
+
+- **Causa raíz:** los carriles de `break` y `continue` se dibujan siempre a la derecha del lazo (`lazo.carril`). Si un `break` está en una rama izquierda del lazo, su carril puede cruzar la rama derecha del mismo lazo, y no hay forma de elegir el lado.
+- **Solución:** aceptar `side` en `break` y `continue`, con la misma regla que `return` (lado automático por posición, `side` lo fuerza). Un carril a la izquierda del lazo reserva ancho a la izquierda, con el mismo orden de carriles de `11.4`.
+- **Checkpoints:**
+  - Un `break` en la rama izquierda de un lazo, con `side: left`, no cruza la rama derecha (test de cruces de `dibu-cs`).
+  - Un `side` sobre un paso que no es salto da error (test de lectura).
+
+#### 12.4 Carril de `return` que cruza la vuelta de un lazo
+
+- **Causa raíz (medida en `ks_cs_flowchart_return_blank.svg`):** la vuelta de un lazo (`camino` de `x - m.izq + 4`) baja por todo el cuerpo del lazo, y un `return` dentro del lazo que sale por la izquierda cruza esa vuelta. Con el lado automático de `11.4`, el cruce cambia de lugar, pero no desaparece.
+- **Solución a explorar:** enrutar la vuelta del lazo por el lado derecho cuando el lazo tiene un `return` a la izquierda, o desplazar el carril del `return` por debajo de la vuelta. Antes de implementar, comparar las dos opciones en los diagramas del manual y elegir la de menos cruces.
+- **Checkpoints:**
+  - `ks_cs_flowchart_return_blank` renderiza con 0 cruces, o con la cantidad mínima documentada si no es posible llegar a 0.
+  - Los diagramas sin `return` dentro de un lazo no cambian (paridad de fixtures).
+
