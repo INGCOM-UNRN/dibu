@@ -5,9 +5,10 @@
 Arma el diagrama de flujo a partir de la estructura del algoritmo: pasos, entradas y salidas,
 condicionales y ciclos anidados. Cada paso con `blank: true` sale vacío para completar.
 
-Los saltos van a su destino por un carril a la derecha: `break` a la salida del lazo más
-interno, `continue` a su condición y `return` al fin; después de un salto no hay arista hacia
-el paso siguiente. Un `try` dibuja su región, los `except` a la derecha (a los que se llega con
+Los saltos van a su destino por un carril lateral: `break` a la salida del lazo más interno,
+`continue` a su condición y `return` al fin. Un `return` sale por el lado del diagrama en el que
+está (a la izquierda si queda en una rama de la izquierda), para no cruzar otras ramas; con
+`side` se elige el lado a mano. Después de un salto no hay arista hacia el paso siguiente. Un `try` dibuja su región, los `except` a la derecha (a los que se llega con
 flechas con guiones, las excepcionales), el `else` en el camino sin excepción y el `finally`,
 al que llegan todos los caminos; con `propagate: true`, una excepción no capturada pasa por
 el `finally` y se propaga.
@@ -17,10 +18,11 @@ el `finally` y se propaga.
 | Campo | Tipo | Valores y valor por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `flowchart` | Obligatorio. |
-| `steps` | lista |  | Los pasos: un texto, `{io}` (entrada o salida), `{step}`, `{if, then, else}`, `{while, do}`, `{for, do}`, `{doWhile, do}` (el cuerpo antes de la condición), `{break: true}`, `{continue: true}`, `{return: expresión}` o `{try, except, else, finally, propagate}`; cada uno con `blank`. |
+| `steps` | lista |  | Los pasos: un texto, `{io}` (entrada o salida), `{step}`, `{if, then, else}`, `{while, do}`, `{for, do}`, `{doWhile, do}` (el cuerpo antes de la condición), `{break: true}`, `{continue: true}`, `{return: expresión}` o `{try, except, else, finally, propagate}`; cada uno con `blank`, `highlight` y, sólo en `return`, `side`. |
 | `start` | texto |  | Rótulo del inicio (por omisión `Inicio`); `false` lo quita. |
 | `end` | texto |  | Rótulo del fin (por omisión `Fin`); `false` lo quita. |
 | `blankValues` | sí/no |  | Deja en blanco el texto de todos los pasos. |
+| `style` | texto | `blockly` | `blockly`: dibuja el algoritmo como pilas de bloques de hijitus (rótulos Python, colores de sus categorías, sin flechas). Por omisión, el diagrama clásico. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -156,6 +158,10 @@ steps:
 
 ## Notas
 
+- `highlight: true` en un paso lo marca como parte de un camino: el paso y los conectores entre pasos marcados se dibujan con el color de acento. Una rama vacía no se resalta, porque no se sabe si es la que se recorre.
+- `side: left` o `side: right` en un `return` elige el lado del diagrama por el que sale su carril; por omisión, sale por el lado en el que está. Sólo se usa en `return`.
+- `style` distinto de `blockly` es un error. `highlight` acepta sólo `true`/`false`, y `side` acepta sólo `left`/`right`.
+- En `style: blockly`, `propagate` no se dibuja, y el `highlight` de un `try` se ignora.
 - `break` y `continue` fuera de un lazo, y `return` sin el fin del diagrama (`end: false`), son errores.
 - `try`: `except` es una lista de `{matches, do}` (`matches` es un tipo, una lista de tipos o nada); `else` necesita algún `except`, y un `try` necesita `except` o `finally`.
 - Por ahora, un salto dentro de un `try` o un `try` dentro de otro no se dibujan.

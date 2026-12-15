@@ -1777,7 +1777,7 @@
      "tipo": "lista",
      "valores": [],
      "defecto": null,
-     "descripcion": "Los pasos: un texto, `{io}` (entrada o salida), `{step}`, `{if, then, else}`, `{while, do}`, `{for, do}`, `{doWhile, do}` (el cuerpo antes de la condición), `{break: true}`, `{continue: true}`, `{return: expresión}` o `{try, except, else, finally, propagate}`; cada uno con `blank`."
+     "descripcion": "Los pasos: un texto, `{io}` (entrada o salida), `{step}`, `{if, then, else}`, `{while, do}`, `{for, do}`, `{doWhile, do}` (el cuerpo antes de la condición), `{break: true}`, `{continue: true}`, `{return: expresión}` o `{try, except, else, finally, propagate}`; cada uno con `blank`, `highlight` y, sólo en `return`, `side`."
     },
     "start": {
      "tipo": "texto",
@@ -1796,6 +1796,14 @@
      "valores": [],
      "defecto": null,
      "descripcion": "Deja en blanco el texto de todos los pasos."
+    },
+    "style": {
+     "tipo": "texto",
+     "valores": [
+      "blockly"
+     ],
+     "defecto": null,
+     "descripcion": "`blockly`: dibuja el algoritmo como pilas de bloques de hijitus (rótulos Python, colores de sus categorías, sin flechas). Por omisión, el diagrama clásico."
     }
    },
    "aceptados": [],
