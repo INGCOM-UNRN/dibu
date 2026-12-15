@@ -546,6 +546,12 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
                 valores: &[],
                 defecto: None,
             },
+            CampoEsquema {
+                nombre: "style",
+                tipo: TipoValor::Texto,
+                valores: &["blockly"],
+                defecto: None,
+            },
         ],
         aceptados: &[],
     },

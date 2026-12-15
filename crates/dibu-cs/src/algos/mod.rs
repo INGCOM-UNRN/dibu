@@ -35,6 +35,7 @@ pub fn registrar(reg: &mut Registro) {
 mod complejidad;
 mod estructura;
 mod flujo;
+mod flujo_blockly;
 mod tablas;
 
 use complejidad::*;

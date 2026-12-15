@@ -1200,3 +1200,200 @@ fn solver_cost_table_resuelve_filas_y_blancos_sin_svg() {
     assert_eq!(m.filas[1], vec!["2", "for i in range(n):", "", "n + 1"]);
     assert_eq!(m.total_texto.as_deref(), Some("T(n) = c1 + c2*(n+1)"));
 }
+
+// ---------------------------------------------------------------------------
+// Diagrama de flujo: cruces, resaltado, estilo Blockly y errores de lectura
+// ---------------------------------------------------------------------------
+
+fn atributo<'a>(etiqueta: &'a str, nombre: &str) -> Option<&'a str> {
+    let clave = format!("{nombre}=\"");
+    let ini = etiqueta.find(&clave)? + clave.len();
+    let fin = etiqueta[ini..].find('"')?;
+    Some(&etiqueta[ini..ini + fin])
+}
+
+/// Cada conector del SVG como una polilínea: los `<line>` y los `<path fill="none">`.
+fn polilineas_conectores(svg: &str) -> Vec<Vec<(f64, f64)>> {
+    let mut out = Vec::new();
+    for etiqueta in svg.split('<').skip(1) {
+        let etiqueta = etiqueta.split('>').next().unwrap_or("");
+        if etiqueta.starts_with("line ") {
+            let num = |n: &str| atributo(etiqueta, n).and_then(|v| v.parse::<f64>().ok());
+            if let (Some(x1), Some(y1), Some(x2), Some(y2)) =
+                (num("x1"), num("y1"), num("x2"), num("y2"))
+            {
+                out.push(vec![(x1, y1), (x2, y2)]);
+            }
+        } else if etiqueta.starts_with("path ") && atributo(etiqueta, "fill") == Some("none") {
+            let Some(d) = atributo(etiqueta, "d") else {
+                continue;
+            };
+            let nums: Vec<f64> = d
+                .split_whitespace()
+                .filter_map(|t| t.parse::<f64>().ok())
+                .collect();
+            out.push(
+                (0..nums.len() / 2)
+                    .map(|i| (nums[2 * i], nums[2 * i + 1]))
+                    .collect(),
+            );
+        }
+    }
+    out
+}
+
+/// Cuántos pares de segmentos ortogonales de conectores distintos se cortan en el interior de
+/// ambos. Los que sólo se tocan en un extremo (llegadas al mismo terminal) no cuentan.
+fn contar_cruces(svg: &str) -> usize {
+    let polis = polilineas_conectores(svg);
+    let eps = 0.5;
+    let mut n = 0;
+    for (i, a) in polis.iter().enumerate() {
+        for b in polis.iter().skip(i + 1) {
+            for sa in a.windows(2) {
+                for sb in b.windows(2) {
+                    let h_a = (sa[0].1 - sa[1].1).abs() < 1e-6 && (sa[0].0 - sa[1].0).abs() > eps;
+                    let v_b = (sb[0].0 - sb[1].0).abs() < 1e-6 && (sb[0].1 - sb[1].1).abs() > eps;
+                    let h_b = (sb[0].1 - sb[1].1).abs() < 1e-6 && (sb[0].0 - sb[1].0).abs() > eps;
+                    let v_a = (sa[0].0 - sa[1].0).abs() < 1e-6 && (sa[0].1 - sa[1].1).abs() > eps;
+                    let (horiz, vert) = if h_a && v_b {
+                        (sa, sb)
+                    } else if h_b && v_a {
+                        (sb, sa)
+                    } else {
+                        continue;
+                    };
+                    let (hx0, hx1) = (horiz[0].0.min(horiz[1].0), horiz[0].0.max(horiz[1].0));
+                    let (vy0, vy1) = (vert[0].1.min(vert[1].1), vert[0].1.max(vert[1].1));
+                    let (x, y) = (vert[0].0, horiz[0].1);
+                    if x > hx0 + eps && x < hx1 - eps && y > vy0 + eps && y < vy1 - eps {
+                        n += 1;
+                    }
+                }
+            }
+        }
+    }
+    n
+}
+
+fn ejemplo_dividir_seguro(extra_return: Value, estilo: Option<&str>) -> Value {
+    let mut v = json!({
+        "type": "flowchart",
+        "start": "dividir_seguro(a, b)",
+        "end": "Fin de la función",
+        "steps": [
+            {"if": "b == 0", "then": [ {"return": "None"} ]},
+            {"return": "a / b"}
+        ]
+    });
+    if let Some(e) = estilo {
+        v["style"] = json!(e);
+    }
+    if let Some(r) = extra_return.as_str() {
+        v["steps"][0]["then"][0]["side"] = json!(r);
+    }
+    v
+}
+
+#[test]
+fn flujo_ejemplo_dividir_seguro_sin_cruces() {
+    let svg = render_val(ejemplo_dividir_seguro(Value::Null, None), true).unwrap();
+    assert_eq!(
+        contar_cruces(&svg),
+        0,
+        "el ejemplo del pedido no debe cruzar conectores"
+    );
+}
+
+#[test]
+fn flujo_side_explicito_gana_sobre_el_automatico() {
+    // Forzar a la derecha el return de la rama izquierda reproduce el cruce con la rama `No`.
+    let svg = render_val(ejemplo_dividir_seguro(json!("right"), None), true).unwrap();
+    assert!(contar_cruces(&svg) > 0);
+    // Y `side: left` da el mismo diagrama que el automático.
+    // (Se comparan los trazos: el identificador de los marcadores depende del contenido.)
+    let trazos = |svg: &str| -> Vec<String> {
+        svg.split(" d=\"")
+            .skip(1)
+            .map(|t| t.split('"').next().unwrap_or("").to_string())
+            .collect()
+    };
+    let auto = render_val(ejemplo_dividir_seguro(Value::Null, None), true).unwrap();
+    let izq = render_val(ejemplo_dividir_seguro(json!("left"), None), true).unwrap();
+    assert_eq!(trazos(&auto), trazos(&izq));
+}
+
+#[test]
+fn flujo_resaltado_marca_solo_el_camino() {
+    let mut v = ejemplo_dividir_seguro(Value::Null, None);
+    v["steps"][0]["highlight"] = json!(true);
+    v["steps"][0]["then"][0]["highlight"] = json!(true);
+    let svg = render_val(v, true).unwrap();
+    // Nodos: el rombo, `return None`, el inicio y el fin. Conectores: el inicio → rombo, la
+    // rama `Sí` y el carril de `return None`. La rama `No` (vacía en el `if`) no se resalta.
+    assert_eq!(svg.matches("class=\"resaltado\"").count(), 7);
+    let sin = render_val(ejemplo_dividir_seguro(Value::Null, None), true).unwrap();
+    assert!(!sin.contains("class=\"resaltado\""));
+}
+
+#[test]
+fn flujo_blockly_pilas_con_rotulos_python_y_colores_de_hijitus() {
+    let svg = render_val(ejemplo_dividir_seguro(Value::Null, Some("blockly")), true).unwrap();
+    assert!(!svg.contains("data-arista") && !svg.contains("<line"));
+    let textos = extraer_textos(&svg);
+    assert!(textos.contains(&"if b == 0:".to_string()));
+    assert!(textos.contains(&"return None".to_string()));
+    assert!(svg.contains("#466380"), "control (210) de palette.ts");
+    assert!(svg.contains("#764680"), "funciones (290) de palette.ts");
+    assert_eq!(contar_cruces(&svg), 0);
+}
+
+#[test]
+fn flujo_blockly_llamada_es_de_entrada_salida_como_en_hijitus() {
+    // `py_expr` (una llamada como sentencia) va en la categoría E/S (30); `py_assign`, en variables.
+    let v = json!({"type": "flowchart", "style": "blockly", "steps": ["procesar(i)", "x = 1"]});
+    let svg = render_val(v, true).unwrap();
+    assert!(svg.contains("#806346"), "llamada en E/S (30)");
+    let variables = super::flujo_blockly::hsv_a_hex(330.0, 0.45, 0.5);
+    assert!(svg.contains(&variables), "asignación en variables (330)");
+}
+
+#[test]
+fn flujo_blockly_try_y_do_while_con_rotulos_python() {
+    let v = json!({
+        "type": "flowchart",
+        "style": "blockly",
+        "steps": [
+            {"try": ["x = int(entrada)"], "except": [{"matches": "ValueError", "do": ["x = 0"]}], "finally": ["cerrar()"]},
+            {"doWhile": "i < 3", "do": ["procesar(i)"]}
+        ]
+    });
+    let svg = render_val(v, true).unwrap();
+    let textos = extraer_textos(&svg);
+    for esperado in [
+        "try:",
+        "except ValueError:",
+        "finally:",
+        "while True:",
+        "if not (i < 3): break",
+    ] {
+        assert!(textos.contains(&esperado.to_string()), "falta {esperado}");
+    }
+}
+
+#[test]
+fn flujo_errores_de_estilo_highlight_y_side() {
+    let base = || ejemplo_dividir_seguro(Value::Null, None);
+    let mut v = base();
+    v["style"] = json!("neon");
+    assert!(render_val(v, true).is_err());
+    let mut v = base();
+    v["steps"][1]["highlight"] = json!("si");
+    assert!(render_val(v, true).is_err());
+    let mut v = base();
+    v["steps"][0]["side"] = json!("left");
+    assert!(render_val(v, true).is_err(), "side sólo en return");
+    let mut v = base();
+    v["steps"][0]["then"][0]["side"] = json!("arriba");
+    assert!(render_val(v, true).is_err());
+}
