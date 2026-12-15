@@ -33,3 +33,15 @@
     - doWhile: "i < 3"
       do: ["procesar(i)"]
     - return: "s"
+- id: flowchart-blockly-monocromo
+  type: flowchart
+  title: "estilo Blockly en blanco y negro"
+  style: blockly
+  monochrome: true
+  start: 'dividir_seguro(a, b)'
+  end: 'Fin de la función'
+  steps:
+    - if: 'b == 0'
+      then:
+        - return: 'None'
+    - return: 'a / b'
