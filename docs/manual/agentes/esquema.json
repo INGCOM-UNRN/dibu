@@ -1804,6 +1804,12 @@
      ],
      "defecto": null,
      "descripcion": "`blockly`: dibuja el algoritmo como pilas de bloques de hijitus (rótulos Python, colores de sus categorías, sin flechas). Por omisión, el diagrama clásico."
+    },
+    "monochrome": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Con `style: blockly`, dibuja los bloques en blanco y negro (sin los colores de hijitus)."
     }
    },
    "aceptados": [],

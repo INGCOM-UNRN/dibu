@@ -552,6 +552,7 @@ flowchart:
     end: Rótulo del fin (por omisión `Fin`); `false` lo quita.
     blankValues: Deja en blanco el texto de todos los pasos.
     style: '`blockly`: dibuja el algoritmo como pilas de bloques de hijitus (rótulos Python, colores de sus categorías, sin flechas). Por omisión, el diagrama clásico.'
+    monochrome: 'Con `style: blockly`, dibuja los bloques en blanco y negro (sin los colores de hijitus).'
   notas:
     - "`highlight: true` en un paso lo marca como parte de un camino: el paso y los conectores entre pasos marcados se dibujan con el color de acento. Una rama vacía no se resalta, porque no se sabe si es la que se recorre."
     - "`side: left` o `side: right` en un `return` elige el lado del diagrama por el que sale su carril; por omisión, sale por el lado en el que está. Sólo se usa en `return`."

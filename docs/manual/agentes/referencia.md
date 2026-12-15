@@ -1714,6 +1714,7 @@ el `finally` y se propaga.
 | `end` | texto |  | Rótulo del fin (por omisión `Fin`); `false` lo quita. |
 | `blankValues` | sí/no |  | Deja en blanco el texto de todos los pasos. |
 | `style` | texto | `blockly` | `blockly`: dibuja el algoritmo como pilas de bloques de hijitus (rótulos Python, colores de sus categorías, sin flechas). Por omisión, el diagrama clásico. |
+| `monochrome` | sí/no |  | Con `style: blockly`, dibuja los bloques en blanco y negro (sin los colores de hijitus). |
 
 **Modo ejercicio:** Campos: `blankValues`.
 
