@@ -2,13 +2,13 @@
 
 # Referencia de los tipos de dibu
 
-Los 80 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
+Los 81 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
 
 - **Estructuras de datos y algoritmos**: [`array`](#array), [`matrix`](#matrix), [`linked_list`](#linked_list), [`stack`](#stack), [`queue`](#queue), [`call_stack`](#call_stack), [`call_tree`](#call_tree), [`scopes`](#scopes), [`struct`](#struct), [`byte_layout`](#byte_layout), [`object_heap`](#object_heap), [`adt`](#adt), [`tree`](#tree), [`heap`](#heap), [`avl`](#avl), [`bplus_tree`](#bplus_tree), [`hash_table`](#hash_table), [`complexity`](#complexity), [`flowchart`](#flowchart), [`cost_table`](#cost_table), [`trace_table`](#trace_table), [`dp_table`](#dp_table), [`dijkstra`](#dijkstra), [`turing`](#turing)
 - **Sistemas de computación**: [`truth_table`](#truth_table), [`karnaugh`](#karnaugh), [`logic_circuit`](#logic_circuit), [`pipeline`](#pipeline), [`ieee754`](#ieee754), [`cache`](#cache), [`cpu_scheduling`](#cpu_scheduling), [`page_table`](#page_table), [`page_replacement`](#page_replacement), [`subnetting`](#subnetting), [`transaction_schedule`](#transaction_schedule)
 - **Control de procesos**: [`block_diagram`](#block_diagram), [`time_response`](#time_response), [`bode`](#bode), [`nyquist`](#nyquist), [`pole_zero`](#pole_zero), [`root_locus`](#root_locus), [`instrumentation`](#instrumentation), [`ladder`](#ladder), [`grafcet`](#grafcet), [`cause_effect`](#cause_effect), [`loop_diagram`](#loop_diagram), [`single_line`](#single_line), [`fault_tree`](#fault_tree), [`attack_tree`](#attack_tree), [`ics_zone`](#ics_zone)
 - **Química**: [`molecule`](#molecule), [`vsepr`](#vsepr), [`orbitals`](#orbitals), [`unit_cell`](#unit_cell), [`reaction`](#reaction), [`energy_profile`](#energy_profile), [`kinetics`](#kinetics), [`phase_diagram`](#phase_diagram), [`heating_curve`](#heating_curve), [`titration`](#titration), [`speciation`](#speciation), [`spectrum`](#spectrum), [`galvanic_cell`](#galvanic_cell), [`latimer`](#latimer), [`frost`](#frost), [`newman`](#newman), [`chair`](#chair), [`fischer`](#fischer), [`crystal_field`](#crystal_field), [`complex`](#complex), [`born_haber`](#born_haber)
-- **Matemática aplicada**: [`signal`](#signal), [`convolution`](#convolution), [`fourier`](#fourier), [`sampling`](#sampling), [`distribution`](#distribution), [`venn`](#venn), [`circuit`](#circuit), [`phasor`](#phasor)
+- **Matemática aplicada**: [`signal`](#signal), [`convolution`](#convolution), [`fourier`](#fourier), [`sampling`](#sampling), [`distribution`](#distribution), [`venn`](#venn), [`number_line`](#number_line), [`circuit`](#circuit), [`phasor`](#phasor)
 - **Láminas de página completa**: [`process`](#process)
 
 <a id="array"></a>
@@ -1822,6 +1822,7 @@ steps:
 - `side: left` o `side: right` en un `return` elige el lado del diagrama por el que sale su carril; por omisión, sale por el lado en el que está. En `break` y `continue` elige el lado por el que sale del lazo; por omisión, sale por la derecha. Con `side: left`, el salto entra a la salida o a la condición del lazo por la izquierda. Sólo se usa en `return`, `break` y `continue`.
 - `style` distinto de `blockly` es un error. `highlight` acepta sólo `true`/`false`, y `side` acepta sólo `left`/`right`.
 - En `style: blockly`, `propagate: true` agrega un `raise` después del `try`. Un `try` con `highlight: true` resalta su marco y los conectores entre sus partes marcadas.
+- Un `for` con forma `VARS in ITERABLE` (o `en`) o forma explícita `{var, in}` (también `{var, en}`) se dibuja como un hexágono de preparación (`para cada … en …`) con salidas `siguiente` y `terminó` en el estilo clásico, y como `for … in …:` en `style: blockly`. Si el texto no se puede descomponer (por ejemplo, una pregunta manual), en clásico mantiene el rombo con `Sí`/`No` y en `blockly` muestra `for …:`.
 - `break` y `continue` fuera de un lazo, y `return` sin el fin del diagrama (`end: false`), son errores.
 - `try`: `except` es una lista de `{matches, do}` (`matches` es un tipo, una lista de tipos o nada); `else` necesita algún `except`, y un `try` necesita `except` o `finally`.
 - Por ahora, un salto dentro de un `try` o un `try` dentro de otro no se dibujan.
@@ -4823,6 +4824,90 @@ regions:
   B: [2, 4]
   U: [6, 8]
 ```
+
+<a id="number_line"></a>
+
+## `number_line`: Recta numérica
+
+*Matemática aplicada › Recta real e intervalos.* Intervalos, semirrectas, puntos y operaciones entre intervalos sobre la recta real.
+
+Dibuja una o varias rectas numéricas alineadas a la misma escala, con intervalos en notación
+estándar (`[-2, 3)`, `(-inf, 1]`, `[2, +∞)`), puntos marcados y resaltes personalizables en
+color, estilo (`bar`, `band`, `hatch`, `dashed`) y extremos (círculos abiertos/cerrados o
+corchetes/paréntesis).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `range` | lista |  | El rango visible `[desde, hasta]`; si se omite, se calcula de los extremos. |
+| `step` | número |  | El paso entre marcas principales (por omisión automático). |
+| `subticks` | número |  | Cantidad de subdivisiones menores entre marcas principales. |
+| `notation` | texto | `circles`, `brackets` · por defecto `circles` | Estilo de los extremos: `circles` (○/●, por omisión) o `brackets` (`(` `[` `]` `)`). |
+| `label` | texto |  | Rótulo del eje a la derecha (por ejemplo `ℝ` o `x`). |
+| `interval` |  |  | Un único intervalo (cadena o objeto). |
+| `intervals` | lista |  | Lista de intervalos: cadenas (`"[-2, 3)"`, `"(-∞, 1]"`) u objetos `{interval \| from, to, leftOpen, rightOpen, open, color, style, label, layer}`. Estilos: `bar`, `band`, `hatch`, `dashed`. |
+| `points` | lista |  | Puntos marcados: números/expresiones u objetos `{value, label, open, color, position}` (`above` o `below`). |
+| `lines` | lista |  | Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, notation}`. |
+| `rows` |  |  | Alias de `lines`. |
+| `guides` | sí/no |  | Guías verticales punteadas en los extremos entre filas (por omisión sí cuando hay `lines`). |
+| `showNotation` | sí/no |  | Muestra la notación de intervalos formateada a la derecha. |
+| `width` | número |  | Ancho del eje en píxeles (por omisión 520). |
+| `blank` | sí/no |  | Dibuja la recta con su escala pero sin los intervalos ni puntos, para completar. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Recta numérica — intervalos y puntos
+
+```yaml
+type: number_line
+title: Recta numérica — intervalos y puntos
+range: [-5, 6]
+step: 1
+label: "ℝ"
+showNotation: true
+intervals:
+  - { interval: "(-inf, -2]", color: blue, label: "x ≤ −2" }
+  - { interval: "(0, 4)", color: green, style: band, label: "0 < x < 4" }
+points:
+  - { value: -1, label: "−1", color: red }
+  - { value: 5, label: "5", open: true, color: purple }
+```
+
+Ejemplo: Recta numérica — corchetes y rayado
+
+```yaml
+type: number_line
+title: Recta numérica — corchetes y rayado
+range: [-4, 5]
+notation: brackets
+subticks: 2
+intervals:
+  - { interval: "[-3, 1)", color: "#1d4ed8", style: hatch, label: "A" }
+  - { interval: "[2, +inf)", color: amber, style: bar, label: "B" }
+```
+
+Ejemplo: Intersección de intervalos
+
+```yaml
+type: number_line
+title: Intersección de intervalos
+range: [-4, 6]
+step: 1
+showNotation: true
+guides: true
+lines:
+  - label: "A"
+    intervals:
+      - { interval: "[-2, 3)", color: blue, style: hatch }
+  - label: "B"
+    intervals:
+      - { interval: "(0, 5]", color: red, style: hatch }
+  - label: "A ∩ B"
+    intervals:
+      - { interval: "(0, 3)", color: green, style: band }
+```
+
+- Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).
+- Los colores aceptan nombres (`blue`, `red`, `green`, `amber`, `orange`, `purple`, `teal`, `pink`, `gray`, y sus equivalentes en español) o hex (`#rrggbb`).
 
 <a id="circuit"></a>
 

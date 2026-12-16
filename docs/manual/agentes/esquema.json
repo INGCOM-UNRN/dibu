@@ -5668,6 +5668,110 @@
     "type: venn\ntitle: Elementos por región\nsets: [A, B]\nshade: \"A − B\"\nregions:\n  A: [1, 3, 5]\n  \"A,B\": [7, 9]\n  B: [2, 4]\n  U: [6, 8]"
    ]
   },
+  "number_line": {
+   "nombre": "Recta numérica",
+   "para": "Intervalos, semirrectas, puntos y operaciones entre intervalos sobre la recta real.",
+   "area": "Matemática aplicada › Recta real e intervalos",
+   "campos": {
+    "range": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "El rango visible `[desde, hasta]`; si se omite, se calcula de los extremos."
+    },
+    "step": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "El paso entre marcas principales (por omisión automático)."
+    },
+    "subticks": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Cantidad de subdivisiones menores entre marcas principales."
+    },
+    "notation": {
+     "tipo": "texto",
+     "valores": [
+      "circles",
+      "brackets"
+     ],
+     "defecto": "circles",
+     "descripcion": "Estilo de los extremos: `circles` (○/●, por omisión) o `brackets` (`(` `[` `]` `)`)."
+    },
+    "label": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Rótulo del eje a la derecha (por ejemplo `ℝ` o `x`)."
+    },
+    "interval": {
+     "tipo": "",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Un único intervalo (cadena o objeto)."
+    },
+    "intervals": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de intervalos: cadenas (`\"[-2, 3)\"`, `\"(-∞, 1]\"`) u objetos `{interval | from, to, leftOpen, rightOpen, open, color, style, label, layer}`. Estilos: `bar`, `band`, `hatch`, `dashed`."
+    },
+    "points": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Puntos marcados: números/expresiones u objetos `{value, label, open, color, position}` (`above` o `below`)."
+    },
+    "lines": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, notation}`."
+    },
+    "rows": {
+     "tipo": "",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Alias de `lines`."
+    },
+    "guides": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Guías verticales punteadas en los extremos entre filas (por omisión sí cuando hay `lines`)."
+    },
+    "showNotation": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Muestra la notación de intervalos formateada a la derecha."
+    },
+    "width": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Ancho del eje en píxeles (por omisión 520)."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Dibuja la recta con su escala pero sin los intervalos ni puntos, para completar."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: number_line\ntitle: Recta numérica — intervalos y puntos\nrange: [-5, 6]\nstep: 1\nlabel: \"ℝ\"\nshowNotation: true\nintervals:\n  - { interval: \"(-inf, -2]\", color: blue, label: \"x ≤ −2\" }\n  - { interval: \"(0, 4)\", color: green, style: band, label: \"0 < x < 4\" }\npoints:\n  - { value: -1, label: \"−1\", color: red }\n  - { value: 5, label: \"5\", open: true, color: purple }",
+    "type: number_line\ntitle: Recta numérica — corchetes y rayado\nrange: [-4, 5]\nnotation: brackets\nsubticks: 2\nintervals:\n  - { interval: \"[-3, 1)\", color: \"#1d4ed8\", style: hatch, label: \"A\" }\n  - { interval: \"[2, +inf)\", color: amber, style: bar, label: \"B\" }",
+    "type: number_line\ntitle: Intersección de intervalos\nrange: [-4, 6]\nstep: 1\nshowNotation: true\nguides: true\nlines:\n  - label: \"A\"\n    intervals:\n      - { interval: \"[-2, 3)\", color: blue, style: hatch }\n  - label: \"B\"\n    intervals:\n      - { interval: \"(0, 5]\", color: red, style: hatch }\n  - label: \"A ∩ B\"\n    intervals:\n      - { interval: \"(0, 3)\", color: green, style: band }"
+   ]
+  },
   "circuit": {
    "nombre": "Circuito",
    "para": "Redes serie y paralelo con su fuente, impedancia equivalente y corriente.",

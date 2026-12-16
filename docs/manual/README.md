@@ -1,6 +1,6 @@
 # Manual de dibu
 
-dibu dibuja **80 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
+dibu dibuja **81 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
 
 ## Primeros pasos
 
@@ -53,6 +53,7 @@ dibu dibuja **80 tipos** de diagramas educativos como SVG a partir de bloques YA
 
 - **[Señales y sistemas](matematica/senales/README.md)**: [`signal`](matematica/senales/signal.md), [`convolution`](matematica/senales/convolution.md), [`fourier`](matematica/senales/fourier.md), [`sampling`](matematica/senales/sampling.md)
 - **[Probabilidad](matematica/probabilidad/README.md)**: [`distribution`](matematica/probabilidad/distribution.md), [`venn`](matematica/probabilidad/venn.md)
+- **[Recta real e intervalos](matematica/recta/README.md)**: [`number_line`](matematica/recta/number_line.md)
 - **[Circuitos eléctricos](matematica/circuitos/README.md)**: [`circuit`](matematica/circuitos/circuit.md), [`phasor`](matematica/circuitos/phasor.md)
 
 ### [Láminas de página completa](laminas/README.md)
@@ -111,6 +112,7 @@ dibu dibuja **80 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`matrix`](estructuras/lineales/matrix.md) | Matriz | Estructuras de datos y algoritmos › Estructuras lineales |
 | [`molecule`](quimica/estructura/molecule.md) | Molécula | Química › Estructura y enlace |
 | [`newman`](quimica/organica/newman.md) | Proyección de Newman | Química › Química orgánica |
+| [`number_line`](matematica/recta/number_line.md) | Recta numérica | Matemática aplicada › Recta real e intervalos |
 | [`nyquist`](control/frecuencia/nyquist.md) | Diagrama de Nyquist | Control de procesos › Respuesta en frecuencia |
 | [`object_heap`](estructuras/memoria/object_heap.md) | Stack y heap (objetos) | Estructuras de datos y algoritmos › Memoria, tipos y recursión |
 | [`orbitals`](quimica/estructura/orbitals.md) | Orbitales | Química › Estructura y enlace |
