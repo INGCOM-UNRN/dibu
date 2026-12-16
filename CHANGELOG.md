@@ -26,10 +26,43 @@ versiones según la política uniforme `<año-release.minor>` (`AAAA-L.M`).
 - **molecule**: una cadena de átomos sin posición entre dos átomos ubicados va de uno al otro en zigzag, con enlaces de largo 1 (derecha si no alcanza)
 - **fixtures/disposicion**: fixtures de la disposición automática, sin posiciones y con posiciones parciales, para `process`, `instrumentation` y `molecule`, validados por `crates/dibu-cli/tests/disposicion.rs` (sin superposiciones, lo dado se respeta, los enlaces miden 1, `dibu layout --write` no cambia el dibujo)
 - **cli**: `dibu layout` en `molecule`: escribe `from` y `angle` desde un vecino anterior (o `at`), el `angle` de los `from` sin ángulo y el `center` y `start` de los anillos
+- **core**: composición (`defaults`, `defs`, `$ref`, `extends`, `fromModel`), hash canónico e integridad cruzada (`792bf6b`)
+- **proyectores**: proyectores `fromModel` en `dibu-control`, `dibu-sheet` y `dibu-comp` (`e121d88`)
+- **cli, wasm**: comandos `dibu expand`, `imports`, `--check-coverage`, `sync-md` con `defs` y `dibu_wasm::expand` (`e23d12c`)
+- **core, control, sheet**: `Lienzo::t_halo` con borde de color de fondo para textos sobre figuras (`2221280`)
+- **wasm**: partición de `dibu-wasm` por features de familia (`dibu_core` + shards), router JS multi-shard, `build_wasm_shards` y test de paridad (`5db608a`, `30a4cda`, `1447994`)
+- **wasm**: los errores de `render_md` y `render` indican el bloque que falla (`c725535`)
+- **core, sheet, control**: validaciones anidadas en `esquema.rs` y símbolos ISO 10628 compartidos (`f519ca9`)
+- **core, cli, manual**: puertos `process` en Rust, `dibu validate` y `validar.py` reducido (`66630e6`)
+- **pdf**: `Shading` axial/radial multi-stop y `ClipPath` anidado en exportación PDF (`d81259f`)
+- **cs**: diagramas de flujo (`flowchart`) con lados de `return`, resaltado (`highlight`), `try` resaltado, `propagate` con `raise` en Blockly, `side` en `break`/`continue` con carriles a la izquierda, estilo `blockly` con bordes, `start`/`end` como bloques y modo `monochrome` (`e665aba`, `620e435`, `ed39ae6`, `e5503f8`, `a5eaccd`)
+- **cs**: diferenciación de lazos `for` y `while` en `flowchart`: hexágono de preparación (`para cada … en …`, salidas `siguiente`/`terminó`) en clásico y `for … in …:` en `style: blockly` (`85d2863`)
+- **math**: diagrama `number_line` para rectas numéricas con notación de intervalos, semirrectas, puntos, filas apiladas y resaltes personalizables (`4fecfb0`)
+- **fixtures**: planta industrial compleja `PTCG-400` (`bf17b6d`), fixtures de fase 11 (`8ed80c6`, `357e7b7`) y fixtures de `number_line` (`7c3d42f`)
 
 ### Cambiado
 
 - **molecule**: un átomo sin `at` ni `from` (salvo el primero) ya no es un error, y un `from` sin `angle` ya no va a 0°: los ubica la disposición automática
+- **workspace**: eliminación de `unwrap()` en producción y habilitación global de `clippy::unwrap_used` (`71eb28a`, `0c619ea`)
+- **core, wasm**: feature `disposicion` y poda de exports del coordinador en shards (`cf09c4d`)
+- **cli, sheet, cs, chem**: partición de funciones grandes y organización de `comandos.rs` (`1a97413`)
+- **workspace**: `Tipografia::ancho_texto` en 42 medidores puros (`9d4167b`)
+- **core, cli**: fachada `lib.rs`, código de salida estricto y `enum` con namespaces en JSON Schema (`ee8e1da`)
+
+### Corregido
+
+- **ci, deps**: retiro de `ignores` de `cargo audit` tras eliminar `unsafe-libyaml`, `ttf-parser` y `rustybuzz`, y actualización de `serde_json >= 1.0.157` (`9dbb9c8`, `966e55e`)
+
+### Documentación
+
+- **manual**: actualización del manual y esquemas para `style`, `highlight`, `side`, `monochrome`, `propagate`, `for` en `flowchart` y el nuevo diagrama `number_line` (`4db1cea`, `ee66d7b`, `dfc6315`, `b9791fe`, `2fcf5ba`)
+- **roadmap**: cierre de fases 5, 6, 7, 8, 9, 10, 11 y 12 (`7f6ad67`, `31505f0`, `9a276cb`, `d43f2a6`, `a8252bf`, `b566748`, `ad7a3b3`, `c6ebc61`)
+
+### Mantenimiento
+
+- **ci, wasm**: verificación de `dibu_core.wasm` sin imports (< 160 KB gzip), validación multi-shard y publicación de `dibu.schema.json` y `dibu-schemas.tar.gz` en releases (`4d2a133`, `72a0501`, `320cca8`)
+- **test**: cobertura homogénea en `plot`, `math`, `comp`, `cli`, cuotas anti-DoS y 11.000 casos property-based (`b566748`, `38a8081`)
+- **fixtures**: limpieza de SVGs generados en `fixtures/kitchen_sink/diagramas` (`95070a5`)
 
 ## [2027-A.0] - 2026-12-02
 
