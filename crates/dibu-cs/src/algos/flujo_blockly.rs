@@ -146,6 +146,27 @@ fn caja_de(p: &PasoFlujo, sin_valores: bool) -> Caja {
             resaltar,
             secciones: vec![(None, bloques_de(a, sin_valores))],
         },
+        PasoFlujo::Para {
+            variables,
+            iterable,
+            texto,
+            a,
+            ..
+        } => {
+            let cabecera = if p.en_blanco() || sin_valores {
+                "for _____ in _____:".to_string()
+            } else if !variables.is_empty() {
+                format!("for {} in {iterable}:", variables.join(", "))
+            } else {
+                format!("for {texto}:")
+            };
+            Caja::Marco {
+                cabecera,
+                tono: HUE_CONTROL,
+                resaltar,
+                secciones: vec![(None, bloques_de(a, sin_valores))],
+            }
+        }
         PasoFlujo::Repetir { a, .. } => {
             // Python no tiene do-while: el cuerpo, y al final la salida con la condición.
             let mut cuerpo = bloques_de(a, sin_valores);

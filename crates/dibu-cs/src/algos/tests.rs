@@ -972,7 +972,7 @@ fn continue_vuelve_a_la_condicion_y_break_sale_del_lazo_interno() {
     let a = aristas(&s);
     assert_eq!(a.len(), 1);
     assert_eq!(a[0].0, "salto:break");
-    let y_interno = y_de_texto(&s, "j en range(3)");
+    let y_interno = y_de_texto(&s, "para cada j en range(3)");
     let y_total = y_de_texto(&s, "total = total + 1");
     assert!(
         a[0].1 .1 > y_de_texto(&s, "MOSTRAR j") && a[0].1 .1 < y_total,
@@ -982,7 +982,7 @@ fn continue_vuelve_a_la_condicion_y_break_sale_del_lazo_interno() {
     let a = aristas(&s);
     assert_eq!(a[0].0, "salto:continue");
     assert!(
-        a[0].1 .1 < y_interno && a[0].1 .1 > y_de_texto(&s, "i en range(3)"),
+        a[0].1 .1 < y_interno && a[0].1 .1 > y_de_texto(&s, "para cada i en range(3)"),
         "continue: a la condición del interno"
     );
 }

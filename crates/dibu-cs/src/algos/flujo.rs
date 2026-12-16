@@ -8,6 +8,12 @@ pub(super) const SEP_FLUJO: f64 = 26.0;
 pub(super) const ALTO_ROMBO: f64 = 60.0;
 pub(super) const MAX_PROF_FLUJO: usize = 64;
 
+const ETIQ_SI: &str = "Sí";
+const ETIQ_NO: &str = "No";
+const ETIQ_PARA_CADA: &str = "para cada";
+const ETIQ_SIGUIENTE: &str = "siguiente";
+const ETIQ_TERMINO: &str = "terminó";
+
 pub(super) enum PasoFlujo {
     Proceso {
         texto: String,
@@ -27,6 +33,18 @@ pub(super) enum PasoFlujo {
         resaltar: bool,
     },
     Mientras {
+        texto: String,
+        a: Vec<PasoFlujo>,
+        en_blanco: bool,
+        resaltar: bool,
+    },
+    /// `for`: recorre un iterable. La condición (quedan elementos) y el avance son implícitos.
+    Para {
+        /// Las variables del recorrido, como en hijitus (`for i, x in ...` tiene dos).
+        variables: Vec<String>,
+        /// El iterable, tal como lo escribió el autor (`range(3)`, `xs`, `enumerate(palabra)`).
+        iterable: String,
+        /// El texto original, para los `for` que no se pueden descomponer.
         texto: String,
         a: Vec<PasoFlujo>,
         en_blanco: bool,
@@ -118,6 +136,13 @@ impl PasoFlujo {
         matches!(self, Self::Salto { .. })
     }
 
+    pub(super) fn es_lazo(&self) -> bool {
+        matches!(
+            self,
+            Self::Mientras { .. } | Self::Para { .. } | Self::Repetir { .. }
+        )
+    }
+
     /// Si el paso forma parte del camino marcado con `highlight: true`.
     pub(super) fn resaltado(&self) -> bool {
         match self {
@@ -125,6 +150,7 @@ impl PasoFlujo {
             | Self::Io { resaltar, .. }
             | Self::Si { resaltar, .. }
             | Self::Mientras { resaltar, .. }
+            | Self::Para { resaltar, .. }
             | Self::Repetir { resaltar, .. }
             | Self::Salto { resaltar, .. }
             | Self::Intentar { resaltar, .. } => *resaltar,
@@ -155,6 +181,7 @@ pub(super) fn saltos_por_lado(pasos: &[PasoFlujo]) -> (usize, usize) {
                 let (db, ib) = saltos_por_lado(b);
                 (da + db, ia + ib)
             }
+            p if p.es_lazo() => (0, 0),
             _ => (0, 0),
         })
         .fold((0, 0), |(d, i), (dd, ii)| (d + dd, i + ii))
@@ -170,7 +197,9 @@ pub(super) fn retornos_flujo(pasos: &[PasoFlujo]) -> usize {
                 ..
             } => 1,
             PasoFlujo::Si { a, b, .. } => retornos_flujo(a) + retornos_flujo(b),
-            PasoFlujo::Mientras { a, .. } | PasoFlujo::Repetir { a, .. } => retornos_flujo(a),
+            PasoFlujo::Mientras { a, .. }
+            | PasoFlujo::Para { a, .. }
+            | PasoFlujo::Repetir { a, .. } => retornos_flujo(a),
             _ => 0,
         })
         .sum()
@@ -194,6 +223,7 @@ impl PasoFlujo {
             | Self::Io { texto, .. }
             | Self::Si { texto, .. }
             | Self::Mientras { texto, .. }
+            | Self::Para { texto, .. }
             | Self::Repetir { texto, .. }
             | Self::Salto { texto, .. } => texto,
             Self::Intentar { .. } => "",
@@ -206,6 +236,7 @@ impl PasoFlujo {
             | Self::Io { en_blanco, .. }
             | Self::Si { en_blanco, .. }
             | Self::Mientras { en_blanco, .. }
+            | Self::Para { en_blanco, .. }
             | Self::Repetir { en_blanco, .. }
             | Self::Salto { en_blanco, .. } => *en_blanco,
             Self::Intentar { .. } => false,
@@ -296,17 +327,25 @@ pub(super) fn parsear_pasos_flujo(
                     "{lugar}: la repetición no tiene cuerpo ('do')"
                 )));
             }
-            let cond = obj
-                .get("while")
-                .or_else(|| obj.get("for"))
-                .map(texto)
-                .unwrap_or_default();
-            pasos.push(PasoFlujo::Mientras {
-                texto: cond,
-                a: cuerpo,
-                en_blanco,
-                resaltar,
-            });
+            if let Some(val_for) = obj.get("for") {
+                let (variables, iterable, texto_orig) = parsear_for(val_for, &lugar)?;
+                pasos.push(PasoFlujo::Para {
+                    variables,
+                    iterable,
+                    texto: texto_orig,
+                    a: cuerpo,
+                    en_blanco,
+                    resaltar,
+                });
+            } else {
+                let cond = obj.get("while").map(texto).unwrap_or_default();
+                pasos.push(PasoFlujo::Mientras {
+                    texto: cond,
+                    a: cuerpo,
+                    en_blanco,
+                    resaltar,
+                });
+            }
         } else if let Some(cond) = obj.get("doWhile") {
             let cuerpo = parsear_pasos_flujo(
                 obj.get("do"),
@@ -465,6 +504,128 @@ pub(super) fn parsear_pasos_flujo(
         }
     }
     Ok(pasos)
+}
+
+/// Un identificador válido para variables de `for`.
+fn es_identificador(s: &str) -> bool {
+    let mut chars = s.chars();
+    let Some(primero) = chars.next() else {
+        return false;
+    };
+    (primero.is_alphabetic() || primero == '_')
+        && chars.all(|ch| ch.is_alphanumeric() || ch == '_')
+}
+
+/// Descompone `VARS (in|en) ITERABLE`, cortando en la primera aparición de ` in ` o ` en `.
+fn descomponer_for_texto(s: &str) -> Option<(Vec<String>, String)> {
+    let mut i = 0;
+    while i < s.len() {
+        let ch = s[i..].chars().next()?;
+        if !ch.is_whitespace() {
+            i += ch.len_utf8();
+            continue;
+        }
+        let ws_inicio = i;
+        while i < s.len() {
+            let c = s[i..].chars().next()?;
+            if !c.is_whitespace() {
+                break;
+            }
+            i += c.len_utf8();
+        }
+        let pal_inicio = i;
+        while i < s.len() {
+            let c = s[i..].chars().next()?;
+            if c.is_whitespace() {
+                break;
+            }
+            i += c.len_utf8();
+        }
+        let pal_fin = i;
+        if pal_fin < s.len() {
+            let palabra = &s[pal_inicio..pal_fin];
+            if palabra == "in" || palabra == "en" {
+                let vars_str = s[..ws_inicio].trim();
+                let iterable = s[pal_fin..].trim();
+                if iterable.is_empty() || vars_str.is_empty() {
+                    return None;
+                }
+                let vars: Vec<String> = vars_str
+                    .split(',')
+                    .map(|v| v.trim().to_string())
+                    .collect();
+                if vars.iter().all(|v| es_identificador(v)) {
+                    return Some((vars, iterable.to_string()));
+                }
+                return None;
+            }
+        }
+    }
+    None
+}
+
+fn parsear_for(val: &Value, lugar: &str) -> Result<(Vec<String>, String, String), ErrorDiagrama> {
+    if let Some(obj) = val.as_object() {
+        let iterable = match obj.get("in").or_else(|| obj.get("en")) {
+            None | Some(Value::Null) => {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: falta 'in', el iterable que se recorre"
+                )));
+            }
+            Some(v) => {
+                let s = texto(v).trim().to_string();
+                if s.is_empty() {
+                    return Err(ErrorDiagrama::new(format!(
+                        "{lugar}: falta 'in', el iterable que se recorre"
+                    )));
+                }
+                s
+            }
+        };
+        let vars = match obj.get("var") {
+            None | Some(Value::Null) => {
+                return Err(ErrorDiagrama::new(format!(
+                    "{lugar}: falta 'var' en 'for'"
+                )));
+            }
+            Some(Value::Array(lista)) => {
+                if lista.is_empty() {
+                    return Err(ErrorDiagrama::new(format!(
+                        "{lugar}: 'var' no puede estar vacío"
+                    )));
+                }
+                let mut out = Vec::with_capacity(lista.len());
+                for item in lista {
+                    let v = texto(item).trim().to_string();
+                    if !es_identificador(&v) {
+                        return Err(ErrorDiagrama::new(format!(
+                            "{lugar}: 'var' inválido: '{v}'"
+                        )));
+                    }
+                    out.push(v);
+                }
+                out
+            }
+            Some(v) => {
+                let s = texto(v).trim().to_string();
+                if !es_identificador(&s) {
+                    return Err(ErrorDiagrama::new(format!(
+                        "{lugar}: 'var' inválido: '{s}'"
+                    )));
+                }
+                vec![s]
+            }
+        };
+        let orig = format!("{} in {iterable}", vars.join(", "));
+        Ok((vars, iterable, orig))
+    } else {
+        let s = texto(val);
+        if let Some((vars, iterable)) = descomponer_for_texto(&s) {
+            Ok((vars, iterable, s))
+        } else {
+            Ok((Vec::new(), String::new(), s))
+        }
+    }
 }
 
 pub(super) fn ancho_caja_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> f64 {
@@ -750,6 +911,14 @@ pub(super) fn ancho_rombo_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> f
     (tip.ancho_texto(p.texto(), 10.5) * 1.7 + 30.0).max(130.0)
 }
 
+fn rotulo_para_clasico(variables: &[String], iterable: &str) -> String {
+    format!("{ETIQ_PARA_CADA} {} en {iterable}", variables.join(", "))
+}
+
+pub(super) fn ancho_hexagono_flujo(rotulo: &str, tip: &dibu_core::Tipografia) -> f64 {
+    (tip.ancho_texto(rotulo, 10.5) + 52.0).max(130.0)
+}
+
 pub(super) fn medir_lista_flujo(pasos: &[PasoFlujo], tip: &dibu_core::Tipografia) -> MedidaFlujo {
     if pasos.is_empty() {
         return MedidaFlujo {
@@ -813,6 +982,27 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> Me
             MedidaFlujo {
                 izq: medio.max(m.izq) + 22.0 + ancho_carriles(saltos_por_lado(a).1),
                 der: medio.max(m.der) + 34.0 + ancho_carriles(saltos_por_lado(a).0),
+                alto: ALTO_ROMBO + SEP_FLUJO + m.alto + 34.0,
+            }
+        }
+        PasoFlujo::Para {
+            variables,
+            iterable,
+            a,
+            ..
+        } => {
+            let descompuesto = !variables.is_empty();
+            let medio = if descompuesto {
+                let rotulo = rotulo_para_clasico(variables, iterable);
+                ancho_hexagono_flujo(&rotulo, tip) / 2.0
+            } else {
+                ancho_rombo_flujo(p, tip) / 2.0
+            };
+            let der_extra = if descompuesto { 52.0 } else { 34.0 };
+            let m = medir_lista_flujo(a, tip);
+            MedidaFlujo {
+                izq: medio.max(m.izq) + 22.0 + ancho_carriles(saltos_por_lado(a).1),
+                der: medio.max(m.der) + der_extra + ancho_carriles(saltos_por_lado(a).0),
                 alto: ALTO_ROMBO + SEP_FLUJO + m.alto + 34.0,
             }
         }
@@ -900,6 +1090,50 @@ pub(super) fn rombo_flujo(c: &mut Lienzo, p: &PasoFlujo, x: f64, y: f64, sin_val
     texto_flujo(c, p, x, y + alto / 2.0, sin_valores);
 }
 
+pub(super) fn hexagono_flujo(
+    c: &mut Lienzo,
+    rotulo: &str,
+    en_blanco: bool,
+    resaltar: bool,
+    x: f64,
+    y: f64,
+    sin_valores: bool,
+) {
+    let medio = ancho_hexagono_flujo(rotulo, &c.typography) / 2.0;
+    let alto = ALTO_ROMBO;
+    let punta = 16.0;
+    let (relleno, trazo, grosor, clase) = estilo_nodo(c, resaltar, "fillHeader");
+    c.add(format!(
+        r#"<polygon points="{:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1} {:.1},{:.1}" fill="{relleno}" stroke="{trazo}" stroke-width="{grosor}"{clase}/>"#,
+        x - medio + punta,
+        y,
+        x + medio - punta,
+        y,
+        x + medio,
+        y + alto / 2.0,
+        x + medio - punta,
+        y + alto,
+        x - medio + punta,
+        y + alto,
+        x - medio,
+        y + alto / 2.0,
+    ));
+    if !rotulo.is_empty() && !(en_blanco || sin_valores) {
+        c.t(
+            x,
+            y + alto / 2.0 + 4.0,
+            rotulo,
+            10.5,
+            600,
+            "textMain",
+            "middle",
+            MONO,
+        );
+    } else {
+        c.vacio(x - 32.0, x + 32.0, y + alto / 2.0 + 6.0);
+    }
+}
+
 pub(super) fn dibujar_lista_flujo(
     c: &mut Lienzo,
     pasos: &[PasoFlujo],
@@ -965,8 +1199,21 @@ pub(super) fn dibujar_paso_flujo(
             texto_flujo(c, p, x, y + 17.0, sin_valores);
             y + 34.0
         }
-        PasoFlujo::Mientras { a, .. } => {
-            let medio = ancho_rombo_flujo(p, &c.typography) / 2.0;
+        PasoFlujo::Mientras { a, .. } | PasoFlujo::Para { a, .. } => {
+            let (descompuesto, rotulo_hex) = match p {
+                PasoFlujo::Para {
+                    variables,
+                    iterable,
+                    ..
+                } if !variables.is_empty() => {
+                    (true, Some(rotulo_para_clasico(variables, iterable)))
+                }
+                _ => (false, None),
+            };
+            let medio = match &rotulo_hex {
+                Some(r) => ancho_hexagono_flujo(r, &c.typography) / 2.0,
+                None => ancho_rombo_flujo(p, &c.typography) / 2.0,
+            };
             let medio_y = y + ALTO_ROMBO / 2.0;
             let cuerpo_y = y + ALTO_ROMBO + SEP_FLUJO;
             let mut m = medir_paso_flujo(p, &c.typography);
@@ -982,7 +1229,16 @@ pub(super) fn dibujar_paso_flujo(
                 carril_izq: x - m.izq - 8.0,
                 usados_izq: 0,
             });
-            rombo_flujo(c, p, x, y, sin_valores);
+            if let Some(ref rotulo) = rotulo_hex {
+                hexagono_flujo(c, rotulo, p.en_blanco(), p.resaltado(), x, y, sin_valores);
+            } else {
+                rombo_flujo(c, p, x, y, sin_valores);
+            }
+            let (etiq_abajo, etiq_der) = if descompuesto {
+                (ETIQ_SIGUIENTE, ETIQ_TERMINO)
+            } else {
+                (ETIQ_SI, ETIQ_NO)
+            };
             let hl = p.resaltado();
             conector_flujo(
                 c,
@@ -994,7 +1250,7 @@ pub(super) fn dibujar_paso_flujo(
             c.t(
                 x + 6.0,
                 y + ALTO_ROMBO + 15.0,
-                "Sí",
+                etiq_abajo,
                 9.5,
                 700,
                 "textMain",
@@ -1022,7 +1278,7 @@ pub(super) fn dibujar_paso_flujo(
             c.t(
                 x + medio + 4.0,
                 medio_y - 6.0,
-                "No",
+                etiq_der,
                 9.5,
                 700,
                 "textMain",
@@ -1078,7 +1334,7 @@ pub(super) fn dibujar_paso_flujo(
             c.t(
                 x - medio - 4.0,
                 medio_y - 6.0,
-                "Sí",
+                ETIQ_SI,
                 9.5,
                 700,
                 "textMain",
@@ -1100,7 +1356,7 @@ pub(super) fn dibujar_paso_flujo(
             c.t(
                 x + 6.0,
                 rombo_y + ALTO_ROMBO + 15.0,
-                "No",
+                ETIQ_NO,
                 9.5,
                 700,
                 "textMain",
@@ -1224,7 +1480,7 @@ pub(super) fn dibujar_paso_flujo(
             c.t(
                 x - medio - 4.0,
                 medio_y - 6.0,
-                "Sí",
+                ETIQ_SI,
                 9.5,
                 700,
                 "textMain",
@@ -1234,7 +1490,7 @@ pub(super) fn dibujar_paso_flujo(
             c.t(
                 x + medio + 4.0,
                 medio_y - 6.0,
-                "No",
+                ETIQ_NO,
                 9.5,
                 700,
                 "textMain",
