@@ -910,3 +910,86 @@ En este último bloque apilamos los tres dominios dentro de un mismo fence para 
   showAddresses: true
   inkSaver: false
 ````
+
+---
+
+## 16. Novedades: `for` en `flowchart`, `number_line`, análisis, `geometry` y `vector_2d`
+
+~~~dibu
+- type: flowchart
+  title: Lazo for en estilo clásico (hexágono)
+  steps:
+    - "total = 0"
+    - for: "i in range(4)"
+      do:
+        - "total = total + i"
+    - { io: "mostrar total" }
+- type: flowchart
+  title: Lazo for en estilo Blockly
+  style: blockly
+  steps:
+    - for: "i, letra in enumerate(palabra)"
+      do:
+        - { io: "print(i, letra)" }
+~~~
+
+~~~dibu
+- type: number_line
+  title: Operaciones automáticas e inecuaciones
+  range: [-4, 6]
+  showNotation: true
+  guides: true
+  lines:
+    - label: "A"
+      intervals: [{ interval: "|x - 1| <= 2", color: blue, style: hatch }]
+    - label: "B"
+      intervals: [{ interval: "(0, 5]", color: red, style: hatch }]
+    - label: "A ∩ B"
+      op: intersection
+      color: green
+      style: band
+- type: number_line
+  title: Saltos y marcas simbólicas
+  symbolic: "pi/2"
+  range: ["-pi", "pi"]
+  intervals: [{ interval: "[-pi/2, pi/2]", color: blue, style: band }]
+  jumps:
+    - { from: 0, to: "pi/2", label: "+π/2", color: red }
+~~~
+
+~~~dibu
+- type: signal
+  title: Análisis — tangente, secante, área y Riemann
+  expr: "x^2"
+  variable: x
+  range: [-1, 3]
+  area: [0, 2]
+  riemann: { range: [0, 2], n: 4, method: mid }
+  tangents: [{ x: 1, label: "m=2" }]
+  secants: [[0, 2]]
+- type: geometry
+  title: Geometría plana — triángulo rectángulo
+  grid: true
+  axes: true
+  points:
+    - { id: A, x: 0, y: 0 }
+    - { id: B, x: 4, y: 0 }
+    - { id: C, x: 0, y: 3 }
+  polygons: [{ vertices: [A, B, C] }]
+  segments:
+    - { from: A, to: B, label: "4", ticks: 1 }
+    - { from: A, to: C, label: "3", ticks: 2 }
+    - { from: B, to: C, label: "5" }
+  angles: [{ vertex: A, from: B, to: C, right: true, label: "90°" }]
+  circles: [{ center: A, radius: 3, dashed: true }]
+- type: vector_2d
+  title: Vectores 2D — suma, proyección y rotación
+  vectors:
+    - { label: u, x: 3, y: 1 }
+    - { label: v, x: 1, y: 2 }
+  sum: true
+  dot: true
+  projection: true
+  transform: { rotate: 90 }
+~~~
+

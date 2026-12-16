@@ -2273,3 +2273,23 @@
   dot: true
   projection: true
   transform: { rotate: 90 }
+
+- id: ks_cs_flowchart_for_clasico
+  type: flowchart
+  title: Diagrama de flujo — lazo for (hexágono)
+  steps:
+    - "total = 0"
+    - for: "i in range(4)"
+      do:
+        - "total = total + i"
+    - { io: "mostrar total" }
+
+- id: ks_cs_flowchart_for_blockly
+  type: flowchart
+  title: Diagrama de flujo — lazo for en Blockly
+  style: blockly
+  steps:
+    - "total = 0"
+    - for: "i, letra in enumerate(palabra)"
+      do:
+        - { io: "print(i, letra)" }

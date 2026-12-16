@@ -157,6 +157,40 @@ steps:
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogZmxvd2NoYXJ0CnRpdGxlOiB0cnkgLyBmaW5hbGx5IChwYXJhIGNvbXBsZXRhcikKYmxhbmtWYWx1ZXM6IHRydWUKc3RlcHM6CiAgLSB0cnk6CiAgICAgIC0gc3RlcDogImYgPSBhYnJpcihydXRhKSIKICAgICAgLSBzdGVwOiAicHJvY2VzYXIoZikiCiAgICBmaW5hbGx5OgogICAgICAtIHN0ZXA6ICJmLmNsb3NlKCkiCiAgICBwcm9wYWdhdGU6IHRydWUK) para explorarlo y modificarlo.
 
+### Diagrama de flujo — lazo for (hexágono)
+
+```yaml
+type: flowchart
+title: Diagrama de flujo — lazo for (hexágono)
+steps:
+  - "total = 0"
+  - for: "i in range(4)"
+    do:
+      - "total = total + i"
+  - { io: "mostrar total" }
+```
+
+[![Diagrama de flujo — lazo for (hexágono)](img/ks_cs_flowchart_for_clasico.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogZmxvd2NoYXJ0CnRpdGxlOiBEaWFncmFtYSBkZSBmbHVqbyDigJQgbGF6byBmb3IgKGhleMOhZ29ubykKc3RlcHM6CiAgLSAidG90YWwgPSAwIgogIC0gZm9yOiAiaSBpbiByYW5nZSg0KSIKICAgIGRvOgogICAgICAtICJ0b3RhbCA9IHRvdGFsICsgaSIKICAtIHsgaW86ICJtb3N0cmFyIHRvdGFsIiB9Cg)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogZmxvd2NoYXJ0CnRpdGxlOiBEaWFncmFtYSBkZSBmbHVqbyDigJQgbGF6byBmb3IgKGhleMOhZ29ubykKc3RlcHM6CiAgLSAidG90YWwgPSAwIgogIC0gZm9yOiAiaSBpbiByYW5nZSg0KSIKICAgIGRvOgogICAgICAtICJ0b3RhbCA9IHRvdGFsICsgaSIKICAtIHsgaW86ICJtb3N0cmFyIHRvdGFsIiB9Cg) para explorarlo y modificarlo.
+
+### Diagrama de flujo — lazo for en Blockly
+
+```yaml
+type: flowchart
+title: Diagrama de flujo — lazo for en Blockly
+style: blockly
+steps:
+  - "total = 0"
+  - for: "i, letra in enumerate(palabra)"
+    do:
+      - { io: "print(i, letra)" }
+```
+
+[![Diagrama de flujo — lazo for en Blockly](img/ks_cs_flowchart_for_blockly.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogZmxvd2NoYXJ0CnRpdGxlOiBEaWFncmFtYSBkZSBmbHVqbyDigJQgbGF6byBmb3IgZW4gQmxvY2tseQpzdHlsZTogYmxvY2tseQpzdGVwczoKICAtICJ0b3RhbCA9IDAiCiAgLSBmb3I6ICJpLCBsZXRyYSBpbiBlbnVtZXJhdGUocGFsYWJyYSkiCiAgICBkbzoKICAgICAgLSB7IGlvOiAicHJpbnQoaSwgbGV0cmEpIiB9Cg)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogZmxvd2NoYXJ0CnRpdGxlOiBEaWFncmFtYSBkZSBmbHVqbyDigJQgbGF6byBmb3IgZW4gQmxvY2tseQpzdHlsZTogYmxvY2tseQpzdGVwczoKICAtICJ0b3RhbCA9IDAiCiAgLSBmb3I6ICJpLCBsZXRyYSBpbiBlbnVtZXJhdGUocGFsYWJyYSkiCiAgICBkbzoKICAgICAgLSB7IGlvOiAicHJpbnQoaSwgbGV0cmEpIiB9Cg) para explorarlo y modificarlo.
+
 ## Notas
 
 - `highlight: true` en un paso lo marca como parte de un camino: el paso y los conectores entre pasos marcados se dibujan con el color de acento. Una rama vacía no se resalta, porque no se sabe si es la que se recorre.

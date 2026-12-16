@@ -1818,6 +1818,32 @@ steps:
     propagate: true
 ```
 
+Ejemplo: Diagrama de flujo — lazo for (hexágono)
+
+```yaml
+type: flowchart
+title: Diagrama de flujo — lazo for (hexágono)
+steps:
+  - "total = 0"
+  - for: "i in range(4)"
+    do:
+      - "total = total + i"
+  - { io: "mostrar total" }
+```
+
+Ejemplo: Diagrama de flujo — lazo for en Blockly
+
+```yaml
+type: flowchart
+title: Diagrama de flujo — lazo for en Blockly
+style: blockly
+steps:
+  - "total = 0"
+  - for: "i, letra in enumerate(palabra)"
+    do:
+      - { io: "print(i, letra)" }
+```
+
 - `highlight: true` en un paso lo marca como parte de un camino: el paso y los conectores entre pasos marcados se dibujan con el color de acento. Una rama vacía no se resalta, porque no se sabe si es la que se recorre.
 - `side: left` o `side: right` en un `return` elige el lado del diagrama por el que sale su carril; por omisión, sale por el lado en el que está. En `break` y `continue` elige el lado por el que sale del lazo; por omisión, sale por la derecha. Con `side: left`, el salto entra a la salida o a la condición del lazo por la izquierda. Sólo se usa en `return`, `break` y `continue`.
 - `style` distinto de `blockly` es un error. `highlight` acepta sólo `true`/`false`, y `side` acepta sólo `left`/`right`.

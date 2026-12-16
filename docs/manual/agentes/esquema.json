@@ -1823,7 +1823,9 @@
     "type: flowchart\ntitle: break en el lazo interno y continue en el externo\nsteps:\n  - for: \"i en range(3)\"\n    do:\n      - if: \"i == 1\"\n        then:\n          - continue: true\n      - for: \"j en range(3)\"\n        do:\n          - if: \"j == i\"\n            then:\n              - break: true\n          - io: \"MOSTRAR i, j\"\n      - \"total = total + 1\"",
     "type: flowchart\ntitle: \"def buscar(xs, x) (para completar)\"\nsteps:\n  - for: \"v en xs\"\n    do:\n      - if: \"v == x\"\n        then:\n          - {return: \"True\", blank: true}\n  - {return: \"False\", blank: true}\ninkSaver: false",
     "type: flowchart\ntitle: try / except / else / finally\nsteps:\n  - {io: \"LEER texto\"}\n  - try:\n      - step: \"n = int(texto)\"\n    except:\n      - matches: ValueError\n        do:\n          - io: \"MOSTRAR error\"\n    else:\n      - io: \"MOSTRAR n\"\n    finally:\n      - step: \"Registrar intento\"\n    propagate: true",
-    "type: flowchart\ntitle: try / finally (para completar)\nblankValues: true\nsteps:\n  - try:\n      - step: \"f = abrir(ruta)\"\n      - step: \"procesar(f)\"\n    finally:\n      - step: \"f.close()\"\n    propagate: true"
+    "type: flowchart\ntitle: try / finally (para completar)\nblankValues: true\nsteps:\n  - try:\n      - step: \"f = abrir(ruta)\"\n      - step: \"procesar(f)\"\n    finally:\n      - step: \"f.close()\"\n    propagate: true",
+    "type: flowchart\ntitle: Diagrama de flujo — lazo for (hexágono)\nsteps:\n  - \"total = 0\"\n  - for: \"i in range(4)\"\n    do:\n      - \"total = total + i\"\n  - { io: \"mostrar total\" }",
+    "type: flowchart\ntitle: Diagrama de flujo — lazo for en Blockly\nstyle: blockly\nsteps:\n  - \"total = 0\"\n  - for: \"i, letra in enumerate(palabra)\"\n    do:\n      - { io: \"print(i, letra)\" }"
    ]
   },
   "cost_table": {
