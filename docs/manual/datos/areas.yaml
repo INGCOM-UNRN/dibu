@@ -144,9 +144,9 @@ areas:
         descripcion: Distribuciones con su área sombreada y diagramas de Venn.
         tipos: [distribution, venn]
       - clave: recta
-        nombre: Recta real e intervalos
-        descripcion: Rectas numéricas con notación de intervalos, semirrectas, puntos y resaltes personalizables.
-        tipos: [number_line]
+        nombre: Recta real, geometría y vectores
+        descripcion: Rectas numéricas con intervalos e inecuaciones, geometría plana euclidiana y vectores 2D con transformaciones lineales.
+        tipos: [number_line, geometry, vector_2d]
       - clave: circuitos
         nombre: Circuitos eléctricos
         descripcion: Redes serie y paralelo, impedancia equivalente y fasores.

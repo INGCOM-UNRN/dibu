@@ -2,13 +2,13 @@
 
 # Referencia de los tipos de dibu
 
-Los 81 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
+Los 83 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
 
 - **Estructuras de datos y algoritmos**: [`array`](#array), [`matrix`](#matrix), [`linked_list`](#linked_list), [`stack`](#stack), [`queue`](#queue), [`call_stack`](#call_stack), [`call_tree`](#call_tree), [`scopes`](#scopes), [`struct`](#struct), [`byte_layout`](#byte_layout), [`object_heap`](#object_heap), [`adt`](#adt), [`tree`](#tree), [`heap`](#heap), [`avl`](#avl), [`bplus_tree`](#bplus_tree), [`hash_table`](#hash_table), [`complexity`](#complexity), [`flowchart`](#flowchart), [`cost_table`](#cost_table), [`trace_table`](#trace_table), [`dp_table`](#dp_table), [`dijkstra`](#dijkstra), [`turing`](#turing)
 - **Sistemas de computación**: [`truth_table`](#truth_table), [`karnaugh`](#karnaugh), [`logic_circuit`](#logic_circuit), [`pipeline`](#pipeline), [`ieee754`](#ieee754), [`cache`](#cache), [`cpu_scheduling`](#cpu_scheduling), [`page_table`](#page_table), [`page_replacement`](#page_replacement), [`subnetting`](#subnetting), [`transaction_schedule`](#transaction_schedule)
 - **Control de procesos**: [`block_diagram`](#block_diagram), [`time_response`](#time_response), [`bode`](#bode), [`nyquist`](#nyquist), [`pole_zero`](#pole_zero), [`root_locus`](#root_locus), [`instrumentation`](#instrumentation), [`ladder`](#ladder), [`grafcet`](#grafcet), [`cause_effect`](#cause_effect), [`loop_diagram`](#loop_diagram), [`single_line`](#single_line), [`fault_tree`](#fault_tree), [`attack_tree`](#attack_tree), [`ics_zone`](#ics_zone)
 - **Química**: [`molecule`](#molecule), [`vsepr`](#vsepr), [`orbitals`](#orbitals), [`unit_cell`](#unit_cell), [`reaction`](#reaction), [`energy_profile`](#energy_profile), [`kinetics`](#kinetics), [`phase_diagram`](#phase_diagram), [`heating_curve`](#heating_curve), [`titration`](#titration), [`speciation`](#speciation), [`spectrum`](#spectrum), [`galvanic_cell`](#galvanic_cell), [`latimer`](#latimer), [`frost`](#frost), [`newman`](#newman), [`chair`](#chair), [`fischer`](#fischer), [`crystal_field`](#crystal_field), [`complex`](#complex), [`born_haber`](#born_haber)
-- **Matemática aplicada**: [`signal`](#signal), [`convolution`](#convolution), [`fourier`](#fourier), [`sampling`](#sampling), [`distribution`](#distribution), [`venn`](#venn), [`number_line`](#number_line), [`circuit`](#circuit), [`phasor`](#phasor)
+- **Matemática aplicada**: [`signal`](#signal), [`convolution`](#convolution), [`fourier`](#fourier), [`sampling`](#sampling), [`distribution`](#distribution), [`venn`](#venn), [`number_line`](#number_line), [`geometry`](#geometry), [`vector_2d`](#vector_2d), [`circuit`](#circuit), [`phasor`](#phasor)
 - **Láminas de página completa**: [`process`](#process)
 
 <a id="array"></a>
@@ -1822,7 +1822,7 @@ steps:
 - `side: left` o `side: right` en un `return` elige el lado del diagrama por el que sale su carril; por omisión, sale por el lado en el que está. En `break` y `continue` elige el lado por el que sale del lazo; por omisión, sale por la derecha. Con `side: left`, el salto entra a la salida o a la condición del lazo por la izquierda. Sólo se usa en `return`, `break` y `continue`.
 - `style` distinto de `blockly` es un error. `highlight` acepta sólo `true`/`false`, y `side` acepta sólo `left`/`right`.
 - En `style: blockly`, `propagate: true` agrega un `raise` después del `try`. Un `try` con `highlight: true` resalta su marco y los conectores entre sus partes marcadas.
-- Un `for` con forma `VARS in ITERABLE` (o `en`) o forma explícita `{var, in}` (también `{var, en}`) se dibuja como un hexágono de preparación (`para cada … en …`) con salidas `siguiente` y `terminó` en el estilo clásico, y como `for … in …:` en `style: blockly`. Si el texto no se puede descomponer (por ejemplo, una pregunta manual), en clásico mantiene el rombo con `Sí`/`No` y en `blockly` muestra `for …:`.
+- Un `for` con forma `VARS in ITERABLE` (o `en`) o forma explícita `{var, in}` (también `{var, en}`) se dibuja como un hexágono de preparación (`para cada … en …`) con salidas `siguiente` y `terminó` en el estilo clásico, y como `for … in …:` en `style: blockly`. Admite `blankVar: true` y `blankIn: true` para dejar en blanco por separado las variables o el iterable. Si el texto no se puede descomponer (por ejemplo, una pregunta manual), en clásico mantiene el rombo con `Sí`/`No` y en `blockly` muestra `for …:`.
 - `break` y `continue` fuera de un lazo, y `return` sin el fin del diagrama (`end: false`), son errores.
 - `try`: `except` es una lista de `{matches, do}` (`matches` es un tipo, una lista de tipos o nada); `else` necesita algún `except`, y un `try` necesita `except` o `finally`.
 - Por ahora, un salto dentro de un `try` o un `try` dentro de otro no se dibujan.
@@ -4570,6 +4570,10 @@ discretas, como varillas, una por gráfico.
 | `yrange` | lista |  | El rango del eje vertical, si no se calcula solo. |
 | `stack` | sí/no |  | Un gráfico por señal (por omisión, en las discretas). |
 | `height` | número |  | La altura de cada gráfico, en píxeles. |
+| `area` | lista |  | Intervalo `[a, b]` o `{range, between}` para sombrear el área bajo la curva o entre dos curvas. |
+| `riemann` | objeto |  | Sumas de Riemann: `{range: [a, b], n, method}` (`left`, `right` o `mid`). |
+| `tangents` | lista |  | Rectas tangentes en los valores `x` dados (números u objetos `{x, label}`). |
+| `secants` | lista |  | Rectas secantes entre pares `[x1, x2]` u objetos `{from, to, label}`. |
 | `blank` | sí/no |  | Dibuja los ejes sin las curvas, para graficarlas. |
 
 **Modo ejercicio:** Campos: `blank`.
@@ -4594,6 +4598,20 @@ domain: discrete
 expr: "0.8^n u(n)"
 label: "x[n]"
 range: [-4, 12]
+```
+
+Ejemplo: Análisis — tangente, secante, área y Riemann
+
+```yaml
+type: signal
+title: Análisis — tangente, secante, área y Riemann
+expr: "x^2"
+variable: x
+range: [-1, 3]
+area: [0, 2]
+riemann: { range: [0, 2], n: 4, method: mid }
+tangents: [{ x: 1, label: "m=2" }]
+secants: [[0, 2]]
 ```
 
 <a id="convolution"></a>
@@ -4829,7 +4847,7 @@ regions:
 
 ## `number_line`: Recta numérica
 
-*Matemática aplicada › Recta real e intervalos.* Intervalos, semirrectas, puntos y operaciones entre intervalos sobre la recta real.
+*Matemática aplicada › Recta real, geometría y vectores.* Intervalos, semirrectas, puntos y operaciones entre intervalos sobre la recta real.
 
 Dibuja una o varias rectas numéricas alineadas a la misma escala, con intervalos en notación
 estándar (`[-2, 3)`, `(-inf, 1]`, `[2, +∞)`), puntos marcados y resaltes personalizables en
@@ -4846,7 +4864,11 @@ corchetes/paréntesis).
 | `interval` |  |  | Un único intervalo (cadena o objeto). |
 | `intervals` | lista |  | Lista de intervalos: cadenas (`"[-2, 3)"`, `"(-∞, 1]"`) u objetos `{interval \| from, to, leftOpen, rightOpen, open, color, style, label, layer}`. Estilos: `bar`, `band`, `hatch`, `dashed`. |
 | `points` | lista |  | Puntos marcados: números/expresiones u objetos `{value, label, open, color, position}` (`above` o `below`). |
-| `lines` | lista |  | Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, notation}`. |
+| `jumps` | lista |  | Arcos o saltos dirigidos entre valores: `{from, to, label, color, position}` (alias `arcs`). |
+| `arcs` |  |  | Alias de `jumps`. |
+| `scale` | texto | `linear`, `log` · por defecto `linear` | Escala del eje: `linear` (por omisión) o `log` (base 10, rango positivo). |
+| `symbolic` | texto | `pi`, `pi/2`, `e`, `sqrt2` | Marcas simbólicas en el eje: `pi`, `pi/2`, `e` o `sqrt2`. |
+| `lines` | lista |  | Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, jumps, notation, op, of}`. Con `op: union \| intersection \| difference` calcula automáticamente el resultado. |
 | `rows` |  |  | Alias de `lines`. |
 | `guides` | sí/no |  | Guías verticales punteadas en los extremos entre filas (por omisión sí cuando hay `lines`). |
 | `showNotation` | sí/no |  | Muestra la notación de intervalos formateada a la derecha. |
@@ -4906,8 +4928,111 @@ lines:
       - { interval: "(0, 3)", color: green, style: band }
 ```
 
-- Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).
+Ejemplo: Recta numérica — inecuaciones, saltos y simbólico
+
+```yaml
+type: number_line
+title: Recta numérica — inecuaciones, saltos y simbólico
+symbolic: "pi/2"
+range: ["-pi", "pi"]
+intervals:
+  - { interval: "|x| <= pi/2", color: blue, style: band }
+jumps:
+  - { from: 0, to: "pi/2", label: "+π/2", color: red }
+```
+
+- Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`), inecuaciones (`x >= -2`, `-1 < x <= 4`, `|x - 2| < 3`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).
 - Los colores aceptan nombres (`blue`, `red`, `green`, `amber`, `orange`, `purple`, `teal`, `pink`, `gray`, y sus equivalentes en español) o hex (`#rrggbb`).
+
+<a id="geometry"></a>
+
+## `geometry`: Geometría plana
+
+*Matemática aplicada › Recta real, geometría y vectores.* Construcciones en el plano con puntos, segmentos, rectas, circunferencias, polígonos y ángulos.
+
+Dibuja figuras de geometría euclidiana plana a escala isotrópica 1:1 (sin deformar
+circunferencias ni ángulos rectos), con marcas de congruencia en segmentos y ángulos rectos o
+arcos rotulados.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `points` | lista |  | Lista de puntos `{id, x, y, label}`. |
+| `segments` | lista |  | Lista de segmentos `{from, to, label, ticks, dashed}` (`ticks` agrega marcas de congruencia). |
+| `lines` | lista |  | Lista de rectas extendidas `{from, to, dashed}`. |
+| `circles` | lista |  | Lista de circunferencias `{center, radius \| through, label, dashed}`. |
+| `polygons` | lista |  | Lista de polígonos `{vertices, fill, label}`. |
+| `angles` | lista |  | Lista de ángulos `{vertex, from, to, label, right}` (`right: true` dibuja el cuadrado de 90°). |
+| `grid` | sí/no |  | Muestra la grilla unitaria. |
+| `axes` | sí/no |  | Muestra los ejes cartesianos. |
+| `range` | lista |  | Rango horizontal `[min, max]`. |
+| `yrange` | lista |  | Rango vertical `[min, max]`. |
+| `blank` | sí/no |  | Oculta las etiquetas de puntos, lados, polígonos y ángulos. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Geometría plana — triángulo rectángulo
+
+```yaml
+type: geometry
+title: Geometría plana — triángulo rectángulo
+grid: true
+axes: true
+points:
+  - { id: A, x: 0, y: 0 }
+  - { id: B, x: 4, y: 0 }
+  - { id: C, x: 0, y: 3 }
+polygons:
+  - { vertices: [A, B, C] }
+segments:
+  - { from: A, to: B, label: "4", ticks: 1 }
+  - { from: A, to: C, label: "3", ticks: 2 }
+  - { from: B, to: C, label: "5" }
+lines:
+  - { from: A, to: B, dashed: true }
+angles:
+  - { vertex: A, from: B, to: C, right: true, label: "90°" }
+circles:
+  - { center: A, radius: 3, dashed: true }
+```
+
+<a id="vector_2d"></a>
+
+## `vector_2d`: Vectores 2D
+
+*Matemática aplicada › Recta real, geometría y vectores.* Vectores en el plano, suma, resta, producto escalar, proyección y transformaciones lineales.
+
+Grafica vectores 2D sobre una grilla cartesiana isotrópica, con opciones para mostrar su suma
+(con regla del paralelogramo), resta, proyección ortogonal, producto escalar con ángulo y
+transformaciones lineales (`rotate`, `scale`, `reflect`, `matrix`), junto a una tabla de
+componentes y normas.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `vectors` | lista |  | Lista de vectores `{label, x, y, from}` (hasta 16). |
+| `sum` | sí/no |  | Dibuja la suma Σ y el paralelogramo auxiliar. |
+| `diff` | sí/no |  | Dibuja la diferencia entre los dos primeros vectores. |
+| `dot` | sí/no |  | Muestra el producto escalar y el ángulo entre los dos primeros vectores. |
+| `projection` | sí/no |  | Dibuja la proyección ortogonal del primer vector sobre el segundo. |
+| `transform` | objeto |  | Transformación lineal: `{rotate}`, `{scale}`, `{reflect}` (`x`, `y`, `origin`, `y=x`) o `{matrix: [[a, b], [c, d]]}`. |
+| `table` | sí/no |  | Muestra la tabla de componentes y normas (por omisión sí). |
+| `blank` | sí/no |  | Oculta resultados derivados y celdas calculadas en la tabla. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Vectores 2D — suma, proyección y rotación
+
+```yaml
+type: vector_2d
+title: Vectores 2D — suma, proyección y rotación
+vectors:
+  - { label: u, x: 3, y: 1 }
+  - { label: v, x: 1, y: 2 }
+sum: true
+diff: true
+dot: true
+projection: true
+transform: { rotate: 90 }
+```
 
 <a id="circuit"></a>
 

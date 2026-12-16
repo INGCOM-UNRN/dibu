@@ -17,6 +17,10 @@ signal:
     yrange: El rango del eje vertical, si no se calcula solo.
     stack: Un gráfico por señal (por omisión, en las discretas).
     height: La altura de cada gráfico, en píxeles.
+    area: 'Intervalo `[a, b]` o `{range, between}` para sombrear el área bajo la curva o entre dos curvas.'
+    riemann: 'Sumas de Riemann: `{range: [a, b], n, method}` (`left`, `right` o `mid`).'
+    tangents: 'Rectas tangentes en los valores `x` dados (números u objetos `{x, label}`).'
+    secants: 'Rectas secantes entre pares `[x1, x2]` u objetos `{from, to, label}`.'
     blank: Dibuja los ejes sin las curvas, para graficarlas.
   sin_ejemplo: [variable, yrange]
 
@@ -138,16 +142,60 @@ number_line:
     interval: Un único intervalo (cadena o objeto).
     intervals: 'Lista de intervalos: cadenas (`"[-2, 3)"`, `"(-∞, 1]"`) u objetos `{interval | from, to, leftOpen, rightOpen, open, color, style, label, layer}`. Estilos: `bar`, `band`, `hatch`, `dashed`.'
     points: 'Puntos marcados: números/expresiones u objetos `{value, label, open, color, position}` (`above` o `below`).'
-    lines: 'Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, notation}`.'
+    jumps: 'Arcos o saltos dirigidos entre valores: `{from, to, label, color, position}` (alias `arcs`).'
+    arcs: Alias de `jumps`.
+    scale: 'Escala del eje: `linear` (por omisión) o `log` (base 10, rango positivo).'
+    symbolic: 'Marcas simbólicas en el eje: `pi`, `pi/2`, `e` o `sqrt2`.'
+    lines: 'Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, jumps, notation, op, of}`. Con `op: union | intersection | difference` calcula automáticamente el resultado.'
     rows: Alias de `lines`.
     guides: 'Guías verticales punteadas en los extremos entre filas (por omisión sí cuando hay `lines`).'
     showNotation: Muestra la notación de intervalos formateada a la derecha.
     width: Ancho del eje en píxeles (por omisión 520).
     blank: Dibuja la recta con su escala pero sin los intervalos ni puntos, para completar.
   notas:
-    - 'Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).'
+    - 'Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`), inecuaciones (`x >= -2`, `-1 < x <= 4`, `|x - 2| < 3`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).'
     - 'Los colores aceptan nombres (`blue`, `red`, `green`, `amber`, `orange`, `purple`, `teal`, `pink`, `gray`, y sus equivalentes en español) o hex (`#rrggbb`).'
-  sin_ejemplo: [interval, rows, width, blank]
+  sin_ejemplo: [interval, rows, arcs, scale, width, blank]
+
+geometry:
+  nombre: Geometría plana
+  para: Construcciones en el plano con puntos, segmentos, rectas, circunferencias, polígonos y ángulos.
+  resumen: |
+    Dibuja figuras de geometría euclidiana plana a escala isotrópica 1:1 (sin deformar
+    circunferencias ni ángulos rectos), con marcas de congruencia en segmentos y ángulos rectos o
+    arcos rotulados.
+  campos:
+    points: 'Lista de puntos `{id, x, y, label}`.'
+    segments: 'Lista de segmentos `{from, to, label, ticks, dashed}` (`ticks` agrega marcas de congruencia).'
+    lines: 'Lista de rectas extendidas `{from, to, dashed}`.'
+    circles: 'Lista de circunferencias `{center, radius | through, label, dashed}`.'
+    polygons: 'Lista de polígonos `{vertices, fill, label}`.'
+    angles: 'Lista de ángulos `{vertex, from, to, label, right}` (`right: true` dibuja el cuadrado de 90°).'
+    grid: Muestra la grilla unitaria.
+    axes: Muestra los ejes cartesianos.
+    range: 'Rango horizontal `[min, max]`.'
+    yrange: 'Rango vertical `[min, max]`.'
+    blank: Oculta las etiquetas de puntos, lados, polígonos y ángulos.
+  sin_ejemplo: [range, yrange, blank]
+
+vector_2d:
+  nombre: Vectores 2D
+  para: Vectores en el plano, suma, resta, producto escalar, proyección y transformaciones lineales.
+  resumen: |
+    Grafica vectores 2D sobre una grilla cartesiana isotrópica, con opciones para mostrar su suma
+    (con regla del paralelogramo), resta, proyección ortogonal, producto escalar con ángulo y
+    transformaciones lineales (`rotate`, `scale`, `reflect`, `matrix`), junto a una tabla de
+    componentes y normas.
+  campos:
+    vectors: 'Lista de vectores `{label, x, y, from}` (hasta 16).'
+    sum: Dibuja la suma Σ y el paralelogramo auxiliar.
+    diff: Dibuja la diferencia entre los dos primeros vectores.
+    dot: Muestra el producto escalar y el ángulo entre los dos primeros vectores.
+    projection: Dibuja la proyección ortogonal del primer vector sobre el segundo.
+    transform: 'Transformación lineal: `{rotate}`, `{scale}`, `{reflect}` (`x`, `y`, `origin`, `y=x`) o `{matrix: [[a, b], [c, d]]}`.'
+    table: Muestra la tabla de componentes y normas (por omisión sí).
+    blank: Oculta resultados derivados y celdas calculadas en la tabla.
+  sin_ejemplo: [table, blank]
 
 circuit:
   nombre: Circuito

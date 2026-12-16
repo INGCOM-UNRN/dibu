@@ -4,7 +4,7 @@
 
 Esta guía es para un agente (o una persona) que redacta apuntes, guías o exámenes y necesita
 **escribir diagramas de dibu e integrarlos** en el documento. Reúne en un lugar la sintaxis, el
-catálogo de los 81 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
+catálogo de los 83 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
 antes de entregar.
 
 | Archivo | Para qué |
@@ -238,9 +238,11 @@ Todos los tipos aceptan, además de los propios:
 - [`distribution`](referencia.md#distribution): Distribución. Densidades y funciones de masa con el área de un intervalo y su probabilidad exacta.
 - [`venn`](referencia.md#venn): Diagrama de Venn. Dos o tres conjuntos con las regiones de una expresión sombreadas.
 
-**Recta real e intervalos**
+**Recta real, geometría y vectores**
 
 - [`number_line`](referencia.md#number_line): Recta numérica. Intervalos, semirrectas, puntos y operaciones entre intervalos sobre la recta real.
+- [`geometry`](referencia.md#geometry): Geometría plana. Construcciones en el plano con puntos, segmentos, rectas, circunferencias, polígonos y ángulos.
+- [`vector_2d`](referencia.md#vector_2d): Vectores 2D. Vectores en el plano, suma, resta, producto escalar, proyección y transformaciones lineales.
 
 **Circuitos eléctricos**
 

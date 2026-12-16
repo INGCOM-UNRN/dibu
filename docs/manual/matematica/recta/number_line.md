@@ -1,4 +1,4 @@
-[Manual](../../README.md) › [Matemática aplicada](../README.md) › [Recta real e intervalos](README.md)
+[Manual](../../README.md) › [Matemática aplicada](../README.md) › [Recta real, geometría y vectores](README.md)
 
 # Recta numérica (`number_line`)
 
@@ -20,7 +20,11 @@ corchetes/paréntesis).
 | `interval` |  |  | Un único intervalo (cadena o objeto). |
 | `intervals` | lista |  | Lista de intervalos: cadenas (`"[-2, 3)"`, `"(-∞, 1]"`) u objetos `{interval \| from, to, leftOpen, rightOpen, open, color, style, label, layer}`. Estilos: `bar`, `band`, `hatch`, `dashed`. |
 | `points` | lista |  | Puntos marcados: números/expresiones u objetos `{value, label, open, color, position}` (`above` o `below`). |
-| `lines` | lista |  | Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, notation}`. |
+| `jumps` | lista |  | Arcos o saltos dirigidos entre valores: `{from, to, label, color, position}` (alias `arcs`). |
+| `arcs` |  |  | Alias de `jumps`. |
+| `scale` | texto | `linear`, `log` · por defecto `linear` | Escala del eje: `linear` (por omisión) o `log` (base 10, rango positivo). |
+| `symbolic` | texto | `pi`, `pi/2`, `e`, `sqrt2` | Marcas simbólicas en el eje: `pi`, `pi/2`, `e` o `sqrt2`. |
+| `lines` | lista |  | Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, jumps, notation, op, of}`. Con `op: union \| intersection \| difference` calcula automáticamente el resultado. |
 | `rows` |  |  | Alias de `lines`. |
 | `guides` | sí/no |  | Guías verticales punteadas en los extremos entre filas (por omisión sí cuando hay `lines`). |
 | `showNotation` | sí/no |  | Muestra la notación de intervalos formateada a la derecha. |
@@ -98,7 +102,28 @@ lines:
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbnVtYmVyX2xpbmUKdGl0bGU6IEludGVyc2VjY2nDs24gZGUgaW50ZXJ2YWxvcwpyYW5nZTogWy00LCA2XQpzdGVwOiAxCnNob3dOb3RhdGlvbjogdHJ1ZQpndWlkZXM6IHRydWUKbGluZXM6CiAgLSBsYWJlbDogIkEiCiAgICBpbnRlcnZhbHM6CiAgICAgIC0geyBpbnRlcnZhbDogIlstMiwgMykiLCBjb2xvcjogYmx1ZSwgc3R5bGU6IGhhdGNoIH0KICAtIGxhYmVsOiAiQiIKICAgIGludGVydmFsczoKICAgICAgLSB7IGludGVydmFsOiAiKDAsIDVdIiwgY29sb3I6IHJlZCwgc3R5bGU6IGhhdGNoIH0KICAtIGxhYmVsOiAiQSDiiKkgQiIKICAgIGludGVydmFsczoKICAgICAgLSB7IGludGVydmFsOiAiKDAsIDMpIiwgY29sb3I6IGdyZWVuLCBzdHlsZTogYmFuZCB9Cg) para explorarlo y modificarlo.
 
+### Recta numérica — inecuaciones, saltos y simbólico
+
+```yaml
+type: number_line
+title: Recta numérica — inecuaciones, saltos y simbólico
+symbolic: "pi/2"
+range: ["-pi", "pi"]
+intervals:
+  - { interval: "|x| <= pi/2", color: blue, style: band }
+jumps:
+  - { from: 0, to: "pi/2", label: "+π/2", color: red }
+```
+
+[![Recta numérica — inecuaciones, saltos y simbólico](img/ks_math_number_line_v2.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbnVtYmVyX2xpbmUKdGl0bGU6IFJlY3RhIG51bcOpcmljYSDigJQgaW5lY3VhY2lvbmVzLCBzYWx0b3MgeSBzaW1iw7NsaWNvCnN5bWJvbGljOiAicGkvMiIKcmFuZ2U6IFsiLXBpIiwgInBpIl0KaW50ZXJ2YWxzOgogIC0geyBpbnRlcnZhbDogInx4fCA8PSBwaS8yIiwgY29sb3I6IGJsdWUsIHN0eWxlOiBiYW5kIH0KanVtcHM6CiAgLSB7IGZyb206IDAsIHRvOiAicGkvMiIsIGxhYmVsOiAiK8-ALzIiLCBjb2xvcjogcmVkIH0K)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbnVtYmVyX2xpbmUKdGl0bGU6IFJlY3RhIG51bcOpcmljYSDigJQgaW5lY3VhY2lvbmVzLCBzYWx0b3MgeSBzaW1iw7NsaWNvCnN5bWJvbGljOiAicGkvMiIKcmFuZ2U6IFsiLXBpIiwgInBpIl0KaW50ZXJ2YWxzOgogIC0geyBpbnRlcnZhbDogInx4fCA8PSBwaS8yIiwgY29sb3I6IGJsdWUsIHN0eWxlOiBiYW5kIH0KanVtcHM6CiAgLSB7IGZyb206IDAsIHRvOiAicGkvMiIsIGxhYmVsOiAiK8-ALzIiLCBjb2xvcjogcmVkIH0K) para explorarlo y modificarlo.
+
 ## Notas
 
-- Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).
+- Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`), inecuaciones (`x >= -2`, `-1 < x <= 4`, `|x - 2| < 3`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).
 - Los colores aceptan nombres (`blue`, `red`, `green`, `amber`, `orange`, `purple`, `teal`, `pink`, `gray`, y sus equivalentes en español) o hex (`#rrggbb`).
+
+## Ver también
+
+[`geometry`](geometry.md), [`vector_2d`](vector_2d.md)

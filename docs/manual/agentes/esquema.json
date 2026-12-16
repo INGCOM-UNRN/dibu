@@ -5322,6 +5322,30 @@
      "defecto": null,
      "descripcion": "La altura de cada gráfico, en píxeles."
     },
+    "area": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Intervalo `[a, b]` o `{range, between}` para sombrear el área bajo la curva o entre dos curvas."
+    },
+    "riemann": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Sumas de Riemann: `{range: [a, b], n, method}` (`left`, `right` o `mid`)."
+    },
+    "tangents": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Rectas tangentes en los valores `x` dados (números u objetos `{x, label}`)."
+    },
+    "secants": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Rectas secantes entre pares `[x1, x2]` u objetos `{from, to, label}`."
+    },
     "blank": {
      "tipo": "sí/no",
      "valores": [],
@@ -5336,7 +5360,8 @@
    ],
    "ejemplos": [
     "type: signal\ntitle: Operaciones sobre señales continuas\nsignals:\n  - { expr: \"rect((t-1)/2)\", label: \"x(t)\" }\n  - { expr: \"rect((2t-1)/2)\", label: \"x(2t)\" }\nrange: [-1, 4]",
-    "type: signal\ntitle: Señal discreta exponencial\ndomain: discrete\nexpr: \"0.8^n u(n)\"\nlabel: \"x[n]\"\nrange: [-4, 12]"
+    "type: signal\ntitle: Señal discreta exponencial\ndomain: discrete\nexpr: \"0.8^n u(n)\"\nlabel: \"x[n]\"\nrange: [-4, 12]",
+    "type: signal\ntitle: Análisis — tangente, secante, área y Riemann\nexpr: \"x^2\"\nvariable: x\nrange: [-1, 3]\narea: [0, 2]\nriemann: { range: [0, 2], n: 4, method: mid }\ntangents: [{ x: 1, label: \"m=2\" }]\nsecants: [[0, 2]]"
    ]
   },
   "convolution": {
@@ -5671,7 +5696,7 @@
   "number_line": {
    "nombre": "Recta numérica",
    "para": "Intervalos, semirrectas, puntos y operaciones entre intervalos sobre la recta real.",
-   "area": "Matemática aplicada › Recta real e intervalos",
+   "area": "Matemática aplicada › Recta real, geometría y vectores",
    "campos": {
     "range": {
      "tipo": "lista",
@@ -5724,11 +5749,43 @@
      "defecto": null,
      "descripcion": "Puntos marcados: números/expresiones u objetos `{value, label, open, color, position}` (`above` o `below`)."
     },
+    "jumps": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Arcos o saltos dirigidos entre valores: `{from, to, label, color, position}` (alias `arcs`)."
+    },
+    "arcs": {
+     "tipo": "",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Alias de `jumps`."
+    },
+    "scale": {
+     "tipo": "texto",
+     "valores": [
+      "linear",
+      "log"
+     ],
+     "defecto": "linear",
+     "descripcion": "Escala del eje: `linear` (por omisión) o `log` (base 10, rango positivo)."
+    },
+    "symbolic": {
+     "tipo": "texto",
+     "valores": [
+      "pi",
+      "pi/2",
+      "e",
+      "sqrt2"
+     ],
+     "defecto": null,
+     "descripcion": "Marcas simbólicas en el eje: `pi`, `pi/2`, `e` o `sqrt2`."
+    },
     "lines": {
      "tipo": "lista",
      "valores": [],
      "defecto": null,
-     "descripcion": "Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, notation}`."
+     "descripcion": "Varias rectas apiladas con la misma escala: lista de `{label, intervals, points, jumps, notation, op, of}`. Con `op: union | intersection | difference` calcula automáticamente el resultado."
     },
     "rows": {
      "tipo": "",
@@ -5769,7 +5826,152 @@
    "ejemplos": [
     "type: number_line\ntitle: Recta numérica — intervalos y puntos\nrange: [-5, 6]\nstep: 1\nlabel: \"ℝ\"\nshowNotation: true\nintervals:\n  - { interval: \"(-inf, -2]\", color: blue, label: \"x ≤ −2\" }\n  - { interval: \"(0, 4)\", color: green, style: band, label: \"0 < x < 4\" }\npoints:\n  - { value: -1, label: \"−1\", color: red }\n  - { value: 5, label: \"5\", open: true, color: purple }",
     "type: number_line\ntitle: Recta numérica — corchetes y rayado\nrange: [-4, 5]\nnotation: brackets\nsubticks: 2\nintervals:\n  - { interval: \"[-3, 1)\", color: \"#1d4ed8\", style: hatch, label: \"A\" }\n  - { interval: \"[2, +inf)\", color: amber, style: bar, label: \"B\" }",
-    "type: number_line\ntitle: Intersección de intervalos\nrange: [-4, 6]\nstep: 1\nshowNotation: true\nguides: true\nlines:\n  - label: \"A\"\n    intervals:\n      - { interval: \"[-2, 3)\", color: blue, style: hatch }\n  - label: \"B\"\n    intervals:\n      - { interval: \"(0, 5]\", color: red, style: hatch }\n  - label: \"A ∩ B\"\n    intervals:\n      - { interval: \"(0, 3)\", color: green, style: band }"
+    "type: number_line\ntitle: Intersección de intervalos\nrange: [-4, 6]\nstep: 1\nshowNotation: true\nguides: true\nlines:\n  - label: \"A\"\n    intervals:\n      - { interval: \"[-2, 3)\", color: blue, style: hatch }\n  - label: \"B\"\n    intervals:\n      - { interval: \"(0, 5]\", color: red, style: hatch }\n  - label: \"A ∩ B\"\n    intervals:\n      - { interval: \"(0, 3)\", color: green, style: band }",
+    "type: number_line\ntitle: Recta numérica — inecuaciones, saltos y simbólico\nsymbolic: \"pi/2\"\nrange: [\"-pi\", \"pi\"]\nintervals:\n  - { interval: \"|x| <= pi/2\", color: blue, style: band }\njumps:\n  - { from: 0, to: \"pi/2\", label: \"+π/2\", color: red }"
+   ]
+  },
+  "geometry": {
+   "nombre": "Geometría plana",
+   "para": "Construcciones en el plano con puntos, segmentos, rectas, circunferencias, polígonos y ángulos.",
+   "area": "Matemática aplicada › Recta real, geometría y vectores",
+   "campos": {
+    "points": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de puntos `{id, x, y, label}`."
+    },
+    "segments": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de segmentos `{from, to, label, ticks, dashed}` (`ticks` agrega marcas de congruencia)."
+    },
+    "lines": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de rectas extendidas `{from, to, dashed}`."
+    },
+    "circles": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de circunferencias `{center, radius | through, label, dashed}`."
+    },
+    "polygons": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de polígonos `{vertices, fill, label}`."
+    },
+    "angles": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de ángulos `{vertex, from, to, label, right}` (`right: true` dibuja el cuadrado de 90°)."
+    },
+    "grid": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Muestra la grilla unitaria."
+    },
+    "axes": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Muestra los ejes cartesianos."
+    },
+    "range": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Rango horizontal `[min, max]`."
+    },
+    "yrange": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Rango vertical `[min, max]`."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta las etiquetas de puntos, lados, polígonos y ángulos."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: geometry\ntitle: Geometría plana — triángulo rectángulo\ngrid: true\naxes: true\npoints:\n  - { id: A, x: 0, y: 0 }\n  - { id: B, x: 4, y: 0 }\n  - { id: C, x: 0, y: 3 }\npolygons:\n  - { vertices: [A, B, C] }\nsegments:\n  - { from: A, to: B, label: \"4\", ticks: 1 }\n  - { from: A, to: C, label: \"3\", ticks: 2 }\n  - { from: B, to: C, label: \"5\" }\nlines:\n  - { from: A, to: B, dashed: true }\nangles:\n  - { vertex: A, from: B, to: C, right: true, label: \"90°\" }\ncircles:\n  - { center: A, radius: 3, dashed: true }"
+   ]
+  },
+  "vector_2d": {
+   "nombre": "Vectores 2D",
+   "para": "Vectores en el plano, suma, resta, producto escalar, proyección y transformaciones lineales.",
+   "area": "Matemática aplicada › Recta real, geometría y vectores",
+   "campos": {
+    "vectors": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de vectores `{label, x, y, from}` (hasta 16)."
+    },
+    "sum": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Dibuja la suma Σ y el paralelogramo auxiliar."
+    },
+    "diff": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Dibuja la diferencia entre los dos primeros vectores."
+    },
+    "dot": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Muestra el producto escalar y el ángulo entre los dos primeros vectores."
+    },
+    "projection": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Dibuja la proyección ortogonal del primer vector sobre el segundo."
+    },
+    "transform": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Transformación lineal: `{rotate}`, `{scale}`, `{reflect}` (`x`, `y`, `origin`, `y=x`) o `{matrix: [[a, b], [c, d]]}`."
+    },
+    "table": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Muestra la tabla de componentes y normas (por omisión sí)."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta resultados derivados y celdas calculadas en la tabla."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: vector_2d\ntitle: Vectores 2D — suma, proyección y rotación\nvectors:\n  - { label: u, x: 3, y: 1 }\n  - { label: v, x: 1, y: 2 }\nsum: true\ndiff: true\ndot: true\nprojection: true\ntransform: { rotate: 90 }"
    ]
   },
   "circuit": {

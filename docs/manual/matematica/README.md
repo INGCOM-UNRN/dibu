@@ -6,7 +6,7 @@ Señales y sistemas, probabilidad y circuitos eléctricos. Las señales se escri
 expresiones, las probabilidades se calculan exactas y los circuitos se resuelven con
 impedancias complejas.
 
-9 tipos, en 4 grupos. Crate: `dibu-math`.
+11 tipos, en 4 grupos. Crate: `dibu-math`.
 
 ## [Señales y sistemas](senales/README.md)
 
@@ -24,11 +24,13 @@ Distribuciones con su área sombreada y diagramas de Venn.
 - [`distribution`](probabilidad/distribution.md): Distribución. Densidades y funciones de masa con el área de un intervalo y su probabilidad exacta.
 - [`venn`](probabilidad/venn.md): Diagrama de Venn. Dos o tres conjuntos con las regiones de una expresión sombreadas.
 
-## [Recta real e intervalos](recta/README.md)
+## [Recta real, geometría y vectores](recta/README.md)
 
-Rectas numéricas con notación de intervalos, semirrectas, puntos y resaltes personalizables.
+Rectas numéricas con intervalos e inecuaciones, geometría plana euclidiana y vectores 2D con transformaciones lineales.
 
 - [`number_line`](recta/number_line.md): Recta numérica. Intervalos, semirrectas, puntos y operaciones entre intervalos sobre la recta real.
+- [`geometry`](recta/geometry.md): Geometría plana. Construcciones en el plano con puntos, segmentos, rectas, circunferencias, polígonos y ángulos.
+- [`vector_2d`](recta/vector_2d.md): Vectores 2D. Vectores en el plano, suma, resta, producto escalar, proyección y transformaciones lineales.
 
 ## [Circuitos eléctricos](circuitos/README.md)
 

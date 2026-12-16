@@ -513,7 +513,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 
 ---
 
-### Fase 14 — `number_line` v2: inecuaciones, saltos y operaciones automáticas — 📋
+### Fase 14 — `number_line` v2: inecuaciones, saltos y operaciones automáticas — ✅
 
 - **14.1 Inecuaciones como entrada de intervalos:** aceptar expresiones como `"x >= -2"`, `"-1 < x <= 4"` o `"|x - 2| < 3"` en `intervals` y resolverlas a intervalos/semirrectas automáticamente.
 - **14.2 Arcos y saltos sobre la recta (`jumps` / `arcs`):** flechas curvas entre valores con rótulo propio (`+3`, `−2`) para ilustrar suma, resta y desplazamientos.
@@ -522,7 +522,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 
 ---
 
-### Fase 15 — Diagnósticos en `flowchart` y `dibu validate` — 📋
+### Fase 15 — Diagnósticos en `flowchart` y `dibu validate` — ✅
 
 - **15.1 Canal de avisos no fatales (`warnings`):** extender `dibu-core` para emitir advertencias sin abortar el render (compatible con `dibu validate` y `dibu-wasm`).
 - **15.2 Avisos en diagramas de flujo:** detectar `for` con texto no descomponible (preguntas manuales que en `blockly` no producen Python válido) y pasos inalcanzables inmediatamente después de `break`, `continue` o `return`.
@@ -531,7 +531,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 
 ---
 
-### Fase 16 — Funciones y análisis en `dibu-math` — 📋
+### Fase 16 — Funciones y análisis en `dibu-math` — ✅
 
 - **16.1 Rectas tangentes, secantes y áreas bajo la curva en `signal` / `function`:** marcar puntos de tangencia, derivadas numéricas, sumas de Riemann y áreas entre dos curvas en un intervalo `[a, b]`.
 - **16.2 Geometría plana básica (`geometry`):** puntos, segmentos, rectas, circunferencias, ángulos y polígonos con etiquetas y marcas de congruencia/perpendicularidad.
@@ -539,7 +539,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 
 ---
 
-### Fase 17 — Tooling de apuntes y exportación (`dibu-cli` / `dibu-wasm`) — 📋
+### Fase 17 — Tooling de apuntes y exportación (`dibu-cli` / `dibu-wasm`) — ✅
 
 - **17.1 Reporte de cobertura en `dibu validate`:** resumir por archivo Markdown qué bloques usan `blank`, `theme` o composición (`defs`/`$ref`), y detectar IDs duplicados entre archivos de un mismo apunte.
 - **17.2 Mejoras de `sync-md` y exportación PDF:** permitir actualizar selectivamente por `id` o bloque modificado en `sync-md`, y soportar fuentes incrustadas/subconjuntos en `dibu-cli` para PDFs portables.

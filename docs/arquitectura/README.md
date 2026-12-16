@@ -36,10 +36,10 @@ El workspace (`Cargo.toml`) se compone de **10 crates** organizados en tres capa
 | `dibu-comp` | Familia | 18 | Sistemas digitales, arquitectura, SO, redes, bases de datos, árboles balanceados/B+, hashing, PD, Dijkstra y Turing. |
 | `dibu-control` | Familia | 15 | Modelado (`block_diagram`), respuesta temporal/frecuencia, plano s, P&ID (`instrumentation`), `ladder`, `grafcet`, `cause_effect`, `loop_diagram`, `single_line`, `fault_tree`, `attack_tree`, `ics_zone`. |
 | `dibu-chem` | Familia | 21 | Química general, orgánica (`newman`, `chair`, `fischer`) e inorgánica (`crystal_field`, `latimer`, `frost`, `born_haber`). |
-| `dibu-math` | Familia | 9 | Señales y sistemas, convolución, Fourier, muestreo, probabilidad, recta numérica (`number_line`) y circuitos eléctricos/fasores. |
+| `dibu-math` | Familia | 11 | Señales y sistemas (con análisis), convolución, Fourier, muestreo, probabilidad, recta numérica (`number_line`), geometría plana (`geometry`), vectores 2D (`vector_2d`) y circuitos eléctricos/fasores. |
 | `dibu-sheet` | Familia (CLI) | 1 | Modo de página completa (`page`) y diagramas de proceso industrial (`process`, ISO 10628 / ISA-5.1). |
-| `dibu-cli` | Entrega | 81 | Binario `dibu`: `render`, `batch` (JSONL), `sync-md`, `layout`, `expand`, `validate`, `list-types`, `list-themes`. |
-| `dibu-wasm` | Entrega | 80 | Biblioteca `rlib` (API pura texto→JSON) y `cdylib` (`dibu.wasm` y shards multi-dominio con puente C-ABI). |
+| `dibu-cli` | Entrega | 83 | Binario `dibu`: `render`, `batch` (JSONL), `sync-md`, `watch`, `layout`, `expand`, `validate`, `list-types`, `list-themes`. |
+| `dibu-wasm` | Entrega | 82 | Biblioteca `rlib` (API pura texto→JSON) y `cdylib` (`dibu.wasm` y shards multi-dominio con puente C-ABI). |
 
 ### Grafo de dependencias entre crates
 

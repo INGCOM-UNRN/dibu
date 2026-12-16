@@ -1,6 +1,6 @@
 # Manual de dibu
 
-dibu dibuja **81 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
+dibu dibuja **83 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
 
 ## Primeros pasos
 
@@ -53,7 +53,7 @@ dibu dibuja **81 tipos** de diagramas educativos como SVG a partir de bloques YA
 
 - **[Señales y sistemas](matematica/senales/README.md)**: [`signal`](matematica/senales/signal.md), [`convolution`](matematica/senales/convolution.md), [`fourier`](matematica/senales/fourier.md), [`sampling`](matematica/senales/sampling.md)
 - **[Probabilidad](matematica/probabilidad/README.md)**: [`distribution`](matematica/probabilidad/distribution.md), [`venn`](matematica/probabilidad/venn.md)
-- **[Recta real e intervalos](matematica/recta/README.md)**: [`number_line`](matematica/recta/number_line.md)
+- **[Recta real, geometría y vectores](matematica/recta/README.md)**: [`number_line`](matematica/recta/number_line.md), [`geometry`](matematica/recta/geometry.md), [`vector_2d`](matematica/recta/vector_2d.md)
 - **[Circuitos eléctricos](matematica/circuitos/README.md)**: [`circuit`](matematica/circuitos/circuit.md), [`phasor`](matematica/circuitos/phasor.md)
 
 ### [Láminas de página completa](laminas/README.md)
@@ -95,6 +95,7 @@ dibu dibuja **81 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`fourier`](matematica/senales/fourier.md) | Fourier | Matemática aplicada › Señales y sistemas |
 | [`frost`](quimica/electroquimica/frost.md) | Diagrama de Frost | Química › Electroquímica |
 | [`galvanic_cell`](quimica/electroquimica/galvanic_cell.md) | Pila | Química › Electroquímica |
+| [`geometry`](matematica/recta/geometry.md) | Geometría plana | Matemática aplicada › Recta real, geometría y vectores |
 | [`grafcet`](control/automatizacion/grafcet.md) | GRAFCET | Control de procesos › Instrumentación, automatización y seguridad |
 | [`hash_table`](estructuras/arboles/hash_table.md) | Tabla de hash | Estructuras de datos y algoritmos › Árboles y tablas |
 | [`heap`](estructuras/arboles/heap.md) | Montículo (heap) | Estructuras de datos y algoritmos › Árboles y tablas |
@@ -112,7 +113,7 @@ dibu dibuja **81 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`matrix`](estructuras/lineales/matrix.md) | Matriz | Estructuras de datos y algoritmos › Estructuras lineales |
 | [`molecule`](quimica/estructura/molecule.md) | Molécula | Química › Estructura y enlace |
 | [`newman`](quimica/organica/newman.md) | Proyección de Newman | Química › Química orgánica |
-| [`number_line`](matematica/recta/number_line.md) | Recta numérica | Matemática aplicada › Recta real e intervalos |
+| [`number_line`](matematica/recta/number_line.md) | Recta numérica | Matemática aplicada › Recta real, geometría y vectores |
 | [`nyquist`](control/frecuencia/nyquist.md) | Diagrama de Nyquist | Control de procesos › Respuesta en frecuencia |
 | [`object_heap`](estructuras/memoria/object_heap.md) | Stack y heap (objetos) | Estructuras de datos y algoritmos › Memoria, tipos y recursión |
 | [`orbitals`](quimica/estructura/orbitals.md) | Orbitales | Química › Estructura y enlace |
@@ -143,6 +144,7 @@ dibu dibuja **81 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`truth_table`](computacion/digital/truth_table.md) | Tabla de verdad | Sistemas de computación › Sistemas digitales |
 | [`turing`](estructuras/computabilidad/turing.md) | Máquina de Turing | Estructuras de datos y algoritmos › Computabilidad |
 | [`unit_cell`](quimica/estructura/unit_cell.md) | Celda unidad | Química › Estructura y enlace |
+| [`vector_2d`](matematica/recta/vector_2d.md) | Vectores 2D | Matemática aplicada › Recta real, geometría y vectores |
 | [`venn`](matematica/probabilidad/venn.md) | Diagrama de Venn | Matemática aplicada › Probabilidad |
 | [`vsepr`](quimica/estructura/vsepr.md) | Geometría molecular (TRePEV) | Química › Estructura y enlace |
 
