@@ -18,7 +18,7 @@ el `finally` y se propaga.
 | Campo | Tipo | Valores y valor por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `flowchart` | Obligatorio. |
-| `steps` | lista |  | Los pasos: un texto, `{io}` (entrada o salida), `{step}`, `{if, then, else}`, `{while, do}`, `{for, do}`, `{doWhile, do}` (el cuerpo antes de la condición), `{break: true}`, `{continue: true}`, `{return: expresión}` o `{try, except, else, finally, propagate}`; cada uno con `blank`, `highlight` y, sólo en `return`, `side`. |
+| `steps` | lista |  | Los pasos: un texto, `{io}` (entrada o salida), `{step}`, `{if, then, else}`, `{while, do}`, `{for, do}`, `{doWhile, do}` (el cuerpo antes de la condición), `{break: true}`, `{continue: true}`, `{return: expresión}` o `{try, except, else, finally, propagate}`; cada uno con `blank`, `highlight` y, en `return`, `break` y `continue`, `side`. |
 | `start` | texto |  | Rótulo del inicio (por omisión `Inicio`); `false` lo quita. |
 | `end` | texto |  | Rótulo del fin (por omisión `Fin`); `false` lo quita. |
 | `blankValues` | sí/no |  | Deja en blanco el texto de todos los pasos. |
@@ -160,7 +160,7 @@ steps:
 ## Notas
 
 - `highlight: true` en un paso lo marca como parte de un camino: el paso y los conectores entre pasos marcados se dibujan con el color de acento. Una rama vacía no se resalta, porque no se sabe si es la que se recorre.
-- `side: left` o `side: right` en un `return` elige el lado del diagrama por el que sale su carril; por omisión, sale por el lado en el que está. Sólo se usa en `return`.
+- `side: left` o `side: right` en un `return` elige el lado del diagrama por el que sale su carril; por omisión, sale por el lado en el que está. En `break` y `continue` elige el lado por el que sale del lazo; por omisión, sale por la derecha. Con `side: left`, el salto entra a la salida o a la condición del lazo por la izquierda. Sólo se usa en `return`, `break` y `continue`.
 - `style` distinto de `blockly` es un error. `highlight` acepta sólo `true`/`false`, y `side` acepta sólo `left`/`right`.
 - En `style: blockly`, `propagate: true` agrega un `raise` después del `try`. Un `try` con `highlight: true` resalta su marco y los conectores entre sus partes marcadas.
 - `break` y `continue` fuera de un lazo, y `return` sin el fin del diagrama (`end: false`), son errores.
