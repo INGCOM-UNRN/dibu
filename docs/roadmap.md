@@ -518,6 +518,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 - **14.1 Inecuaciones como entrada de intervalos:** aceptar expresiones como `"x >= -2"`, `"-1 < x <= 4"` o `"|x - 2| < 3"` en `intervals` y resolverlas a intervalos/semirrectas automáticamente.
 - **14.2 Arcos y saltos sobre la recta (`jumps` / `arcs`):** flechas curvas entre valores con rótulo propio (`+3`, `−2`) para ilustrar suma, resta y desplazamientos.
 - **14.3 Operaciones automáticas en `lines`:** permitir `op: union | intersection | difference` entre filas anteriores para calcular y dibujar el intervalo resultante sin escribirlo a mano.
+- **14.4 Escala logarítmica y marcas simbólicas en `number_line`:** soportar `scale: log` y ticks simbólicos (`pi`, `pi/2`, `e`, múltiplos de `√2`) con formato fraccionario o irracional en el eje.
 
 ---
 
@@ -526,6 +527,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 - **15.1 Canal de avisos no fatales (`warnings`):** extender `dibu-core` para emitir advertencias sin abortar el render (compatible con `dibu validate` y `dibu-wasm`).
 - **15.2 Avisos en diagramas de flujo:** detectar `for` con texto no descomponible (preguntas manuales que en `blockly` no producen Python válido) y pasos inalcanzables inmediatamente después de `break`, `continue` o `return`.
 - **15.3 Modo ejercicio granular en `for`:** agregar `blankVar` y `blankIn` para ocultar por separado la variable de iteración o el iterable.
+- **15.4 Consistencia de `highlight` en `flowchart`:** advertir cuando un paso intermedio tiene `highlight: true` pero queda desconectado de `start` o de pasos adyacentes resaltados.
 
 ---
 
@@ -533,6 +535,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 
 - **16.1 Rectas tangentes, secantes y áreas bajo la curva en `signal` / `function`:** marcar puntos de tangencia, derivadas numéricas, sumas de Riemann y áreas entre dos curvas en un intervalo `[a, b]`.
 - **16.2 Geometría plana básica (`geometry`):** puntos, segmentos, rectas, circunferencias, ángulos y polígonos con etiquetas y marcas de congruencia/perpendicularidad.
+- **16.3 Transformaciones y vectores 2D (`vector_2d`):** suma, resta, producto escalar, proyección y transformaciones lineales (rotación, escala, reflexión) sobre grilla cartesiana.
 
 ---
 
@@ -540,4 +543,5 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 
 - **17.1 Reporte de cobertura en `dibu validate`:** resumir por archivo Markdown qué bloques usan `blank`, `theme` o composición (`defs`/`$ref`), y detectar IDs duplicados entre archivos de un mismo apunte.
 - **17.2 Mejoras de `sync-md` y exportación PDF:** permitir actualizar selectivamente por `id` o bloque modificado en `sync-md`, y soportar fuentes incrustadas/subconjuntos en `dibu-cli` para PDFs portables.
+- **17.3 Modo watch y caché incremental en `dibu-cli`:** observar cambios en archivos `.yaml`/`.md` (`dibu watch`) y cachear por hash canónico para regenerar sólo los SVGs modificados.
 
