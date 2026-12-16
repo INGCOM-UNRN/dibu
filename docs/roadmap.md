@@ -448,7 +448,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 
 ---
 
-### Fase 12 — Pendientes de la fase 11 (diagramas de flujo) — 🟨 En curso (12.1 y 12.2 ✅)
+### Fase 12 — Pendientes de la fase 11 (diagramas de flujo) — ✅
 
 > **Origen:** lo que quedó fuera de alcance al cerrar la fase 11. Cada tarea se expande con el mismo formato (causa raíz → solución → checkpoint) y se implementa por separado.
 
@@ -470,19 +470,21 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
   - Sin `propagate`, el diagrama no cambia.
   - **Resultado:** hijitus no tiene `py_raise`, así que el bloque usa el texto `raise` (categoría de control). Test `flujo_blockly_propagate_agrega_raise_despues_del_try`.
 
-#### 12.3 Hint de lado (`side`) para `break` y `continue`
+#### 12.3 Hint de lado (`side`) para `break` y `continue` — ✅
 
 - **Causa raíz:** los carriles de `break` y `continue` se dibujan siempre a la derecha del lazo (`lazo.carril`). Si un `break` está en una rama izquierda del lazo, su carril puede cruzar la rama derecha del mismo lazo, y no hay forma de elegir el lado.
 - **Solución:** aceptar `side` en `break` y `continue`, con la misma regla que `return` (lado automático por posición, `side` lo fuerza). Un carril a la izquierda del lazo reserva ancho a la izquierda, con el mismo orden de carriles de `11.4`.
 - **Checkpoints:**
   - Un `break` en la rama izquierda de un lazo, con `side: left`, no cruza la rama derecha (test de cruces de `dibu-cs`).
   - Un `side` sobre un paso que no es salto da error (test de lectura).
+  - **Resultado:** el diagrama de `break` y `continue` con `side: left` tiene 3 cruces, contra 5 con la derecha (`flujo_break_y_continue_con_side_left_cruzan_menos`). Por omisión, siguen yendo a la derecha, así que ningún diagrama existente cambia.
 
-#### 12.4 Carril de `return` que cruza la vuelta de un lazo
+#### 12.4 Carril de `return` que cruza la vuelta de un lazo — ✅ (mínimo documentado: 1 cruce)
 
 - **Causa raíz (medida en `ks_cs_flowchart_return_blank.svg`):** la vuelta de un lazo (`camino` de `x - m.izq + 4`) baja por todo el cuerpo del lazo, y un `return` dentro del lazo que sale por la izquierda cruza esa vuelta. Con el lado automático de `11.4`, el cruce cambia de lugar, pero no desaparece.
 - **Solución a explorar:** enrutar la vuelta del lazo por el lado derecho cuando el lazo tiene un `return` a la izquierda, o desplazar el carril del `return` por debajo de la vuelta. Antes de implementar, comparar las dos opciones en los diagramas del manual y elegir la de menos cruces.
 - **Checkpoints:**
   - `ks_cs_flowchart_return_blank` renderiza con 0 cruces, o con la cantidad mínima documentada si no es posible llegar a 0.
+  - **Resultado:** se midieron las dos opciones. Con el lado automático (izquierda), el diagrama tiene 1 cruce, contra 2 si el `return` sale por la derecha. Llegar a 0 exige que el carril comparta el tramo de salida del lazo, y se confunde con el flujo normal. Así que el mínimo documentado es 1, y no se cambió la regla (`flujo_return_en_lazo_cruza_la_vuelta_una_vez`).
   - Los diagramas sin `return` dentro de un lazo no cambian (paridad de fixtures).
 
