@@ -694,6 +694,24 @@ pub(super) fn caja_flujo(
     ));
 }
 
+/// Una línea vertical, con o sin flecha, resaltada o no. Sin resaltar, es la de siempre.
+pub(super) fn linea_flujo(
+    c: &mut Lienzo,
+    x1: f64,
+    y1: f64,
+    x2: f64,
+    y2: f64,
+    resaltar: bool,
+    con_flecha: bool,
+) {
+    if resaltar {
+        camino_flujo_res(c, &[(x1, y1), (x2, y2)], con_flecha, true);
+    } else {
+        let flecha = if con_flecha { Some("main") } else { None };
+        c.linea(x1, y1, x2, y2, "strokeMain", 1.5, flecha, "");
+    }
+}
+
 /// Un conector vertical con flecha: el de siempre, o el resaltado.
 pub(super) fn conector_flujo(c: &mut Lienzo, x: f64, y1: f64, y2: f64, resaltar: bool) {
     if resaltar {
@@ -1261,10 +1279,26 @@ pub(super) type PartesTry<'a> = (
 );
 
 /// Una región con rótulo (`try`, `finally`) alrededor de sus pasos.
-pub(super) fn region_try(c: &mut Lienzo, x1: f64, y: f64, w: f64, h: f64, rotulo: &str) {
+pub(super) fn region_try(
+    c: &mut Lienzo,
+    x1: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    rotulo: &str,
+    resaltar: bool,
+) {
+    let (trazo, grosor, clase) = if resaltar {
+        (
+            c.pal.accent_primary.to_string(),
+            "2.6",
+            r#" class="resaltado""#,
+        )
+    } else {
+        (c.pal.stroke_sub.to_string(), "1.3", "")
+    };
     c.add(format!(
-        r#"<rect x="{x1:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="6" fill="none" stroke="{}" stroke-width="1.3"/>"#,
-        c.pal.stroke_sub
+        r#"<rect x="{x1:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="6" fill="none" stroke="{trazo}" stroke-width="{grosor}"{clase}/>"#,
     ));
     c.t(
         x1 + 8.0,
@@ -1289,6 +1323,9 @@ pub(super) fn dibujar_try(
     ctx: &mut CtxFlujo,
 ) -> f64 {
     let g = geometria_try(p, &c.typography);
+    // Un try se resalta como el resto: su marco, y los conectores entre sus partes marcadas.
+    let hl = p.resaltado();
+    let hl_entrada = hl && cuerpo.first().is_some_and(PasoFlujo::resaltado);
     // try: la región y su cuerpo.
     region_try(
         c,
@@ -1297,8 +1334,9 @@ pub(super) fn dibujar_try(
         g.region_izq + g.region_der,
         g.alto_try,
         "try",
+        hl,
     );
-    c.linea(x, y, x, y + 19.0, "strokeMain", 1.5, Some("main"), "");
+    linea_flujo(c, x, y, x, y + 19.0, hl_entrada, true);
     let fin_try = dibujar_lista_flujo(c, cuerpo, x, y + 22.0, sin_valores, ctx);
     let y_medio = y + g.alto_try + SEP_FLUJO;
     let y_union = if g.alto_medio > 0.0 {
@@ -1325,27 +1363,35 @@ pub(super) fn dibujar_try(
     }
     if sino.is_empty() {
         if hay_final {
-            camino_flujo_dato(
+            camino_flujo_dato_res(
                 c,
                 &[(x, fin_try), (x, y_union - 3.0)],
                 false,
                 "exito:finally",
+                hl,
             );
         } else {
-            c.linea(x, fin_try, x, y_union, "strokeMain", 1.5, None, "");
+            linea_flujo(c, x, fin_try, x, y_union, hl, false);
         }
     } else {
-        camino_flujo_dato(c, &[(x, fin_try), (x, y_medio - 3.0)], false, "exito:else");
+        camino_flujo_dato_res(
+            c,
+            &[(x, fin_try), (x, y_medio - 3.0)],
+            false,
+            "exito:else",
+            hl,
+        );
         let fin_sino = dibujar_lista_flujo(c, sino, x, y_medio, sin_valores, ctx);
         if hay_final {
-            camino_flujo_dato(
+            camino_flujo_dato_res(
                 c,
                 &[(x, fin_sino), (x, y_union - 3.0)],
                 false,
                 "else:finally",
+                hl,
             );
         } else {
-            c.linea(x, fin_sino, x, y_union, "strokeMain", 1.5, None, "");
+            linea_flujo(c, x, fin_sino, x, y_union, hl, false);
         }
     }
 
@@ -1353,11 +1399,15 @@ pub(super) fn dibujar_try(
     let origen = (x + g.region_der, y + g.alto_try / 2.0);
     for ((rotulo, pasos), &(cx, w_rotulo)) in manejadores.iter().zip(&g.columnas) {
         let hx = x + cx;
-        camino_flujo_dato(
+        // Un except se resalta si su primer paso lo está: su entrada y su salida.
+        let hl_except = hl && pasos.first().is_some_and(PasoFlujo::resaltado);
+        let hl_except_fin = hl && pasos.last().is_some_and(PasoFlujo::resaltado);
+        camino_flujo_dato_res(
             c,
             &[origen, (hx, origen.1), (hx, y_medio - 3.0)],
             true,
             &format!("excepcion:{rotulo}"),
+            hl_except,
         );
         c.r(
             hx - w_rotulo / 2.0,
@@ -1380,24 +1430,16 @@ pub(super) fn dibujar_try(
         );
         let mut fin = y_medio + ALTO_ROTULO_TRY;
         if !pasos.is_empty() {
-            c.linea(
-                hx,
-                fin,
-                hx,
-                fin + SEP_FLUJO - 3.0,
-                "strokeMain",
-                1.5,
-                Some("main"),
-                "",
-            );
+            linea_flujo(c, hx, fin, hx, fin + SEP_FLUJO - 3.0, hl_except, true);
             fin = dibujar_lista_flujo(c, pasos, hx, fin + SEP_FLUJO, sin_valores, ctx);
         }
         let destino = if hay_final { "finally" } else { "salida" };
-        camino_flujo_dato(
+        camino_flujo_dato_res(
             c,
             &[(hx, fin), (hx, y_junta), (x + 3.0, y_junta)],
             false,
             &format!("{rotulo}:{destino}"),
+            hl_except_fin,
         );
     }
 
@@ -1411,20 +1453,12 @@ pub(super) fn dibujar_try(
             g.final_izq + g.final_der,
             g.alto_final,
             "finally",
+            hl,
         );
-        c.linea(
-            x,
-            y_union,
-            x,
-            y_union + 19.0,
-            "strokeMain",
-            1.5,
-            Some("main"),
-            "",
-        );
+        linea_flujo(c, x, y_union, x, y_union + 19.0, hl, true);
         let fin = dibujar_lista_flujo(c, limpieza, x, y_union + 22.0, sin_valores, ctx);
         salida = y_union + g.alto_final;
-        c.linea(x, fin, x, salida, "strokeMain", 1.5, None, "");
+        linea_flujo(c, x, fin, x, salida, hl, false);
     }
 
     // Una excepción que ningún except captura: pasa por el finally y se propaga.
