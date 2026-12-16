@@ -241,6 +241,90 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
         aceptados: &[],
     },
     EsquemaTipo {
+        tipo: "number_line",
+        campos: &[
+            CampoEsquema {
+                nombre: "range",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "step",
+                tipo: TipoValor::Numero,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "subticks",
+                tipo: TipoValor::Numero,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "notation",
+                tipo: TipoValor::Texto,
+                valores: &["circles", "brackets"],
+                defecto: Some("circles"),
+            },
+            CampoEsquema {
+                nombre: "label",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "interval",
+                tipo: TipoValor::Cualquiera,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "intervals",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "points",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "lines",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "guides",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "showNotation",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "width",
+                tipo: TipoValor::Numero,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "blank",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+        ],
+        aceptados: &["rows"],
+    },
+    EsquemaTipo {
         tipo: "phasor",
         campos: &[
             CampoEsquema {

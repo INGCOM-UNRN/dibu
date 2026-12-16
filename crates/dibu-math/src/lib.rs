@@ -6,6 +6,7 @@ pub mod circuitos;
 mod esquemas;
 pub mod expr;
 pub mod probabilidad;
+pub mod recta;
 pub mod senales;
 
 use dibu_core::lectura::envolver;
@@ -26,6 +27,7 @@ pub fn registrar(reg: &mut Registro) {
             "sampling" => senales::render_sampling,
             "distribution" => probabilidad::render_distribution,
             "venn" => probabilidad::render_venn,
+            "number_line" => recta::render_number_line,
             "circuit" => circuitos::render_circuit,
             "phasor" => circuitos::render_phasor,
         );
@@ -45,7 +47,7 @@ mod tests {
     }
 
     #[test]
-    fn registra_los_8_tipos_en_dominio_math() {
+    fn registra_los_9_tipos_en_dominio_math() {
         let r = reg();
         for t in [
             "signal",
@@ -54,6 +56,7 @@ mod tests {
             "sampling",
             "distribution",
             "venn",
+            "number_line",
             "circuit",
             "phasor",
         ] {
@@ -206,5 +209,35 @@ mod tests {
         assert!(r.renderizar(bp, false).unwrap().contains("<svg"));
         let bc = &leer_bloques("type: circuit\nnetwork:\n  parallel:\n    - { kind: R, label: R1, value: 1k }\n    - { kind: C, label: C1, value: 10u }\n").unwrap()[0];
         assert!(r.renderizar(bc, true).unwrap().contains("<svg"));
+    }
+
+    #[test]
+    fn recta_parsea_intervalos_y_renderiza_variantes() {
+        let iv = recta::parsear_notacion_intervalo("[-2, 3)").unwrap();
+        assert_eq!(iv.desde, Some(-2.0));
+        assert_eq!(iv.hasta, Some(3.0));
+        assert!(!iv.izq_abierto && iv.der_abierto);
+        assert_eq!(recta::fmt_intervalo(&iv), "[−2, 3)");
+
+        let rayo = recta::parsear_notacion_intervalo("(-∞, 1/2]").unwrap();
+        assert_eq!(rayo.desde, None);
+        assert_eq!(rayo.hasta, Some(0.5));
+        assert!(rayo.izq_abierto && !rayo.der_abierto);
+
+        let r = reg();
+        let b = &leer_bloques(
+            "type: number_line\nrange: [-3, 4]\nshowNotation: true\nintervals:\n  - { interval: '[-2, 3)', color: '#2563eb', style: hatch, label: A }\npoints:\n  - { value: 1, label: 'x0', color: red }\n",
+        )
+        .unwrap()[0];
+        let svg = r.renderizar(b, false).unwrap();
+        assert!(svg.contains("<svg") && svg.contains("<pattern id=\"nl-hatch-"));
+        assert!(svg.contains(">A<") && svg.contains(">x0<") && svg.contains(">[−2, 3)<"));
+
+        let b_blank = &leer_bloques(
+            "type: number_line\nrange: [-3, 4]\nblank: true\nintervals: ['[-2, 3)']\n",
+        )
+        .unwrap()[0];
+        let svg_blank = r.renderizar(b_blank, true).unwrap();
+        assert!(!svg_blank.contains("<circle"));
     }
 }
