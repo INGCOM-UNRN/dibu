@@ -165,3 +165,34 @@
     - label: "A ∩ B"
       intervals:
         - { interval: "(0, 3)", color: green, style: band }
+
+- type: geometry
+  id: geometria-triangulo-rectangulo
+  title: Triángulo rectángulo y circunferencia
+  grid: true
+  axes: true
+  points:
+    - { id: A, x: 0, y: 0 }
+    - { id: B, x: 4, y: 0 }
+    - { id: C, x: 0, y: 3 }
+  polygons:
+    - { vertices: [A, B, C] }
+  segments:
+    - { from: A, to: B, label: "4", ticks: 1 }
+    - { from: A, to: C, label: "3", ticks: 2 }
+    - { from: B, to: C, label: "5" }
+  angles:
+    - { vertex: A, from: B, to: C, right: true, label: "90°" }
+  circles:
+    - { center: A, radius: 3, dashed: true }
+
+- type: vector_2d
+  id: vectores-2d-operaciones
+  title: Vectores 2D — suma, proyección y rotación
+  vectors:
+    - { label: u, x: 3, y: 1 }
+    - { label: v, x: 1, y: 2 }
+  sum: true
+  dot: true
+  projection: true
+  transform: { rotate: 90 }

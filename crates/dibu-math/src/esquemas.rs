@@ -241,6 +241,23 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
         aceptados: &[],
     },
     EsquemaTipo {
+        tipo: "geometry",
+        campos: &[
+            CampoEsquema { nombre: "points", tipo: TipoValor::Lista, valores: &[], defecto: None },
+            CampoEsquema { nombre: "segments", tipo: TipoValor::Lista, valores: &[], defecto: None },
+            CampoEsquema { nombre: "lines", tipo: TipoValor::Lista, valores: &[], defecto: None },
+            CampoEsquema { nombre: "circles", tipo: TipoValor::Lista, valores: &[], defecto: None },
+            CampoEsquema { nombre: "polygons", tipo: TipoValor::Lista, valores: &[], defecto: None },
+            CampoEsquema { nombre: "angles", tipo: TipoValor::Lista, valores: &[], defecto: None },
+            CampoEsquema { nombre: "grid", tipo: TipoValor::Booleano, valores: &[], defecto: None },
+            CampoEsquema { nombre: "axes", tipo: TipoValor::Booleano, valores: &[], defecto: None },
+            CampoEsquema { nombre: "range", tipo: TipoValor::Lista, valores: &[], defecto: None },
+            CampoEsquema { nombre: "yrange", tipo: TipoValor::Lista, valores: &[], defecto: None },
+            CampoEsquema { nombre: "blank", tipo: TipoValor::Booleano, valores: &[], defecto: None },
+        ],
+        aceptados: &[],
+    },
+    EsquemaTipo {
         tipo: "number_line",
         campos: &[
             CampoEsquema {
@@ -507,6 +524,44 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
                 valores: &[],
                 defecto: None,
             },
+            CampoEsquema {
+                nombre: "area",
+                tipo: TipoValor::Cualquiera,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "riemann",
+                tipo: TipoValor::Objeto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "tangents",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "secants",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+        ],
+        aceptados: &[],
+    },
+    EsquemaTipo {
+        tipo: "vector_2d",
+        campos: &[
+            CampoEsquema { nombre: "vectors", tipo: TipoValor::Lista, valores: &[], defecto: None },
+            CampoEsquema { nombre: "sum", tipo: TipoValor::Booleano, valores: &[], defecto: None },
+            CampoEsquema { nombre: "diff", tipo: TipoValor::Booleano, valores: &[], defecto: None },
+            CampoEsquema { nombre: "dot", tipo: TipoValor::Booleano, valores: &[], defecto: None },
+            CampoEsquema { nombre: "projection", tipo: TipoValor::Booleano, valores: &[], defecto: None },
+            CampoEsquema { nombre: "transform", tipo: TipoValor::Objeto, valores: &[], defecto: None },
+            CampoEsquema { nombre: "table", tipo: TipoValor::Booleano, valores: &[], defecto: None },
+            CampoEsquema { nombre: "blank", tipo: TipoValor::Booleano, valores: &[], defecto: None },
         ],
         aceptados: &[],
     },

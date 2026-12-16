@@ -5,9 +5,11 @@
 pub mod circuitos;
 mod esquemas;
 pub mod expr;
+pub mod geometria;
 pub mod probabilidad;
 pub mod recta;
 pub mod senales;
+pub mod vectores;
 
 use dibu_core::lectura::envolver;
 use dibu_core::Registro;
@@ -28,6 +30,8 @@ pub fn registrar(reg: &mut Registro) {
             "distribution" => probabilidad::render_distribution,
             "venn" => probabilidad::render_venn,
             "number_line" => recta::render_number_line,
+            "geometry" => geometria::render_geometry,
+            "vector_2d" => vectores::render_vector_2d,
             "circuit" => circuitos::render_circuit,
             "phasor" => circuitos::render_phasor,
         );
@@ -47,7 +51,7 @@ mod tests {
     }
 
     #[test]
-    fn registra_los_9_tipos_en_dominio_math() {
+    fn registra_los_11_tipos_en_dominio_math() {
         let r = reg();
         for t in [
             "signal",
@@ -57,6 +61,8 @@ mod tests {
             "distribution",
             "venn",
             "number_line",
+            "geometry",
+            "vector_2d",
             "circuit",
             "phasor",
         ] {
@@ -295,5 +301,33 @@ mod tests {
         .unwrap()[0];
         let svg_sym = r.renderizar(b_sym, true).unwrap();
         assert!(svg_sym.contains(">−π<") && svg_sym.contains(">π/2<"));
+    }
+
+    #[test]
+    fn fase16_signal_analisis_geometry_y_vector_2d() {
+        let r = reg();
+        // 16.1 signal con tangentes, secantes, riemann y área
+        let bs = &leer_bloques(
+            "type: signal\nexpr: 'x^2'\nvariable: x\nrange: [-1, 3]\narea: [0, 2]\nriemann: { range: [0, 2], n: 4, method: mid }\ntangents: [{ x: 1, label: 'm=2' }]\nsecants: [[0, 2]]\n",
+        )
+        .unwrap()[0];
+        let svg_s = r.renderizar(bs, false).unwrap();
+        assert!(svg_s.contains("<polygon") && svg_s.contains(">m=2<"));
+
+        // 16.2 geometry
+        let bg = &leer_bloques(
+            "type: geometry\ngrid: true\naxes: true\npoints:\n  - { id: A, x: 0, y: 0 }\n  - { id: B, x: 4, y: 0 }\n  - { id: C, x: 0, y: 3 }\npolygons: [{ vertices: [A, B, C] }]\nsegments:\n  - { from: A, to: B, label: '4', ticks: 1 }\n  - { from: A, to: C, label: '3', ticks: 2 }\nangles:\n  - { vertex: A, from: B, to: C, right: true, label: '90°' }\ncircles:\n  - { center: A, radius: 3 }\n",
+        )
+        .unwrap()[0];
+        let svg_g = r.renderizar(bg, false).unwrap();
+        assert!(svg_g.contains("<polygon") && svg_g.contains(">90°<") && svg_g.contains("<circle"));
+
+        // 16.3 vector_2d
+        let bv = &leer_bloques(
+            "type: vector_2d\nvectors:\n  - { label: u, x: 3, y: 1 }\n  - { label: v, x: 1, y: 2 }\nsum: true\ndiff: true\ndot: true\nprojection: true\ntransform: { rotate: 90 }\n",
+        )
+        .unwrap()[0];
+        let svg_v = r.renderizar(bv, false).unwrap();
+        assert!(svg_v.contains(">T(u)<") && svg_v.contains(">proy<") && svg_v.contains("u · v = 5.00"));
     }
 }

@@ -227,6 +227,10 @@ pub fn render_signal(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
         };
         let e = ejes(c, y, ANCHO_PLOT, h, (lo, hi), yr, &var, &ylabel_corto);
         if !blanco {
+            // 16.1 Área bajo la curva / entre curvas y sumas de Riemann (en modo continuo)
+            if !discreta && !g.is_empty() {
+                dibujar_analisis_signal(c, b, &e, &exprs, g, (lo, hi))?;
+            }
             for (j, &k) in g.iter().enumerate() {
                 if discreta {
                     varillas(
@@ -239,6 +243,9 @@ pub fn render_signal(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
                 } else {
                     e.curva(c, &muestras[k], j, 2.0, "accentPrimary");
                 }
+            }
+            if !discreta && !g.is_empty() {
+                dibujar_rectas_analisis_signal(c, b, &e, &exprs[g[0]], (lo, hi))?;
             }
         }
         // Rótulo con la expresión arriba a la derecha.
@@ -272,6 +279,274 @@ pub fn render_signal(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
         y += h + 46.0;
     }
     Ok((ML + ANCHO_PLOT + 10.0, y - 8.0))
+}
+
+fn leer_par_rango(v: &Value, campo: &str) -> Result<Punto, ErrorDiagrama> {
+    let Some(arr) = v.as_array() else {
+        return Err(err(format!("'{campo}' debe ser [a, b]")));
+    };
+    if arr.len() != 2 {
+        return Err(err(format!("'{campo}' debe ser [a, b]")));
+    }
+    let a = num(&arr[0]).ok_or_else(|| err(format!("'{campo}[0]' debe ser numérico")))?;
+    let b = num(&arr[1]).ok_or_else(|| err(format!("'{campo}[1]' debe ser numérico")))?;
+    if b <= a {
+        return Err(err(format!("'{campo}' necesita a < b")));
+    }
+    Ok((a, b))
+}
+
+fn dibujar_analisis_signal(
+    c: &mut Lienzo,
+    b: &Bloque,
+    e: &Ejes,
+    exprs: &[crate::expr::Ex],
+    g: &[usize],
+    xr: Punto,
+) -> Result<(), ErrorDiagrama> {
+    let f0 = &exprs[g[0]];
+    let col_fill = c.pal.accent_primary.to_string();
+    let col_stroke = c.pal.stroke_sub.to_string();
+    let y_cero = e.py(0.0_f64.clamp(e.yr.0.min(e.yr.1), e.yr.0.max(e.yr.1)));
+
+    // Área bajo la curva o entre dos curvas
+    if let Some(area_v) = b.get("area") {
+        if !area_v.is_null() {
+            let (r_area, entre) = if let Some(obj) = area_v.as_object() {
+                let r = obj
+                    .get("range")
+                    .map(|v| leer_par_rango(v, "area.range"))
+                    .transpose()?
+                    .unwrap_or(xr);
+                let bt = obj.get("between").and_then(Value::as_bool).unwrap_or(g.len() >= 2);
+                (r, bt && g.len() >= 2)
+            } else {
+                (leer_par_rango(area_v, "area")?, g.len() >= 2)
+            };
+            let (a, b_hi) = (r_area.0.max(xr.0), r_area.1.min(xr.1));
+            if b_hi > a {
+                let pasos = 120usize;
+                let mut pts: Vec<String> = Vec::with_capacity(pasos * 2 + 4);
+                for i in 0..=pasos {
+                    let x = a + (b_hi - a) * i as f64 / pasos as f64;
+                    let yv = evaluar(f0, x);
+                    if yv.is_finite() {
+                        let py = e.py(yv).clamp(e.y0, e.y0 + e.h);
+                        pts.push(format!("{:.1},{:.1}", e.px(x), py));
+                    }
+                }
+                if entre {
+                    let f1 = &exprs[g[1]];
+                    for i in (0..=pasos).rev() {
+                        let x = a + (b_hi - a) * i as f64 / pasos as f64;
+                        let yv = evaluar(f1, x);
+                        if yv.is_finite() {
+                            let py = e.py(yv).clamp(e.y0, e.y0 + e.h);
+                            pts.push(format!("{:.1},{:.1}", e.px(x), py));
+                        }
+                    }
+                } else {
+                    pts.push(format!("{:.1},{y_cero:.1}", e.px(b_hi)));
+                    pts.push(format!("{:.1},{y_cero:.1}", e.px(a)));
+                }
+                if pts.len() >= 3 {
+                    c.add(format!(
+                        r#"<polygon points="{}" fill="{col_fill}" fill-opacity="0.18" stroke="none"/>"#,
+                        pts.join(" ")
+                    ));
+                }
+            }
+        }
+    }
+
+    // Sumas de Riemann
+    if let Some(riem_v) = b.get("riemann") {
+        if !riem_v.is_null() {
+            let Some(obj) = riem_v.as_object() else {
+                return Err(err("'riemann' debe ser un objeto {range, n, method}"));
+            };
+            let (a, b_hi) = obj
+                .get("range")
+                .map(|v| leer_par_rango(v, "riemann.range"))
+                .transpose()?
+                .unwrap_or(xr);
+            let n = obj
+                .get("n")
+                .and_then(num)
+                .map_or(8usize, |v| (v.round() as usize).clamp(1, 100));
+            let metodo = obj
+                .get("method")
+                .and_then(Value::as_str)
+                .unwrap_or("left");
+            let dx = (b_hi - a) / n as f64;
+            for i in 0..n {
+                let x_izq = a + i as f64 * dx;
+                let x_der = x_izq + dx;
+                let xm = match metodo {
+                    "right" | "derecha" => x_der,
+                    "mid" | "midpoint" | "medio" => 0.5 * (x_izq + x_der),
+                    _ => x_izq,
+                };
+                let yv = evaluar(f0, xm);
+                if !yv.is_finite() {
+                    continue;
+                }
+                let px1 = e.px(x_izq);
+                let px2 = e.px(x_der);
+                let py = e.py(yv).clamp(e.y0, e.y0 + e.h);
+                let top_r = py.min(y_cero);
+                let h_r = (py - y_cero).abs();
+                c.add(format!(
+                    r#"<rect x="{px1:.1}" y="{top_r:.1}" width="{:.1}" height="{h_r:.1}" fill="{col_fill}" fill-opacity="0.16" stroke="{col_stroke}" stroke-width="1.0"/>"#,
+                    (px2 - px1).max(0.5)
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn dibujar_recta_en_ejes(
+    c: &mut Lienzo,
+    e: &Ejes,
+    x0: f64,
+    y0: f64,
+    pendiente: f64,
+    color: &str,
+    dash: &str,
+) {
+    let (xa, xb) = e.xr;
+    let ya = y0 + pendiente * (xa - x0);
+    let yb = y0 + pendiente * (xb - x0);
+    let (ymin, ymax) = (e.yr.0.min(e.yr.1), e.yr.0.max(e.yr.1));
+    // Recorte Cohen-Sutherland simple parametrizado en t ∈ [0, 1]
+    let mut t0 = 0.0_f64;
+    let mut t1 = 1.0_f64;
+    let dy = yb - ya;
+    if dy.abs() > 1e-12 {
+        let ty_min = (ymin - ya) / dy;
+        let ty_max = (ymax - ya) / dy;
+        let (lo_t, hi_t) = if ty_min < ty_max {
+            (ty_min, ty_max)
+        } else {
+            (ty_max, ty_min)
+        };
+        t0 = t0.max(lo_t);
+        t1 = t1.min(hi_t);
+    } else if ya < ymin || ya > ymax {
+        return;
+    }
+    if t1 <= t0 {
+        return;
+    }
+    let x_ini = xa + t0 * (xb - xa);
+    let y_ini = ya + t0 * dy;
+    let x_fin = xa + t1 * (xb - xa);
+    let y_fin = ya + t1 * dy;
+    c.add(format!(
+        r#"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{color}" stroke-width="1.6" stroke-dasharray="{dash}"/>"#,
+        e.px(x_ini),
+        e.py(y_ini),
+        e.px(x_fin),
+        e.py(y_fin),
+    ));
+}
+
+fn dibujar_rectas_analisis_signal(
+    c: &mut Lienzo,
+    b: &Bloque,
+    e: &Ejes,
+    f0: &crate::expr::Ex,
+    xr: Punto,
+) -> Result<(), ErrorDiagrama> {
+    let col_sub = c.pal.stroke_sub.to_string();
+    let col_acc = c.pal.accent_primary.to_string();
+    let h = ((xr.1 - xr.0) * 1e-5).max(1e-6);
+
+    if let Some(tang_v) = b.get("tangents") {
+        if !tang_v.is_null() {
+            let Some(arr) = tang_v.as_array() else {
+                return Err(err("'tangents' debe ser una lista de valores x o {x, label}"));
+            };
+            for item in arr {
+                let (x0, etiq) = if let Some(obj) = item.as_object() {
+                    let x = obj
+                        .get("x")
+                        .and_then(num)
+                        .ok_or_else(|| err("cada tangente objeto necesita 'x'"))?;
+                    let l = obj.get("label").map(valor_str).unwrap_or_default();
+                    (x, l)
+                } else {
+                    let x = num(item).ok_or_else(|| err("'tangents' espera números"))?;
+                    (x, String::new())
+                };
+                let y0 = evaluar(f0, x0);
+                let m = (evaluar(f0, x0 + h) - evaluar(f0, x0 - h)) / (2.0 * h);
+                if y0.is_finite() && m.is_finite() {
+                    dibujar_recta_en_ejes(c, e, x0, y0, m, &col_sub, "6 3");
+                    let (px, py) = (e.px(x0), e.py(y0));
+                    c.add(format!(
+                        r#"<circle cx="{px:.1}" cy="{py:.1}" r="3.8" fill="{col_acc}" stroke="{col_sub}" stroke-width="1.2"/>"#
+                    ));
+                    if !etiq.is_empty() {
+                        c.t(px + 6.0, py - 6.0, &etiq, 9.5, 700, "textSub", "start", MONO);
+                    }
+                }
+            }
+        }
+    }
+
+    if let Some(sec_v) = b.get("secants") {
+        if !sec_v.is_null() {
+            let Some(arr) = sec_v.as_array() else {
+                return Err(err("'secants' debe ser una lista de [x1, x2] o {from, to}"));
+            };
+            for item in arr {
+                let (x1, x2, etiq) = if let Some(obj) = item.as_object() {
+                    let a = obj
+                        .get("from")
+                        .and_then(num)
+                        .ok_or_else(|| err("secante objeto necesita 'from'"))?;
+                    let b_val = obj
+                        .get("to")
+                        .and_then(num)
+                        .ok_or_else(|| err("secante objeto necesita 'to'"))?;
+                    let l = obj.get("label").map(valor_str).unwrap_or_default();
+                    (a, b_val, l)
+                } else {
+                    let (a, b_val) = leer_par_rango(item, "secants")?;
+                    (a, b_val, String::new())
+                };
+                if (x2 - x1).abs() < 1e-12 {
+                    continue;
+                }
+                let y1 = evaluar(f0, x1);
+                let y2 = evaluar(f0, x2);
+                if y1.is_finite() && y2.is_finite() {
+                    let m = (y2 - y1) / (x2 - x1);
+                    dibujar_recta_en_ejes(c, e, x1, y1, m, &col_sub, "4 3");
+                    for (px, py) in [(e.px(x1), e.py(y1)), (e.px(x2), e.py(y2))] {
+                        c.add(format!(
+                            r#"<circle cx="{px:.1}" cy="{py:.1}" r="3.6" fill="{col_sub}" stroke="{col_sub}" stroke-width="1.0"/>"#
+                        ));
+                    }
+                    if !etiq.is_empty() {
+                        c.t(
+                            0.5 * (e.px(x1) + e.px(x2)),
+                            0.5 * (e.py(y1) + e.py(y2)) - 8.0,
+                            &etiq,
+                            9.5,
+                            700,
+                            "textSub",
+                            "middle",
+                            MONO,
+                        );
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
