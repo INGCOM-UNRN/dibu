@@ -40,7 +40,8 @@ pub(super) enum PasoFlujo {
         resaltar: bool,
     },
     /// `break`, `continue` o `return`: un salto a la salida o a la condición del lazo más interno,
-    /// o al final de la función. `lado` es el hint de `side` (sólo en `return`).
+    /// o al final de la función. `lado` es el hint de `side`: en `return`, por omisión sale por
+    /// el lado del eje donde está; en `break` y `continue`, por omisión sale por la derecha.
     Salto {
         tipo: TipoSalto,
         texto: String,
@@ -59,7 +60,8 @@ pub(super) enum PasoFlujo {
     },
 }
 
-/// Hacia qué lado sale un `return` por su carril: `side: left` o `side: right`.
+/// Hacia qué lado sale un `return`, `break` o `continue` por su carril: `side: left` o
+/// `side: right`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Lado {
     Izquierda,
@@ -87,9 +89,15 @@ fn leer_lado(
 ) -> Result<Option<Lado>, ErrorDiagrama> {
     match obj.get("side") {
         None | Some(Value::Null) => Ok(None),
-        Some(_) if !obj.contains_key("return") => Err(ErrorDiagrama::new(format!(
-            "{lugar}: 'side' sólo se usa en un return"
-        ))),
+        Some(_)
+            if !["return", "break", "continue"]
+                .iter()
+                .any(|k| obj.contains_key(*k)) =>
+        {
+            Err(ErrorDiagrama::new(format!(
+                "{lugar}: 'side' sólo se usa en un return, break o continue"
+            )))
+        }
         Some(Value::String(s)) if s == "left" => Ok(Some(Lado::Izquierda)),
         Some(Value::String(s)) if s == "right" => Ok(Some(Lado::Derecha)),
         Some(_) => Err(ErrorDiagrama::new(format!(
@@ -130,15 +138,26 @@ pub(super) fn termina_en_salto(pasos: &[PasoFlujo]) -> bool {
 }
 
 /// Los `break` y `continue` que salen de este lazo (no de uno anidado): uno por carril.
-pub(super) fn saltos_del_lazo(pasos: &[PasoFlujo]) -> usize {
+/// Cuántos `break` y `continue` del lazo salen por la derecha y cuántos por la izquierda.
+pub(super) fn saltos_por_lado(pasos: &[PasoFlujo]) -> (usize, usize) {
     pasos
         .iter()
         .map(|p| match p {
-            PasoFlujo::Salto { tipo, .. } if *tipo != TipoSalto::Return => 1,
-            PasoFlujo::Si { a, b, .. } => saltos_del_lazo(a) + saltos_del_lazo(b),
-            _ => 0,
+            PasoFlujo::Salto { tipo, lado, .. } if *tipo != TipoSalto::Return => {
+                if *lado == Some(Lado::Izquierda) {
+                    (0, 1)
+                } else {
+                    (1, 0)
+                }
+            }
+            PasoFlujo::Si { a, b, .. } => {
+                let (da, ia) = saltos_por_lado(a);
+                let (db, ib) = saltos_por_lado(b);
+                (da + db, ia + ib)
+            }
+            _ => (0, 0),
         })
-        .sum()
+        .fold((0, 0), |(d, i), (dd, ii)| (d + dd, i + ii))
 }
 
 /// Los `return` de todo el diagrama: van al final de la función, por un carril cada uno.
@@ -331,7 +350,7 @@ pub(super) fn parsear_pasos_flujo(
                 texto: nombre.to_string(),
                 en_blanco,
                 resaltar,
-                lado: None,
+                lado,
             });
         } else if let Some(r) = obj.get("return") {
             if ambito.en_try {
@@ -617,12 +636,18 @@ fn trazo_flujo(c: &Lienzo, resaltar: bool) -> (String, &'static str, &'static st
 /// A dónde salta un `break` o un `continue` del lazo que se está dibujando, y los carriles a
 /// su derecha.
 pub(super) struct DestinoLazo {
-    /// La condición: el punto donde entra un `continue`, desde la derecha.
+    /// La condición: el punto donde entra un `continue`, desde la derecha (o desde la izquierda,
+    /// con `side: left`).
     pub(super) continuar: Punto,
     /// La salida: el punto donde entra un `break`, desde la derecha.
     pub(super) salir: Punto,
+    /// La salida por la izquierda: el punto donde entra un `break` con `side: left`.
+    pub(super) salir_izq: Punto,
     pub(super) carril: f64,
     pub(super) usados: usize,
+    /// Carril a la izquierda del lazo, y cuántos se usaron.
+    pub(super) carril_izq: f64,
+    pub(super) usados_izq: usize,
 }
 
 /// Un `return` a la espera de su carril hacia el fin de la función.
@@ -786,8 +811,8 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> Me
             let medio = ancho_rombo_flujo(p, tip) / 2.0;
             let m = medir_lista_flujo(a, tip);
             MedidaFlujo {
-                izq: medio.max(m.izq) + 22.0,
-                der: medio.max(m.der) + 34.0 + ancho_carriles(saltos_del_lazo(a)),
+                izq: medio.max(m.izq) + 22.0 + ancho_carriles(saltos_por_lado(a).1),
+                der: medio.max(m.der) + 34.0 + ancho_carriles(saltos_por_lado(a).0),
                 alto: ALTO_ROMBO + SEP_FLUJO + m.alto + 34.0,
             }
         }
@@ -795,8 +820,8 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> Me
             let medio = ancho_rombo_flujo(p, tip) / 2.0;
             let m = medir_lista_flujo(a, tip);
             MedidaFlujo {
-                izq: medio.max(m.izq) + 22.0,
-                der: medio.max(m.der) + ancho_carriles(saltos_del_lazo(a)),
+                izq: medio.max(m.izq) + 22.0 + ancho_carriles(saltos_por_lado(a).1),
+                der: medio.max(m.der) + ancho_carriles(saltos_por_lado(a).0),
                 alto: m.alto + SEP_FLUJO + ALTO_ROMBO,
             }
         }
@@ -945,12 +970,17 @@ pub(super) fn dibujar_paso_flujo(
             let medio_y = y + ALTO_ROMBO / 2.0;
             let cuerpo_y = y + ALTO_ROMBO + SEP_FLUJO;
             let mut m = medir_paso_flujo(p, &c.typography);
-            m.der -= ancho_carriles(saltos_del_lazo(a));
+            let (n_der, n_izq) = saltos_por_lado(a);
+            m.der -= ancho_carriles(n_der);
+            m.izq -= ancho_carriles(n_izq);
             ctx.lazos.push(DestinoLazo {
                 continuar: (x, y - 11.0),
                 salir: (x + m.der - 6.0, y + m.alto - 10.0),
+                salir_izq: (x, y + m.alto - 10.0),
                 carril: x + m.der + 8.0,
                 usados: 0,
+                carril_izq: x - m.izq - 8.0,
+                usados_izq: 0,
             });
             rombo_flujo(c, p, x, y, sin_valores);
             let hl = p.resaltado();
@@ -1016,13 +1046,18 @@ pub(super) fn dibujar_paso_flujo(
             // El cuerpo va primero: se entra a él sin pasar por la condición.
             let medio = ancho_rombo_flujo(p, &c.typography) / 2.0;
             let mut m = medir_paso_flujo(p, &c.typography);
-            m.der -= ancho_carriles(saltos_del_lazo(a));
+            let (n_der, n_izq) = saltos_por_lado(a);
+            m.der -= ancho_carriles(n_der);
+            m.izq -= ancho_carriles(n_izq);
             let rombo_previsto = y + medir_lista_flujo(a, &c.typography).alto + SEP_FLUJO;
             ctx.lazos.push(DestinoLazo {
                 continuar: (x, rombo_previsto - 11.0),
                 salir: (x, rombo_previsto + ALTO_ROMBO + 8.0),
+                salir_izq: (x, rombo_previsto + ALTO_ROMBO + 8.0),
                 carril: x + m.der + 8.0,
                 usados: 0,
+                carril_izq: x - m.izq - 8.0,
+                usados_izq: 0,
             });
             let fin = dibujar_lista_flujo(c, a, x, y, sin_valores, ctx);
             ctx.lazos.pop();
@@ -1115,21 +1150,35 @@ pub(super) fn dibujar_paso_flujo(
                         .lazos
                         .last_mut()
                         .expect("validado al leer: break/continue dentro de un lazo");
-                    let carril = lazo.carril + lazo.usados as f64 * PASO_CARRIL;
-                    lazo.usados += 1;
+                    let izquierda = *lado == Some(Lado::Izquierda);
+                    // Por la derecha, el carril sale del lazo hacia afuera; por la izquierda, lo
+                    // mismo, pero del otro lado. Cada uno entra a su destino por su lado.
+                    let (carril, desde, paso) = if izquierda {
+                        let carril = lazo.carril_izq - lazo.usados_izq as f64 * PASO_CARRIL;
+                        lazo.usados_izq += 1;
+                        (carril, (x - w / 2.0, y + 15.0), -3.0)
+                    } else {
+                        let carril = lazo.carril + lazo.usados as f64 * PASO_CARRIL;
+                        lazo.usados += 1;
+                        (carril, (x + w / 2.0, y + 15.0), 3.0)
+                    };
                     let (destino, nombre) = if *tipo == TipoSalto::Break {
-                        (lazo.salir, "salto:break")
+                        let destino = if izquierda {
+                            lazo.salir_izq
+                        } else {
+                            lazo.salir
+                        };
+                        (destino, "salto:break")
                     } else {
                         (lazo.continuar, "salto:continue")
                     };
-                    let desde = (x + w / 2.0, y + 15.0);
                     camino_flujo_dato_res(
                         c,
                         &[
                             desde,
                             (carril, desde.1),
                             (carril, destino.1),
-                            (destino.0 + 3.0, destino.1),
+                            (destino.0 + paso, destino.1),
                         ],
                         false,
                         nombre,

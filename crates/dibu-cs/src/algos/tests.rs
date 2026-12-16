@@ -1393,6 +1393,11 @@ fn flujo_errores_de_estilo_highlight_y_side() {
     let mut v = base();
     v["steps"][0]["side"] = json!("left");
     assert!(render_val(v, true).is_err(), "side sólo en return");
+    // 12.3: side también vale para break y continue, pero no para otros pasos.
+    let mut v = ejemplo_dividir_seguro(Value::Null, None);
+    v["steps"][0]["side"] = json!("left");
+    let err = render_val(v, true).unwrap_err().to_string();
+    assert!(err.contains("return, break o continue"), "{err}");
     let mut v = base();
     v["steps"][0]["then"][0]["side"] = json!("arriba");
     assert!(render_val(v, true).is_err());
@@ -1458,4 +1463,46 @@ fn flujo_blockly_propagate_agrega_raise_despues_del_try() {
     assert!(pos_raise > pos_try);
     let sin = json!({"type": "flowchart", "style": "blockly", "steps": [{"try": ["x = 1"], "except": [{"do": ["x = 0"]}]}]});
     assert!(!extraer_textos(&render_val(sin, true).unwrap()).contains(&"raise".to_string()));
+}
+
+#[test]
+fn flujo_break_y_continue_con_side_left_cruzan_menos() {
+    // 12.3: con `side: left`, los saltos de la rama izquierda no cruzan la derecha del lazo.
+    let izq = json!({"type": "flowchart", "steps": [
+        "i = 0",
+        {"while": "i < n", "do": [
+            {"if": "x(i)", "then": [{"break": true, "side": "left"}]},
+            {"if": "y(i)", "then": [{"continue": true, "side": "left"}]},
+            "i = i + 1"
+        ]},
+        "fin()"]});
+    let der = json!({"type": "flowchart", "steps": [
+        "i = 0",
+        {"while": "i < n", "do": [
+            {"if": "x(i)", "then": [{"break": true}]},
+            {"if": "y(i)", "then": [{"continue": true}]},
+            "i = i + 1"
+        ]},
+        "fin()"]});
+    let con_izq = contar_cruces(&render_val(izq, true).unwrap());
+    let con_der = contar_cruces(&render_val(der, true).unwrap());
+    assert!(
+        con_izq < con_der,
+        "izquierda: {con_izq}, derecha: {con_der}"
+    );
+}
+
+#[test]
+fn flujo_return_en_lazo_cruza_la_vuelta_una_vez() {
+    // 12.4: el `return` del `for` sale por la izquierda (automático) y cruza la vuelta del lazo
+    // una vez. Por la derecha cruza el tramo del `if` sin `else`: dos cruces. Es el mínimo
+    // documentado en el roadmap, así que el lado automático se queda.
+    let auto = json!({"type": "flowchart", "steps": [
+        {"for": "v en xs", "do": [{"if": "v == x", "then": [{"return": "True", "blank": true}]}]},
+        {"return": "False", "blank": true}]});
+    let der = json!({"type": "flowchart", "steps": [
+        {"for": "v en xs", "do": [{"if": "v == x", "then": [{"return": "True", "blank": true, "side": "right"}]}]},
+        {"return": "False", "blank": true}]});
+    assert_eq!(contar_cruces(&render_val(auto, true).unwrap()), 1);
+    assert_eq!(contar_cruces(&render_val(der, true).unwrap()), 2);
 }
