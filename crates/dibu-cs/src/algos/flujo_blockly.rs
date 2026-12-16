@@ -57,7 +57,24 @@ enum Caja {
 
 /// Pasa el árbol de pasos a bloques de hijitus.
 fn bloques_de(pasos: &[PasoFlujo], sin_valores: bool) -> Vec<Caja> {
-    pasos.iter().map(|p| caja_de(p, sin_valores)).collect()
+    let mut out = Vec::with_capacity(pasos.len());
+    for p in pasos {
+        out.push(caja_de(p, sin_valores));
+        // `propagate`: la excepción que ningún except captura sale del try, con un `raise`.
+        if let PasoFlujo::Intentar {
+            propaga: true,
+            resaltar,
+            ..
+        } = p
+        {
+            out.push(Caja::Bloque {
+                texto: "raise".to_string(),
+                tono: HUE_CONTROL,
+                resaltar: *resaltar,
+            });
+        }
+    }
+    out
 }
 
 fn texto_o_blanco(p: &PasoFlujo, sin_valores: bool) -> String {
