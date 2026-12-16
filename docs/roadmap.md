@@ -488,3 +488,26 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
   - **Resultado:** se midieron las dos opciones. Con el lado automático (izquierda), el diagrama tiene 1 cruce, contra 2 si el `return` sale por la derecha. Llegar a 0 exige que el carril comparta el tramo de salida del lazo, y se confunde con el flujo normal. Así que el mínimo documentado es 1, y no se cambió la regla (`flujo_return_en_lazo_cruza_la_vuelta_una_vez`).
   - Los diagramas sin `return` dentro de un lazo no cambian (paridad de fixtures).
 
+---
+
+### Fase 13 — Lazos `for` en `flowchart` y recta numérica (`number_line`) — ✅
+
+#### 13.1 Diferenciar `for` de `while` en `flowchart` — ✅
+
+- **Spec:** [lazos.md](lazos.md).
+- **Causa raíz:** `flowchart` parseaba `{for, do}` al mismo nodo `PasoFlujo::Mientras` que `{while, do}`, por lo que en `style: blockly` salía como `while …:` y en el estilo clásico era indistinguible de un `while`.
+- **Solución implementada:**
+  - `PasoFlujo::Para` con `variables`, `iterable` y `texto` original, más `PasoFlujo::es_lazo()`.
+  - Parseo de `for` en texto (`VARS (in|en) ITERABLE`) y forma explícita (`{var, in}` / `{var, en}`), con validaciones de cuerpo, `in` y `var`.
+  - En clásico (opción A): hexágono de preparación (`para cada … en …`) con etiquetas `siguiente` y `terminó`. Los `for` no descomponibles conservan el rombo con `Sí`/`No`.
+  - En `style: blockly`: `for … in …:` (traduciendo `en` a `in`), `for _____ in _____:` en `blank`, y `for {texto}:` si no se descompone.
+- **Checkpoints:** 8 tests en `crates/dibu-cs/tests/fixtures_fase11.rs` y fixtures en `fixtures/diagramas_cs_fase11.yaml`; paridad de `while` intacta.
+
+#### 13.2 Diagrama `number_line` (`math/number_line`) — ✅
+
+- **Solución implementada:**
+  - Nuevo renderizador en `crates/dibu-math/src/recta.rs`, registrado como `number_line` (`math/number_line`) y documentado en `crates/dibu-math/src/esquemas.rs` y `docs/manual/matematica/recta/number_line.md`.
+  - Soporta intervalos y semirrectas en notación estándar (`"[-2, 3)"`, `"(-∞, 1]"`, `"[2, +inf)"`, expresiones como `1/2`, `pi/2`, `sqrt(2)`) u objetos con `from`/`to`, `leftOpen`/`rightOpen`/`open`, `color`, `style` (`bar`, `band`, `hatch`, `dashed`), `label` y `layer`.
+  - Extremos con `notation: circles` (○/●) o `notation: brackets` (`(` `[` `]` `)`), `points` abiertos/cerrados, filas apiladas (`lines` / `rows`) con `guides`, `subticks`, `showNotation` y modo `blank`.
+- **Checkpoints:** test unitario `recta_parsea_intervalos_y_renderiza_variantes`, fixtures en `fixtures/diagramas_math.yaml` y `fixtures/kitchen_sink/kitchen_sink.yaml`, y verificación del manual (`generar.py --verificar`).
+
