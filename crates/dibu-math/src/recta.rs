@@ -7,6 +7,7 @@ use dibu_core::{
     bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
 };
 use serde_json::Value;
+use std::f64::consts::{E, PI, SQRT_2};
 
 const ANCHO_DEFECTO: f64 = 520.0;
 const EXT_FLECHA: f64 = 24.0;
@@ -14,6 +15,95 @@ const ALTO_FILA_BASE: f64 = 66.0;
 const MAX_FILAS: usize = 12;
 const MAX_INTERVALOS: usize = 32;
 const MAX_PUNTOS: usize = 64;
+const MAX_SALTOS: usize = 32;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum EscalaRecta {
+    Lineal,
+    Log,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum UnidadSimbolica {
+    Pi,
+    PiMedios,
+    E,
+    Sqrt2,
+}
+
+impl UnidadSimbolica {
+    fn valor(self) -> f64 {
+        match self {
+            Self::Pi => PI,
+            Self::PiMedios => PI / 2.0,
+            Self::E => E,
+            Self::Sqrt2 => SQRT_2,
+        }
+    }
+
+    fn formatear(self, v: f64) -> String {
+        if v.abs() < 1e-9 {
+            return "0".to_string();
+        }
+        match self {
+            Self::Pi | Self::PiMedios => {
+                // Formatear como múltiplos de π/2 (si es múltiplo entero de π, simplificar)
+                let medios = (v / (PI / 2.0)).round() as i64;
+                if (v - medios as f64 * (PI / 2.0)).abs() < 1e-6 {
+                    let signo = if medios < 0 { "−" } else { "" };
+                    let m = medios.abs();
+                    if m % 2 == 0 {
+                        let k = m / 2;
+                        if k == 1 {
+                            return format!("{signo}π");
+                        }
+                        return format!("{signo}{k}π");
+                    }
+                    if m == 1 {
+                        return format!("{signo}π/2");
+                    }
+                    return format!("{signo}{m}π/2");
+                }
+                fmt_num_recta(v)
+            }
+            Self::E => {
+                let k = (v / E).round() as i64;
+                if (v - k as f64 * E).abs() < 1e-6 {
+                    let signo = if k < 0 { "−" } else { "" };
+                    let a = k.abs();
+                    return if a == 1 {
+                        format!("{signo}e")
+                    } else {
+                        format!("{signo}{a}e")
+                    };
+                }
+                fmt_num_recta(v)
+            }
+            Self::Sqrt2 => {
+                let k = (v / SQRT_2).round() as i64;
+                if (v - k as f64 * SQRT_2).abs() < 1e-6 {
+                    let signo = if k < 0 { "−" } else { "" };
+                    let a = k.abs();
+                    return if a == 1 {
+                        format!("{signo}√2")
+                    } else {
+                        format!("{signo}{a}√2")
+                    };
+                }
+                fmt_num_recta(v)
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct SaltoRecta {
+    pub desde: f64,
+    pub hasta: f64,
+    pub etiqueta: Option<String>,
+    pub color: Option<String>,
+    pub abajo: bool,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NotacionExtremo {
@@ -56,6 +146,7 @@ struct FilaRecta {
     notacion: NotacionExtremo,
     intervalos: Vec<Intervalo>,
     puntos: Vec<PuntoRecta>,
+    saltos: Vec<SaltoRecta>,
 }
 
 // ---------------------------------------------------------------------------
@@ -190,6 +281,324 @@ pub fn parsear_notacion_intervalo(s: &str) -> Result<Intervalo, ErrorDiagrama> {
     })
 }
 
+fn normalizar_ineq(s: &str) -> String {
+    s.replace('≤', "<=")
+        .replace('≥', ">=")
+        .replace('−', "-")
+        .trim()
+        .to_string()
+}
+
+fn es_var_unica(s: &str) -> bool {
+    let t = s.trim();
+    t.len() == 1 && t.chars().all(|c| c.is_ascii_alphabetic())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OpRel {
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+fn buscar_ops_rel(s: &str) -> Vec<(usize, usize, OpRel)> {
+    let bytes = s.as_bytes();
+    let mut ops = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'<' {
+            if i + 1 < bytes.len() && bytes[i + 1] == b'=' {
+                ops.push((i, i + 2, OpRel::Le));
+                i += 2;
+                continue;
+            }
+            ops.push((i, i + 1, OpRel::Lt));
+            i += 1;
+        } else if bytes[i] == b'>' {
+            if i + 1 < bytes.len() && bytes[i + 1] == b'=' {
+                ops.push((i, i + 2, OpRel::Ge));
+                i += 2;
+                continue;
+            }
+            ops.push((i, i + 1, OpRel::Gt));
+            i += 1;
+        } else {
+            i += 1;
+        }
+    }
+    ops
+}
+
+fn iv_nuevo(desde: Option<f64>, hasta: Option<f64>, izq_abierto: bool, der_abierto: bool) -> Intervalo {
+    Intervalo {
+        desde,
+        hasta,
+        izq_abierto: desde.is_none() || izq_abierto,
+        der_abierto: hasta.is_none() || der_abierto,
+        etiqueta: None,
+        color: None,
+        estilo: EstiloResalte::Barra,
+        nivel: 0,
+    }
+}
+
+/// Parsea el interior de `|x - c|`, `|x + c|` o `|x|` y devuelve el centro `c`.
+fn parsear_centro_abs(interior: &str) -> Option<f64> {
+    let t = interior.trim();
+    if es_var_unica(t) {
+        return Some(0.0);
+    }
+    let mut chars = t.chars();
+    let primero = chars.next()?;
+    if !primero.is_ascii_alphabetic() {
+        return None;
+    }
+    let resto = chars.as_str().trim();
+    if let Some(der) = resto.strip_prefix('-') {
+        let c = evaluar_texto_num(der, "inecuación").ok()?;
+        Some(c)
+    } else if let Some(der) = resto.strip_prefix('+') {
+        let c = evaluar_texto_num(der, "inecuación").ok()?;
+        Some(-c)
+    } else {
+        None
+    }
+}
+
+/// Parsea una inecuación simple (`x >= -2`), doble (`-1 < x <= 4`) o con valor absoluto (`|x - 2| < 3`).
+pub fn parsear_inecuacion(s: &str) -> Result<Vec<Intervalo>, ErrorDiagrama> {
+    let norm = normalizar_ineq(s);
+    let ops = buscar_ops_rel(&norm);
+    if ops.is_empty() || ops.len() > 2 {
+        return Err(err(format!(
+            "inecuación inválida '{s}': usá algo como \"x >= -2\", \"-1 < x <= 4\" o \"|x - 2| < 3\""
+        )));
+    }
+    if ops.len() == 2 {
+        let (s1, e1, op1) = ops[0];
+        let (s2, e2, op2) = ops[1];
+        let izq = norm[..s1].trim();
+        let med = norm[e1..s2].trim();
+        let der = norm[e2..].trim();
+        if !es_var_unica(med) {
+            return Err(err(format!("inecuación compuesta inválida '{s}': se espera una variable en el medio")));
+        }
+        let a = evaluar_texto_num(izq, "inecuación")?;
+        let b = evaluar_texto_num(der, "inecuación")?;
+        return match (op1, op2) {
+            (OpRel::Lt | OpRel::Le, OpRel::Lt | OpRel::Le) => {
+                if a > b {
+                    return Err(err(format!("inecuación inválida '{s}': {a} > {b}")));
+                }
+                Ok(vec![iv_nuevo(Some(a), Some(b), op1 == OpRel::Lt, op2 == OpRel::Lt)])
+            }
+            (OpRel::Gt | OpRel::Ge, OpRel::Gt | OpRel::Ge) => {
+                if b > a {
+                    return Err(err(format!("inecuación inválida '{s}': {b} > {a}")));
+                }
+                Ok(vec![iv_nuevo(Some(b), Some(a), op2 == OpRel::Gt, op1 == OpRel::Gt)])
+            }
+            _ => Err(err(format!("inecuación compuesta inconsistente '{s}'"))),
+        };
+    }
+
+    let (s1, e1, op) = ops[0];
+    let izq = norm[..s1].trim();
+    let der = norm[e1..].trim();
+
+    // Caso valor absoluto a la izquierda: |x - c| op r
+    if let Some(interior) = izq.strip_prefix('|').and_then(|t| t.strip_suffix('|')) {
+        let c = parsear_centro_abs(interior)
+            .ok_or_else(|| err(format!("inecuación de valor absoluto inválida '{s}'")))?;
+        let r = evaluar_texto_num(der, "inecuación")?;
+        return match op {
+            OpRel::Lt | OpRel::Le => {
+                if r < 0.0 || (r == 0.0 && op == OpRel::Lt) {
+                    Ok(Vec::new())
+                } else {
+                    Ok(vec![iv_nuevo(
+                        Some(c - r),
+                        Some(c + r),
+                        op == OpRel::Lt,
+                        op == OpRel::Lt,
+                    )])
+                }
+            }
+            OpRel::Gt | OpRel::Ge => {
+                if r < 0.0 || (r == 0.0 && op == OpRel::Ge) {
+                    Ok(vec![iv_nuevo(None, None, true, true)])
+                } else {
+                    Ok(vec![
+                        iv_nuevo(None, Some(c - r), true, op == OpRel::Gt),
+                        iv_nuevo(Some(c + r), None, op == OpRel::Gt, true),
+                    ])
+                }
+            }
+        };
+    }
+
+    if es_var_unica(izq) {
+        let v = evaluar_texto_num(der, "inecuación")?;
+        return Ok(vec![match op {
+            OpRel::Lt => iv_nuevo(None, Some(v), true, true),
+            OpRel::Le => iv_nuevo(None, Some(v), true, false),
+            OpRel::Gt => iv_nuevo(Some(v), None, true, true),
+            OpRel::Ge => iv_nuevo(Some(v), None, false, true),
+        }]);
+    }
+
+    if es_var_unica(der) {
+        let v = evaluar_texto_num(izq, "inecuación")?;
+        return Ok(vec![match op {
+            OpRel::Lt => iv_nuevo(Some(v), None, true, true),
+            OpRel::Le => iv_nuevo(Some(v), None, false, true),
+            OpRel::Gt => iv_nuevo(None, Some(v), true, true),
+            OpRel::Ge => iv_nuevo(None, Some(v), true, false),
+        }]);
+    }
+
+    Err(err(format!("inecuación inválida '{s}'")))
+}
+
+/// Parsea una cadena como notación de intervalo (`[-2, 3)`) o como inecuación (`|x - 1| < 2`).
+pub fn parsear_notacion_o_inecuacion(s: &str) -> Result<Vec<Intervalo>, ErrorDiagrama> {
+    let t = s.trim();
+    if t.starts_with('[') || t.starts_with('(') {
+        Ok(vec![parsear_notacion_intervalo(t)?])
+    } else {
+        parsear_inecuacion(t)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Álgebra de intervalos (unión, intersección, diferencia)
+// ---------------------------------------------------------------------------
+
+fn cmp_izq(a: &Intervalo, b: &Intervalo) -> std::cmp::Ordering {
+    match (a.desde, b.desde) {
+        (None, None) => std::cmp::Ordering::Equal,
+        (None, Some(_)) => std::cmp::Ordering::Less,
+        (Some(_), None) => std::cmp::Ordering::Greater,
+        (Some(va), Some(vb)) => {
+            if (va - vb).abs() < 1e-9 {
+                a.izq_abierto.cmp(&b.izq_abierto)
+            } else {
+                va.total_cmp(&vb)
+            }
+        }
+    }
+}
+
+fn cmp_der(a: &Intervalo, b: &Intervalo) -> std::cmp::Ordering {
+    match (a.hasta, b.hasta) {
+        (None, None) => std::cmp::Ordering::Equal,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (Some(va), Some(vb)) => {
+            if (va - vb).abs() < 1e-9 {
+                // cerrado > abierto
+                b.der_abierto.cmp(&a.der_abierto)
+            } else {
+                va.total_cmp(&vb)
+            }
+        }
+    }
+}
+
+fn es_vacio(iv: &Intervalo) -> bool {
+    if let (Some(a), Some(b)) = (iv.desde, iv.hasta) {
+        a > b + 1e-9 || ((a - b).abs() < 1e-9 && (iv.izq_abierto || iv.der_abierto))
+    } else {
+        false
+    }
+}
+
+fn normalizar_conj(ivs: &[Intervalo]) -> Vec<Intervalo> {
+    let mut lista: Vec<Intervalo> = ivs.iter().filter(|iv| !es_vacio(iv)).cloned().collect();
+    lista.sort_by(cmp_izq);
+    let mut out: Vec<Intervalo> = Vec::new();
+    for iv in lista {
+        if let Some(ult) = out.last_mut() {
+            let toca = match (ult.hasta, iv.desde) {
+                (None, _) | (_, None) => true,
+                (Some(uh), Some(id)) => {
+                    uh > id + 1e-9 || ((uh - id).abs() < 1e-9 && (!ult.der_abierto || !iv.izq_abierto))
+                }
+            };
+            if toca {
+                if cmp_der(&iv, ult) == std::cmp::Ordering::Greater {
+                    ult.hasta = iv.hasta;
+                    ult.der_abierto = iv.der_abierto;
+                }
+                continue;
+            }
+        }
+        out.push(iv);
+    }
+    out
+}
+
+pub fn unir_intervalos(a: &[Intervalo], b: &[Intervalo]) -> Vec<Intervalo> {
+    let mut todos = Vec::with_capacity(a.len() + b.len());
+    todos.extend_from_slice(a);
+    todos.extend_from_slice(b);
+    normalizar_conj(&todos)
+}
+
+pub fn intersectar_intervalos(a: &[Intervalo], b: &[Intervalo]) -> Vec<Intervalo> {
+    let mut out = Vec::new();
+    for x in a {
+        for y in b {
+            let (desde, izq_abierto) = match cmp_izq(x, y) {
+                std::cmp::Ordering::Greater => (x.desde, x.izq_abierto),
+                _ => (y.desde, y.izq_abierto),
+            };
+            let (hasta, der_abierto) = match cmp_der(x, y) {
+                std::cmp::Ordering::Less => (x.hasta, x.der_abierto),
+                _ => (y.hasta, y.der_abierto),
+            };
+            let iv = iv_nuevo(desde, hasta, izq_abierto, der_abierto);
+            if !es_vacio(&iv) {
+                out.push(iv);
+            }
+        }
+    }
+    normalizar_conj(&out)
+}
+
+fn complemento_intervalos(b: &[Intervalo]) -> Vec<Intervalo> {
+    let norm = normalizar_conj(b);
+    if norm.is_empty() {
+        return vec![iv_nuevo(None, None, true, true)];
+    }
+    let mut out = Vec::new();
+    let mut cur_desde: Option<f64> = None;
+    let mut cur_izq_ab = true;
+    for iv in &norm {
+        if let Some(d) = iv.desde {
+            let tramo = iv_nuevo(cur_desde, Some(d), cur_izq_ab, !iv.izq_abierto);
+            if !es_vacio(&tramo) {
+                out.push(tramo);
+            }
+        }
+        match iv.hasta {
+            None => return out,
+            Some(h) => {
+                cur_desde = Some(h);
+                cur_izq_ab = !iv.der_abierto;
+            }
+        }
+    }
+    out.push(iv_nuevo(cur_desde, None, cur_izq_ab, true));
+    out
+}
+
+pub fn diferencia_intervalos(a: &[Intervalo], b: &[Intervalo]) -> Vec<Intervalo> {
+    let comp = complemento_intervalos(b);
+    intersectar_intervalos(a, &comp)
+}
+
 fn leer_notacion(v: Option<&Value>, defecto: NotacionExtremo) -> Result<NotacionExtremo, ErrorDiagrama> {
     match v {
         None | Some(Value::Null) => Ok(defecto),
@@ -316,13 +725,13 @@ fn parsear_intervalos(val: Option<&Value>) -> Result<Vec<Intervalo>, ErrorDiagra
     let mut out = Vec::with_capacity(items.len());
     for item in items {
         if let Some(s) = item.as_str() {
-            out.push(parsear_notacion_intervalo(s)?);
+            out.extend(parsear_notacion_o_inecuacion(s)?);
         } else if let Some(obj) = item.as_object() {
-            let mut iv = if let Some(iv_v) = obj.get("interval") {
+            let mut ivs = if let Some(iv_v) = obj.get("interval") {
                 let s = iv_v
                     .as_str()
-                    .ok_or_else(|| err("'interval' debe ser una cadena como \"[-2, 3)\""))?;
-                parsear_notacion_intervalo(s)?
+                    .ok_or_else(|| err("'interval' debe ser una cadena como \"[-2, 3)\" o \"|x-1| < 2\""))?;
+                parsear_notacion_o_inecuacion(s)?
             } else {
                 let desde = leer_extremo_obj(obj.get("from"), true)?;
                 let hasta = leer_extremo_obj(obj.get("to"), false)?;
@@ -342,7 +751,7 @@ fn parsear_intervalos(val: Option<&Value>) -> Result<Vec<Intervalo>, ErrorDiagra
                         )));
                     }
                 }
-                Intervalo {
+                vec![Intervalo {
                     desde,
                     hasta,
                     izq_abierto,
@@ -351,22 +760,28 @@ fn parsear_intervalos(val: Option<&Value>) -> Result<Vec<Intervalo>, ErrorDiagra
                     color: None,
                     estilo: EstiloResalte::Barra,
                     nivel: 0,
-                }
+                }]
             };
-            iv.etiqueta = obj.get("label").and_then(|v| {
+            let etiqueta = obj.get("label").and_then(|v| {
                 let s = valor_str(v);
                 if s.is_empty() { None } else { Some(s) }
             });
-            iv.color = obj
+            let color = obj
                 .get("color")
                 .and_then(|v| v.as_str().map(str::to_string));
-            iv.estilo = leer_estilo(obj.get("style").or_else(|| obj.get("fill")))?;
-            iv.nivel = obj
+            let estilo = leer_estilo(obj.get("style").or_else(|| obj.get("fill")))?;
+            let nivel = obj
                 .get("layer")
                 .or_else(|| obj.get("offset"))
                 .and_then(num)
                 .map_or(0, |n| (n.round() as i32).clamp(-3, 4));
-            out.push(iv);
+            for iv in &mut ivs {
+                iv.etiqueta = etiqueta.clone();
+                iv.color = color.clone();
+                iv.estilo = estilo;
+                iv.nivel = nivel;
+            }
+            out.extend(ivs);
         } else {
             return Err(err(
                 "cada intervalo debe ser una cadena (\"[-2, 3)\") o un objeto",
@@ -374,6 +789,84 @@ fn parsear_intervalos(val: Option<&Value>) -> Result<Vec<Intervalo>, ErrorDiagra
         }
     }
     Ok(out)
+}
+
+fn parsear_saltos(val: Option<&Value>) -> Result<Vec<SaltoRecta>, ErrorDiagrama> {
+    let Some(v) = val else {
+        return Ok(Vec::new());
+    };
+    if v.is_null() {
+        return Ok(Vec::new());
+    }
+    let Some(arr) = v.as_array() else {
+        return Err(err("'jumps' debe ser una lista"));
+    };
+    if arr.len() > MAX_SALTOS {
+        return Err(err(format!("demasiados saltos (máximo {MAX_SALTOS})")));
+    }
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let Some(obj) = item.as_object() else {
+            return Err(err("cada salto de 'jumps' debe ser un objeto {from, to}"));
+        };
+        let desde = evaluar_numero_o_expr(
+            obj.get("from").ok_or_else(|| err("salto sin 'from'"))?,
+            "from",
+        )?;
+        let hasta = evaluar_numero_o_expr(
+            obj.get("to").ok_or_else(|| err("salto sin 'to'"))?,
+            "to",
+        )?;
+        let etiqueta = obj.get("label").and_then(|v| {
+            let s = valor_str(v);
+            if s.is_empty() { None } else { Some(s) }
+        });
+        let color = obj
+            .get("color")
+            .and_then(|v| v.as_str().map(str::to_string));
+        let abajo = obj
+            .get("position")
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| s == "below" || s == "abajo");
+        out.push(SaltoRecta {
+            desde,
+            hasta,
+            etiqueta,
+            color,
+            abajo,
+        });
+    }
+    Ok(out)
+}
+
+fn leer_escala(v: Option<&Value>) -> Result<EscalaRecta, ErrorDiagrama> {
+    match v {
+        None | Some(Value::Null) => Ok(EscalaRecta::Lineal),
+        Some(Value::String(s)) => match s.as_str() {
+            "linear" | "lineal" => Ok(EscalaRecta::Lineal),
+            "log" | "logarithmic" | "logaritmica" => Ok(EscalaRecta::Log),
+            otro => Err(err(format!(
+                "'scale' inválido: '{otro}' (valores: linear, log)"
+            ))),
+        },
+        _ => Err(err("'scale' debe ser 'linear' o 'log'")),
+    }
+}
+
+fn leer_simbolico(v: Option<&Value>) -> Result<Option<UnidadSimbolica>, ErrorDiagrama> {
+    match v {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => match s.trim().to_ascii_lowercase().as_str() {
+            "pi" | "π" => Ok(Some(UnidadSimbolica::Pi)),
+            "pi/2" | "π/2" => Ok(Some(UnidadSimbolica::PiMedios)),
+            "e" => Ok(Some(UnidadSimbolica::E)),
+            "sqrt2" | "sqrt(2)" | "√2" => Ok(Some(UnidadSimbolica::Sqrt2)),
+            otro => Err(err(format!(
+                "'symbolic' inválido: '{otro}' (valores: pi, pi/2, e, sqrt2)"
+            ))),
+        },
+        _ => Err(err("'symbolic' debe ser texto (pi, pi/2, e, sqrt2)")),
+    }
 }
 
 fn parsear_puntos(val: Option<&Value>) -> Result<Vec<PuntoRecta>, ErrorDiagrama> {
@@ -605,9 +1098,9 @@ fn dibujar_intervalo(
     w: f64,
     rango: Punto,
     y_eje: f64,
+    map_x: &dyn Fn(f64) -> f64,
 ) {
     let (r_lo, r_hi) = rango;
-    let map_x = |v: f64| x0 + (v - r_lo) / (r_hi - r_lo) * w;
     let x_flecha_izq = x0 - EXT_FLECHA;
     let x_flecha_der = x0 + w + EXT_FLECHA;
 
@@ -697,9 +1190,83 @@ fn dibujar_intervalo(
     }
 }
 
+fn dibujar_salto(
+    c: &mut Lienzo,
+    salto: &SaltoRecta,
+    color: &str,
+    y_eje: f64,
+    map_x: &dyn Fn(f64) -> f64,
+) {
+    let x1 = map_x(salto.desde);
+    let x2 = map_x(salto.hasta);
+    if (x2 - x1).abs() < 1.0 {
+        return;
+    }
+    let dir_y = if salto.abajo { 1.0 } else { -1.0 };
+    let y_base = y_eje + dir_y * 7.0;
+    let arco = ((x2 - x1).abs() * 0.25).clamp(18.0, 38.0);
+    let xm = (x1 + x2) / 2.0;
+    let y_ctrl = y_base + dir_y * arco * 1.5;
+    c.add(format!(
+        r#"<path d="M {x1:.1} {y_base:.1} Q {xm:.1} {y_ctrl:.1} {x2:.1} {y_base:.1}" fill="none" stroke="{color}" stroke-width="1.8"/>"#
+    ));
+    // Punta de flecha en (x2, y_base) alineada con la tangente final (desde (xm, y_ctrl) hacia (x2, y_base))
+    let dx = x2 - xm;
+    let dy = y_base - y_ctrl;
+    let len = dx.hypot(dy).max(1e-6);
+    let ux = dx / len;
+    let uy = dy / len;
+    let px = -uy;
+    let py = ux;
+    let ax = x2 - ux * 7.0 + px * 3.5;
+    let ay = y_base - uy * 7.0 + py * 3.5;
+    let bx = x2 - ux * 7.0 - px * 3.5;
+    let by = y_base - uy * 7.0 - py * 3.5;
+    c.add(format!(
+        r#"<polygon points="{x2:.1},{y_base:.1} {ax:.1},{ay:.1} {bx:.1},{by:.1}" fill="{color}"/>"#
+    ));
+    if let Some(ref etiq) = salto.etiqueta {
+        // Ápice de la curva cuadrática está en t=0.5: y = 0.5*y_base + 0.5*y_ctrl
+        let y_apice = 0.5 * (y_base + y_ctrl) + dir_y * if salto.abajo { 12.0 } else { 5.0 };
+        let fam = c.resolver_fuente(MONO).to_string();
+        let sz = c.font_size(10.0);
+        c.add(format!(
+            r#"<text x="{xm:.1}" y="{y_apice:.1}" text-anchor="middle" font-family="{}" font-size="{sz}" font-weight="700" fill="{color}">{}</text>"#,
+            dibu_core::esc(&fam),
+            dibu_core::esc(etiq),
+        ));
+    }
+}
+
+fn resolver_operando_fila(
+    filas: &[FilaRecta],
+    v: &Value,
+    idx_actual: usize,
+) -> Result<usize, ErrorDiagrama> {
+    if let Some(n) = num(v) {
+        let i = n.round() as isize;
+        if i >= 0 && (i as usize) < idx_actual {
+            return Ok(i as usize);
+        }
+        return Err(err(format!("índice de fila fuera de rango en 'of': {i}")));
+    }
+    if let Some(s) = v.as_str() {
+        if let Some(pos) = filas[..idx_actual]
+            .iter()
+            .position(|f| f.etiqueta.as_deref() == Some(s))
+        {
+            return Ok(pos);
+        }
+        return Err(err(format!("fila '{s}' no encontrada en 'of'")));
+    }
+    Err(err("cada elemento de 'of' debe ser un índice o la etiqueta de una fila anterior"))
+}
+
 /// Renderiza el diagrama `number_line`.
 pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     let notacion_global = leer_notacion(b.get("notation"), NotacionExtremo::Circulos)?;
+    let escala = leer_escala(b.get("scale"))?;
+    let simbolico = leer_simbolico(b.get("symbolic"))?;
     let en_blanco = bool_opt(b, "blank", false);
     let mostrar_notacion = bool_opt(b, "showNotation", false);
     let etiqueta_eje = b.get("label").and_then(|v| {
@@ -711,7 +1278,7 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         .and_then(num)
         .map_or(ANCHO_DEFECTO, |w| w.clamp(240.0, 1200.0));
 
-    let mut filas = Vec::new();
+    let mut filas: Vec<FilaRecta> = Vec::new();
     if let Some(lines_v) = b.get("lines").or_else(|| b.get("rows")) {
         let Some(arr) = lines_v.as_array() else {
             return Err(err("'lines' debe ser una lista de filas"));
@@ -731,38 +1298,101 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
                 if s.is_empty() { None } else { Some(s) }
             });
             let notacion = leer_notacion(obj.get("notation"), notacion_global)?;
-            let intervalos = parsear_intervalos(
-                obj.get("intervals").or_else(|| obj.get("interval")),
-            )?;
+            let mut intervalos = if let Some(op_v) = obj.get("op") {
+                let op = op_v
+                    .as_str()
+                    .ok_or_else(|| err("'op' debe ser union, intersection o difference"))?;
+                let idx_actual = filas.len();
+                let (i1, i2) = if let Some(of_v) = obj.get("of").or_else(|| obj.get("operands")) {
+                    let Some(of_arr) = of_v.as_array() else {
+                        return Err(err("'of' debe ser una lista de 2 filas"));
+                    };
+                    if of_arr.len() != 2 {
+                        return Err(err("'of' requiere exactamente 2 operandos"));
+                    }
+                    (
+                        resolver_operando_fila(&filas, &of_arr[0], idx_actual)?,
+                        resolver_operando_fila(&filas, &of_arr[1], idx_actual)?,
+                    )
+                } else {
+                    if idx_actual < 2 {
+                        return Err(err("'op' sin 'of' necesita al menos 2 filas anteriores"));
+                    }
+                    (idx_actual - 2, idx_actual - 1)
+                };
+                let mut res = match op.trim().to_ascii_lowercase().as_str() {
+                    "union" | "unión" | "or" | "|" => {
+                        unir_intervalos(&filas[i1].intervalos, &filas[i2].intervalos)
+                    }
+                    "intersection" | "interseccion" | "intersección" | "and" | "&" => {
+                        intersectar_intervalos(&filas[i1].intervalos, &filas[i2].intervalos)
+                    }
+                    "difference" | "diferencia" | "diff" | "-" => {
+                        diferencia_intervalos(&filas[i1].intervalos, &filas[i2].intervalos)
+                    }
+                    otro => {
+                        return Err(err(format!(
+                            "'op' inválido: '{otro}' (valores: union, intersection, difference)"
+                        )));
+                    }
+                };
+                let col_fila = obj.get("color").and_then(|v| v.as_str().map(str::to_string));
+                let est_fila = leer_estilo(obj.get("style").or_else(|| obj.get("fill")))?;
+                for iv in &mut res {
+                    iv.color = col_fila.clone();
+                    iv.estilo = est_fila;
+                }
+                res
+            } else {
+                parsear_intervalos(obj.get("intervals").or_else(|| obj.get("interval")))?
+            };
+            if obj.get("op").is_some() && (obj.contains_key("intervals") || obj.contains_key("interval")) {
+                intervalos.extend(parsear_intervalos(
+                    obj.get("intervals").or_else(|| obj.get("interval")),
+                )?);
+            }
             let puntos = parsear_puntos(obj.get("points"))?;
+            let saltos = parsear_saltos(obj.get("jumps").or_else(|| obj.get("arcs")))?;
             filas.push(FilaRecta {
                 etiqueta,
                 notacion,
                 intervalos,
                 puntos,
+                saltos,
             });
         }
     } else {
         let intervalos = parsear_intervalos(b.get("intervals").or_else(|| b.get("interval")))?;
         let puntos = parsear_puntos(b.get("points"))?;
+        let saltos = parsear_saltos(b.get("jumps").or_else(|| b.get("arcs")))?;
         filas.push(FilaRecta {
             etiqueta: None,
             notacion: notacion_global,
             intervalos,
             puntos,
+            saltos,
         });
     }
 
     let rango = calcular_rango(b, &filas)?;
+    if escala == EscalaRecta::Log && rango.0 <= 0.0 {
+        return Err(err("con 'scale: log', el rango debe ser estrictamente positivo (desde > 0)"));
+    }
     let span = rango.1 - rango.0;
     let paso = match b.get("step") {
-        None | Some(Value::Null) => paso_lindo(span),
+        None | Some(Value::Null) => {
+            if let Some(u) = simbolico {
+                u.valor()
+            } else {
+                paso_lindo(span)
+            }
+        }
         Some(v) => {
             let s = evaluar_numero_o_expr(v, "step")?;
             if s <= 0.0 {
                 return Err(err("'step' debe ser positivo"));
             }
-            if span / s > 100.0 {
+            if escala == EscalaRecta::Lineal && span / s > 100.0 {
                 return Err(err("'step' demasiado chico para el rango dado"));
             }
             s
@@ -802,6 +1432,7 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
     }
 
     let mut colores_puntos: Vec<Vec<String>> = Vec::with_capacity(filas.len());
+    let mut colores_saltos: Vec<Vec<String>> = Vec::with_capacity(filas.len());
     for fila in &filas {
         let mut cols = Vec::with_capacity(fila.puntos.len());
         for p in &fila.puntos {
@@ -809,6 +1440,12 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
             cols.push(col);
         }
         colores_puntos.push(cols);
+        let mut scols = Vec::with_capacity(fila.saltos.len());
+        for (si, s) in fila.saltos.iter().enumerate() {
+            let col = resolver_color(c, s.color.as_deref(), si)?;
+            scols.push(col);
+        }
+        colores_saltos.push(scols);
     }
 
     if !patrones.is_empty() && !en_blanco {
@@ -865,14 +1502,49 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
                 .puntos
                 .iter()
                 .any(|p| p.etiqueta.is_some() && !p.abajo);
-        let extra_arriba = f64::from(max_nivel) * 16.0 + if hay_etiq_arriba { 14.0 } else { 0.0 };
+        let hay_salto_arriba = fila.saltos.iter().any(|s| !s.abajo);
+        let hay_salto_abajo = fila.saltos.iter().any(|s| s.abajo);
+        let extra_arriba = f64::from(max_nivel) * 16.0
+            + if hay_salto_arriba {
+                34.0
+            } else if hay_etiq_arriba {
+                14.0
+            } else {
+                0.0
+            };
         let y_eje = y_cursor + 22.0 + extra_arriba;
         ys_eje.push(y_eje);
         let hay_etiq_abajo = fila.puntos.iter().any(|p| p.etiqueta.is_some() && p.abajo);
-        y_cursor = y_eje + ALTO_FILA_BASE - 22.0 + if hay_etiq_abajo { 14.0 } else { 0.0 };
+        y_cursor = y_eje
+            + ALTO_FILA_BASE
+            - 22.0
+            + if hay_salto_abajo {
+                32.0
+            } else if hay_etiq_abajo {
+                14.0
+            } else {
+                0.0
+            };
     }
 
-    let map_x = |v: f64| x0 + (v - rango.0) / span * ancho_eje;
+    let log_lo = if escala == EscalaRecta::Log {
+        rango.0.log10()
+    } else {
+        0.0
+    };
+    let log_span = if escala == EscalaRecta::Log {
+        (rango.1.log10() - log_lo).max(1e-9)
+    } else {
+        1.0
+    };
+    let map_x = |v: f64| {
+        if escala == EscalaRecta::Log {
+            let lv = v.max(1e-12).log10();
+            x0 + (lv - log_lo) / log_span * ancho_eje
+        } else {
+            x0 + (v - rango.0) / span * ancho_eje
+        }
+    };
 
     // Guías verticales punteadas entre filas (debajo de las rectas)
     if mostrar_guias && !en_blanco {
@@ -907,13 +1579,31 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
     }
 
     // Marcas principales compartidas
-    let k_ini = (rango.0 / paso).ceil() as i64;
-    let k_fin = (rango.1 / paso).floor() as i64;
     let mut ticks = Vec::new();
-    for k in k_ini..=k_fin {
-        let v = k as f64 * paso;
-        if v >= rango.0 - 1e-9 && v <= rango.1 + 1e-9 {
-            ticks.push(v);
+    let mut subticks_log = Vec::new();
+    if escala == EscalaRecta::Log {
+        let e_ini = rango.0.log10().floor() as i32;
+        let e_fin = rango.1.log10().ceil() as i32;
+        for e in e_ini..=e_fin {
+            let base = 10.0_f64.powi(e);
+            if base >= rango.0 * (1.0 - 1e-9) && base <= rango.1 * (1.0 + 1e-9) {
+                ticks.push(base);
+            }
+            for m in 2..=9 {
+                let sv = base * f64::from(m);
+                if sv >= rango.0 * (1.0 - 1e-9) && sv <= rango.1 * (1.0 + 1e-9) {
+                    subticks_log.push(sv);
+                }
+            }
+        }
+    } else {
+        let k_ini = (rango.0 / paso).ceil() as i64;
+        let k_fin = (rango.1 / paso).floor() as i64;
+        for k in k_ini..=k_fin {
+            let v = k as f64 * paso;
+            if v >= rango.0 - 1e-9 && v <= rango.1 + 1e-9 {
+                ticks.push(v);
+            }
         }
     }
 
@@ -949,7 +1639,16 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         dibujar_flecha_eje(c, x_der, y_eje, true, &col_eje);
 
         // Subticks
-        if subticks >= 2 {
+        if escala == EscalaRecta::Log {
+            for &sv in &subticks_log {
+                let px = map_x(sv);
+                c.add(format!(
+                    r#"<line x1="{px:.1}" y1="{:.1}" x2="{px:.1}" y2="{:.1}" stroke="{col_sub}" stroke-width="1.0"/>"#,
+                    y_eje - 3.0,
+                    y_eje + 3.0
+                ));
+            }
+        } else if subticks >= 2 {
             let sub_paso = paso / subticks as f64;
             let sk_ini = (rango.0 / sub_paso).ceil() as i64;
             let sk_fin = (rango.1 / sub_paso).floor() as i64;
@@ -982,10 +1681,14 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
                 y_eje + alto_t
             ));
             let peso = if es_cero { 700 } else { 500 };
+            let etiq_tick = match simbolico {
+                Some(u) => u.formatear(tv),
+                None => fmt_num_recta(tv),
+            };
             c.t(
                 px,
                 y_eje + 20.0,
-                &fmt_num_recta(tv),
+                &etiq_tick,
                 10.0,
                 peso,
                 "textMain",
@@ -1025,7 +1728,13 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
                     ancho_eje,
                     rango,
                     y_eje,
+                    &map_x,
                 );
+            }
+
+            // Saltos / arcos dirigidos
+            for (si, s) in fila.saltos.iter().enumerate() {
+                dibujar_salto(c, s, &colores_saltos[fi][si], y_eje, &map_x);
             }
 
             // Puntos marcados

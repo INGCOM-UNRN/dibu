@@ -240,4 +240,60 @@ mod tests {
         let svg_blank = r.renderizar(b_blank, true).unwrap();
         assert!(!svg_blank.contains("<circle"));
     }
+
+    #[test]
+    fn recta_fase14_inecuaciones_saltos_operaciones_log_y_simbolico() {
+        // 14.1 Inecuaciones (simple, compuesta y valor absoluto)
+        let r1 = recta::parsear_inecuacion("x >= -2").unwrap();
+        assert_eq!(r1.len(), 1);
+        assert_eq!(recta::fmt_intervalo(&r1[0]), "[−2, +∞)");
+        let r2 = recta::parsear_inecuacion("-1 < x <= 4").unwrap();
+        assert_eq!(recta::fmt_intervalo(&r2[0]), "(−1, 4]");
+        let r3 = recta::parsear_inecuacion("|x - 2| < 3").unwrap();
+        assert_eq!(recta::fmt_intervalo(&r3[0]), "(−1, 5)");
+        let r4 = recta::parsear_inecuacion("|x + 1| >= 2").unwrap();
+        assert_eq!(r4.len(), 2);
+        assert_eq!(recta::fmt_intervalo(&r4[0]), "(−∞, −3]");
+        assert_eq!(recta::fmt_intervalo(&r4[1]), "[1, +∞)");
+
+        // 14.3 Álgebra de intervalos
+        let a = vec![recta::parsear_notacion_intervalo("[-2, 3)").unwrap()];
+        let b = vec![recta::parsear_notacion_intervalo("(0, 5]").unwrap()];
+        let inter = recta::intersectar_intervalos(&a, &b);
+        assert_eq!(recta::fmt_intervalo(&inter[0]), "(0, 3)");
+        let uni = recta::unir_intervalos(&a, &b);
+        assert_eq!(recta::fmt_intervalo(&uni[0]), "[−2, 5]");
+        let dif = recta::diferencia_intervalos(&a, &b);
+        assert_eq!(recta::fmt_intervalo(&dif[0]), "[−2, 0]");
+
+        // 14.2 + 14.3 + 14.4 Render completo
+        let r = reg();
+        let b_ops = &leer_bloques(
+            "type: number_line\nrange: [-4, 6]\nshowNotation: true\nlines:\n  - label: A\n    intervals: ['[-2, 3)']\n  - label: B\n    intervals: ['(0, 5]']\n  - label: 'A ∩ B'\n    op: intersection\n    color: green\n  - label: 'A - B'\n    op: difference\n    of: [A, B]\n    color: amber\n",
+        )
+        .unwrap()[0];
+        let svg_ops = r.renderizar(b_ops, false).unwrap();
+        assert!(svg_ops.contains(">(0, 3)<") && svg_ops.contains(">[−2, 0]<"));
+
+        let b_jumps = &leer_bloques(
+            "type: number_line\nrange: [-3, 5]\nintervals: ['|x - 1| <= 2']\njumps:\n  - { from: -1, to: 3, label: '+4', color: blue }\n",
+        )
+        .unwrap()[0];
+        let svg_j = r.renderizar(b_jumps, false).unwrap();
+        assert!(svg_j.contains(">+4<") && svg_j.contains("<path d=\"M "));
+
+        let b_log = &leer_bloques(
+            "type: number_line\nscale: log\nrange: [0.1, 1000]\nintervals: ['[1, 100)']\n",
+        )
+        .unwrap()[0];
+        let svg_log = r.renderizar(b_log, true).unwrap();
+        assert!(svg_log.contains(">100<") && svg_log.contains(">1000<"));
+
+        let b_sym = &leer_bloques(
+            "type: number_line\nsymbolic: 'pi/2'\nrange: ['-pi', 'pi']\nintervals: ['[-pi/2, pi/2]']\n",
+        )
+        .unwrap()[0];
+        let svg_sym = r.renderizar(b_sym, true).unwrap();
+        assert!(svg_sym.contains(">−π<") && svg_sym.contains(">π/2<"));
+    }
 }

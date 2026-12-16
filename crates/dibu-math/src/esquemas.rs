@@ -292,6 +292,24 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
                 defecto: None,
             },
             CampoEsquema {
+                nombre: "jumps",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "scale",
+                tipo: TipoValor::Texto,
+                valores: &["linear", "log"],
+                defecto: Some("linear"),
+            },
+            CampoEsquema {
+                nombre: "symbolic",
+                tipo: TipoValor::Texto,
+                valores: &["pi", "pi/2", "e", "sqrt2"],
+                defecto: None,
+            },
+            CampoEsquema {
                 nombre: "lines",
                 tipo: TipoValor::Lista,
                 valores: &[],
@@ -322,7 +340,7 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
                 defecto: None,
             },
         ],
-        aceptados: &["rows"],
+        aceptados: &["rows", "arcs"],
     },
     EsquemaTipo {
         tipo: "phasor",
