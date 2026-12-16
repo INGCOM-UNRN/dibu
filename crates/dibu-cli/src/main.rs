@@ -65,16 +65,20 @@ enum Cmd {
     /// Expande un documento con `defaults`, `defs`, `$ref`, `extends`, `imports` o `fromModel`
     /// a bloques JSON planos autocontenidos.
     Expand { archivo: PathBuf },
-    /// Valida uno o varios bloques YAML/JSON (`-` para stdin) contra los esquemas e integridad cruzada.
+    /// Valida uno o varios archivos YAML/JSON/Markdown (`-` para stdin) contra los esquemas e integridad cruzada.
     Validate {
-        /// Archivo YAML/JSON (o `-` para leer desde stdin).
-        archivo: PathBuf,
+        /// Uno o varios archivos YAML/JSON/Markdown (o `-` para leer desde stdin).
+        #[arg(required = true)]
+        archivos: Vec<PathBuf>,
         /// Emite el resultado en JSON (`{"blocks":[...],"crossWarnings":[...]}`).
         #[arg(long)]
         json: bool,
         /// Advierte sobre entidades de `defs` no cubiertas en ninguna vista.
         #[arg(long)]
         check_coverage: bool,
+        /// Emite un reporte de cobertura (`blank`, `theme`, composición) y detecta IDs duplicados entre archivos.
+        #[arg(long)]
+        report: bool,
     },
     /// Renderiza un archivo YAML/JSON con uno o varios bloques a SVG.
     Render {
@@ -116,6 +120,26 @@ enum Cmd {
         /// Preset de theme (ink, color, high-contrast, dark) o ruta a archivo YAML/JSON.
         #[arg(long)]
         theme: Option<String>,
+        /// Actualiza selectivamente sólo los bloques cuyo `id` o nombre de SVG coincida (separados por coma).
+        #[arg(long)]
+        only: Option<String>,
+    },
+    /// Observa cambios en un archivo YAML/JSON y regenera sólo los SVGs modificados usando caché por hash canónico.
+    Watch {
+        archivo: PathBuf,
+        #[arg(short, long, default_value = "output")]
+        output_dir: PathBuf,
+        #[arg(long)]
+        color: bool,
+        /// Preset de theme (ink, color, high-contrast, dark) o ruta a archivo YAML/JSON.
+        #[arg(long)]
+        theme: Option<String>,
+        /// Intervalo de observación en milisegundos.
+        #[arg(long, default_value_t = 500)]
+        interval: u64,
+        /// Ejecuta una única pasada incremental y termina (útil para CI y pruebas).
+        #[arg(long)]
+        once: bool,
     },
     /// Escribe en el archivo las posiciones (`at`) que elige la disposición automática para
     /// los equipos e instrumentos que no las tienen (`process`, `instrumentation`, `molecule`).
@@ -278,7 +302,13 @@ fn cargar_y_expandir(reg: &Registro, archivo: &Path) -> Result<DocumentoExpandid
     expandir_documento(&doc, ext_opt, Some(reg))
 }
 
-fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> (usize, usize) {
+fn sincronizar_dir(
+    reg: &Registro,
+    dir: &Path,
+    tema: &Theme,
+    escribir: bool,
+    filtro: Option<&BTreeSet<String>>,
+) -> (usize, usize) {
     let destino = dir.join("diagramas");
     let mut esperados: BTreeMap<String, String> = BTreeMap::new();
     let mut errores = 0usize;
@@ -340,7 +370,20 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
                 nombre_svg(&cuerpo)
             };
             if vistos.insert(nombre.clone()) {
-                pendientes.push((nombre, planos, md.clone()));
+                let pasa_filtro = match filtro {
+                    None => true,
+                    Some(ids) => {
+                        ids.contains(&nombre)
+                            || planos.iter().any(|b| {
+                                b.get("id")
+                                    .and_then(|v| v.as_str())
+                                    .is_some_and(|id| ids.contains(id))
+                            })
+                    }
+                };
+                if pasa_filtro {
+                    pendientes.push((nombre, planos, md.clone()));
+                }
             }
         }
     }
@@ -387,7 +430,7 @@ fn sincronizar_dir(reg: &Registro, dir: &Path, tema: &Theme, escribir: bool) -> 
         }
     }
 
-    if destino.is_dir() {
+    if filtro.is_none() && destino.is_dir() {
         let mut existentes: Vec<PathBuf> = fs::read_dir(&destino)
             .into_iter()
             .flatten()
@@ -621,10 +664,11 @@ fn main() -> ExitCode {
         } => comandos::comando_schema(&reg, tipo, out_dir, introspect),
         Cmd::Expand { archivo } => comandos::comando_expand(&reg, &archivo),
         Cmd::Validate {
-            archivo,
+            archivos,
             json,
             check_coverage,
-        } => comandos::comando_validate(&reg, &archivo, json, check_coverage),
+            report,
+        } => comandos::comando_validate(&reg, &archivos, json, check_coverage, report),
         Cmd::Render {
             archivo,
             output_dir,
@@ -649,6 +693,15 @@ fn main() -> ExitCode {
             verificar,
             color,
             theme,
-        } => comandos::comando_sync_md(&reg, rutas, verificar, color, theme),
+            only,
+        } => comandos::comando_sync_md(&reg, rutas, verificar, color, theme, only),
+        Cmd::Watch {
+            archivo,
+            output_dir,
+            color,
+            theme,
+            interval,
+            once,
+        } => comandos::comando_watch(&reg, archivo, output_dir, color, theme, interval, once),
     }
 }
