@@ -1415,3 +1415,47 @@ fn flujo_blockly_monocromo_sin_colores_de_categoria() {
     assert!(svg.contains("stroke=\"#000000\""));
     assert_eq!(contar_cruces(&svg), 0);
 }
+
+#[test]
+fn flujo_try_resaltado_marca_su_marco_y_sus_conectores() {
+    let v = json!({
+        "type": "flowchart",
+        "steps": [
+            "a = 1",
+            {"try": ["x = int(entrada)"], "except": [{"matches": "ValueError", "do": ["x = 0"]}], "highlight": true}
+        ]
+    });
+    let svg = render_val(v, true).unwrap();
+    // Marco, conector de entrada, conector de salida del try y el de cierre: resaltados.
+    assert!(
+        svg.matches("class=\"resaltado\"").count() >= 3,
+        "{}",
+        svg.matches("class=\"resaltado\"").count()
+    );
+    let sin = json!({"type": "flowchart", "steps": ["a = 1", {"try": ["x = int(entrada)"], "except": [{"matches": "ValueError", "do": ["x = 0"]}]}]});
+    assert!(!render_val(sin, true)
+        .unwrap()
+        .contains("class=\"resaltado\""));
+}
+
+#[test]
+fn flujo_blockly_propagate_agrega_raise_despues_del_try() {
+    let v = json!({
+        "type": "flowchart",
+        "style": "blockly",
+        "steps": [
+            {"try": ["x = int(entrada)"], "except": [{"matches": "ValueError", "do": ["x = 0"]}], "propagate": true},
+            "cerrar()"
+        ]
+    });
+    let svg = render_val(v, true).unwrap();
+    let textos = extraer_textos(&svg);
+    let pos_try = textos.iter().position(|t| t == "try:").unwrap();
+    let pos_raise = textos
+        .iter()
+        .position(|t| t == "raise")
+        .expect("falta el raise");
+    assert!(pos_raise > pos_try);
+    let sin = json!({"type": "flowchart", "style": "blockly", "steps": [{"try": ["x = 1"], "except": [{"do": ["x = 0"]}]}]});
+    assert!(!extraer_textos(&render_val(sin, true).unwrap()).contains(&"raise".to_string()));
+}
