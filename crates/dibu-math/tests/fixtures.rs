@@ -130,6 +130,13 @@ fn entradas_invalidas_dan_error_sin_panico() {
         "type: venn\nsets: [A, B]\nshade: 'A ∩ Z'",
         "type: circuit\nnetwork: {parallel: [R1]}",
         "type: phasor\nphasors: []",
+        "type: number_line\nintervals: ['[5, 1]']",
+        "type: number_line\nintervals: ['[-inf, 3]']",
+        "type: number_line\nintervals: [{interval: '[0, 2]', color: 'invalido'}]",
+        "type: number_line\nnotation: arrows",
+        "type: number_line\nrange: [5, 1]",
+        "type: number_line\nstep: 0",
+        "type: number_line\nlines: []",
     ];
     for caso in casos {
         let b = &leer_bloques(caso).unwrap()[0];
@@ -167,6 +174,10 @@ fn casos_borde_validos() {
         "type: venn\nsets: [A, B, C]\nshade: U",
         "type: circuit\nnetwork: ['C1 = 1uF']\nsource: 'V = 5'",
         "type: phasor\nphasors: [{magnitude: 0}]",
+        "type: number_line",
+        "type: number_line\nintervals: ['(-∞, +∞)']",
+        "type: number_line\nintervals: ['[1/2, 5/2)']\nnotation: brackets\nblank: true",
+        "type: number_line\nintervals: [{from: -2, to: 2, open: true, style: dashed, color: '#ff00aa'}]\npoints: [0]",
     ];
     for caso in casos {
         let b = &leer_bloques(caso).unwrap()[0];

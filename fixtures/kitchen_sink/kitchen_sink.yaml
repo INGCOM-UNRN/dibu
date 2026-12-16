@@ -2176,3 +2176,45 @@
     - { from: DMZ, to: OPS, protocol: OPC-UA, firewall: true }
     - { from: OPS, to: SCADA, protocol: OPC-UA, firewall: true }
     - { from: SCADA, to: PLC, protocol: PROFINET, firewall: true }
+
+- id: ks_math_number_line
+  type: number_line
+  title: Recta numérica — intervalos y puntos
+  range: [-5, 6]
+  step: 1
+  label: "ℝ"
+  showNotation: true
+  intervals:
+    - { interval: "(-inf, -2]", color: blue, label: "x ≤ −2" }
+    - { interval: "(0, 4)", color: green, style: band, label: "0 < x < 4" }
+  points:
+    - { value: -1, label: "−1", color: red }
+    - { value: 5, label: "5", open: true, color: purple }
+
+- id: ks_math_number_line_brackets
+  type: number_line
+  title: Recta numérica — corchetes y rayado
+  range: [-4, 5]
+  notation: brackets
+  subticks: 2
+  intervals:
+    - { interval: "[-3, 1)", color: "#1d4ed8", style: hatch, label: "A" }
+    - { interval: "[2, +inf)", color: amber, style: bar, label: "B" }
+
+- id: ks_math_number_line_ops
+  type: number_line
+  title: Intersección de intervalos
+  range: [-4, 6]
+  step: 1
+  showNotation: true
+  guides: true
+  lines:
+    - label: "A"
+      intervals:
+        - { interval: "[-2, 3)", color: blue, style: hatch }
+    - label: "B"
+      intervals:
+        - { interval: "(0, 5]", color: red, style: hatch }
+    - label: "A ∩ B"
+      intervals:
+        - { interval: "(0, 3)", color: green, style: band }
