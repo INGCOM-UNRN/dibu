@@ -150,13 +150,25 @@ fn caja_de(p: &PasoFlujo, sin_valores: bool) -> Caja {
             variables,
             iterable,
             texto,
+            en_blanco_var,
+            en_blanco_in,
             a,
             ..
         } => {
-            let cabecera = if p.en_blanco() || sin_valores {
+            let cabecera = if p.en_blanco() || sin_valores || (*en_blanco_var && *en_blanco_in) {
                 "for _____ in _____:".to_string()
             } else if !variables.is_empty() {
-                format!("for {} in {iterable}:", variables.join(", "))
+                let vars = if *en_blanco_var {
+                    "_____".to_string()
+                } else {
+                    variables.join(", ")
+                };
+                let iter = if *en_blanco_in {
+                    "_____"
+                } else {
+                    iterable.as_str()
+                };
+                format!("for {vars} in {iter}:")
             } else {
                 format!("for {texto}:")
             };

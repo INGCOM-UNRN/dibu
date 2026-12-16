@@ -9,8 +9,8 @@ use crate::esquema::{self, Aviso, EsquemaTipo};
 use crate::lienzo::{esc, fmt_num_clean, sha1_hex, ContextoRender, Lienzo};
 use crate::yaml::{leer_bloques_con_span, leer_documento_con_span, BloqueConSpan};
 use crate::{
-    pide_pagina, Bloque, ComponerPaginaFn, ErrorDiagrama, MedirPaginaFn, RenderFn, Theme,
-    MAX_SVG_DIM, MAX_SVG_DIM_I64,
+    pide_pagina, Bloque, ComponerPaginaFn, DiagnosticoFn, ErrorDiagrama, MedirPaginaFn, RenderFn,
+    Theme, MAX_SVG_DIM, MAX_SVG_DIM_I64,
 };
 #[cfg(feature = "disposicion")]
 use crate::{DisponerFn, DisposicionResultado, RutasAutoFn};
@@ -41,6 +41,7 @@ pub struct Registro {
     disposiciones: BTreeMap<&'static str, EntradaDisposicion>,
     esquemas: BTreeMap<&'static str, EsquemaTipo>,
     proyectores: BTreeMap<&'static str, ProyectorFn>,
+    diagnosticos: BTreeMap<&'static str, DiagnosticoFn>,
 }
 
 impl Registro {
@@ -63,6 +64,35 @@ impl Registro {
             self.dominios.insert(tipo, dom);
             self.calificados.insert(format!("{dom}/{tipo}"), tipo);
         }
+    }
+
+    /// Registra una función de diagnósticos no fatales (avisos) para un tipo de diagrama.
+    pub fn registrar_diagnostico(&mut self, tipo: &'static str, f: DiagnosticoFn) {
+        self.diagnosticos.insert(tipo, f);
+    }
+
+    /// Ejecuta los diagnósticos registrados para `tipo` (alias plano o `dominio/tipo`).
+    pub fn diagnosticar(&self, tipo: &str, bloque: &Bloque) -> Vec<Aviso> {
+        let Some(alias) = self.resolver_tipo(tipo) else {
+            return Vec::new();
+        };
+        self.diagnosticos
+            .get(alias)
+            .map_or_else(Vec::new, |f| f(bloque))
+    }
+
+    /// Renderiza un bloque y devuelve también los avisos no fatales detectados.
+    pub fn renderizar_con_avisos(
+        &self,
+        bloque: &Bloque,
+        tinta: bool,
+    ) -> Result<(String, Vec<Aviso>), ErrorDiagrama> {
+        let svg = self.renderizar(bloque, tinta)?;
+        let avisos = bloque
+            .get("type")
+            .and_then(Value::as_str)
+            .map_or_else(Vec::new, |t| self.diagnosticar(t, bloque));
+        Ok((svg, avisos))
     }
 
     /// Resuelve un identificador de tipo (alias plano como `"array"` o calificado como

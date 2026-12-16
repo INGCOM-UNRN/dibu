@@ -24,6 +24,7 @@ pub fn registrar(reg: &mut Registro) {
     reg.registrar("flowchart", |c, b| {
         envolver_tipo("flowchart", render_flowchart(c, b))
     });
+    reg.registrar_diagnostico("flowchart", flujo::diagnosticar_flowchart);
     reg.registrar("cost_table", |c, b| {
         envolver_tipo("cost_table", render_cost_table(c, b))
     });

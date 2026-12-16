@@ -263,6 +263,7 @@ pub fn validar_bloque(reg: &Registro, bloque: &Bloque) -> Vec<Aviso> {
         }
     }
     validar_anidados(bloque, tipo, &mut hallazgos);
+    hallazgos.extend(reg.diagnosticar(tipo, bloque));
     hallazgos
 }
 

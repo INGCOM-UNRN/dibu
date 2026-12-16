@@ -161,3 +161,54 @@ fn for_validaciones_de_forma_explicita_y_cuerpo() {
     .unwrap_err();
     assert!(e_var_vacio.to_string().contains("var"));
 }
+
+#[test]
+fn fase15_blank_var_y_blank_in_en_for() {
+    let svg_var = render_yaml(
+        "type: flowchart\nstyle: blockly\nsteps:\n  - for: \"i in range(3)\"\n    blankVar: true\n    do: [\"f(i)\"]\n",
+    )
+    .unwrap();
+    assert!(svg_var.contains(">for _____ in range(3):<"));
+
+    let svg_in = render_yaml(
+        "type: flowchart\nstyle: blockly\nsteps:\n  - for: \"i in range(3)\"\n    blankIn: true\n    do: [\"f(i)\"]\n",
+    )
+    .unwrap();
+    assert!(svg_in.contains(">for i in _____:<"));
+
+    let svg_cl = render_yaml(
+        "type: flowchart\nsteps:\n  - for: \"i in range(3)\"\n    blankVar: true\n    do: [\"f(i)\"]\n",
+    )
+    .unwrap();
+    assert!(svg_cl.contains(">para cada _____ en range(3)<"));
+}
+
+#[test]
+fn fase15_diagnosticos_no_fatales_en_flowchart() {
+    let mut reg = Registro::new();
+    dibu_cs::registrar(&mut reg);
+
+    // 15.2a for no descomponible
+    let b1 = &leer_bloques(
+        "type: flowchart\nsteps:\n  - for: \"¿Queda un i?\"\n    do: [\"f(i)\"]\n",
+    )
+    .unwrap()[0];
+    let (_svg, avisos1) = reg.renderizar_con_avisos(b1, true).unwrap();
+    assert!(avisos1.iter().any(|a| a.mensaje.contains("no descomponible")));
+
+    // 15.2b paso inalcanzable tras salto
+    let b2 = &leer_bloques(
+        "type: flowchart\nsteps:\n  - while: \"c\"\n    do:\n      - {break: true}\n      - \"muerto()\"\n",
+    )
+    .unwrap()[0];
+    let avisos2 = dibu_core::esquema::validar_bloque(&reg, b2);
+    assert!(avisos2.iter().any(|a| a.mensaje.contains("inalcanzable")));
+
+    // 15.4 highlight desconectado
+    let b3 = &leer_bloques(
+        "type: flowchart\nsteps:\n  - \"a = 1\"\n  - {step: \"b = 2\", highlight: true}\n",
+    )
+    .unwrap()[0];
+    let avisos3 = dibu_core::esquema::validar_bloque(&reg, b3);
+    assert!(avisos3.iter().any(|a| a.mensaje.contains("desconectado")));
+}

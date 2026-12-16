@@ -51,6 +51,7 @@ pub(crate) const MAX_SVG_DIM_I64: i64 = 1_000_000;
 pub type Punto = (f64, f64);
 pub type Bloque = serde_json::Map<String, Value>;
 pub type RenderFn = fn(&mut Lienzo, &Bloque) -> Result<Punto, ErrorDiagrama>;
+pub type DiagnosticoFn = fn(&Bloque) -> Vec<esquema::Aviso>;
 #[cfg(feature = "disposicion")]
 pub type DisponerFn = fn(&Bloque, bool) -> Result<Vec<disposicion::Posicion>, ErrorDiagrama>;
 #[cfg(feature = "disposicion")]

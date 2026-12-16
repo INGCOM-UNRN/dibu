@@ -48,6 +48,8 @@ pub(super) enum PasoFlujo {
         texto: String,
         a: Vec<PasoFlujo>,
         en_blanco: bool,
+        en_blanco_var: bool,
+        en_blanco_in: bool,
         resaltar: bool,
     },
     /// `do … while`: el cuerpo se ejecuta antes de evaluar la condición.
@@ -329,12 +331,16 @@ pub(super) fn parsear_pasos_flujo(
             }
             if let Some(val_for) = obj.get("for") {
                 let (variables, iterable, texto_orig) = parsear_for(val_for, &lugar)?;
+                let en_blanco_var = obj.get("blankVar").is_some_and(es_truthy);
+                let en_blanco_in = obj.get("blankIn").is_some_and(es_truthy);
                 pasos.push(PasoFlujo::Para {
                     variables,
                     iterable,
                     texto: texto_orig,
                     a: cuerpo,
                     en_blanco,
+                    en_blanco_var,
+                    en_blanco_in,
                     resaltar,
                 });
             } else {
@@ -911,8 +917,19 @@ pub(super) fn ancho_rombo_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> f
     (tip.ancho_texto(p.texto(), 10.5) * 1.7 + 30.0).max(130.0)
 }
 
-fn rotulo_para_clasico(variables: &[String], iterable: &str) -> String {
-    format!("{ETIQ_PARA_CADA} {} en {iterable}", variables.join(", "))
+fn rotulo_para_clasico(
+    variables: &[String],
+    iterable: &str,
+    en_blanco_var: bool,
+    en_blanco_in: bool,
+) -> String {
+    let vars = if en_blanco_var {
+        "_____".to_string()
+    } else {
+        variables.join(", ")
+    };
+    let iter = if en_blanco_in { "_____" } else { iterable };
+    format!("{ETIQ_PARA_CADA} {vars} en {iter}")
 }
 
 pub(super) fn ancho_hexagono_flujo(rotulo: &str, tip: &dibu_core::Tipografia) -> f64 {
@@ -988,12 +1005,15 @@ pub(super) fn medir_paso_flujo(p: &PasoFlujo, tip: &dibu_core::Tipografia) -> Me
         PasoFlujo::Para {
             variables,
             iterable,
+            en_blanco_var,
+            en_blanco_in,
             a,
             ..
         } => {
             let descompuesto = !variables.is_empty();
             let medio = if descompuesto {
-                let rotulo = rotulo_para_clasico(variables, iterable);
+                let rotulo =
+                    rotulo_para_clasico(variables, iterable, *en_blanco_var, *en_blanco_in);
                 ancho_hexagono_flujo(&rotulo, tip) / 2.0
             } else {
                 ancho_rombo_flujo(p, tip) / 2.0
@@ -1200,15 +1220,25 @@ pub(super) fn dibujar_paso_flujo(
             y + 34.0
         }
         PasoFlujo::Mientras { a, .. } | PasoFlujo::Para { a, .. } => {
-            let (descompuesto, rotulo_hex) = match p {
+            let (descompuesto, rotulo_hex, todo_en_blanco) = match p {
                 PasoFlujo::Para {
                     variables,
                     iterable,
+                    en_blanco,
+                    en_blanco_var,
+                    en_blanco_in,
                     ..
-                } if !variables.is_empty() => {
-                    (true, Some(rotulo_para_clasico(variables, iterable)))
-                }
-                _ => (false, None),
+                } if !variables.is_empty() => (
+                    true,
+                    Some(rotulo_para_clasico(
+                        variables,
+                        iterable,
+                        *en_blanco_var,
+                        *en_blanco_in,
+                    )),
+                    *en_blanco || (*en_blanco_var && *en_blanco_in),
+                ),
+                _ => (false, None, p.en_blanco()),
             };
             let medio = match &rotulo_hex {
                 Some(r) => ancho_hexagono_flujo(r, &c.typography) / 2.0,
@@ -1230,7 +1260,7 @@ pub(super) fn dibujar_paso_flujo(
                 usados_izq: 0,
             });
             if let Some(ref rotulo) = rotulo_hex {
-                hexagono_flujo(c, rotulo, p.en_blanco(), p.resaltado(), x, y, sin_valores);
+                hexagono_flujo(c, rotulo, todo_en_blanco, p.resaltado(), x, y, sin_valores);
             } else {
                 rombo_flujo(c, p, x, y, sin_valores);
             }
@@ -1994,4 +2024,119 @@ pub(super) fn render_flowchart(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Erro
     }
 
     Ok((ancho, y + 4.0))
+}
+
+fn hay_resaltado_en(pasos: &[PasoFlujo]) -> bool {
+    pasos.iter().any(|p| {
+        if p.resaltado() {
+            return true;
+        }
+        match p {
+            PasoFlujo::Si { a, b, .. } => hay_resaltado_en(a) || hay_resaltado_en(b),
+            PasoFlujo::Mientras { a, .. }
+            | PasoFlujo::Para { a, .. }
+            | PasoFlujo::Repetir { a, .. } => hay_resaltado_en(a),
+            PasoFlujo::Intentar {
+                cuerpo,
+                manejadores,
+                sino,
+                limpieza,
+                ..
+            } => {
+                hay_resaltado_en(cuerpo)
+                    || manejadores.iter().any(|(_, m)| hay_resaltado_en(m))
+                    || hay_resaltado_en(sino)
+                    || hay_resaltado_en(limpieza)
+            }
+            _ => false,
+        }
+    })
+}
+
+fn recorrer_diagnosticos(
+    pasos: &[PasoFlujo],
+    conectado_inicio: bool,
+    verificar_hl: bool,
+    out: &mut Vec<dibu_core::Aviso>,
+) {
+    let mut prev_resaltado = conectado_inicio;
+    let mut prev_salto = false;
+    for (i, p) in pasos.iter().enumerate() {
+        if i > 0 && prev_salto {
+            out.push(dibu_core::Aviso::advertencia(
+                "flowchart: paso inalcanzable después de un salto (break, continue o return)",
+                Some("steps".into()),
+            ));
+        }
+        if verificar_hl && p.resaltado() && !prev_resaltado {
+            out.push(dibu_core::Aviso::advertencia(
+                "flowchart: paso con highlight: true desconectado del inicio o de pasos adyacentes resaltados",
+                Some("steps".into()),
+            ));
+        }
+        match p {
+            PasoFlujo::Para {
+                variables,
+                texto,
+                a,
+                ..
+            } => {
+                if variables.is_empty() {
+                    out.push(dibu_core::Aviso::advertencia(
+                        format!(
+                            "flowchart: 'for' con texto no descomponible ({texto:?}); en blockly no produce Python válido"
+                        ),
+                        Some("steps".into()),
+                    ));
+                }
+                recorrer_diagnosticos(a, p.resaltado(), verificar_hl, out);
+            }
+            PasoFlujo::Si { a, b, .. } => {
+                recorrer_diagnosticos(a, p.resaltado(), verificar_hl, out);
+                recorrer_diagnosticos(b, p.resaltado(), verificar_hl, out);
+            }
+            PasoFlujo::Mientras { a, .. } | PasoFlujo::Repetir { a, .. } => {
+                recorrer_diagnosticos(a, p.resaltado(), verificar_hl, out);
+            }
+            PasoFlujo::Intentar {
+                cuerpo,
+                manejadores,
+                sino,
+                limpieza,
+                ..
+            } => {
+                recorrer_diagnosticos(cuerpo, p.resaltado(), verificar_hl, out);
+                for (_, m) in manejadores {
+                    recorrer_diagnosticos(m, p.resaltado(), verificar_hl, out);
+                }
+                recorrer_diagnosticos(sino, p.resaltado(), verificar_hl, out);
+                recorrer_diagnosticos(limpieza, p.resaltado(), verificar_hl, out);
+            }
+            _ => {}
+        }
+        prev_resaltado = p.resaltado();
+        prev_salto = p.es_salto();
+    }
+}
+
+/// Diagnósticos no fatales para `flowchart` (Fase 15: `for` no descomponible, pasos inalcanzables y
+/// consistencia de `highlight`).
+pub(super) fn diagnosticar_flowchart(b: &Bloque) -> Vec<dibu_core::Aviso> {
+    let Ok(pasos_val) = lista_de(b, "steps", "un diagrama de flujo") else {
+        return Vec::new();
+    };
+    let mut total_pasos = 0usize;
+    let Ok(pasos) = parsear_pasos_flujo(
+        Some(&Value::Array(pasos_val.to_vec())),
+        "diagrama de flujo",
+        0,
+        &mut total_pasos,
+        Ambito::default(),
+    ) else {
+        return Vec::new();
+    };
+    let mut avisos = Vec::new();
+    let verificar_hl = hay_resaltado_en(&pasos);
+    recorrer_diagnosticos(&pasos, true, verificar_hl, &mut avisos);
+    avisos
 }
