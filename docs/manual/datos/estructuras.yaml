@@ -557,7 +557,7 @@ flowchart:
     - "`highlight: true` en un paso lo marca como parte de un camino: el paso y los conectores entre pasos marcados se dibujan con el color de acento. Una rama vacía no se resalta, porque no se sabe si es la que se recorre."
     - "`side: left` o `side: right` en un `return` elige el lado del diagrama por el que sale su carril; por omisión, sale por el lado en el que está. Sólo se usa en `return`."
     - "`style` distinto de `blockly` es un error. `highlight` acepta sólo `true`/`false`, y `side` acepta sólo `left`/`right`."
-    - "En `style: blockly`, `propagate` no se dibuja, y el `highlight` de un `try` se ignora."
+    - "En `style: blockly`, `propagate: true` agrega un `raise` después del `try`. Un `try` con `highlight: true` resalta su marco y los conectores entre sus partes marcadas."
     - "`break` y `continue` fuera de un lazo, y `return` sin el fin del diagrama (`end: false`), son errores."
     - "`try`: `except` es una lista de `{matches, do}` (`matches` es un tipo, una lista de tipos o nada); `else` necesita algún `except`, y un `try` necesita `except` o `finally`."
     - Por ahora, un salto dentro de un `try` o un `try` dentro de otro no se dibujan.
