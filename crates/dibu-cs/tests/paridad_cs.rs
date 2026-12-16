@@ -164,13 +164,22 @@ fn paridad_14_tipos_fixtures_cs_contra_alucard_en_ambas_paletas_y_determinismo()
             );
 
             svg_por_paleta[p_idx] = Some(svg1.clone());
-            casos_rust.push(serde_json::json!({
-                "id": id,
-                "tinta": tinta,
-                "block": bloque,
-                "rust_svg_norm": normalizar_marcadores(&svg1),
-                "rust_svg_raw": svg1,
-            }));
+            const SOLO_DIBU: &[&str] = &[
+                "flowchart-resaltado-camino",
+                "flowchart-blockly-hijitus",
+                "flowchart-blockly-monocromo",
+                "flowchart-for-clasico",
+                "flowchart-for-blockly",
+            ];
+            if !SOLO_DIBU.contains(&id.as_str()) {
+                casos_rust.push(serde_json::json!({
+                    "id": id,
+                    "tinta": tinta,
+                    "block": bloque,
+                    "rust_svg_norm": normalizar_marcadores(&svg1),
+                    "rust_svg_raw": svg1,
+                }));
+            }
         }
 
         let svg_tinta = svg_por_paleta[0].as_deref().unwrap();

@@ -5,7 +5,7 @@
 
 use dibu_core::{leer_bloques, Registro};
 
-const FIXTURES_FASE11: &str = include_str!("../../../fixtures/diagramas_cs_fase11.yaml");
+const FIXTURES_FASE11: &str = include_str!("../../../fixtures/diagramas_cs.yaml");
 
 fn render(id: &str) -> String {
     let mut reg = Registro::new();
