@@ -45,3 +45,31 @@
       then:
         - return: 'None'
     - return: 'a / b'
+- id: flowchart-for-clasico
+  type: flowchart
+  title: "lazo for en estilo clásico (hexágono)"
+  steps:
+    - "total = 0"
+    - for: "i in range(3)"
+      do:
+        - "total = total + i"
+    - {io: "mostrar total"}
+- id: flowchart-for-blockly
+  type: flowchart
+  title: "lazo for en estilo Blockly"
+  style: blockly
+  steps:
+    - "total = 0"
+    - for: "i in range(3)"
+      do:
+        - "total = total + i"
+    - for: "i, letra in enumerate(p)"
+      do:
+        - {io: "print(i, letra)"}
+- id: flowchart-for-pregunta-compat
+  type: flowchart
+  title: "lazo for con pregunta manual (compatibilidad)"
+  steps:
+    - for: "¿Queda un i en range(2)?"
+      do:
+        - "procesar(i)"
