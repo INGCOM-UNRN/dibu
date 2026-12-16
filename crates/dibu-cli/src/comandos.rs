@@ -186,10 +186,7 @@ pub(crate) fn comando_validate(
             Ok(v) => v,
             Err(e) => {
                 if como_json {
-                    println!(
-                        "{}",
-                        serde_json::json!({ "error": e, "blocks": [] })
-                    );
+                    println!("{}", serde_json::json!({ "error": e, "blocks": [] }));
                 } else {
                     eprintln!("{e}");
                 }

@@ -2,7 +2,9 @@
 //! ángulos con marcas de congruencia y perpendicularidad.
 
 use dibu_core::lectura::*;
-use dibu_core::{bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS};
+use dibu_core::{
+    bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -84,7 +86,9 @@ pub fn render_geometry(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
         };
         for item in arr {
             let Some(obj) = item.as_object() else {
-                return Err(err("cada elemento de 'points' debe ser un objeto {id, x, y}"));
+                return Err(err(
+                    "cada elemento de 'points' debe ser un objeto {id, x, y}",
+                ));
             };
             let id = obj
                 .get("id")
@@ -424,7 +428,8 @@ pub fn render_geometry(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
             };
             let (vx, vy) = resolver_punto(
                 &mapa,
-                obj.get("vertex").ok_or_else(|| err("ángulo sin 'vertex'"))?,
+                obj.get("vertex")
+                    .ok_or_else(|| err("ángulo sin 'vertex'"))?,
                 "angles.vertex",
             )?;
             let (ax, ay) = resolver_punto(
@@ -487,7 +492,16 @@ pub fn render_geometry(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagram
             c.pal.background
         ));
         if !p.etiqueta.is_empty() && !en_blanco {
-            c.t(x + 7.0, y - 6.0, &p.etiqueta, 11.0, 700, "textMain", "start", SANS);
+            c.t(
+                x + 7.0,
+                y - 6.0,
+                &p.etiqueta,
+                11.0,
+                700,
+                "textMain",
+                "start",
+                SANS,
+            );
         }
     }
 

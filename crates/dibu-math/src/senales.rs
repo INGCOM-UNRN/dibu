@@ -318,7 +318,10 @@ fn dibujar_analisis_signal(
                     .map(|v| leer_par_rango(v, "area.range"))
                     .transpose()?
                     .unwrap_or(xr);
-                let bt = obj.get("between").and_then(Value::as_bool).unwrap_or(g.len() >= 2);
+                let bt = obj
+                    .get("between")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(g.len() >= 2);
                 (r, bt && g.len() >= 2)
             } else {
                 (leer_par_rango(area_v, "area")?, g.len() >= 2)
@@ -374,10 +377,7 @@ fn dibujar_analisis_signal(
                 .get("n")
                 .and_then(num)
                 .map_or(8usize, |v| (v.round() as usize).clamp(1, 100));
-            let metodo = obj
-                .get("method")
-                .and_then(Value::as_str)
-                .unwrap_or("left");
+            let metodo = obj.get("method").and_then(Value::as_str).unwrap_or("left");
             let dx = (b_hi - a) / n as f64;
             for i in 0..n {
                 let x_izq = a + i as f64 * dx;
@@ -466,7 +466,9 @@ fn dibujar_rectas_analisis_signal(
     if let Some(tang_v) = b.get("tangents") {
         if !tang_v.is_null() {
             let Some(arr) = tang_v.as_array() else {
-                return Err(err("'tangents' debe ser una lista de valores x o {x, label}"));
+                return Err(err(
+                    "'tangents' debe ser una lista de valores x o {x, label}",
+                ));
             };
             for item in arr {
                 let (x0, etiq) = if let Some(obj) = item.as_object() {
@@ -489,7 +491,16 @@ fn dibujar_rectas_analisis_signal(
                         r#"<circle cx="{px:.1}" cy="{py:.1}" r="3.8" fill="{col_acc}" stroke="{col_sub}" stroke-width="1.2"/>"#
                     ));
                     if !etiq.is_empty() {
-                        c.t(px + 6.0, py - 6.0, &etiq, 9.5, 700, "textSub", "start", MONO);
+                        c.t(
+                            px + 6.0,
+                            py - 6.0,
+                            &etiq,
+                            9.5,
+                            700,
+                            "textSub",
+                            "start",
+                            MONO,
+                        );
                     }
                 }
             }

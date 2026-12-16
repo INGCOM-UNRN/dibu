@@ -328,6 +328,8 @@ mod tests {
         )
         .unwrap()[0];
         let svg_v = r.renderizar(bv, false).unwrap();
-        assert!(svg_v.contains(">T(u)<") && svg_v.contains(">proy<") && svg_v.contains("u · v = 5.00"));
+        assert!(
+            svg_v.contains(">T(u)<") && svg_v.contains(">proy<") && svg_v.contains("u · v = 5.00")
+        );
     }
 }

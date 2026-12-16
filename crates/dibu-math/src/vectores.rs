@@ -3,7 +3,9 @@
 
 use dibu_core::lectura::*;
 use dibu_core::tabla::*;
-use dibu_core::{bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS};
+use dibu_core::{
+    bool_opt, encabezado, valor_str, Bloque, ErrorDiagrama, Lienzo, Punto, MONO, SANS,
+};
 use serde_json::Value;
 
 const ANCHO_PLOT: f64 = 380.0;
@@ -19,7 +21,9 @@ struct Vec2 {
 
 fn leer_matriz_transform(v: &Value) -> Result<[[f64; 2]; 2], ErrorDiagrama> {
     let Some(obj) = v.as_object() else {
-        return Err(err("'transform' debe ser un objeto ({rotate}, {scale}, {reflect} o {matrix})"));
+        return Err(err(
+            "'transform' debe ser un objeto ({rotate}, {scale}, {reflect} o {matrix})",
+        ));
     };
     if let Some(deg) = obj.get("rotate").and_then(num) {
         let rad = deg.to_radians();
@@ -323,16 +327,7 @@ pub fn render_vector_2d(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
                     px(vecs[1].dx), py(vecs[1].dy), px(sx), py(sy)
                 ));
             }
-            dibujar_flecha_vec(
-                c,
-                (x0, y0),
-                (px(sx), py(sy)),
-                &col_acc,
-                2.5,
-                "",
-                "Σ",
-                false,
-            );
+            dibujar_flecha_vec(c, (x0, y0), (px(sx), py(sy)), &col_acc, 2.5, "", "Σ", false);
         }
         if let Some((rx, ry)) = resta {
             dibujar_flecha_vec(
@@ -366,7 +361,16 @@ pub fn render_vector_2d(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
             );
         }
         for (etiq, (tx, ty)) in &transformados {
-            dibujar_flecha_vec(c, (x0, y0), (px(*tx), py(*ty)), &col_acc, 2.2, "6 3", etiq, false);
+            dibujar_flecha_vec(
+                c,
+                (x0, y0),
+                (px(*tx), py(*ty)),
+                &col_acc,
+                2.2,
+                "6 3",
+                etiq,
+                false,
+            );
         }
     }
 
@@ -415,7 +419,11 @@ pub fn render_vector_2d(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagra
                 celda(format!("{:.2}", tx.hypot(*ty))).en_blanco(en_blanco),
             ]);
         }
-        let enc = vec!["Vector".to_string(), "(x, y)".to_string(), "‖v‖".to_string()];
+        let enc = vec![
+            "Vector".to_string(),
+            "(x, y)".to_string(),
+            "‖v‖".to_string(),
+        ];
         let (tw, th) = tabla(
             c,
             ox,

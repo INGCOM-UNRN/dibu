@@ -330,7 +330,12 @@ fn buscar_ops_rel(s: &str) -> Vec<(usize, usize, OpRel)> {
     ops
 }
 
-fn iv_nuevo(desde: Option<f64>, hasta: Option<f64>, izq_abierto: bool, der_abierto: bool) -> Intervalo {
+fn iv_nuevo(
+    desde: Option<f64>,
+    hasta: Option<f64>,
+    izq_abierto: bool,
+    der_abierto: bool,
+) -> Intervalo {
     Intervalo {
         desde,
         hasta,
@@ -382,7 +387,9 @@ pub fn parsear_inecuacion(s: &str) -> Result<Vec<Intervalo>, ErrorDiagrama> {
         let med = norm[e1..s2].trim();
         let der = norm[e2..].trim();
         if !es_var_unica(med) {
-            return Err(err(format!("inecuación compuesta inválida '{s}': se espera una variable en el medio")));
+            return Err(err(format!(
+                "inecuación compuesta inválida '{s}': se espera una variable en el medio"
+            )));
         }
         let a = evaluar_texto_num(izq, "inecuación")?;
         let b = evaluar_texto_num(der, "inecuación")?;
@@ -391,13 +398,23 @@ pub fn parsear_inecuacion(s: &str) -> Result<Vec<Intervalo>, ErrorDiagrama> {
                 if a > b {
                     return Err(err(format!("inecuación inválida '{s}': {a} > {b}")));
                 }
-                Ok(vec![iv_nuevo(Some(a), Some(b), op1 == OpRel::Lt, op2 == OpRel::Lt)])
+                Ok(vec![iv_nuevo(
+                    Some(a),
+                    Some(b),
+                    op1 == OpRel::Lt,
+                    op2 == OpRel::Lt,
+                )])
             }
             (OpRel::Gt | OpRel::Ge, OpRel::Gt | OpRel::Ge) => {
                 if b > a {
                     return Err(err(format!("inecuación inválida '{s}': {b} > {a}")));
                 }
-                Ok(vec![iv_nuevo(Some(b), Some(a), op2 == OpRel::Gt, op1 == OpRel::Gt)])
+                Ok(vec![iv_nuevo(
+                    Some(b),
+                    Some(a),
+                    op2 == OpRel::Gt,
+                    op1 == OpRel::Gt,
+                )])
             }
             _ => Err(err(format!("inecuación compuesta inconsistente '{s}'"))),
         };
@@ -523,7 +540,8 @@ fn normalizar_conj(ivs: &[Intervalo]) -> Vec<Intervalo> {
             let toca = match (ult.hasta, iv.desde) {
                 (None, _) | (_, None) => true,
                 (Some(uh), Some(id)) => {
-                    uh > id + 1e-9 || ((uh - id).abs() < 1e-9 && (!ult.der_abierto || !iv.izq_abierto))
+                    uh > id + 1e-9
+                        || ((uh - id).abs() < 1e-9 && (!ult.der_abierto || !iv.izq_abierto))
                 }
             };
             if toca {
@@ -599,7 +617,10 @@ pub fn diferencia_intervalos(a: &[Intervalo], b: &[Intervalo]) -> Vec<Intervalo>
     intersectar_intervalos(a, &comp)
 }
 
-fn leer_notacion(v: Option<&Value>, defecto: NotacionExtremo) -> Result<NotacionExtremo, ErrorDiagrama> {
+fn leer_notacion(
+    v: Option<&Value>,
+    defecto: NotacionExtremo,
+) -> Result<NotacionExtremo, ErrorDiagrama> {
     match v {
         None | Some(Value::Null) => Ok(defecto),
         Some(Value::String(s)) => match s.as_str() {
@@ -654,7 +675,11 @@ fn resolver_color(c: &Lienzo, espec: Option<&str>, indice: usize) -> Result<Stri
         const CICLO_OSCURO: [&str; 6] = [
             "#60a5fa", "#f87171", "#4ade80", "#fbbf24", "#a78bfa", "#2dd4bf",
         ];
-        let ciclo = if es_oscuro { &CICLO_OSCURO } else { &CICLO_CLARO };
+        let ciclo = if es_oscuro {
+            &CICLO_OSCURO
+        } else {
+            &CICLO_CLARO
+        };
         return Ok(ciclo[indice % ciclo.len()].to_string());
     };
 
@@ -667,14 +692,62 @@ fn resolver_color(c: &Lienzo, espec: Option<&str>, indice: usize) -> Result<Stri
         "primary" | "accent" => return Ok(c.pal.accent_primary.to_string()),
         "main" | "black" | "negro" => return Ok(c.pal.stroke_main.to_string()),
         "muted" | "gray" | "grey" | "gris" => return Ok(c.pal.stroke_muted.to_string()),
-        "blue" | "azul" => if es_oscuro { "#60a5fa" } else { "#2563eb" },
-        "red" | "rojo" => if es_oscuro { "#f87171" } else { "#dc2626" },
-        "green" | "verde" => if es_oscuro { "#4ade80" } else { "#16a34a" },
-        "amber" | "ambar" | "yellow" | "amarillo" => if es_oscuro { "#fbbf24" } else { "#d97706" },
-        "orange" | "naranja" => if es_oscuro { "#fb923c" } else { "#ea580c" },
-        "purple" | "violeta" | "morado" => if es_oscuro { "#a78bfa" } else { "#7c3aed" },
-        "teal" | "cyan" | "celeste" => if es_oscuro { "#2dd4bf" } else { "#0d9488" },
-        "pink" | "rosa" => if es_oscuro { "#f472b6" } else { "#db2777" },
+        "blue" | "azul" => {
+            if es_oscuro {
+                "#60a5fa"
+            } else {
+                "#2563eb"
+            }
+        }
+        "red" | "rojo" => {
+            if es_oscuro {
+                "#f87171"
+            } else {
+                "#dc2626"
+            }
+        }
+        "green" | "verde" => {
+            if es_oscuro {
+                "#4ade80"
+            } else {
+                "#16a34a"
+            }
+        }
+        "amber" | "ambar" | "yellow" | "amarillo" => {
+            if es_oscuro {
+                "#fbbf24"
+            } else {
+                "#d97706"
+            }
+        }
+        "orange" | "naranja" => {
+            if es_oscuro {
+                "#fb923c"
+            } else {
+                "#ea580c"
+            }
+        }
+        "purple" | "violeta" | "morado" => {
+            if es_oscuro {
+                "#a78bfa"
+            } else {
+                "#7c3aed"
+            }
+        }
+        "teal" | "cyan" | "celeste" => {
+            if es_oscuro {
+                "#2dd4bf"
+            } else {
+                "#0d9488"
+            }
+        }
+        "pink" | "rosa" => {
+            if es_oscuro {
+                "#f472b6"
+            } else {
+                "#db2777"
+            }
+        }
         _ => {
             return Err(err(format!(
                 "color inválido '{t}': usá un nombre (blue, red, green, amber, orange, purple, teal, pink, gray) o #rrggbb"
@@ -728,9 +801,9 @@ fn parsear_intervalos(val: Option<&Value>) -> Result<Vec<Intervalo>, ErrorDiagra
             out.extend(parsear_notacion_o_inecuacion(s)?);
         } else if let Some(obj) = item.as_object() {
             let mut ivs = if let Some(iv_v) = obj.get("interval") {
-                let s = iv_v
-                    .as_str()
-                    .ok_or_else(|| err("'interval' debe ser una cadena como \"[-2, 3)\" o \"|x-1| < 2\""))?;
+                let s = iv_v.as_str().ok_or_else(|| {
+                    err("'interval' debe ser una cadena como \"[-2, 3)\" o \"|x-1| < 2\"")
+                })?;
                 parsear_notacion_o_inecuacion(s)?
             } else {
                 let desde = leer_extremo_obj(obj.get("from"), true)?;
@@ -746,9 +819,7 @@ fn parsear_intervalos(val: Option<&Value>) -> Result<Vec<Intervalo>, ErrorDiagra
                 };
                 if let (Some(a), Some(b)) = (desde, hasta) {
                     if a > b {
-                        return Err(err(format!(
-                            "intervalo inválido: from ({a}) > to ({b})"
-                        )));
+                        return Err(err(format!("intervalo inválido: from ({a}) > to ({b})")));
                     }
                 }
                 vec![Intervalo {
@@ -764,7 +835,11 @@ fn parsear_intervalos(val: Option<&Value>) -> Result<Vec<Intervalo>, ErrorDiagra
             };
             let etiqueta = obj.get("label").and_then(|v| {
                 let s = valor_str(v);
-                if s.is_empty() { None } else { Some(s) }
+                if s.is_empty() {
+                    None
+                } else {
+                    Some(s)
+                }
             });
             let color = obj
                 .get("color")
@@ -813,13 +888,15 @@ fn parsear_saltos(val: Option<&Value>) -> Result<Vec<SaltoRecta>, ErrorDiagrama>
             obj.get("from").ok_or_else(|| err("salto sin 'from'"))?,
             "from",
         )?;
-        let hasta = evaluar_numero_o_expr(
-            obj.get("to").ok_or_else(|| err("salto sin 'to'"))?,
-            "to",
-        )?;
+        let hasta =
+            evaluar_numero_o_expr(obj.get("to").ok_or_else(|| err("salto sin 'to'"))?, "to")?;
         let etiqueta = obj.get("label").and_then(|v| {
             let s = valor_str(v);
-            if s.is_empty() { None } else { Some(s) }
+            if s.is_empty() {
+                None
+            } else {
+                Some(s)
+            }
         });
         let color = obj
             .get("color")
@@ -892,7 +969,11 @@ fn parsear_puntos(val: Option<&Value>) -> Result<Vec<PuntoRecta>, ErrorDiagrama>
             let valor = evaluar_numero_o_expr(val_v, "value")?;
             let etiqueta = obj.get("label").and_then(|v| {
                 let s = valor_str(v);
-                if s.is_empty() { None } else { Some(s) }
+                if s.is_empty() {
+                    None
+                } else {
+                    Some(s)
+                }
             });
             let abierto = obj.get("open").is_some_and(es_verdad);
             let color = obj
@@ -1156,7 +1237,9 @@ fn dibujar_intervalo(
     match iv.desde {
         None => dibujar_flecha_eje(c, x_flecha_izq, y, false, color),
         Some(a) if a >= r_lo - 1e-9 && a <= r_hi + 1e-9 => match notacion {
-            NotacionExtremo::Circulos => dibujar_extremo_circulo(c, x_izq, y, iv.izq_abierto, color),
+            NotacionExtremo::Circulos => {
+                dibujar_extremo_circulo(c, x_izq, y, iv.izq_abierto, color)
+            }
             NotacionExtremo::Corchetes => {
                 dibujar_extremo_corchete(c, x_izq, y, true, iv.izq_abierto, color);
             }
@@ -1168,7 +1251,9 @@ fn dibujar_intervalo(
     match iv.hasta {
         None => dibujar_flecha_eje(c, x_flecha_der, y, true, color),
         Some(b) if b >= r_lo - 1e-9 && b <= r_hi + 1e-9 => match notacion {
-            NotacionExtremo::Circulos => dibujar_extremo_circulo(c, x_der, y, iv.der_abierto, color),
+            NotacionExtremo::Circulos => {
+                dibujar_extremo_circulo(c, x_der, y, iv.der_abierto, color)
+            }
             NotacionExtremo::Corchetes => {
                 dibujar_extremo_corchete(c, x_der, y, false, iv.der_abierto, color);
             }
@@ -1259,7 +1344,9 @@ fn resolver_operando_fila(
         }
         return Err(err(format!("fila '{s}' no encontrada en 'of'")));
     }
-    Err(err("cada elemento de 'of' debe ser un índice o la etiqueta de una fila anterior"))
+    Err(err(
+        "cada elemento de 'of' debe ser un índice o la etiqueta de una fila anterior",
+    ))
 }
 
 /// Renderiza el diagrama `number_line`.
@@ -1271,7 +1358,11 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
     let mostrar_notacion = bool_opt(b, "showNotation", false);
     let etiqueta_eje = b.get("label").and_then(|v| {
         let s = valor_str(v);
-        if s.is_empty() { None } else { Some(s) }
+        if s.is_empty() {
+            None
+        } else {
+            Some(s)
+        }
     });
     let ancho_eje = b
         .get("width")
@@ -1295,7 +1386,11 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
             };
             let etiqueta = obj.get("label").and_then(|v| {
                 let s = valor_str(v);
-                if s.is_empty() { None } else { Some(s) }
+                if s.is_empty() {
+                    None
+                } else {
+                    Some(s)
+                }
             });
             let notacion = leer_notacion(obj.get("notation"), notacion_global)?;
             let mut intervalos = if let Some(op_v) = obj.get("op") {
@@ -1336,7 +1431,9 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
                         )));
                     }
                 };
-                let col_fila = obj.get("color").and_then(|v| v.as_str().map(str::to_string));
+                let col_fila = obj
+                    .get("color")
+                    .and_then(|v| v.as_str().map(str::to_string));
                 let est_fila = leer_estilo(obj.get("style").or_else(|| obj.get("fill")))?;
                 for iv in &mut res {
                     iv.color = col_fila.clone();
@@ -1346,7 +1443,9 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
             } else {
                 parsear_intervalos(obj.get("intervals").or_else(|| obj.get("interval")))?
             };
-            if obj.get("op").is_some() && (obj.contains_key("intervals") || obj.contains_key("interval")) {
+            if obj.get("op").is_some()
+                && (obj.contains_key("intervals") || obj.contains_key("interval"))
+            {
                 intervalos.extend(parsear_intervalos(
                     obj.get("intervals").or_else(|| obj.get("interval")),
                 )?);
@@ -1376,7 +1475,9 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
 
     let rango = calcular_rango(b, &filas)?;
     if escala == EscalaRecta::Log && rango.0 <= 0.0 {
-        return Err(err("con 'scale: log', el rango debe ser estrictamente positivo (desde > 0)"));
+        return Err(err(
+            "con 'scale: log', el rango debe ser estrictamente positivo (desde > 0)",
+        ));
     }
     let span = rango.1 - rango.0;
     let paso = match b.get("step") {
@@ -1498,10 +1599,7 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
             .max()
             .unwrap_or(0);
         let hay_etiq_arriba = fila.intervalos.iter().any(|iv| iv.etiqueta.is_some())
-            || fila
-                .puntos
-                .iter()
-                .any(|p| p.etiqueta.is_some() && !p.abajo);
+            || fila.puntos.iter().any(|p| p.etiqueta.is_some() && !p.abajo);
         let hay_salto_arriba = fila.saltos.iter().any(|s| !s.abajo);
         let hay_salto_abajo = fila.saltos.iter().any(|s| s.abajo);
         let extra_arriba = f64::from(max_nivel) * 16.0
@@ -1515,9 +1613,7 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         let y_eje = y_cursor + 22.0 + extra_arriba;
         ys_eje.push(y_eje);
         let hay_etiq_abajo = fila.puntos.iter().any(|p| p.etiqueta.is_some() && p.abajo);
-        y_cursor = y_eje
-            + ALTO_FILA_BASE
-            - 22.0
+        y_cursor = y_eje + ALTO_FILA_BASE - 22.0
             + if hay_salto_abajo {
                 32.0
             } else if hay_etiq_abajo {

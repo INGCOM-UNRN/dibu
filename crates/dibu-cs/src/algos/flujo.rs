@@ -518,8 +518,7 @@ fn es_identificador(s: &str) -> bool {
     let Some(primero) = chars.next() else {
         return false;
     };
-    (primero.is_alphabetic() || primero == '_')
-        && chars.all(|ch| ch.is_alphanumeric() || ch == '_')
+    (primero.is_alphabetic() || primero == '_') && chars.all(|ch| ch.is_alphanumeric() || ch == '_')
 }
 
 /// Descompone `VARS (in|en) ITERABLE`, cortando en la primera aparición de ` in ` o ` en `.
@@ -556,10 +555,7 @@ fn descomponer_for_texto(s: &str) -> Option<(Vec<String>, String)> {
                 if iterable.is_empty() || vars_str.is_empty() {
                     return None;
                 }
-                let vars: Vec<String> = vars_str
-                    .split(',')
-                    .map(|v| v.trim().to_string())
-                    .collect();
+                let vars: Vec<String> = vars_str.split(',').map(|v| v.trim().to_string()).collect();
                 if vars.iter().all(|v| es_identificador(v)) {
                     return Some((vars, iterable.to_string()));
                 }
@@ -590,9 +586,7 @@ fn parsear_for(val: &Value, lugar: &str) -> Result<(Vec<String>, String, String)
         };
         let vars = match obj.get("var") {
             None | Some(Value::Null) => {
-                return Err(ErrorDiagrama::new(format!(
-                    "{lugar}: falta 'var' en 'for'"
-                )));
+                return Err(ErrorDiagrama::new(format!("{lugar}: falta 'var' en 'for'")));
             }
             Some(Value::Array(lista)) => {
                 if lista.is_empty() {

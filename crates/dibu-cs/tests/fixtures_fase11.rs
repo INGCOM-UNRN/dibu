@@ -95,7 +95,11 @@ fn for_explicito_equivale_a_texto_en_ambos_estilos() {
 #[test]
 fn for_clasico_dibuja_hexagono_con_siguiente_y_termino() {
     let svg = render("flowchart-for-clasico");
-    assert_eq!(contar_poligonos_vertices(&svg, 6), 1, "debe haber un hexágono");
+    assert_eq!(
+        contar_poligonos_vertices(&svg, 6),
+        1,
+        "debe haber un hexágono"
+    );
     // El único polígono de 4 vértices es el paralelogramo de io ("mostrar total"), no un rombo.
     assert!(svg.contains(">para cada i en range(3)<"));
     assert!(svg.contains(">siguiente<"));
@@ -143,10 +147,8 @@ fn for_validaciones_de_forma_explicita_y_cuerpo() {
     let e_sin_do = render_yaml("type: flowchart\nsteps:\n  - for: \"i in xs\"\n").unwrap_err();
     assert!(e_sin_do.to_string().contains("no tiene cuerpo"));
 
-    let e_sin_in = render_yaml(
-        "type: flowchart\nsteps:\n  - for: {var: i}\n    do: [\"f(i)\"]\n",
-    )
-    .unwrap_err();
+    let e_sin_in = render_yaml("type: flowchart\nsteps:\n  - for: {var: i}\n    do: [\"f(i)\"]\n")
+        .unwrap_err();
     assert!(e_sin_in.to_string().contains("falta 'in'"));
 
     let e_var_malo = render_yaml(
@@ -189,12 +191,13 @@ fn fase15_diagnosticos_no_fatales_en_flowchart() {
     dibu_cs::registrar(&mut reg);
 
     // 15.2a for no descomponible
-    let b1 = &leer_bloques(
-        "type: flowchart\nsteps:\n  - for: \"¿Queda un i?\"\n    do: [\"f(i)\"]\n",
-    )
-    .unwrap()[0];
+    let b1 =
+        &leer_bloques("type: flowchart\nsteps:\n  - for: \"¿Queda un i?\"\n    do: [\"f(i)\"]\n")
+            .unwrap()[0];
     let (_svg, avisos1) = reg.renderizar_con_avisos(b1, true).unwrap();
-    assert!(avisos1.iter().any(|a| a.mensaje.contains("no descomponible")));
+    assert!(avisos1
+        .iter()
+        .any(|a| a.mensaje.contains("no descomponible")));
 
     // 15.2b paso inalcanzable tras salto
     let b2 = &leer_bloques(
