@@ -391,7 +391,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
   - Los colores coinciden con `hsvToHex` (test `colores_de_hijitus`).
   - `try` con `except`/`finally` y `do … while` tienen sus rótulos (test `flujo_blockly_try_y_do_while_con_rotulos_python`).
   - Sin `style`, los diagramas no cambian: pasan los tests de paridad de `dibu-cs` y `docs/manual/generar.py --verificar`.
-- **Fuera de alcance por ahora:** `propagate` no se dibuja en este estilo → tarea `12.2`.
+- **Fuera de alcance por ahora:** ~~`propagate` no se dibuja en este estilo~~ → resuelto en `12.2`.
 - **Revisión (tercera pasada):** los bloques tienen borde (un tono más oscuro que el relleno); cada estructura en C es un solo contorno, sin juntas entre el brazo, las barras y el pie; inicio y fin son bloques con el mismo contorno en gris neutro; y `monochrome: true` dibuja todo en blanco y negro. Tests `flujo_blockly_inicio_y_fin_son_bloques_como_los_demas` y `flujo_blockly_monocromo_sin_colores_de_categoria`.
 - **Revisión (segunda pasada):** una llamada como sentencia pasó de funciones (`290`) a E/S (`30`), como `py_expr` en hijitus. Test `flujo_blockly_llamada_es_de_entrada_salida_como_en_hijitus`.
 
@@ -409,7 +409,7 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
   - El ejemplo `if b == 0 → return None` con `highlight` en el `if` y en el `return` marca 7 elementos (test `flujo_resaltado_marca_solo_el_camino`).
   - Sin `highlight`, el SVG no cambia (paridad de los tests existentes).
   - `highlight` con un valor que no es booleano es un error de lectura (test `flujo_errores_de_estilo_highlight_y_side`).
-- **Fuera de alcance por ahora:** `try` no se resalta (`highlight` se ignora) → tarea `12.1`.
+- **Fuera de alcance por ahora:** ~~`try` no se resalta~~ → resuelto en `12.1`.
 
 #### 11.3 Mejor reporte de errores en la integración con Myst — ✅
 
@@ -448,25 +448,27 @@ Para sostener la expansión sin introducir complejidad accidental, se fijan tres
 
 ---
 
-### Fase 12 — Pendientes de la fase 11 (diagramas de flujo)
+### Fase 12 — Pendientes de la fase 11 (diagramas de flujo) — 🟨 En curso (12.1 y 12.2 ✅)
 
 > **Origen:** lo que quedó fuera de alcance al cerrar la fase 11. Cada tarea se expande con el mismo formato (causa raíz → solución → checkpoint) y se implementa por separado.
 
-#### 12.1 Resaltar un `try` en el diagrama de flujo
+#### 12.1 Resaltar un `try` en el diagrama de flujo — ✅
 
 - **Causa raíz:** `dibujar_try` no recibe el indicador de `highlight`: la región del `try`, sus `except` y sus conectores se dibujan siempre con el color normal, y el `highlight` sobre un `try` se ignora en silencio.
 - **Solución:** pasar `resaltar` a `dibujar_try` y `region_try`. Resaltar el marco de la región y su rótulo, y los conectores de entrada y salida del `try` según la regla de la fase 11 (un extremo resaltado con el otro resaltado). Los `except` se resaltan sólo si su propio `do` lo está.
 - **Checkpoints:**
   - Un `try` con `highlight: true` y su `except` resaltado produce `class="resaltado"` en el marco y en el conector de entrada.
   - Sin `highlight`, el SVG de los `try` existentes (fixtures de `dibu-cs`) no cambia.
+  - **Resultado:** test `flujo_try_resaltado_marca_su_marco_y_sus_conectores`; la paridad de fixtures sigue en verde.
 
-#### 12.2 `propagate` en el estilo Blockly
+#### 12.2 `propagate` en el estilo Blockly — ✅
 
 - **Causa raíz:** `propagate: true` (una excepción no capturada que sigue hacia afuera) no tiene representación en `style: blockly`; el diagrama lo omite.
 - **Solución:** cuando `propagate` es verdadero, agregar después del bloque `try` un bloque `raise` de la categoría de control (`210`), como `py_raise` en hijitus si existe; si no existe, documentarlo y usar el texto `raise`.
 - **Checkpoints:**
   - Un `try` con `propagate: true` en `style: blockly` produce un bloque con el texto `raise`, después del `try`.
   - Sin `propagate`, el diagrama no cambia.
+  - **Resultado:** hijitus no tiene `py_raise`, así que el bloque usa el texto `raise` (categoría de control). Test `flujo_blockly_propagate_agrega_raise_despues_del_try`.
 
 #### 12.3 Hint de lado (`side`) para `break` y `continue`
 
