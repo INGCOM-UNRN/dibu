@@ -165,6 +165,8 @@ fn paridad_14_tipos_fixtures_cs_contra_alucard_en_ambas_paletas_y_determinismo()
 
             svg_por_paleta[p_idx] = Some(svg1.clone());
             const SOLO_DIBU: &[&str] = &[
+                "matrix-estatica-cols-lineal",
+                "matrix-estatica-row-major",
                 "flowchart-resaltado-camino",
                 "flowchart-blockly-hijitus",
                 "flowchart-blockly-monocromo",

@@ -308,6 +308,8 @@ pub fn render(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     }
 
     // Números de línea y código
+    let fam_mono = c.resolver_fuente(MONO).to_string();
+    let sz_cod = c.font_size(TAM_CODIGO);
     for (li, linea) in lineas.iter().enumerate() {
         let baseline = y_box + 25.5 + li as f64 * ALTO_LINEA;
         if mostrar_nums {
@@ -322,9 +324,19 @@ pub fn render(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                 MONO,
             );
         }
-        c.t(
-            x_texto, baseline, linea, TAM_CODIGO, 600, "textMain", "start", MONO,
-        );
+        // Preservar la indentación explícitamente desplazando x por los espacios iniciales
+        // y usando xml:space="preserve" para que ningún visor SVG colapse espacios.
+        let espacios_izq = linea.chars().take_while(|&ch| ch == ' ').count();
+        let contenido = linea.trim_start_matches(' ');
+        if !contenido.is_empty() {
+            let x_linea = x_texto + espacios_izq as f64 * char_w;
+            c.add(format!(
+                r#"<text x="{x_linea:.1}" y="{baseline:.1}" text-anchor="start" font-family="{}" font-size="{sz_cod}" font-weight="600" fill="{}" xml:space="preserve">{}</text>"#,
+                esc(&fam_mono),
+                c.pal.text_main,
+                esc(contenido)
+            ));
+        }
     }
 
     let mut max_x = x_box + code_box_w + 10.0;

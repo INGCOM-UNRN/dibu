@@ -855,19 +855,14 @@ pub(super) fn render_matrix_estatica(c: &mut Lienzo, b: &Bloque) -> Result<Punto
     if flag_f(b, "showLinear") {
         let lw = 52.0_f64;
         let lh = 36.0_f64;
-        let y = alto + 34.0;
-        c.t(
-            0.0,
-            y - 22.0,
-            &format!(
-                "En memoria (fila por fila): {nombre}[i][j] = *(&{nombre}[0][0] + i*{nc} + j)"
-            ),
-            10.0,
-            400,
-            "textMuted",
-            "start",
-            MONO,
-        );
+        let l1 = "En memoria (fila por fila):";
+        let l2 = format!("{nombre}[i][j] = *(&{nombre}[0][0] + i*{nc} + j)");
+        let y = alto + 46.0;
+        c.t(0.0, y - 34.0, l1, 10.0, 600, "textMuted", "start", MONO);
+        c.t(0.0, y - 20.0, &l2, 10.0, 400, "textMuted", "start", MONO);
+        ancho = ancho
+            .max(c.ancho_texto(l1, 10.0) + 8.0)
+            .max(c.ancho_texto(&l2, 10.0) + 8.0);
         for k in 0..(nf * nc) {
             let i = k / nc;
             let j = k % nc;
