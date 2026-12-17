@@ -640,6 +640,7 @@ pub fn leer_documento_con_span(texto: &str) -> Result<crate::DocumentoFuente, Er
 
     let nodos_bloque: Vec<NodoYaml> = match raiz.valor {
         ValorYaml::Map(ref pares) => {
+            let tiene_type = pares.iter().any(|(k, _)| k.clave_como_string() == "type");
             let tiene_blocks = pares.iter().any(|(k, _)| k.clave_como_string() == "blocks");
             let tiene_meta = pares.iter().any(|(k, _)| {
                 matches!(
@@ -647,7 +648,7 @@ pub fn leer_documento_con_span(texto: &str) -> Result<crate::DocumentoFuente, Er
                     "defaults" | "defs" | "imports"
                 )
             });
-            if tiene_blocks || tiene_meta {
+            if !tiene_type && (tiene_blocks || tiene_meta) {
                 let mut bloques_nodo: Option<Vec<NodoYaml>> = None;
                 for (k, v) in pares {
                     match k.clave_como_string().as_str() {
