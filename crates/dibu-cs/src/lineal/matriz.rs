@@ -1112,17 +1112,20 @@ pub(super) fn render_matrix_plana(c: &mut Lienzo, b: &Bloque) -> Result<Punto, E
     let mut ancho = x0 + (nf * nc) as f64 * lw + 6.0;
 
     if flag_t(b, "showFormula") {
-        c.t(
-            x0,
-            alto,
-            &format!("{nombre}[i * {nc} + j] es la celda (i, j)"),
-            10.0,
-            400,
-            "textMuted",
-            "start",
-            MONO,
-        );
-        alto += 6.0;
+        let formula = format!("{nombre}[i * {nc} + j] es la celda (i, j)");
+        if x0 + c.ancho_texto(&formula, 10.0) + 8.0 > ancho {
+            let f1 = format!("{nombre}[i * {nc} + j]");
+            let f2 = "es la celda (i, j)";
+            c.t(x0, alto, &f1, 10.0, 400, "textMuted", "start", MONO);
+            c.t(x0, alto + 14.0, f2, 10.0, 400, "textMuted", "start", MONO);
+            ancho = ancho
+                .max(x0 + c.ancho_texto(&f1, 10.0) + 8.0)
+                .max(x0 + c.ancho_texto(f2, 10.0) + 8.0);
+            alto += 20.0;
+        } else {
+            c.t(x0, alto, &formula, 10.0, 400, "textMuted", "start", MONO);
+            alto += 6.0;
+        }
     }
 
     if flag_f(b, "showLogical") {
