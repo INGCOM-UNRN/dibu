@@ -133,7 +133,7 @@ fn cargar_para_validate(
         let mut defs_sesion: Bloque = serde_json::Map::new();
         let mut usa_comp = false;
         let mut origenes_modelo = BTreeMap::new();
-        for cuerpo in extraer_cuerpos_markdown(&contenido) {
+        for (cuerpo, _) in extraer_cuerpos_markdown(&contenido) {
             let doc = dibu_core::leer_documento_con_span(&cuerpo)
                 .map_err(|e| format!("{}:{e}", archivo.display()))?;
             if doc.usa_composicion() {
@@ -155,6 +155,7 @@ fn cargar_para_validate(
                 bloques,
                 defs: defs_sesion,
                 origenes_modelo,
+                align: None,
             },
             usa_comp,
         ));

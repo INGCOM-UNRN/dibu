@@ -537,14 +537,61 @@ impl Registro {
         tema_base: &Theme,
     ) -> Result<String, ErrorDiagrama> {
         let exp = self.expandir_texto(cuerpo, None)?;
+        let defecto = exp.align.unwrap_or(Alineacion::Left);
         let mut svgs = Vec::with_capacity(exp.bloques.len());
+        let mut alineaciones = Vec::with_capacity(exp.bloques.len());
         for item in &exp.bloques {
+            let al = alineacion_de_bloque(&item.bloque)
+                .map_err(|e| item.ubicar_error(e))?
+                .unwrap_or(defecto);
             let svg = self
                 .renderizar_con_tema(&item.bloque, tema_base)
                 .map_err(|e| item.ubicar_error(e))?;
             svgs.push(svg);
+            alineaciones.push(al);
         }
-        apilar_svgs(&svgs)
+        apilar_svgs_con_alineacion(&svgs, &alineaciones, defecto)
+    }
+}
+
+/// Alineación horizontal al apilar múltiples diagramas en un mismo bloque/fence `dibu`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Alineacion {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+impl Alineacion {
+    pub fn desde_str(s: &str) -> Result<Self, ErrorDiagrama> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "left" | "izquierda" => Ok(Self::Left),
+            "center" | "centre" | "centro" => Ok(Self::Center),
+            "right" | "derecha" => Ok(Self::Right),
+            otro => Err(ErrorDiagrama::new(format!(
+                "'align' inválido: '{otro}' (valores: left, center, right)"
+            ))),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Center => "center",
+            Self::Right => "right",
+        }
+    }
+}
+
+/// Lee el campo opcional `align` de un bloque individual.
+pub fn alineacion_de_bloque(b: &Bloque) -> Result<Option<Alineacion>, ErrorDiagrama> {
+    match b.get("align") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(Alineacion::desde_str(s)?)),
+        Some(_) => Err(ErrorDiagrama::new(
+            "'align' debe ser texto (left, center o right)",
+        )),
     }
 }
 
@@ -562,8 +609,18 @@ fn extraer_attr_int(svg: &str, nombre: &str) -> Result<i64, ErrorDiagrama> {
         .map_err(|_| ErrorDiagrama::new(format!("atributo {nombre} no es entero")))
 }
 
-/// Apila múltiples SVGs verticalmente con separación de 8px (idéntico a `alucarD`).
+/// Apila múltiples SVGs verticalmente con separación de 8px alineados a la izquierda (idéntico a `alucarD`).
 pub fn apilar_svgs(svgs: &[String]) -> Result<String, ErrorDiagrama> {
+    apilar_svgs_con_alineacion(svgs, &[], Alineacion::Left)
+}
+
+/// Apila múltiples SVGs verticalmente con separación de 8px aplicando alineación horizontal
+/// (`left`, `center` o `right`) por bloque o por defecto.
+pub fn apilar_svgs_con_alineacion(
+    svgs: &[String],
+    alineaciones: &[Alineacion],
+    defecto: Alineacion,
+) -> Result<String, ErrorDiagrama> {
     if svgs.is_empty() {
         return Err(ErrorDiagrama::new("no hay bloques para renderizar"));
     }
@@ -578,8 +635,7 @@ pub fn apilar_svgs(svgs: &[String]) -> Result<String, ErrorDiagrama> {
         return Ok(svgs[0].clone());
     }
     let mut ancho: i64 = 0;
-    let mut y: i64 = 0;
-    let mut partes = Vec::with_capacity(svgs.len());
+    let mut dims: Vec<(i64, i64)> = Vec::with_capacity(svgs.len());
     for svg in svgs {
         let w = extraer_attr_int(svg, "width")?;
         let h = extraer_attr_int(svg, "height")?;
@@ -588,8 +644,19 @@ pub fn apilar_svgs(svgs: &[String]) -> Result<String, ErrorDiagrama> {
                 "dimensiones de SVG inválidas al apilar ({w}×{h})"
             )));
         }
-        partes.push(svg.replacen("<svg ", &format!(r#"<svg x="0" y="{y}" "#), 1));
         ancho = ancho.max(w);
+        dims.push((w, h));
+    }
+    let mut y: i64 = 0;
+    let mut partes = Vec::with_capacity(svgs.len());
+    for (i, (svg, (w, h))) in svgs.iter().zip(dims).enumerate() {
+        let al = alineaciones.get(i).copied().unwrap_or(defecto);
+        let x = match al {
+            Alineacion::Left => 0,
+            Alineacion::Center => (ancho - w) / 2,
+            Alineacion::Right => ancho - w,
+        };
+        partes.push(svg.replacen("<svg ", &format!(r#"<svg x="{x}" y="{y}" "#), 1));
         y = y
             .checked_add(h)
             .and_then(|v| v.checked_add(8))
@@ -676,5 +743,48 @@ mod tests {
         let s2 = r#"<svg width="100" height="20"></svg>"#.to_string();
         assert!(apilar_svgs(&[s1.clone(), s2]).is_err());
         assert!(apilar_svgs(&[s1]).is_err());
+    }
+
+    #[test]
+    fn apilar_svgs_con_alineacion_calcula_offsets_x() {
+        let s1 = r#"<svg width="100" height="40"></svg>"#.to_string();
+        let s2 = r#"<svg width="300" height="50"></svg>"#.to_string();
+        let s3 = r#"<svg width="120" height="30"></svg>"#.to_string();
+
+        let centro =
+            apilar_svgs_con_alineacion(&[s1.clone(), s2.clone()], &[], Alineacion::Center).unwrap();
+        assert!(centro.contains(r#"<svg x="100" y="0" width="100""#));
+        assert!(centro.contains(r#"<svg x="0" y="48" width="300""#));
+
+        let der =
+            apilar_svgs_con_alineacion(&[s1.clone(), s2.clone()], &[], Alineacion::Right).unwrap();
+        assert!(der.contains(r#"<svg x="200" y="0" width="100""#));
+        assert!(der.contains(r#"<svg x="0" y="48" width="300""#));
+
+        let mixto = apilar_svgs_con_alineacion(
+            &[s1, s2, s3],
+            &[Alineacion::Left, Alineacion::Center, Alineacion::Right],
+            Alineacion::Left,
+        )
+        .unwrap();
+        assert!(mixto.contains(r#"<svg x="0" y="0" width="100""#));
+        assert!(mixto.contains(r#"<svg x="0" y="48" width="300""#));
+        assert!(mixto.contains(r#"<svg x="180" y="106" width="120""#));
+    }
+
+    #[test]
+    fn documento_con_align_raiz_y_defaults() {
+        let doc = crate::leer_documento_con_span(
+            "align: center\nblocks:\n  - { type: a }\n  - { type: b, align: right }\n",
+        )
+        .unwrap();
+        assert_eq!(doc.align, Some(Alineacion::Center));
+        let exp = crate::expandir_documento(&doc, None, None).unwrap();
+        assert_eq!(exp.align, Some(Alineacion::Center));
+        assert_eq!(
+            alineacion_de_bloque(&exp.bloques[1].bloque).unwrap(),
+            Some(Alineacion::Right)
+        );
+        assert!(crate::leer_documento_con_span("align: diagonal\nblocks: []\n").is_err());
     }
 }

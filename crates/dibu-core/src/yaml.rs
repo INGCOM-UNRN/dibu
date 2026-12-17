@@ -636,6 +636,7 @@ pub fn leer_documento_con_span(texto: &str) -> Result<crate::DocumentoFuente, Er
     let mut defs = Map::new();
     let mut imports: Vec<String> = Vec::new();
     let mut tiene_contexto_raiz = false;
+    let mut align: Option<crate::Alineacion> = None;
 
     let nodos_bloque: Vec<NodoYaml> = match raiz.valor {
         ValorYaml::Map(ref pares) => {
@@ -650,6 +651,24 @@ pub fn leer_documento_con_span(texto: &str) -> Result<crate::DocumentoFuente, Er
                 let mut bloques_nodo: Option<Vec<NodoYaml>> = None;
                 for (k, v) in pares {
                     match k.clave_como_string().as_str() {
+                        "align" => {
+                            let val = nodo_a_json(v, "", None);
+                            match val {
+                                Value::String(s) => {
+                                    align = Some(
+                                        crate::Alineacion::desde_str(&s)
+                                            .map_err(|e| e.con_ubicacion(k.ubicacion))?,
+                                    );
+                                }
+                                Value::Null => {}
+                                _ => {
+                                    return Err(ErrorDiagrama::new(
+                                        "'align' debe ser texto (left, center o right)",
+                                    )
+                                    .con_ubicacion(k.ubicacion));
+                                }
+                            }
+                        }
                         "defaults" => {
                             tiene_contexto_raiz = true;
                             let val = normalizar_blancos(nodo_a_json(v, "", None));
@@ -752,6 +771,7 @@ pub fn leer_documento_con_span(texto: &str) -> Result<crate::DocumentoFuente, Er
         imports,
         bloques,
         tiene_contexto_raiz,
+        align,
     })
 }
 

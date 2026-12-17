@@ -33,7 +33,10 @@ pub use lienzo::{
     ancho_texto, avance_mono, bool_opt, encabezado, esc, fmt_num_clean, nombre_svg, sha1_hex,
     str_opt, valor_str, ContextoRender, Lienzo,
 };
-pub use registro::{apilar_svgs, leer_bloques, Registro};
+pub use registro::{
+    alineacion_de_bloque, apilar_svgs, apilar_svgs_con_alineacion, leer_bloques, Alineacion,
+    Registro,
+};
 pub use theme::{
     Paleta, Theme, Tipografia, PALETA_COLOR, PALETA_DARK, PALETA_HIGH_CONTRAST, PALETA_TINTA,
     PRESETS,

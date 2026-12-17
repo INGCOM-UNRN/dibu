@@ -41,6 +41,11 @@ pub const CAMPOS_COMUNES: &[(&str, TipoValor, &str)] = &[
         TipoValor::Cualquiera,
         "Proyección desde un modelo compartido en `defs` (`#/defs/...` o `{source, ...}`).",
     ),
+    (
+        "align",
+        TipoValor::Texto,
+        "Alineación horizontal al apilar múltiples diagramas en un bloque (`left`, `center` o `right`).",
+    ),
 ];
 
 /// Tipo JSON esperado para un campo de bloque.
@@ -259,6 +264,22 @@ pub fn validar_bloque(reg: &Registro, bloque: &Bloque) -> Vec<Aviso> {
                         Some(clave.clone()),
                     ));
                 }
+            }
+        }
+    }
+    if let Some(av) = bloque.get("align") {
+        let v = plano(av);
+        if !v.is_null() {
+            match v.as_str() {
+                Some(s) if crate::Alineacion::desde_str(s).is_ok() => {}
+                Some(s) => hallazgos.push(Aviso::advertencia(
+                    format!("{tipo}: 'align: {s}' no es un valor admitido (left, center, right)"),
+                    Some("align".into()),
+                )),
+                None => hallazgos.push(Aviso::advertencia(
+                    format!("{tipo}: 'align' espera left, center o right"),
+                    Some("align".into()),
+                )),
             }
         }
     }

@@ -128,3 +128,37 @@ fn sync_md_only_actualiza_selectivamente() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sync_md_respeta_directiva_align_en_valla_y_en_blocks() {
+    let dir = std::env::temp_dir().join("dibu_test_align_multi");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+
+    let md = dir.join("apunte.md");
+    fs::write(
+        &md,
+        "```dibu align=center\n- type: number_line\n  width: 240\n  intervals: ['[0, 1]']\n- type: number_line\n  width: 600\n  intervals: ['[0, 5]']\n```\n\n```dibu\nalign: right\nblocks:\n  - type: number_line\n    width: 240\n    intervals: ['[0, 1]']\n  - type: number_line\n    width: 600\n    intervals: ['[0, 5]']\n```\n",
+    )
+    .unwrap();
+
+    let _ = Command::new(bin())
+        .args(["sync-md"])
+        .arg(&md)
+        .output()
+        .unwrap();
+    let diag_dir = dir.join("diagramas");
+    let mut svgs: Vec<String> = fs::read_dir(&diag_dir)
+        .unwrap()
+        .map(|e| fs::read_to_string(e.unwrap().path()).unwrap())
+        .collect();
+    assert_eq!(svgs.len(), 2);
+    svgs.sort();
+    // Uno debe tener el primer sub-SVG centrado (~180 px) y el otro a la derecha (~360 px), ninguno en x="0" para ambos
+    let hay_centrado = svgs.iter().any(|s| s.contains(r#"<svg x="180" y="0""#));
+    let hay_derecha = svgs.iter().any(|s| s.contains(r#"<svg x="360" y="0""#));
+    assert!(hay_centrado, "esperaba un SVG con x=\"180\"");
+    assert!(hay_derecha, "esperaba un SVG con x=\"360\"");
+
+    let _ = fs::remove_dir_all(&dir);
+}

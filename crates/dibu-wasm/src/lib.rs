@@ -24,8 +24,9 @@
 use dibu_core::leer_bloques;
 pub use dibu_core::Theme;
 use dibu_core::{
-    apilar_svgs, expandir_documento, leer_documento_con_span, nombre_svg, nombre_svg_canonico,
-    validar_conjunto, yaml_a_json_ordenado, ErrorDiagrama, OpcIntegridad, Registro,
+    apilar_svgs_con_alineacion, expandir_documento, leer_documento_con_span, nombre_svg,
+    nombre_svg_canonico, validar_conjunto, yaml_a_json_ordenado, Alineacion, ErrorDiagrama,
+    OpcIntegridad, Registro,
 };
 use serde_json::{json, Value};
 use std::sync::OnceLock;
@@ -260,16 +261,69 @@ pub fn render_md(cuerpo: &str, _tema: &Theme) -> Value {
     })
 }
 
-/// Apila verticalmente una lista JSON de SVGs (`["<svg…>", …]`). Respuesta `{"svg"}` o `{"error"}`.
+/// Apila verticalmente una lista JSON de SVGs (`["<svg…>", …]`) o un objeto
+/// `{"svgs": [...], "align"?: "left"|"center"|"right", "alignments"?: [...]}`.
+/// Respuesta `{"svg"}` o `{"error"}`.
 pub fn stack(lista_json: &str) -> Value {
     if let Err(e) = verificar_cuota(lista_json) {
         return e;
     }
-    let svgs: Vec<String> = match serde_json::from_str(lista_json) {
+    let val: Value = match serde_json::from_str(lista_json) {
         Ok(v) => v,
         Err(e) => return json!({ "error": format!("JSON inválido: {e}") }),
     };
-    match apilar_svgs(&svgs) {
+    let (svgs, alineaciones, defecto) = match val {
+        Value::Array(arr) => {
+            let mut out = Vec::with_capacity(arr.len());
+            for item in arr {
+                let Some(s) = item.as_str() else {
+                    return json!({ "error": "cada elemento de la lista debe ser una cadena SVG" });
+                };
+                out.push(s.to_string());
+            }
+            (out, Vec::new(), Alineacion::Left)
+        }
+        Value::Object(obj) => {
+            let Some(arr) = obj.get("svgs").and_then(Value::as_array) else {
+                return json!({ "error": "el objeto para stack necesita la lista 'svgs'" });
+            };
+            let mut out = Vec::with_capacity(arr.len());
+            for item in arr {
+                let Some(s) = item.as_str() else {
+                    return json!({ "error": "cada elemento de 'svgs' debe ser una cadena SVG" });
+                };
+                out.push(s.to_string());
+            }
+            let def = match obj.get("align") {
+                None | Some(Value::Null) => Alineacion::Left,
+                Some(Value::String(s)) => match Alineacion::desde_str(s) {
+                    Ok(a) => a,
+                    Err(e) => return json!({ "error": e.to_string() }),
+                },
+                Some(_) => {
+                    return json!({ "error": "'align' debe ser texto (left, center, right)" })
+                }
+            };
+            let mut als = Vec::new();
+            if let Some(a_arr) = obj.get("alignments").and_then(Value::as_array) {
+                for item in a_arr {
+                    match item {
+                        Value::Null => als.push(def),
+                        Value::String(s) => match Alineacion::desde_str(s) {
+                            Ok(a) => als.push(a),
+                            Err(e) => return json!({ "error": e.to_string() }),
+                        },
+                        _ => {
+                            return json!({ "error": "cada elemento de 'alignments' debe ser left, center o right" })
+                        }
+                    }
+                }
+            }
+            (out, als, def)
+        }
+        _ => return json!({ "error": "se espera una lista de SVGs o {svgs, align}" }),
+    };
+    match apilar_svgs_con_alineacion(&svgs, &alineaciones, defecto) {
         Ok(svg) => json!({ "svg": svg }),
         Err(e) => json!({ "error": e.to_string() }),
     }
@@ -304,11 +358,16 @@ pub fn expand(texto: &str) -> Value {
                 nombre_svg(texto)
             };
             let bloques: Vec<Value> = planos.into_iter().map(Value::Object).collect();
-            if exp.defs.is_empty() {
-                json!({ "blocks": bloques, "name": nombre })
-            } else {
-                json!({ "blocks": bloques, "name": nombre, "defs": exp.defs })
+            let mut resp = serde_json::Map::new();
+            resp.insert("blocks".into(), Value::Array(bloques));
+            resp.insert("name".into(), Value::String(nombre));
+            if !exp.defs.is_empty() {
+                resp.insert("defs".into(), Value::Object(exp.defs));
             }
+            if let Some(al) = exp.align {
+                resp.insert("align".into(), Value::String(al.as_str().to_string()));
+            }
+            Value::Object(resp)
         }
         Err(e) => json_error(&e),
     }

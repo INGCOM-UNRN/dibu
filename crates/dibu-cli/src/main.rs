@@ -2,8 +2,9 @@
 
 use clap::{Parser, Subcommand};
 use dibu_core::{
-    expandir_documento, leer_documento_con_span, nombre_svg, nombre_svg_canonico, Bloque,
-    DocumentoExpandido, ErrorDiagrama, Registro, Theme, PRESETS,
+    alineacion_de_bloque, apilar_svgs_con_alineacion, expandir_documento, leer_documento_con_span,
+    nombre_svg, nombre_svg_canonico, Alineacion, Bloque, DocumentoExpandido, ErrorDiagrama,
+    Registro, Theme, PRESETS,
 };
 use rayon::prelude::*;
 use regex::Regex;
@@ -236,21 +237,24 @@ fn construir_registro() -> Registro {
     reg
 }
 
-fn extraer_cuerpos_markdown(texto: &str) -> Vec<String> {
+fn extraer_cuerpos_markdown(texto: &str) -> Vec<(String, Option<Alineacion>)> {
     // Verificamos que la valla de cierre coincida con la de apertura.
     let texto = texto.strip_prefix('\u{feff}').unwrap_or(texto);
     let mut cuerpos = Vec::new();
     let lineas: Vec<&str> = texto.lines().collect();
     let mut i = 0;
-    // ```dibu y los nombres heredados de statics y alucarD (```estructura, ```statics).
-    let Ok(re_abre) =
-        Regex::new(r"^(?P<valla>`{3,}|~{3,})[ \t]*(?:dibu|estructura|statics)[ \t]*$")
-    else {
+    // ```dibu [align=left|center|right] y los nombres heredados (```estructura, ```statics).
+    let Ok(re_abre) = Regex::new(
+        r"^(?P<valla>`{3,}|~{3,})[ \t]*(?:dibu|estructura|statics)(?:[ \t]+align[=:](?P<align>[A-Za-z]+))?[ \t]*$",
+    ) else {
         return cuerpos;
     };
     while i < lineas.len() {
         if let Some(cap) = re_abre.captures(lineas[i]) {
             let valla = &cap["valla"];
+            let align_valla = cap
+                .name("align")
+                .and_then(|m| Alineacion::desde_str(m.as_str()).ok());
             let mut cuerpo = Vec::new();
             i += 1;
             while i < lineas.len() && lineas[i].trim_end() != valla {
@@ -258,7 +262,7 @@ fn extraer_cuerpos_markdown(texto: &str) -> Vec<String> {
                 i += 1;
             }
             if i < lineas.len() {
-                cuerpos.push(cuerpo.join("\n"));
+                cuerpos.push((cuerpo.join("\n"), align_valla));
             }
         }
         i += 1;
@@ -328,7 +332,7 @@ fn sincronizar_dir(
     mds.sort();
 
     let mut vistos: BTreeSet<String> = BTreeSet::new();
-    let mut pendientes: Vec<(String, Vec<Bloque>, PathBuf)> = Vec::new();
+    let mut pendientes: Vec<(String, Vec<Bloque>, PathBuf, Alineacion)> = Vec::new();
     for md in mds {
         let Ok(contenido) = fs::read_to_string(&md) else {
             eprintln!("Error: no se pudo leer {}", md.display());
@@ -336,7 +340,7 @@ fn sincronizar_dir(
             continue;
         };
         let mut defs_sesion: Bloque = serde_json::Map::new();
-        for cuerpo in extraer_cuerpos_markdown(&contenido) {
+        for (cuerpo, align_valla) in extraer_cuerpos_markdown(&contenido) {
             let doc = match leer_documento_con_span(&cuerpo) {
                 Ok(d) => d,
                 Err(e) => {
@@ -359,6 +363,7 @@ fn sincronizar_dir(
                     continue;
                 }
             };
+            let align_def = exp.align.or(align_valla).unwrap_or(Alineacion::Left);
             defs_sesion = exp.defs;
             if exp.bloques.is_empty() {
                 continue;
@@ -382,7 +387,7 @@ fn sincronizar_dir(
                     }
                 };
                 if pasa_filtro {
-                    pendientes.push((nombre, planos, md.clone()));
+                    pendientes.push((nombre, planos, md.clone(), align_def));
                 }
             }
         }
@@ -390,12 +395,19 @@ fn sincronizar_dir(
 
     let resultados: Vec<_> = pendientes
         .par_iter()
-        .map(|(nombre, bloques, md)| {
+        .map(|(nombre, bloques, md, align_def)| {
+            let mut alineaciones = Vec::with_capacity(bloques.len());
+            for b in bloques {
+                match alineacion_de_bloque(b) {
+                    Ok(a) => alineaciones.push(a.unwrap_or(*align_def)),
+                    Err(e) => return (nombre, md, Err(e)),
+                }
+            }
             let res: Result<String, ErrorDiagrama> = bloques
                 .iter()
                 .map(|b| reg.renderizar_con_tema(b, tema))
                 .collect::<Result<Vec<_>, _>>()
-                .and_then(|svgs| dibu_core::apilar_svgs(&svgs));
+                .and_then(|svgs| apilar_svgs_con_alineacion(&svgs, &alineaciones, *align_def));
             (nombre, md, res)
         })
         .collect();

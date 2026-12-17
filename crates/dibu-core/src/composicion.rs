@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Map, Value};
 use sha1::{Digest, Sha1};
 
-use crate::{Bloque, BloqueConSpan, ErrorDiagrama, Registro, Ubicacion};
+use crate::{Alineacion, Bloque, BloqueConSpan, ErrorDiagrama, Registro, Ubicacion};
 
 /// Profundidad máxima de resolución de `$ref` para impedir ciclos o bombas de expansión.
 const MAX_PROF_REF: usize = 16;
@@ -28,6 +28,8 @@ pub struct DocumentoFuente {
     pub bloques: Vec<BloqueConSpan>,
     /// `true` si el documento declaró `defaults`, `defs` o `imports` a nivel raíz.
     pub tiene_contexto_raiz: bool,
+    /// Alineación horizontal al apilar múltiples diagramas (`left`, `center`, `right`).
+    pub align: Option<Alineacion>,
 }
 
 impl DocumentoFuente {
@@ -177,6 +179,8 @@ pub struct DocumentoExpandido {
     pub defs: Bloque,
     /// Mapa `indice_bloque -> nombre_modelo_en_defs` para validación cruzada (Fase 5.3).
     pub origenes_modelo: BTreeMap<usize, String>,
+    /// Alineación horizontal declarada en la raíz del documento (`align`).
+    pub align: Option<Alineacion>,
 }
 
 /// Expande `defaults`, `defs`, `$ref`, `extends`, bloques `type: defs` y `fromModel`
@@ -340,6 +344,7 @@ pub fn expandir_documento(
         bloques: bloques_salida,
         defs,
         origenes_modelo,
+        align: doc.align,
     })
 }
 
