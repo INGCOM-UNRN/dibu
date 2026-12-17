@@ -1,7 +1,7 @@
 //! Diagramas de control en ejes cartesianos: `time_response`, `bode`, `nyquist`, `pole_zero`, `root_locus`.
 
 use crate::math::{
-    self, abierto_de, asintota_db, asintotas, caracteristicas, cruce_imaginario, fase_continua,
+    self, abierto_de, asintota_db, asintotas, caracteristicas, cruce_imaginario, fases_continuas,
     grado_sistema, lazo, lugar_raices, magnitud_db, margenes, numero, raices, rango_frecuencias,
     simular_abierto, simular_lazo, sistema, suma, tangente_inflexion, Lazo, Perturbacion, Sistema,
     C64, MAX_GRADO_SISTEMA,
@@ -656,7 +656,7 @@ pub fn render_bode(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     if matches!(mostrar, "both" | "phase") {
         let fases: Vec<Vec<f64>> = sistemas
             .iter()
-            .map(|(_, s)| ws.iter().map(|&x| fase_continua(s, x)).collect())
+            .map(|(_, s)| fases_continuas(s, &ws))
             .collect();
         let lo_raw = fases
             .iter()

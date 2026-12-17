@@ -71,6 +71,10 @@ pub fn de_raices(rs: &[C64], k: C64) -> Vec<C64> {
 }
 
 pub fn raices(p_in: &[C64]) -> Vec<C64> {
+    raices_con_semilla(p_in, None)
+}
+
+pub fn raices_con_semilla(p_in: &[C64], semilla: Option<&[C64]>) -> Vec<C64> {
     let mut p = recortar(p_in);
     if p.iter().any(|c| !c.re.is_finite() || !c.im.is_finite()) {
         return Vec::new();
@@ -133,12 +137,38 @@ pub fn raices(p_in: &[C64]) -> Vec<C64> {
     if !radio.is_finite() {
         return salida;
     }
-    let mut z: Vec<C64> = (0..n)
-        .map(|k| {
-            let ang = 2.0 * PI * (k as f64 + 0.25) / (n as f64);
-            C64::from_polar(radio, ang)
-        })
-        .collect();
+    let mut z: Vec<C64> = if let Some(sem) = semilla {
+        let no_cero: Vec<C64> = sem
+            .iter()
+            .copied()
+            .filter(|r| r.re.is_finite() && r.im.is_finite() && (ceros == 0 || r.norm() > 1e-12))
+            .collect();
+        if no_cero.len() == n {
+            // Pequeña perturbación determinística si hay raíces muy cercanas (p. ej. multiplicidad)
+            no_cero
+                .into_iter()
+                .enumerate()
+                .map(|(k, r)| {
+                    let ang = 2.0 * PI * (k as f64 + 0.13) / (n as f64);
+                    r / scale + C64::from_polar(1e-7 * radio, ang)
+                })
+                .collect()
+        } else {
+            (0..n)
+                .map(|k| {
+                    let ang = 2.0 * PI * (k as f64 + 0.25) / (n as f64);
+                    C64::from_polar(radio, ang)
+                })
+                .collect()
+        }
+    } else {
+        (0..n)
+            .map(|k| {
+                let ang = 2.0 * PI * (k as f64 + 0.25) / (n as f64);
+                C64::from_polar(radio, ang)
+            })
+            .collect()
+    };
 
     for _ in 0..500 {
         let mut maximo = 0.0_f64;
@@ -598,6 +628,11 @@ struct Estado {
     x: Vec<f64>,
     dt: f64,
     atraso: VecDeque<f64>,
+    k1: Vec<f64>,
+    k2: Vec<f64>,
+    k3: Vec<f64>,
+    k4: Vec<f64>,
+    tmp: Vec<f64>,
 }
 
 impl Estado {
@@ -646,17 +681,22 @@ impl Estado {
             x: vec![0.0; n],
             dt,
             atraso,
+            k1: vec![0.0; n],
+            k2: vec![0.0; n],
+            k3: vec![0.0; n],
+            k4: vec![0.0; n],
+            tmp: vec![0.0; n],
         })
     }
 
-    fn deriv(&self, x: &[f64], u: f64, out: &mut [f64]) {
+    fn deriv_a(a: &[f64], x: &[f64], u: f64, out: &mut [f64]) {
         let n = x.len();
         if n == 0 {
             return;
         }
         out[..n - 1].copy_from_slice(&x[1..]);
         let mut acc = u;
-        for (&ai, &xi) in self.a.iter().zip(x.iter()) {
+        for (&ai, &xi) in a.iter().zip(x.iter()) {
             acc += ai * xi;
         }
         out[n - 1] = acc;
@@ -681,27 +721,22 @@ impl Estado {
         let n = self.x.len();
         if n > 0 {
             let h = self.dt;
-            let mut k1 = vec![0.0; n];
-            let mut k2 = vec![0.0; n];
-            let mut k3 = vec![0.0; n];
-            let mut k4 = vec![0.0; n];
-            let mut tmp = vec![0.0; n];
-
-            self.deriv(&self.x, u, &mut k1);
+            Self::deriv_a(&self.a, &self.x, u, &mut self.k1);
             for i in 0..n {
-                tmp[i] = self.x[i] + 0.5 * h * k1[i];
+                self.tmp[i] = self.x[i] + 0.5 * h * self.k1[i];
             }
-            self.deriv(&tmp, u, &mut k2);
+            Self::deriv_a(&self.a, &self.tmp, u, &mut self.k2);
             for i in 0..n {
-                tmp[i] = self.x[i] + 0.5 * h * k2[i];
+                self.tmp[i] = self.x[i] + 0.5 * h * self.k2[i];
             }
-            self.deriv(&tmp, u, &mut k3);
+            Self::deriv_a(&self.a, &self.tmp, u, &mut self.k3);
             for i in 0..n {
-                tmp[i] = self.x[i] + h * k3[i];
+                self.tmp[i] = self.x[i] + h * self.k3[i];
             }
-            self.deriv(&tmp, u, &mut k4);
+            Self::deriv_a(&self.a, &self.tmp, u, &mut self.k4);
+            let h6 = h / 6.0;
             for i in 0..n {
-                self.x[i] += h / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
+                self.x[i] += h6 * (self.k1[i] + 2.0 * self.k2[i] + 2.0 * self.k3[i] + self.k4[i]);
             }
         }
         y
@@ -972,20 +1007,20 @@ pub fn tangente_inflexion(
     })
 }
 
-pub fn fase_continua(s: &Sistema, w: f64) -> f64 {
+fn fase_continua_con(s: &Sistema, w: f64, ceros: &[C64], polos: &[C64]) -> f64 {
     let mut total = 0.0;
     let k = s.num[0] / s.den[0];
     if k.im.abs() > 1e-14 || k.re < 0.0 {
         total += k.arg().to_degrees();
     }
-    for z in s.ceros() {
+    for &z in ceros {
         total += if z.norm() > 1e-12 {
             (C64::new(0.0, w) - z).arg().to_degrees()
         } else {
             90.0
         };
     }
-    for p in s.polos() {
+    for &p in polos {
         total -= if p.norm() > 1e-12 {
             (C64::new(0.0, w) - p).arg().to_degrees()
         } else {
@@ -993,6 +1028,20 @@ pub fn fase_continua(s: &Sistema, w: f64) -> f64 {
         };
     }
     total - (w * s.delay).to_degrees()
+}
+
+pub fn fase_continua(s: &Sistema, w: f64) -> f64 {
+    let ceros = s.ceros();
+    let polos = s.polos();
+    fase_continua_con(s, w, &ceros, &polos)
+}
+
+pub fn fases_continuas(s: &Sistema, ws: &[f64]) -> Vec<f64> {
+    let ceros = s.ceros();
+    let polos = s.polos();
+    ws.iter()
+        .map(|&w| fase_continua_con(s, w, &ceros, &polos))
+        .collect()
 }
 
 pub fn magnitud_db(s: &Sistema, w: f64) -> f64 {
@@ -1059,27 +1108,37 @@ pub struct Margenes {
 }
 
 pub fn margenes(s: &Sistema, w_min: f64, w_max: f64) -> Margenes {
+    let ceros = s.ceros();
+    let polos = s.polos();
     let ws: Vec<f64> = (0..=800)
         .map(|k| w_min * (w_max / w_min).powf(k as f64 / 800.0))
         .collect();
     let mut out = Margenes::default();
-    let mags: Vec<f64> = ws.iter().map(|&w| magnitud_db(s, w)).collect();
+    let mut mag_prev = magnitud_db(s, ws[0]);
     for i in 0..800 {
-        if (mags[i] > 0.0) != (mags[i + 1] > 0.0) {
+        let mag_act = magnitud_db(s, ws[i + 1]);
+        if (mag_prev > 0.0) != (mag_act > 0.0) {
             let wc = bisectar(|w| magnitud_db(s, w), ws[i], ws[i + 1]);
             out.wc = Some(wc);
-            out.pm = Some(180.0 + fase_continua(s, wc));
+            out.pm = Some(180.0 + fase_continua_con(s, wc, &ceros, &polos));
             break;
         }
+        mag_prev = mag_act;
     }
-    let fases: Vec<f64> = ws.iter().map(|&w| fase_continua(s, w) + 180.0).collect();
+    let mut fase_prev = fase_continua_con(s, ws[0], &ceros, &polos) + 180.0;
     for i in 0..800 {
-        if (fases[i] > 0.0) != (fases[i + 1] > 0.0) {
-            let w180 = bisectar(|w| fase_continua(s, w) + 180.0, ws[i], ws[i + 1]);
+        let fase_act = fase_continua_con(s, ws[i + 1], &ceros, &polos) + 180.0;
+        if (fase_prev > 0.0) != (fase_act > 0.0) {
+            let w180 = bisectar(
+                |w| fase_continua_con(s, w, &ceros, &polos) + 180.0,
+                ws[i],
+                ws[i + 1],
+            );
             out.w180 = Some(w180);
             out.gm = Some(-magnitud_db(s, w180));
             break;
         }
+        fase_prev = fase_act;
     }
     out
 }
@@ -1093,9 +1152,12 @@ pub fn lugar_raices(s: &Sistema, k_max: f64, muestras: usize) -> (Vec<f64>, Vec<
         .collect();
     let mut filas: Vec<Vec<C64>> = Vec::with_capacity(ks.len());
     let mut anterior: Option<Vec<C64>> = None;
+    let mut kn = vec![C64::new(0.0, 0.0); s.num.len()];
     for &k in &ks {
-        let kn: Vec<C64> = s.num.iter().map(|&c| c * k).collect();
-        let actuales = raices(&suma(&s.den, &kn));
+        for (dst, &c) in kn.iter_mut().zip(s.num.iter()) {
+            *dst = c * k;
+        }
+        let actuales = raices_con_semilla(&suma(&s.den, &kn), anterior.as_deref());
         let orden = if let Some(prev) = &anterior {
             let mut libres = actuales;
             let mut ord = Vec::with_capacity(prev.len());
@@ -1175,23 +1237,26 @@ fn refinar_cruce_imaginario(s: &Sistema, mut lo: f64, mut hi: f64) -> Option<(f6
 }
 
 pub fn cruce_imaginario(s: &Sistema, k_max: f64) -> Option<(f64, f64)> {
-    let mayor_real = |k: f64| -> f64 {
-        let kn: Vec<C64> = s.num.iter().map(|&c| c * k).collect();
-        raices(&suma(&s.den, &kn))
-            .into_iter()
-            .map(|r| r.re)
-            .fold(f64::NEG_INFINITY, f64::max)
-    };
-    let pasos = 2000;
-    let mut previo = mayor_real(0.0);
+    let mut kn = vec![C64::new(0.0, 0.0); s.num.len()];
+    let mut prev_rs = raices(&s.den);
+    let mut previo = prev_rs
+        .iter()
+        .map(|r| r.re)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let pasos = 400;
     for i in 1..=pasos {
         let a = k_max * (i - 1) as f64 / pasos as f64;
         let b = k_max * i as f64 / pasos as f64;
-        let actual = mayor_real(b);
+        for (dst, &c) in kn.iter_mut().zip(s.num.iter()) {
+            *dst = c * b;
+        }
+        let rs = raices_con_semilla(&suma(&s.den, &kn), Some(&prev_rs));
+        let actual = rs.iter().map(|r| r.re).fold(f64::NEG_INFINITY, f64::max);
         if previo < 0.0 && actual >= 0.0 {
             return refinar_cruce_imaginario(s, a, b);
         }
         previo = actual;
+        prev_rs = rs;
     }
     None
 }
