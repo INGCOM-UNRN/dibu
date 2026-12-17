@@ -492,3 +492,20 @@ fn c_direcciones_de_las_variables() {
     let j = svg(json!({"type": "object_heap", "frames": [{"function": "main", "vars": [{"name": "x", "value": 1, "address": "0x10"}]}]})).unwrap();
     assert!(!j.contains("0x10"));
 }
+
+#[test]
+fn python_objeto_inmutable_deja_espacio_para_candado() {
+    let s = svg(json!({
+        "type": "object_heap",
+        "variant": "python",
+        "frames": [{"function": "<módulo>", "vars": [{"name": "n", "ref": "N1"}]}],
+        "objects": [{"id": "N1", "type": "int", "value": 10}]
+    }))
+    .unwrap();
+    // El bloque de int #N1 (inmutable) debe ensancharse por encima del mínimo de 70px
+    // para que el candado no se superponga con el rótulo del tipo.
+    assert!(
+        !s.contains("width=\"70\""),
+        "el objeto inmutable quedó en 70px y el candado pisa el rótulo:\n{s}"
+    );
+}

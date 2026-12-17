@@ -145,7 +145,9 @@ pub(super) fn medir_objeto(o: &Objeto, lang: Lenguaje, tip: &dibu_core::Tipograf
         .as_ref()
         .map(|d| tip.ancho_texto(d, 9.5) + 12.0)
         .unwrap_or(0.0);
-    let cabecera = tip.ancho_texto(&o.rotulo(lang), 10.5) + 20.0 + direccion;
+    let extra_cabecera =
+        if o.inmutable { 26.0 } else { 0.0 } + if o.es_codigo_fn { 22.0 } else { 0.0 };
+    let cabecera = tip.ancho_texto(&o.rotulo(lang), 10.5) + 20.0 + direccion + extra_cabecera;
     match &o.contenido {
         Contenido::Elementos(e) => {
             let w = (e.len().max(1) as f64 * ANCHO_CELDA + 16.0)
@@ -427,7 +429,12 @@ pub(super) fn dibujar_objeto(
         MONO,
     );
     if let Some(d) = &o.direccion {
-        c.t(x + w - 8.0, y + 15.0, d, 9.5, 400, "textSub", "end", MONO);
+        let dx = if o.inmutable {
+            x + w - 22.0
+        } else {
+            x + w - 8.0
+        };
+        c.t(dx, y + 15.0, d, 9.5, 400, "textSub", "end", MONO);
     }
     if op.sin_estados && op.lenguaje == Lenguaje::C {
         // Para completar: un renglón de estado en cada objeto fuera del stack.
