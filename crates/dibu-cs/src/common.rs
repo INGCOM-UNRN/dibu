@@ -193,25 +193,92 @@ pub fn lista_de<'a>(b: &'a Bloque, clave: &str, tipo: &str) -> Result<&'a [Value
     }
 }
 
+fn parsear_indice_puntero(v: &Value) -> Option<usize> {
+    if let Some(u) = v.as_u64() {
+        return usize::try_from(u).ok();
+    }
+    if let Some(i) = v.as_i64() {
+        return usize::try_from(i).ok();
+    }
+    if let Some(s) = v.as_str() {
+        let t = s.trim();
+        if !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()) {
+            return t.parse::<usize>().ok();
+        }
+    }
+    None
+}
+
+fn agregar_par_puntero(salida: &mut BTreeMap<usize, Vec<String>>, par: &str, limite: usize) {
+    let Some((etiqueta, idx_raw)) = par.split_once(':') else {
+        return;
+    };
+    let idx_s = idx_raw.trim();
+    if idx_s.is_empty() || !idx_s.chars().all(|c| c.is_ascii_digit()) {
+        return;
+    }
+    if let Ok(idx) = idx_s.parse::<usize>() {
+        if idx < limite {
+            salida
+                .entry(idx)
+                .or_default()
+                .push(etiqueta.trim().to_string());
+        }
+    }
+}
+
 pub fn punteros(b: &Bloque, limite: usize) -> BTreeMap<usize, Vec<String>> {
     let mut salida: BTreeMap<usize, Vec<String>> = BTreeMap::new();
-    let Some(raw) = b.get("pointers").filter(|v| es_truthy(v)).map(texto) else {
+    let Some(val) = b.get("pointers").filter(|v| es_truthy(v)) else {
         return salida;
     };
-    for par in raw.split(',') {
-        let Some((etiqueta, idx_raw)) = par.split_once(':') else {
-            continue;
-        };
-        let idx_s = idx_raw.trim();
-        if idx_s.is_empty() || !idx_s.chars().all(|c| c.is_ascii_digit()) {
-            continue;
+    match val {
+        Value::Array(items) => {
+            for item in items {
+                match item {
+                    Value::Object(obj) => {
+                        let nombre = obj
+                            .get("name")
+                            .or_else(|| obj.get("label"))
+                            .filter(|v| !v.is_null())
+                            .map(texto)
+                            .unwrap_or_default();
+                        let nombre = nombre.trim();
+                        if nombre.is_empty() {
+                            continue;
+                        }
+                        if let Some(idx) = obj.get("index").and_then(parsear_indice_puntero) {
+                            if idx < limite {
+                                salida.entry(idx).or_default().push(nombre.to_string());
+                            }
+                        }
+                    }
+                    Value::String(s) => {
+                        for par in s.split(',') {
+                            agregar_par_puntero(&mut salida, par, limite);
+                        }
+                    }
+                    _ => {}
+                }
+            }
         }
-        if let Ok(idx) = idx_s.parse::<usize>() {
-            if idx < limite {
-                salida
-                    .entry(idx)
-                    .or_default()
-                    .push(etiqueta.trim().to_string());
+        Value::Object(map) => {
+            for (nombre, v) in map {
+                let nombre = nombre.trim();
+                if nombre.is_empty() {
+                    continue;
+                }
+                if let Some(idx) = parsear_indice_puntero(v) {
+                    if idx < limite {
+                        salida.entry(idx).or_default().push(nombre.to_string());
+                    }
+                }
+            }
+        }
+        _ => {
+            let raw = texto(val);
+            for par in raw.split(',') {
+                agregar_par_puntero(&mut salida, par, limite);
             }
         }
     }
@@ -775,6 +842,26 @@ mod tests {
         );
         assert_eq!(ptrs.get(&2).unwrap(), &vec!["q".to_string()]);
         assert!(!ptrs.contains_key(&99));
+
+        b.insert(
+            "pointers".to_string(),
+            json!([
+                {"name": "p", "index": 0},
+                {"name": "p + 2", "index": 2},
+                {"label": "fin", "index": 3},
+                {"name": "fuera", "index": 10}
+            ]),
+        );
+        let ptrs_arr = punteros(&b, 4);
+        assert_eq!(ptrs_arr.get(&0).unwrap(), &vec!["p".to_string()]);
+        assert_eq!(ptrs_arr.get(&2).unwrap(), &vec!["p + 2".to_string()]);
+        assert_eq!(ptrs_arr.get(&3).unwrap(), &vec!["fin".to_string()]);
+        assert!(!ptrs_arr.contains_key(&10));
+
+        b.insert("pointers".to_string(), json!({"p": 0, "p + 2": 2}));
+        let ptrs_obj = punteros(&b, 4);
+        assert_eq!(ptrs_obj.get(&0).unwrap(), &vec!["p".to_string()]);
+        assert_eq!(ptrs_obj.get(&2).unwrap(), &vec!["p + 2".to_string()]);
     }
 
     #[test]

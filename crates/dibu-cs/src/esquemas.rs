@@ -272,7 +272,7 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
             },
             CampoEsquema {
                 nombre: "pointers",
-                tipo: TipoValor::Texto,
+                tipo: TipoValor::Cualquiera,
                 valores: &[],
                 defecto: None,
             },
@@ -770,7 +770,7 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
             },
             CampoEsquema {
                 nombre: "pointers",
-                tipo: TipoValor::Texto,
+                tipo: TipoValor::Cualquiera,
                 valores: &[],
                 defecto: None,
             },
