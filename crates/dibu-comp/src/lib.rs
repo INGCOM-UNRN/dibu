@@ -171,6 +171,16 @@ mod tests {
     }
 
     #[test]
+    fn render_truth_table_python_y_cortocircuito() {
+        let svg = render_ok(
+            "type: truth_table\nvariant: python\nshortCircuit: true\nexpr: \"edad_ok and entrada\"\n",
+        );
+        assert!(svg.contains(">True<") && svg.contains(">False<"));
+        assert!(svg.contains("edad_ok and entrada"));
+        assert!(svg.contains("cortocircuito"));
+    }
+
+    #[test]
     fn entradas_invalidas_devuelven_error_sin_panico() {
         let r = reg();
         for yaml in [

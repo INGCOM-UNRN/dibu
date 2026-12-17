@@ -148,8 +148,57 @@ fn lista_indices(v: &[u32]) -> String {
 // truth_table
 // ---------------------------------------------------------------------------
 
+fn es_variante_python(b: &Bloque) -> bool {
+    b.get("variant")
+        .and_then(Value::as_str)
+        .is_some_and(|v| v.eq_ignore_ascii_case("python"))
+}
+
+/// Evalúa `e` con cortocircuito de izquierda a derecha y marca en `evaluadas` qué variables se
+/// consultaron realmente.
+fn eval_cortocircuito(e: &Expr, m: u32, n: usize, evaluadas: &mut [bool]) -> bool {
+    match e {
+        Expr::Var(i) => {
+            if let Some(slot) = evaluadas.get_mut(*i) {
+                *slot = true;
+            }
+            ((m >> (n - 1 - *i)) & 1) == 1
+        }
+        Expr::Const(v) => *v,
+        Expr::Not(x) => !eval_cortocircuito(x, m, n, evaluadas),
+        Expr::And(v) => {
+            for x in v {
+                if !eval_cortocircuito(x, m, n, evaluadas) {
+                    return false;
+                }
+            }
+            true
+        }
+        Expr::Or(v) => {
+            for x in v {
+                if eval_cortocircuito(x, m, n, evaluadas) {
+                    return true;
+                }
+            }
+            false
+        }
+        Expr::Xor(v) => v
+            .iter()
+            .fold(false, |acc, x| acc ^ eval_cortocircuito(x, m, n, evaluadas)),
+    }
+}
+
 pub fn render_truth_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
-    let nota = notacion(b)?;
+    let es_python = es_variante_python(b);
+    let corto = bool_opt(b, "shortCircuit", false);
+    let nota = if b.contains_key("notation") {
+        notacion(b)?
+    } else if es_python {
+        Notacion::Python
+    } else {
+        Notacion::Barra
+    };
+    let multi_letra = bool_opt(b, "multiLetterVars", es_python);
     // Salidas: `outputs: [{name, expr}]`, `expr` (una), o `minterms`.
     let mut funciones: Vec<Funcion> = Vec::new();
     if let Some(Value::Array(outs)) = b.get("outputs") {
@@ -162,7 +211,14 @@ pub fn render_truth_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         let mut exprs = Vec::new();
         for (k, o) in outs.iter().enumerate() {
             let (nombre, txt) = match o {
-                Value::String(s) => (format!("F{}", k + 1), s.clone()),
+                Value::String(s) => (
+                    if es_python {
+                        s.clone()
+                    } else {
+                        format!("F{}", k + 1)
+                    },
+                    s.clone(),
+                ),
                 Value::Object(m) => (
                     m.get("name")
                         .map(valor_str)
@@ -175,16 +231,11 @@ pub fn render_truth_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
             };
             exprs.push((
                 nombre,
-                logica::parsear_con(
-                    &txt,
-                    &mut vars,
-                    fijas,
-                    !bool_opt(b, "multiLetterVars", false),
-                )?,
+                logica::parsear_con(&txt, &mut vars, fijas, !multi_letra)?,
             ));
         }
         let mut orden = vars.clone();
-        if !fijas {
+        if !fijas && !es_python {
             orden.sort();
         }
         if orden.len() > 6 {
@@ -203,7 +254,38 @@ pub fn render_truth_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         }
     } else {
         let txt = b.get("expr").map(valor_str);
-        funciones.push(leer_funcion(b, txt.as_deref(), &str_b(b, "name", "F"), 6)?);
+        if es_python {
+            let declaradas = vars_declaradas(b)?;
+            let mut vars = declaradas.clone().unwrap_or_default();
+            let fijas = declaradas.is_some();
+            if let Some(ref expr_s) = txt {
+                let e = logica::parsear_con(expr_s, &mut vars, fijas, !multi_letra)?;
+                if vars.is_empty() {
+                    return Err(err("la expresión no tiene variables"));
+                }
+                if vars.len() > 6 {
+                    return Err(err(format!("como máximo 6 variables (hay {})", vars.len())));
+                }
+                let nombre_defecto = if b.contains_key("name") {
+                    str_b(b, "name", "F")
+                } else {
+                    escribir(&e, &vars, nota).texto
+                };
+                let unos = logica::minterms(&e, vars.len());
+                let indif = indices(b, "dontcares", vars.len())?;
+                funciones.push(Funcion {
+                    vars,
+                    nombre: nombre_defecto,
+                    expr: Some(e),
+                    unos,
+                    indif,
+                });
+            } else {
+                funciones.push(leer_funcion(b, None, &str_b(b, "name", "F"), 6)?);
+            }
+        } else {
+            funciones.push(leer_funcion(b, txt.as_deref(), &str_b(b, "name", "F"), 6)?);
+        }
     }
     if funciones.is_empty() {
         return Err(err("'outputs' está vacío"));
@@ -212,7 +294,7 @@ pub fn render_truth_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
     let n = vars.len();
     let pasos = bool_opt(b, "steps", false);
     let blanco = bool_opt(b, "blank", false);
-    let con_indice = bool_opt(b, "index", true);
+    let con_indice = bool_opt(b, "index", !es_python);
 
     // Columnas: [m] vars [intermedias] salidas.
     let mut intermedias: Vec<Expr> = Vec::new();
@@ -230,7 +312,12 @@ pub fn render_truth_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
             }
         }
     }
-    let y0 = encabezado(c, b, "");
+    let subtitulo = if corto {
+        "Celdas atenuadas: omitidas por cortocircuito"
+    } else {
+        ""
+    };
+    let y0 = encabezado(c, b, subtitulo);
     let escritos_int: Vec<_> = intermedias
         .iter()
         .map(|e| escribir(e, &vars, nota))
@@ -249,33 +336,61 @@ pub fn render_truth_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         cab.push((f.nombre.clone(), None));
     }
     let primera_salida = cab.len() - funciones.len();
+    let fmt_bool = |val: bool| -> &'static str {
+        if es_python {
+            if val {
+                "True"
+            } else {
+                "False"
+            }
+        } else if val {
+            "1"
+        } else {
+            "0"
+        }
+    };
     let filas: Vec<Vec<Celda>> = (0..(1u32 << n))
         .map(|m| {
+            let mut evaluadas = vec![false; n];
+            if corto {
+                let mut hubo_expr = false;
+                for f in &funciones {
+                    if let Some(e) = &f.expr {
+                        hubo_expr = true;
+                        eval_cortocircuito(e, m, n, &mut evaluadas);
+                    }
+                }
+                if !hubo_expr {
+                    evaluadas.fill(true);
+                }
+            } else {
+                evaluadas.fill(true);
+            }
             let mut fila = Vec::new();
             if con_indice {
                 fila.push(celda(m.to_string()).atenuada(true));
             }
-            for ch in bits(m, n).chars() {
-                fila.push(celda(ch.to_string()));
+            for (idx_v, ch) in bits(m, n).chars().enumerate() {
+                let val = ch == '1';
+                let omitida = corto && !evaluadas[idx_v];
+                fila.push(celda(fmt_bool(val)).atenuada(omitida));
             }
             for e in &intermedias {
-                fila.push(
-                    celda(if logica::evaluar(e, m, n) { "1" } else { "0" }).en_blanco(blanco),
-                );
+                let val = logica::evaluar(e, m, n);
+                fila.push(celda(fmt_bool(val)).en_blanco(blanco));
             }
             for f in &funciones {
+                let es_uno = f.unos.contains(&m);
                 let t = if f.indif.contains(&m) {
                     "X"
-                } else if f.unos.contains(&m) {
-                    "1"
                 } else {
-                    "0"
+                    fmt_bool(es_uno)
                 };
                 fila.push(
                     celda(t)
                         .en_blanco(blanco)
                         .fuerte(true)
-                        .resaltada(!blanco && t == "1"),
+                        .resaltada(!blanco && es_uno && !f.indif.contains(&m)),
                 );
             }
             fila

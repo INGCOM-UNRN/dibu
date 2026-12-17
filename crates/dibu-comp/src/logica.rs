@@ -81,6 +81,8 @@ fn tokenizar(
                 "NAND" => Tok::Nand,
                 "NOR" => Tok::Nor,
                 "XNOR" => Tok::Xnor,
+                "TRUE" if id == "True" => Tok::Const(true),
+                "FALSE" if id == "False" => Tok::Const(false),
                 _ => Tok::Id(id),
             });
             continue;
@@ -331,6 +333,7 @@ pub enum Notacion {
     Barra,
     Prima,
     Neg,
+    Python,
 }
 
 impl Notacion {
@@ -339,8 +342,9 @@ impl Notacion {
             "overline" | "bar" | "barra" => Ok(Self::Barra),
             "prime" | "prima" => Ok(Self::Prima),
             "neg" | "not" | "¬" => Ok(Self::Neg),
+            "python" | "py" => Ok(Self::Python),
             _ => Err(err(format!(
-                "'notation' no admite {s:?} (opciones: overline, prime, neg)"
+                "'notation' no admite {s:?} (opciones: overline, prime, neg, python)"
             ))),
         }
     }
@@ -388,7 +392,17 @@ fn escribir_en(e: &Expr, vars: &[String], n: Notacion, out: &mut Escrito) -> usi
             0
         }
         Expr::Const(b) => {
-            out.push(if *b { "1" } else { "0" });
+            out.push(if n == Notacion::Python {
+                if *b {
+                    "True"
+                } else {
+                    "False"
+                }
+            } else if *b {
+                "1"
+            } else {
+                "0"
+            });
             0
         }
         Expr::Not(x) => match n {
@@ -423,12 +437,32 @@ fn escribir_en(e: &Expr, vars: &[String], n: Notacion, out: &mut Escrito) -> usi
                 }
                 d
             }
+            Notacion::Python => {
+                out.push("not ");
+                let compuesto = !matches!(**x, Expr::Var(_) | Expr::Const(_) | Expr::Not(_));
+                if compuesto {
+                    out.push("(");
+                }
+                let d = escribir_en(x, vars, n, out);
+                if compuesto {
+                    out.push(")");
+                }
+                d
+            }
         },
         Expr::And(v) | Expr::Or(v) | Expr::Xor(v) => {
-            let sep = match e {
-                Expr::And(_) => "·",
-                Expr::Or(_) => " + ",
-                _ => " ⊕ ",
+            let sep = if n == Notacion::Python {
+                match e {
+                    Expr::And(_) => " and ",
+                    Expr::Or(_) => " or ",
+                    _ => " != ",
+                }
+            } else {
+                match e {
+                    Expr::And(_) => "·",
+                    Expr::Or(_) => " + ",
+                    _ => " ⊕ ",
+                }
             };
             let p = prec(e);
             let mut prof = 0;
