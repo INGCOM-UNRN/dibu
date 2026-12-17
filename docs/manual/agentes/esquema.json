@@ -917,6 +917,7 @@
      "tipo": "texto",
      "valores": [
       "python",
+      "python_legb",
       "c",
       "java"
      ],

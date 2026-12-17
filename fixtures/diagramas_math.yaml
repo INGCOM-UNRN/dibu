@@ -196,3 +196,34 @@
   dot: true
   projection: true
   transform: { rotate: 90 }
+
+- type: number_line
+  id: recta-probes-unreachable
+  title: Condicionales mal ordenados (probes e inalcanzable)
+  range: [0, 30]
+  step: 5
+  probes:
+    - { value: 25, label: "edad = 25" }
+  lines:
+    - label: "if >= 13"
+      intervals:
+        - { from: 13, to: inf, label: "Adolescente", color: blue }
+    - label: "elif >= 18"
+      intervals:
+        - { from: 18, to: inf, unreachable: true }
+
+- type: number_line
+  id: recta-variant-range
+  variant: range
+  title: "range(10, 0, -2)"
+  start: 10
+  stop: 0
+  step: -2
+
+- type: number_line
+  id: recta-range-ascendente
+  discrete: true
+  title: "range(2, 10, 2)"
+  start: 2
+  stop: 10
+  step: 2

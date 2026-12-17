@@ -170,6 +170,22 @@ fn paridad_14_tipos_fixtures_cs_contra_alucard_en_ambas_paletas_y_determinismo()
                 "flowchart-blockly-monocromo",
                 "flowchart-for-clasico",
                 "flowchart-for-blockly",
+                "object-heap-python-steps-inmutable",
+                "array-dual-indices-slice-cursor",
+                "trace-table-anidado-cambios-saltos",
+                "scopes-python-legb",
+                "code-anatomy-funcion",
+                "code-anatomy-blank",
+                "expr-eval-precedencia",
+                "expr-eval-cortocircuito",
+                "func-box-print-vs-return",
+                "func-box-return-explicito",
+                "sequence-op-pop-inplace",
+                "sequence-op-split-copia",
+                "format-grid-centrado",
+                "format-grid-derecha",
+                "exception-flow-capturada",
+                "exception-flow-traceback",
             ];
             if !SOLO_DIBU.contains(&id.as_str()) {
                 casos_rust.push(serde_json::json!({

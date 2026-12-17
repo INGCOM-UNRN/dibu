@@ -1067,7 +1067,7 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
             CampoEsquema {
                 nombre: "variant",
                 tipo: TipoValor::Texto,
-                valores: &["python", "c", "java"],
+                valores: &["python", "python_legb", "c", "java"],
                 defecto: None,
             },
         ],

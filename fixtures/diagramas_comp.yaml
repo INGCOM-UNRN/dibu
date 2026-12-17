@@ -284,3 +284,18 @@
     - "q1,1 -> q1,0,L"
     - "q1,0 -> qf,1,S"
     - "q1,_ -> qf,1,S"
+
+# === J. LÓGICA PYTHON ===
+- type: truth_table
+  id: tt-python-and-cortocircuito
+  variant: python
+  shortCircuit: true
+  title: "Cortocircuito en Python: and"
+  expr: "edad_ok and tiene_entrada"
+
+- type: truth_table
+  id: tt-python-or-cortocircuito
+  variant: python
+  shortCircuit: true
+  title: "Cortocircuito en Python: or"
+  expr: "es_admin or tiene_permiso"

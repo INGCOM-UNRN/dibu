@@ -728,3 +728,155 @@
     - for: "¿Queda un i en range(2)?"
       do:
         - "procesar(i)"
+- id: object-heap-python-steps-inmutable
+  type: object_heap
+  variant: python
+  title: "Pasos sucesivos e inmutabilidad en Python"
+  steps:
+    - label: "Estado inicial"
+      frames:
+        - function: "<módulo>"
+          vars: [{name: a, ref: L1}, {name: n, ref: N1}]
+      objects:
+        - {id: L1, type: list, elements: [1, 2]}
+        - {id: N1, type: int, value: 10}
+    - statement: "b = a"
+      frames:
+        - function: "<módulo>"
+          vars: [{name: a, ref: L1}, {name: b, ref: L1}, {name: n, ref: N1}]
+      objects:
+        - {id: L1, type: list, elements: [1, 2]}
+        - {id: N1, type: int, value: 10}
+- id: array-dual-indices-slice-cursor
+  type: array
+  title: "Índices duales, slice con paso negativo y cursor"
+  values: [10, 20, 30, 40]
+  dualIndices: true
+  slice: {start: 3, stop: null, step: -2}
+  cursor: {before: 1, after: 2, removed: 1, label: "for x"}
+- id: trace-table-anidado-cambios-saltos
+  type: trace_table
+  variant: program
+  title: "Lazos anidados con break, continue y cambios"
+  outerHeader: "Externo"
+  highlightChanges: true
+  columns: [i, j, suma]
+  rows:
+    - {group: "i = 1", stage: iteration, values: [1, 1, 1]}
+    - {group: "i = 1", stage: continue, values: [1, 2, 1]}
+    - {group: "i = 2", stage: break, values: [2, 1, 3]}
+- id: scopes-python-legb
+  type: scopes
+  variant: python_legb
+  title: "Resolución LEGB en Python"
+  scopes:
+    - {name: builtins, kind: builtins, parent: false, vars: {len: "función"}}
+    - {name: global, kind: global, parent: builtins, vars: {x: 10}}
+    - {name: externa, kind: function, vars: {y: 5}}
+    - {name: interna, kind: function, vars: {x: 20}}
+  lookup: [x, y, len]
+- id: code-anatomy-funcion
+  type: code_anatomy
+  title: "Anatomía de función en Python"
+  lang: python
+  showIndent: true
+  code: |
+    def saludar(nombre, saludo="Hola"):
+        mensaje = f"{saludo}, {nombre}"
+        return mensaje
+  annotations:
+    - {line: 1, match: "def", label: "Palabra clave", pos: top}
+    - {line: 1, match: "saludar", label: "Nombre", pos: top}
+    - {line: 1, match: "nombre", label: "Parámetro posicional", pos: bottom}
+    - {line: 1, match: 'saludo="Hola"', label: "Parámetro por defecto", pos: bottom}
+    - {line: 3, match: "return mensaje", label: "Valor de retorno", pos: right}
+- id: code-anatomy-blank
+  type: code_anatomy
+  title: "Anatomía de código (ejercicio)"
+  lang: python
+  blank: true
+  code: |
+    if edad >= 18:
+        print("Mayor")
+  annotations:
+    - {line: 1, match: "edad >= 18", label: "Condición", pos: top}
+    - {line: 2, match: 'print("Mayor")', label: "Cuerpo indentado", pos: bottom}
+- id: expr-eval-precedencia
+  type: expr_eval
+  title: "Precedencia aritmética"
+  expr: "2 + 3 * 4 ** 2"
+  showTypes: true
+  steps:
+    - {sub: "4 ** 2", result: "16", rule: "1. Potencia (**)"}
+    - {sub: "3 * 16", result: "48", rule: "2. Multiplicación (*)"}
+    - {sub: "2 + 48", result: "50", rule: "3. Suma (+)"}
+- id: expr-eval-cortocircuito
+  type: expr_eval
+  title: "Cortocircuito booleano"
+  expr: "False and (10 / 0 > 1)"
+  showTypes: true
+  steps:
+    - {sub: "False and (10 / 0 > 1)", result: "False", rule: "Cortocircuito en and", skipped: "(10 / 0 > 1)"}
+- id: func-box-print-vs-return
+  type: func_box
+  title: "print() vs return implícito"
+  name: "sumar_mal(a, b)"
+  inputs:
+    - {name: a, value: "3"}
+    - {name: b, value: "5"}
+  sideEffects:
+    - {target: consola, label: "print(8)"}
+  output: {value: "None", style: implicit}
+- id: func-box-return-explicito
+  type: func_box
+  title: "Función pura con return explícito"
+  name: "sumar(a, b)"
+  body: "return a + b"
+  inputs:
+    - {name: a, value: "3", type: int}
+    - {name: b, value: "5", type: int}
+  output: {value: "8", type: int, style: explicit}
+- id: sequence-op-pop-inplace
+  type: sequence_op
+  title: "L.pop(1) in-place"
+  before: {id: L, type: list, items: [10, 20, 30]}
+  op: "L.pop(1)"
+  returns: "20"
+  inPlace: true
+  after: {id: L, type: list, items: [10, 30], removed: [1]}
+- id: sequence-op-split-copia
+  type: sequence_op
+  title: "split() devuelve una lista nueva"
+  before: {id: s, type: str, items: "a,b,c"}
+  op: 's.split(",")'
+  inPlace: false
+  after: {id: partes, type: list, items: ["'a'", "'b'", "'c'"], added: [0, 1, 2]}
+- id: format-grid-centrado
+  type: format_grid
+  title: "f-string centrado con relleno"
+  expr: 'f"{42.5:*^10.2f}"'
+  width: 10
+  align: center
+  fill: "*"
+  output: "**42.50***"
+- id: format-grid-derecha
+  type: format_grid
+  title: "f-string alineado a la derecha"
+  expr: 'f"{-7.5:>8.1f}"'
+  width: 8
+  align: right
+  fill: " "
+  output: "    -7.5"
+- id: exception-flow-capturada
+  type: exception_flow
+  title: "Excepción capturada en main"
+  frames:
+    - {name: main, code: "except ValueError:", catches: ValueError}
+    - {name: procesar_datos, code: "return calcular(x)"}
+    - {name: calcular, code: "raise ValueError('negativo')", raises: ValueError}
+- id: exception-flow-traceback
+  type: exception_flow
+  title: "Excepción no capturada (Traceback)"
+  frames:
+    - {name: main, code: "dividir(10, 0)"}
+    - {name: dividir, code: "raise ZeroDivisionError", raises: ZeroDivisionError}
