@@ -4,6 +4,10 @@ use super::*;
 // Pila (`stack`: simple y `vertical_multi`)
 // ---------------------------------------------------------------------------
 
+fn lineas_etiqueta(valor: &str) -> Vec<&str> {
+    valor.split('\n').flat_map(|s| s.split("\\n")).collect()
+}
+
 pub(super) fn render_stack(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     envolver_tipo("stack", render_stack_inner(c, b))
 }
@@ -26,19 +30,36 @@ pub(super) fn render_stack_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
     let dirs = flag_t(b, "showAddresses");
 
     let top = encabezado(c, b, "");
-    let celda_w = 104.0_f64;
-    let celda_h = 34.0_f64;
+    let interlineado = 16.0_f64;
+    let mut altos_celda = vec![34.0_f64; cap];
+    let mut max_linea_w = 0.0_f64;
+    if !sin_valores {
+        for (idx, val) in vals.iter().enumerate().take(cap) {
+            if !val.is_empty() {
+                let lineas = lineas_etiqueta(val);
+                if lineas.len() > 1 {
+                    altos_celda[idx] = 18.0 + lineas.len() as f64 * interlineado;
+                }
+                for l in lineas {
+                    max_linea_w = max_linea_w.max(c.ancho_texto(l, 13.0));
+                }
+            }
+        }
+    }
+    let celda_w = (max_linea_w + 24.0).ceil().max(104.0);
+    let alto_pila: f64 = altos_celda.iter().sum();
     let y0 = top + 26.0;
     let izq = if dirs { 84.0_f64 } else { 36.0_f64 };
 
     let dibujar_instancia = |c: &mut Lienzo, x: f64, etiqueta: &str, inicial: bool| {
         let caja = x + izq;
-        let fondo = y0 + cap as f64 * celda_h;
+        let fondo = y0 + alto_pila;
         if !etiqueta.is_empty() {
             c.t(x, y0 - 8.0, etiqueta, 11.0, 700, "textSub", "start", SANS);
         }
+        let mut cy = y0;
         for idx in (0..cap).rev() {
-            let cy = y0 + (cap - 1 - idx) as f64 * celda_h;
+            let ch = altos_celda[idx];
             let valor = if inicial {
                 vals.get(idx).map(String::as_str).unwrap_or("")
             } else {
@@ -46,7 +67,7 @@ pub(super) fn render_stack_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
             };
             c.t(
                 caja - 8.0,
-                cy + celda_h / 2.0 + 4.0,
+                cy + ch / 2.0 + 4.0,
                 &format!("[{idx}]"),
                 10.0,
                 600,
@@ -58,7 +79,7 @@ pub(super) fn render_stack_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
                 let dir_txt = fmt_hex(base.saturating_add((idx as i64).saturating_mul(paso)));
                 c.t(
                     caja - 34.0,
-                    cy + celda_h / 2.0 + 3.0,
+                    cy + ch / 2.0 + 3.0,
                     &dir_txt,
                     9.0,
                     400,
@@ -67,24 +88,42 @@ pub(super) fn render_stack_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
                     MONO,
                 );
             }
-            c.r(caja, cy, celda_w, celda_h, "fillCell", 1.5, 0.0);
+            c.r(caja, cy, celda_w, ch, "fillCell", 1.5, 0.0);
             if !valor.is_empty() && !sin_valores {
-                c.t(
-                    caja + celda_w / 2.0,
-                    cy + celda_h / 2.0 + 5.0,
-                    valor,
-                    13.0,
-                    700,
-                    "textMain",
-                    "middle",
-                    MONO,
-                );
+                let lineas = lineas_etiqueta(valor);
+                if lineas.len() == 1 {
+                    c.t(
+                        caja + celda_w / 2.0,
+                        cy + ch / 2.0 + 5.0,
+                        lineas[0],
+                        13.0,
+                        700,
+                        "textMain",
+                        "middle",
+                        MONO,
+                    );
+                } else {
+                    let y_base =
+                        cy + ch / 2.0 + 4.5 - ((lineas.len() - 1) as f64 * interlineado) / 2.0;
+                    for (k, linea) in lineas.iter().enumerate() {
+                        c.t(
+                            caja + celda_w / 2.0,
+                            y_base + k as f64 * interlineado,
+                            linea,
+                            13.0,
+                            700,
+                            "textMain",
+                            "middle",
+                            MONO,
+                        );
+                    }
+                }
             } else {
-                c.vacio(caja + 14.0, caja + celda_w - 14.0, cy + celda_h - 8.0);
+                c.vacio(caja + 14.0, caja + celda_w - 14.0, cy + ch - 8.0);
             }
             if inicial && !sin_ptrs && idx.to_string() == tope_str {
                 let sx = caja + celda_w + 30.0;
-                let sy = cy + celda_h / 2.0;
+                let sy = cy + ch / 2.0;
                 c.r(sx, sy - 10.0, 64.0, 20.0, "fillBadge", 1.3, 3.0);
                 c.t(
                     sx + 32.0,
@@ -107,6 +146,7 @@ pub(super) fn render_stack_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
                     "",
                 );
             }
+            cy += ch;
         }
         c.add(format!(
             r#"<path d="M {} {} L {} {} L {} {} L {} {}" fill="none" stroke="{}" stroke-width="2.5"/>"#,
@@ -165,7 +205,7 @@ pub(super) fn render_stack_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
         izq + celda_w + 30.0 + 64.0 + 10.0
     };
 
-    Ok((ancho, y0 + cap as f64 * celda_h + 28.0))
+    Ok((ancho, y0 + alto_pila + 28.0))
 }
 
 // ---------------------------------------------------------------------------

@@ -1188,3 +1188,49 @@ fn array_con_cabecera_y_vuelta_circular() {
     let e = render_err(json!({"type": "array", "values": [1], "header": "mal"}));
     assert!(e.contains("fields"), "{e}");
 }
+
+#[test]
+fn stack_celdas_anchas_y_multilinea() {
+    let ancho_largo = render(
+        json!({
+            "type": "stack",
+            "title": "Mapa de segmentos de un proceso (direcciones bajas → altas)",
+            "values": [
+                "Text (código)",
+                "Data (inicializadas)",
+                "BSS (sin valor)",
+                "Heap ↑ (malloc)",
+                "... libre ...",
+                "↓ Stack (locales)"
+            ]
+        }),
+        true,
+    );
+    let corto = render(json!({"type": "stack", "values": [1, 2]}), true);
+    assert!(
+        attr_int(&ancho_largo, "width") > attr_int(&corto, "width"),
+        "las etiquetas largas deben ensanchar las celdas"
+    );
+
+    let multilinea = render(
+        json!({
+            "type": "stack",
+            "values": ["Text\n(código)", "Data\\n(inicializadas)", "... libre ..."]
+        }),
+        true,
+    );
+    let ts = textos_svg(&multilinea);
+    assert!(ts.contains(&"Text".to_string()) && ts.contains(&"(código)".to_string()));
+    assert!(ts.contains(&"Data".to_string()) && ts.contains(&"(inicializadas)".to_string()));
+    let una_linea = render(
+        json!({
+            "type": "stack",
+            "values": ["Text (código)", "Data (inicializadas)", "... libre ..."]
+        }),
+        true,
+    );
+    assert!(
+        attr_int(&multilinea, "height") > attr_int(&una_linea, "height"),
+        "las celdas multilínea deben agregar espacio vertical"
+    );
+}
