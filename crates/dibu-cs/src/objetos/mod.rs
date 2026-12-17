@@ -130,6 +130,7 @@ struct Objeto {
     almacen: Almacen,
     terminado: bool,
     direccion: Option<String>,
+    inmutable: bool,
 }
 
 impl Objeto {
@@ -159,6 +160,7 @@ impl Objeto {
 #[derive(Debug)]
 struct Vista {
     rotulo: Option<String>,
+    sentencia: Option<String>,
     marcos: Vec<Marco>,
     objetos: Vec<Objeto>,
     /// Los marcos que ya terminaron y conservan objetos con la vida terminada.

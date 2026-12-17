@@ -174,19 +174,29 @@ pub(super) fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
         }
     }
     let hay = |clave: &str| filas.iter().any(|(o, _)| o.contains_key(clave));
-    let (con_etapa, con_paso, con_entrada, con_cond, con_salida) = (
+    let (con_grupo, con_etapa, con_paso, con_entrada, con_cond, con_salida) = (
+        hay("group") || hay("outer"),
         hay("stage"),
         hay("step"),
         hay("input"),
         hay("check"),
         hay("output"),
     );
+    let resaltar_cambios_auto = b.get("highlightChanges").is_some_and(es_truthy);
+    let hay_changed = hay("changed") || resaltar_cambios_auto;
     if columnas.len()
-        + [con_etapa, con_paso, con_entrada, con_cond, con_salida]
-            .iter()
-            .filter(|x| **x)
-            .count()
-        > MAX_COLS_TRAZA + 3
+        + [
+            con_grupo,
+            con_etapa,
+            con_paso,
+            con_entrada,
+            con_cond,
+            con_salida,
+        ]
+        .iter()
+        .filter(|x| **x)
+        .count()
+        > MAX_COLS_TRAZA + 4
     {
         return Err(ErrorDiagrama::new(format!(
             "la traza tiene demasiadas columnas (máximo {MAX_COLS_TRAZA} variables)"
@@ -196,6 +206,10 @@ pub(super) fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
 
     let mut encabezados: Vec<String> = Vec::new();
     let mut izquierda: Vec<usize> = Vec::new();
+    if con_grupo {
+        izquierda.push(encabezados.len());
+        encabezados.push(str_o(b, "outerHeader", "Externo"));
+    }
     if con_etapa {
         izquierda.push(encabezados.len());
         encabezados.push("Etapa".to_string());
@@ -207,6 +221,7 @@ pub(super) fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
     if con_entrada {
         encabezados.push(str_o(b, "inputHeader", "Entrada"));
     }
+    let col_var_inicio = encabezados.len();
     encabezados.extend(columnas.iter().cloned());
     if con_cond {
         encabezados.push(str_o(b, "condition", "Condición"));
@@ -217,7 +232,12 @@ pub(super) fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
 
     let mut celdas: Vec<Vec<String>> = Vec::with_capacity(filas.len());
     let mut etapa_anterior: Option<String> = None;
-    for (o, valores) in &filas {
+    let mut grupo_anterior: Option<String> = None;
+    let mut cortes_grupo: Vec<usize> = Vec::new();
+    let mut etapas_especiales: Vec<(usize, &'static str)> = Vec::new();
+    let mut celdas_cambiadas: Vec<Vec<bool>> = Vec::with_capacity(filas.len());
+
+    for (fi, (o, valores)) in filas.iter().enumerate() {
         let ocultas: Vec<String> = match o.get("blanks") {
             Some(Value::Array(a)) => a.iter().map(texto).collect(),
             Some(Value::String(t)) => vec![t.clone()],
@@ -225,20 +245,50 @@ pub(super) fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
         };
         let oculta = |nombre: &str| ocultas.iter().any(|x| x == nombre);
         let mut fila = Vec::with_capacity(encabezados.len());
+        if con_grupo {
+            let grp = o
+                .get("group")
+                .or_else(|| o.get("outer"))
+                .filter(|v| !v.is_null())
+                .map(texto);
+            let celda = match &grp {
+                Some(g) if grupo_anterior.as_ref() != Some(g) => {
+                    if grupo_anterior.is_some() {
+                        cortes_grupo.push(fi);
+                    }
+                    g.clone()
+                }
+                _ => " ".to_string(),
+            };
+            if grp.is_some() {
+                grupo_anterior = grp;
+            }
+            fila.push(celda);
+        }
         if con_etapa {
-            let etapa =
-                o.get("stage")
-                    .filter(|v| !v.is_null())
-                    .map(texto)
-                    .map(|e| match e.as_str() {
-                        "initial" => "estado inicial".to_string(),
-                        "iteration" => "iteración".to_string(),
-                        "output" => "salida".to_string(),
-                        _ => e,
-                    });
+            let etapa_raw = o.get("stage").filter(|v| !v.is_null()).map(texto);
+            if let Some(ref e) = etapa_raw {
+                if e == "break" {
+                    etapas_especiales.push((fi, "break"));
+                } else if e == "continue" {
+                    etapas_especiales.push((fi, "continue"));
+                }
+            }
+            let etapa = etapa_raw.map(|e| match e.as_str() {
+                "initial" => "estado inicial".to_string(),
+                "iteration" => "iteración".to_string(),
+                "output" => "salida".to_string(),
+                "break" => "break".to_string(),
+                "continue" => "continue".to_string(),
+                _ => e,
+            });
             // La etapa se escribe en la primera fila de cada tramo; un espacio no es un casillero.
             let celda = match &etapa {
-                Some(e) if etapa_anterior.as_ref() != Some(e) => e.clone(),
+                Some(e)
+                    if etapa_anterior.as_ref() != Some(e) || e == "break" || e == "continue" =>
+                {
+                    e.clone()
+                }
                 _ => " ".to_string(),
             };
             if etapa.is_some() {
@@ -279,23 +329,157 @@ pub(super) fn render_traza_programa(c: &mut Lienzo, b: &Bloque) -> Result<Punto,
         if con_salida {
             fila.push(celda_programa(o, "output", sin_valores || oculta("output")));
         }
+
+        // Calcular qué celdas cambiaron en esta fila.
+        let mut cambiadas = vec![false; encabezados.len()];
+        if let Some(ch_v) = o.get("changed").filter(|v| !v.is_null()) {
+            let lista_ch: Vec<String> = match ch_v {
+                Value::Array(a) => a.iter().map(texto).collect(),
+                Value::String(s) => vec![s.clone()],
+                _ => Vec::new(),
+            };
+            for (j, col) in columnas.iter().enumerate() {
+                if lista_ch.iter().any(|x| x == col) {
+                    cambiadas[col_var_inicio + j] = true;
+                }
+            }
+        } else if resaltar_cambios_auto && fi > 0 && !sin_valores {
+            let prev = &celdas[fi - 1];
+            for j in 0..columnas.len() {
+                let idx = col_var_inicio + j;
+                let actual = fila[idx].trim();
+                let anterior = prev[idx].trim();
+                if !actual.is_empty() && actual != anterior {
+                    cambiadas[idx] = true;
+                }
+            }
+        }
+        celdas_cambiadas.push(cambiadas);
         celdas.push(fila);
     }
 
     let top = encabezado(c, b, "");
     let enc_refs: Vec<&str> = encabezados.iter().map(String::as_str).collect();
-    let (ancho, alto) = tabla(
-        c,
-        0.0,
-        top + 6.0,
+    let usa_estilos = con_grupo || !etapas_especiales.is_empty() || hay_changed;
+    if !usa_estilos {
+        let (ancho, alto) = tabla(
+            c,
+            0.0,
+            top + 6.0,
+            &enc_refs,
+            &celdas,
+            TablaOpts {
+                izquierda: &izquierda,
+                ..TablaOpts::default()
+            },
+        );
+        return Ok((ancho, top + 6.0 + alto + 8.0));
+    }
+
+    // Render estilizado para grupos de lazos anidados, `break`/`continue` y celdas modificadas.
+    let y0 = top + 6.0;
+    let cab_h = 26.0_f64;
+    let fila_h = 26.0_f64;
+    let size = 10.5_f64;
+    let anchos = dibu_core::tabla::anchos_columnas_texto(
         &enc_refs,
         &celdas,
-        TablaOpts {
-            izquierda: &izquierda,
-            ..TablaOpts::default()
-        },
+        size,
+        42.0,
+        16.0,
+        18.0,
+        None,
+        &c.typography,
     );
-    Ok((ancho, top + 6.0 + alto + 8.0))
+    let ancho_total: f64 = anchos.iter().sum();
+    let mut cx = 0.0_f64;
+    for (j, titulo) in enc_refs.iter().enumerate() {
+        let w = anchos[j];
+        c.r(cx, y0, w, cab_h, "fillHeader", 1.5, 0.0);
+        c.t(
+            cx + w / 2.0,
+            y0 + 17.0,
+            titulo,
+            size,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
+        cx += w;
+    }
+    for (i, fila) in celdas.iter().enumerate() {
+        let fy = y0 + cab_h + i as f64 * fila_h;
+        let esp = etapas_especiales
+            .iter()
+            .find(|(idx, _)| *idx == i)
+            .map(|(_, k)| *k);
+        let mut cx = 0.0_f64;
+        for (j, &w) in anchos.iter().enumerate() {
+            let txt = fila.get(j).map(String::as_str).unwrap_or("");
+            let cambio = celdas_cambiadas[i][j];
+            let fill = if cambio {
+                "fillHighlight"
+            } else if esp.is_some() {
+                "fillBadge"
+            } else {
+                "fillCell"
+            };
+            c.r(cx, fy, w, fila_h, fill, 1.2, 0.0);
+            if txt.is_empty() {
+                c.vacio(cx + 8.0, cx + w - 8.0, fy + fila_h - 8.0);
+            } else {
+                let color = if cambio || esp.is_some() {
+                    "accentPrimary"
+                } else {
+                    "textMain"
+                };
+                let peso = if cambio || esp.is_some() { 700 } else { 400 };
+                if izquierda.contains(&j) {
+                    c.t(
+                        cx + 9.0,
+                        fy + fila_h / 2.0 + 4.0,
+                        txt,
+                        size,
+                        peso,
+                        color,
+                        "start",
+                        MONO,
+                    );
+                } else {
+                    c.t(
+                        cx + w / 2.0,
+                        fy + fila_h / 2.0 + 4.0,
+                        txt,
+                        size,
+                        peso,
+                        color,
+                        "middle",
+                        MONO,
+                    );
+                }
+            }
+            cx += w;
+        }
+        if let Some(kind) = esp {
+            let dash = if kind == "continue" { "4 2" } else { "" };
+            c.linea(
+                1.5,
+                fy + 1.0,
+                1.5,
+                fy + fila_h - 1.0,
+                "accentPrimary",
+                3.5,
+                None,
+                dash,
+            );
+        }
+        if cortes_grupo.contains(&i) {
+            c.linea(0.0, fy, ancho_total, fy, "strokeMain", 2.0, None, "");
+        }
+    }
+    let alto = cab_h + celdas.len() as f64 * fila_h;
+    Ok((ancho_total, y0 + alto + 8.0))
 }
 
 pub(super) fn render_trace_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {

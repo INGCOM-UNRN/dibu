@@ -363,13 +363,22 @@ pub(super) fn leer_objetos(
             }
         }
         let grupo = obj.get("group").filter(|v| es_truthy(v)).map(texto);
+        let tipo_str = obj
+            .get("type")
+            .filter(|v| !v.is_null())
+            .map(texto)
+            .unwrap_or_default();
+        let inmutable = match obj.get("immutable").filter(|v| !v.is_null()) {
+            Some(v) => es_truthy(v),
+            None if lang == Lenguaje::Python => matches!(
+                tipo_str.trim(),
+                "int" | "float" | "str" | "bool" | "tuple" | "frozenset" | "bytes" | "NoneType"
+            ),
+            None => false,
+        };
         objetos.push(Objeto {
             id,
-            tipo: obj
-                .get("type")
-                .filter(|v| !v.is_null())
-                .map(texto)
-                .unwrap_or_default(),
+            tipo: tipo_str,
             contenido,
             grupo: if almacen == Almacen::Estatico {
                 grupo.or_else(|| Some(ESTATICO.to_string()))
@@ -383,6 +392,7 @@ pub(super) fn leer_objetos(
             } else {
                 None
             },
+            inmutable,
         });
     }
     Ok(objetos)
@@ -405,6 +415,11 @@ pub(super) fn leer_vista(
     }
     let vista = Vista {
         rotulo: obj.get("label").filter(|v| es_truthy(v)).map(texto),
+        sentencia: obj
+            .get("statement")
+            .or_else(|| obj.get("code"))
+            .filter(|v| es_truthy(v))
+            .map(texto),
         marcos,
         objetos,
         terminados,

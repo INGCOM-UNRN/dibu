@@ -27,8 +27,37 @@ pub(super) fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
     let direcciones = flag_f(b, "showAddresses");
     let offsets = flag_f(b, "showOffsets");
     let indices = flag_t(b, "showIndices");
+    let dual_indices = flag_f(b, "dualIndices");
     let sin_valores = flag_f(b, "blankValues");
     let sin_dirs = flag_f(b, "blankAddrs");
+
+    // `slice: {start, stop, step}` sobre arreglo estándar
+    let corte_arr = match b.get("slice") {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(obj)) => {
+            let (inicio, fin, paso_s) = (
+                limite_corte(obj, "start")?,
+                limite_corte(obj, "stop")?,
+                limite_corte(obj, "step")?,
+            );
+            let (_, _, p, elegidos) = indices_corte(cap, inicio, fin, paso_s)?;
+            Some((p, elegidos))
+        }
+        Some(otro) => {
+            return Err(ErrorDiagrama::new(format!(
+                "'slice' tiene que ser un objeto {{start, stop, step}}: {}",
+                repr_val(otro)
+            )));
+        }
+    };
+    let elegidas_slice: HashSet<usize> = corte_arr
+        .as_ref()
+        .map(|(_, el)| el.iter().copied().collect())
+        .unwrap_or_default();
+
+    // `cursor: {index, label}` o `{before, after, removed, label}`
+    let cursor_obj = b.get("cursor").and_then(Value::as_object);
+    let hay_cursor = cursor_obj.is_some();
 
     let extra = if direcciones {
         format!("Base: {} | sizeof: {paso}B", fmt_hex(base))
@@ -42,7 +71,12 @@ pub(super) fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
 
     let celda_w = 64.0_f64;
     let celda_h = 54.0_f64;
-    let mut y = top + if ptrs.is_empty() { 30.0 } else { 64.0 };
+    let mut y = top
+        + if !ptrs.is_empty() || hay_cursor {
+            64.0
+        } else {
+            30.0
+        };
 
     // `header`: el struct descriptor a la izquierda (`elementos -> 0`, `tope = 3`), con una flecha
     // desde cada campo puntero a su celda.
@@ -167,7 +201,12 @@ pub(super) fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
                 MONO,
             );
         }
-        c.r(cx, y, celda_w, celda_h, "fillCell", 1.75, 0.0);
+        let fill_celda = if elegidas_slice.contains(&i) {
+            "fillHighlight"
+        } else {
+            "fillCell"
+        };
+        c.r(cx, y, celda_w, celda_h, fill_celda, 1.75, 0.0);
         let valor = vals.get(i).map(String::as_str).unwrap_or("");
         if !valor.is_empty() && !sin_valores {
             c.t(
@@ -234,6 +273,150 @@ pub(super) fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
         } else {
             12.0
         };
+    if dual_indices {
+        let y_neg = alto + 6.0;
+        if rotulos {
+            c.t(
+                x0 - 10.0,
+                y_neg,
+                "Negativo:",
+                10.0,
+                600,
+                "textSub",
+                "end",
+                MONO,
+            );
+        }
+        for i in 0..cap {
+            let centro = x0 + i as f64 * celda_w + celda_w / 2.0;
+            c.t(
+                centro,
+                y_neg,
+                &format!("[−{}]", cap - i),
+                10.5,
+                700,
+                "textMuted",
+                "middle",
+                MONO,
+            );
+        }
+        alto = y_neg + 12.0;
+    }
+    if let Some((p, ref elegidos)) = corte_arr {
+        if elegidos.len() >= 2 {
+            let y_arco = alto + 4.0;
+            for w in elegidos.windows(2) {
+                let cx1 = x0 + w[0] as f64 * celda_w + celda_w / 2.0;
+                let cx2 = x0 + w[1] as f64 * celda_w + celda_w / 2.0;
+                let xm = (cx1 + cx2) / 2.0;
+                let arco = ((cx2 - cx1).abs() * 0.22).clamp(14.0, 28.0);
+                let y_ctrl = y_arco + arco * 1.4;
+                c.add(format!(
+                    r#"<path d="M {cx1:.1} {y_arco:.1} Q {xm:.1} {y_ctrl:.1} {cx2:.1} {y_arco:.1}" fill="none" stroke="{}" stroke-width="1.5" marker-end="url(#flecha-main-{})"/>"#,
+                    c.pal.accent_primary, c.sufijo
+                ));
+            }
+            let etiq_step = format!("step = {p}");
+            let x_mid = x0 + (cap as f64 * celda_w) / 2.0;
+            c.t(
+                x_mid,
+                y_arco + 30.0,
+                &etiq_step,
+                10.0,
+                700,
+                "accentPrimary",
+                "middle",
+                MONO,
+            );
+            alto = y_arco + 38.0;
+        }
+    }
+    if let Some(cur) = cursor_obj {
+        let lbl = cur
+            .get("label")
+            .filter(|v| !v.is_null())
+            .map(texto)
+            .unwrap_or_else(|| "cursor".to_string());
+        if let Some(idx) = cur.get("index").and_then(Value::as_u64).map(|u| u as usize) {
+            if idx < cap {
+                let centro = x0 + idx as f64 * celda_w + celda_w / 2.0;
+                insignia_puntero(c, centro, y, &lbl);
+            }
+        }
+        if let Some(before) = cur
+            .get("before")
+            .and_then(Value::as_u64)
+            .map(|u| u as usize)
+        {
+            if before < cap {
+                let centro = x0 + before as f64 * celda_w + celda_w / 2.0;
+                insignia_puntero(c, centro, y, &format!("{lbl} (antes)"));
+            }
+        }
+        if let Some(after) = cur.get("after").and_then(Value::as_u64).map(|u| u as usize) {
+            if after < cap {
+                let centro = x0 + after as f64 * celda_w + celda_w / 2.0;
+                let w_b = 46.0_f64.max((lbl.len() + 10) as f64 * 6.8 + 10.0);
+                let y_ab = alto + 10.0;
+                c.add(format!(
+                    r#"<rect x="{:.1}" y="{y_ab:.1}" width="{w_b:.1}" height="18.0" rx="3" fill="none" stroke="{}" stroke-width="1.3" stroke-dasharray="4 2"/>"#,
+                    centro - w_b / 2.0,
+                    c.pal.accent_primary
+                ));
+                c.t(
+                    centro,
+                    y_ab + 13.0,
+                    &format!("{lbl} (después)"),
+                    9.5,
+                    700,
+                    "accentPrimary",
+                    "middle",
+                    MONO,
+                );
+                c.linea(
+                    centro,
+                    y_ab,
+                    centro,
+                    y + celda_h + 4.0,
+                    "accentPrimary",
+                    1.3,
+                    Some("main"),
+                    "3 2",
+                );
+                alto = alto.max(y_ab + 24.0);
+                ancho = ancho.max(centro + w_b / 2.0 + 12.0);
+            }
+        }
+        if let Some(rem) = cur
+            .get("removed")
+            .and_then(Value::as_u64)
+            .map(|u| u as usize)
+        {
+            if rem < cap {
+                let rx = x0 + rem as f64 * celda_w;
+                c.linea(
+                    rx + 6.0,
+                    y + 6.0,
+                    rx + celda_w - 6.0,
+                    y + celda_h - 6.0,
+                    "strokeMuted",
+                    1.8,
+                    None,
+                    "",
+                );
+                c.linea(
+                    rx + celda_w - 6.0,
+                    y + 6.0,
+                    rx + 6.0,
+                    y + celda_h - 6.0,
+                    "strokeMuted",
+                    1.8,
+                    None,
+                    "",
+                );
+            }
+        }
+    }
     // `circular`: el arreglo como cola circular; una flecha de la última celda a la primera, `% N`.
     if flag_f(b, "circular") {
         let xa = x0 + cap as f64 * celda_w;

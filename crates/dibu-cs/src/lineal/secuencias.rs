@@ -115,7 +115,7 @@ pub(super) fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punt
     let n = elementos.len();
     let nombre = str_o(b, "name", nombre_defecto);
     let indices = flag_t(b, "showIndices");
-    let negativos = flag_f(b, "showNegativeIndices");
+    let negativos = flag_f(b, "showNegativeIndices") || flag_f(b, "dualIndices");
     let fronteras = flag_f(b, "showBoundaries");
     let sin_valores = flag_f(b, "blankValues");
 
@@ -383,6 +383,21 @@ pub(super) fn render_secuencia_python(c: &mut Lienzo, b: &Bloque) -> Result<Punt
                     Some("main"),
                     "",
                 );
+            }
+            if *p != 1 && elegidos.len() >= 2 {
+                // Arcos direccionales de paso entre celdas consecutivas del slice.
+                for w in elegidos.windows(2) {
+                    let cx1 = x0 + w[0] as f64 * cw + cw / 2.0;
+                    let cx2 = x0 + w[1] as f64 * cw + cw / 2.0;
+                    let xm = (cx1 + cx2) / 2.0;
+                    let arco = ((cx2 - cx1).abs() * 0.22).clamp(12.0, 24.0);
+                    let y_b = y_c + ch + 2.0;
+                    let y_ctrl = y_b + arco * 1.4;
+                    c.add(format!(
+                        r#"<path d="M {cx1:.1} {y_b:.1} Q {xm:.1} {y_ctrl:.1} {cx2:.1} {y_b:.1}" fill="none" stroke="{}" stroke-width="1.2" stroke-dasharray="3 2" marker-end="url(#flecha-main-{})"/>"#,
+                        c.pal.accent_primary, c.sufijo
+                    ));
+                }
             }
             c.t(xa, y + 18.0, "inicio", 9.5, 700, "textSub", "middle", SANS);
             c.t(

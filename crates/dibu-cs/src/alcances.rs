@@ -108,11 +108,11 @@ fn lenguaje(b: &Bloque) -> Result<Lenguaje, ErrorDiagrama> {
         .map(texto)
         .as_deref()
     {
-        None | Some("python") => Ok(Lenguaje::Python),
+        None | Some("python") | Some("python_legb") => Ok(Lenguaje::Python),
         Some("c") => Ok(Lenguaje::C),
         Some("java") => Ok(Lenguaje::Java),
         Some(otra) => Err(error_alcances(format!(
-            "variante no soportada: '{otra}' (python, c o java)"
+            "variante no soportada: '{otra}' (python, python_legb, c o java)"
         ))),
     }
 }

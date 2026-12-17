@@ -357,6 +357,35 @@ pub(super) fn dibujar_objeto(
     } else {
         c.r(x, y, w, h, "fillCell", 1.6, 3.0);
         c.r(x, y, w, ALTO_CABECERA, "fillHeader", 1.6, 3.0);
+        if o.inmutable {
+            // Borde doble sutil e ícono vectorial de candado para indicar inmutabilidad.
+            c.add(format!(
+                r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="2" fill="none" stroke="{}" stroke-width="0.9" stroke-opacity="0.7"/>"#,
+                x + 2.5,
+                y + 2.5,
+                (w - 5.0).max(4.0),
+                (h - 5.0).max(4.0),
+                c.pal.stroke_sub
+            ));
+            let lx = x + w - 15.0;
+            let ly = y + 6.0;
+            c.add(format!(
+                r#"<path d="M {:.1} {:.1} V {:.1} A 2.5 2.5 0 0 1 {:.1} {:.1} V {:.1}" fill="none" stroke="{}" stroke-width="1.2"/>"#,
+                lx + 1.5,
+                ly + 4.0,
+                ly + 2.2,
+                lx + 6.5,
+                ly + 2.2,
+                ly + 4.0,
+                c.pal.text_sub
+            ));
+            c.add(format!(
+                r#"<rect x="{lx:.1}" y="{:.1}" width="8.0" height="6.0" rx="1.2" fill="{}" fill-opacity="0.2" stroke="{}" stroke-width="1.1"/>"#,
+                ly + 4.0,
+                c.pal.text_sub,
+                c.pal.text_sub
+            ));
+        }
     }
     let color_rotulo = if estilo_terminado {
         "textMuted"
@@ -1055,12 +1084,19 @@ pub(super) fn render_con_estilo(
             Some(("Stack".to_string(), "Heap".to_string()))
         },
     };
-    let vistas: Vec<Vista> = if let Some(inst) = b.get("snapshots").filter(|v| !v.is_null()) {
+    let fuente_vistas = b
+        .get("steps")
+        .or_else(|| b.get("snapshots"))
+        .filter(|v| !v.is_null());
+    let es_steps = b.get("steps").is_some_and(|v| !v.is_null());
+    let vistas: Vec<Vista> = if let Some(inst) = fuente_vistas {
         if b.contains_key("frames") || b.contains_key("objects") {
-            return Err(error("usar 'snapshots' o 'frames' y 'objects', no los dos"));
+            return Err(error(
+                "usar 'steps'/'snapshots' o 'frames' y 'objects', no los dos",
+            ));
         }
         let Some(lista) = inst.as_array().filter(|l| !l.is_empty()) else {
-            return Err(error("'snapshots' tiene que ser una lista de instantes, cada uno con 'frames' y 'objects'"));
+            return Err(error("'steps'/'snapshots' tiene que ser una lista de instantes, cada uno con 'frames' y 'objects'"));
         };
         if lista.len() > MAX_VISTAS {
             return Err(error(format!(
@@ -1090,13 +1126,75 @@ pub(super) fn render_con_estilo(
         return Ok(dibujar_vista(c, &vistas[0], top, &op, &d));
     }
     let en_fila = b.get("direction").map(texto).as_deref() == Some("row");
+    let con_flechas = es_steps || vistas.iter().any(|v| v.sentencia.is_some());
     let (mut x, mut y) = (0.0_f64, top);
     let (mut ancho, mut alto) = (0.0_f64, top);
     for (i, v) in vistas.iter().enumerate() {
+        if i > 0 && con_flechas {
+            let etiq_trans = v.sentencia.as_deref().or(v.rotulo.as_deref()).unwrap_or("");
+            if en_fila {
+                let tw = if etiq_trans.is_empty() {
+                    36.0
+                } else {
+                    (c.ancho_texto(etiq_trans, 10.0) + 22.0).max(52.0)
+                };
+                let ym = top + 70.0;
+                c.linea(
+                    x - 4.0,
+                    ym,
+                    x + tw - 8.0,
+                    ym,
+                    "accentPrimary",
+                    1.8,
+                    Some("main"),
+                    "",
+                );
+                if !etiq_trans.is_empty() {
+                    let rw = c.ancho_texto(etiq_trans, 10.0) + 12.0;
+                    let rx = x + (tw - 12.0 - rw) / 2.0;
+                    c.r(rx, ym - 24.0, rw, 18.0, "fillBadge", 1.1, 4.0);
+                    c.t(
+                        rx + rw / 2.0,
+                        ym - 11.5,
+                        etiq_trans,
+                        10.0,
+                        700,
+                        "textMain",
+                        "middle",
+                        MONO,
+                    );
+                }
+                x += tw;
+            } else {
+                let xm = (ancho / 2.0).max(110.0);
+                let y_ini = y - 20.0;
+                let y_fin = y + 14.0;
+                c.linea(xm, y_ini, xm, y_fin, "accentPrimary", 1.8, Some("main"), "");
+                if !etiq_trans.is_empty() {
+                    let rw = c.ancho_texto(etiq_trans, 10.0) + 14.0;
+                    let rx = xm + 12.0;
+                    let ry = (y_ini + y_fin) / 2.0 - 9.0;
+                    c.r(rx, ry, rw, 18.0, "fillBadge", 1.1, 4.0);
+                    c.t(
+                        rx + rw / 2.0,
+                        ry + 12.5,
+                        etiq_trans,
+                        10.0,
+                        700,
+                        "textMain",
+                        "middle",
+                        MONO,
+                    );
+                    ancho = ancho.max(rx + rw + 8.0);
+                }
+                y += 22.0;
+            }
+        }
         let mut sub = sub_lienzo(c);
         let rotulo = v
             .rotulo
             .clone()
+            .or_else(|| v.sentencia.clone())
             .unwrap_or_else(|| format!("Instante {}", i + 1));
         sub.t(0.0, 14.0, &rotulo, 11.5, 700, "textMain", "start", SANS);
         let (w, h) = dibujar_vista(&mut sub, v, 20.0, &op, &d);
@@ -1104,7 +1202,7 @@ pub(super) fn render_con_estilo(
         ancho = ancho.max(x + w);
         alto = alto.max(y + h);
         if en_fila {
-            x += w + 36.0;
+            x += w + if con_flechas { 18.0 } else { 36.0 };
         } else {
             y += h + 26.0;
         }
