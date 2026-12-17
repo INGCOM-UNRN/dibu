@@ -880,3 +880,199 @@
   frames:
     - {name: main, code: "dividir(10, 0)"}
     - {name: dividir, code: "raise ZeroDivisionError", raises: ZeroDivisionError}
+- id: memory-map-process
+  type: memory_map
+  title: "Espacio de direcciones virtuales"
+  variant: process
+  direction: low_to_high
+  segments:
+    - {name: ".text", addr: "0x00400000", perms: "r-x", note: "código"}
+    - {name: "Heap", perms: "rw-", grow: up, note: "malloc"}
+    - {name: "Libre", kind: gap}
+    - {name: "Stack", addr: "0x7fffffff", perms: "rw-", grow: down}
+- id: memory-map-threads
+  type: memory_map
+  title: "Memoria compartida y pilas de hilos"
+  variant: threads
+  threads: ["T1", "T2"]
+- id: heap-allocator-coalesce
+  type: heap_allocator
+  title: "Coalescing de bloques libres"
+  variant: coalesce
+  steps:
+    - label: "Antes de free(B)"
+      blocks:
+        - {id: A, size: 32, state: free, header: "32|0"}
+        - {id: B, size: 64, state: allocated, header: "64|1"}
+        - {id: C, size: 32, state: free, header: "32|0"}
+    - label: "Después de coalescing"
+      blocks:
+        - {id: ABC, size: 128, state: free, header: "128|0", mergedFrom: [A, B, C]}
+- id: heap-allocator-overflow
+  type: heap_allocator
+  title: "Buffer overflow sobre cabecera vecina"
+  variant: overflow
+  blocks:
+    - {id: buf, size: 32, state: allocated, header: "32|1"}
+    - {id: next, size: 64, state: corrupted, header: "??|?"}
+  overflow: {label: "sobrescribe cabecera de next"}
+- id: bitwise-op-or
+  type: bitwise_op
+  title: "Máscara de bits OR"
+  variant: binary_op
+  bits: 8
+  op: "|"
+  operands:
+    - {label: estado, value: "0b00000101"}
+    - {label: mascara, value: "0b00010000", highlight: [4]}
+  result: {label: nuevo, value: "0b00010101", hex: "0x15"}
+- id: bitwise-op-shift-asr
+  type: bitwise_op
+  title: "Desplazamiento aritmético a derecha"
+  variant: shift
+  bits: 8
+  op: ">>"
+  amount: 2
+  arithmetic: true
+  operands: [{label: x, value: "0b10100000"}]
+- id: bitwise-op-bitmask
+  type: bitwise_op
+  title: "Banderas de error (bitmask)"
+  variant: bitmask
+  bits: 8
+  flags:
+    - {bit: 0, name: ERR_IO, set: true}
+    - {bit: 2, name: ERR_EOF, set: true}
+    - {bit: 4, name: ERR_PERM, set: false}
+- id: stream-io-std
+  type: stream_io
+  title: "Flujos estándar y redirecciones"
+  variant: std_streams
+  process: "./filtro"
+  stdin: "datos.txt"
+  stdout: "salida.txt"
+  stderr: "errores.log"
+- id: stream-io-fseek
+  type: stream_io
+  title: "Cursor FILE * con fseek"
+  variant: file_cursor
+  file: "registros.bin"
+  records: ["reg[0]", "reg[1]", "reg[2]", "reg[3]"]
+  recordSize: 16
+  cursor: 2
+  anchors:
+    - {kind: SEEK_SET, index: 0}
+    - {kind: SEEK_CUR, index: 2, label: "ftell() = 32"}
+    - {kind: SEEK_END, index: 4}
+- id: contract-box-hoare
+  type: contract_box
+  title: "Triple de Hoare"
+  variant: hoare
+  pre: "b != 0 && res != NULL"
+  stmt: "dividir(a, b, res)"
+  post: "*res == a / b"
+  roles: {client: "Garantiza pre", provider: "Garantiza post"}
+- id: contract-box-invariante
+  type: contract_box
+  title: "Invariante de lazo"
+  variant: loop_invariant
+  init: "i = 0, s = 0"
+  invariant: "s == sum(a[0..i])"
+  guard: "i < n"
+  body: "s += a[i]; i++"
+  post: "s == sum(a[0..n])"
+- id: contract-box-responsabilidades
+  type: contract_box
+  title: "Obligaciones cliente/proveedor"
+  variant: responsibility
+  pre: "p != NULL"
+  post: "ret == OK"
+- id: concurrency-timeline-condvar
+  type: concurrency_timeline
+  title: "Productor-Consumidor con condvar"
+  variant: condvar
+  threads: ["Consumidor", "Productor"]
+  events:
+    - {t: 0, thread: "Consumidor", op: "lock(m)"}
+    - {t: 1, thread: "Consumidor", op: "cond_wait(cv, m)", state: blocked}
+    - {t: 2, thread: "Productor", op: "cond_signal(cv)", target: "Consumidor"}
+    - {t: 3, thread: "Consumidor", op: "read(dato)", state: critical}
+- id: object-heap-const-fn
+  type: object_heap
+  variant: c
+  title: "Punteros const y puntero a función"
+  frames:
+    - function: main
+      vars:
+        - {name: p, type: "const int * const", ref: X, constPointer: true, constTarget: true}
+        - {name: cb, type: "int (*)(int)", ref: F}
+  objects:
+    - {id: X, type: int, value: 42}
+    - {id: F, type: "int(int)", kind: code_fn, value: "doble"}
+- id: object-heap-argv
+  type: object_heap
+  variant: argv
+  title: "argc y argv"
+  args: ["./prog", "-v", "datos.txt"]
+- id: array-pointer-arith
+  type: array
+  variant: pointer_arith
+  title: "Aritmética de punteros"
+  values: [10, 20, 30]
+  typeSize: 4
+- id: array-c-string-sizeof-garbage
+  type: array
+  variant: c_string
+  title: "strlen vs sizeof con basura"
+  text: "hi"
+  capacity: 5
+  showGarbage: true
+  showSizeof: true
+- id: complexity-asymptotic-bound
+  type: complexity
+  variant: asymptotic_bound
+  title: "Cota asintótica Θ(g(n))"
+  bound: Theta
+  n0: 4
+- id: matrix-multiply
+  type: matrix
+  variant: multiply
+  title: "Multiplicación de matrices"
+  a: [[1, 2], [3, 4]]
+  b: [[5, 6], [7, 8]]
+  highlightRow: 0
+  highlightCol: 1
+- id: matrix-3d-slice
+  type: matrix
+  variant: 3d_slice
+  title: "Matriz 3D por capas"
+  highlightLayer: 1
+- id: struct-bitfield
+  type: struct
+  variant: bitfield
+  title: "Struct bitfield"
+  name: "struct permisos"
+  unitBits: 8
+  fields:
+    - {name: r, bits: 1}
+    - {name: w, bits: 1}
+    - {name: x, bits: 1}
+    - {name: mode, bits: 3}
+- id: code-anatomy-c-decl
+  type: code_anatomy
+  variant: c_decl
+  title: "Regla de la espiral"
+  lang: c
+  code: "int (*f)(int, int);"
+  annotations:
+    - {line: 1, match: "f", label: "identificador", pos: top}
+    - {line: 1, match: "*", label: "puntero a", pos: bottom}
+- id: call-stack-links
+  type: call_stack
+  title: "Pasaje copia vs puntero"
+  frames:
+    - {function: main, vars: [{name: x, value: 5}, {name: y, value: 9}]}
+    - {function: f, params: [{name: a, value: 5}, {name: p, value: "&y"}]}
+  links:
+    - {from: "main.x", to: "f.a", kind: copy}
+    - {from: "f.p", to: "main.y", kind: pointer}

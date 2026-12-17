@@ -1,6 +1,6 @@
 # Manual de dibu
 
-dibu dibuja **89 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
+dibu dibuja **95 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
 
 ## Primeros pasos
 
@@ -23,6 +23,7 @@ dibu dibuja **89 tipos** de diagramas educativos como SVG a partir de bloques YA
 - **[Análisis de algoritmos](estructuras/algoritmos/README.md)**: [`complexity`](estructuras/algoritmos/complexity.md), [`flowchart`](estructuras/algoritmos/flowchart.md), [`cost_table`](estructuras/algoritmos/cost_table.md), [`trace_table`](estructuras/algoritmos/trace_table.md), [`dp_table`](estructuras/algoritmos/dp_table.md), [`dijkstra`](estructuras/algoritmos/dijkstra.md)
 - **[Computabilidad](estructuras/computabilidad/README.md)**: [`turing`](estructuras/computabilidad/turing.md)
 - **[Programación introductoria](estructuras/programacion/README.md)**: [`code_anatomy`](estructuras/programacion/code_anatomy.md), [`expr_eval`](estructuras/programacion/expr_eval.md), [`func_box`](estructuras/programacion/func_box.md), [`sequence_op`](estructuras/programacion/sequence_op.md), [`format_grid`](estructuras/programacion/format_grid.md), [`exception_flow`](estructuras/programacion/exception_flow.md)
+- **[Sistemas, memoria y concurrencia en C](estructuras/sistemas-c/README.md)**: [`memory_map`](estructuras/sistemas-c/memory_map.md), [`heap_allocator`](estructuras/sistemas-c/heap_allocator.md), [`bitwise_op`](estructuras/sistemas-c/bitwise_op.md), [`stream_io`](estructuras/sistemas-c/stream_io.md), [`contract_box`](estructuras/sistemas-c/contract_box.md), [`concurrency_timeline`](estructuras/sistemas-c/concurrency_timeline.md)
 
 ### [Sistemas de computación](computacion/README.md)
 
@@ -69,6 +70,7 @@ dibu dibuja **89 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`array`](estructuras/lineales/array.md) | Arreglo | Estructuras de datos y algoritmos › Estructuras lineales |
 | [`attack_tree`](control/automatizacion/attack_tree.md) | Árbol de Ataque | Control de procesos › Instrumentación, automatización y seguridad |
 | [`avl`](estructuras/arboles/avl.md) | Árbol AVL | Estructuras de datos y algoritmos › Árboles y tablas |
+| [`bitwise_op`](estructuras/sistemas-c/bitwise_op.md) | Operaciones bit a bit | Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C |
 | [`block_diagram`](control/modelado/block_diagram.md) | Diagrama de bloques | Control de procesos › Modelado |
 | [`bode`](control/frecuencia/bode.md) | Diagrama de Bode | Control de procesos › Respuesta en frecuencia |
 | [`born_haber`](quimica/inorganica/born_haber.md) | Ciclo de Born-Haber | Química › Química inorgánica |
@@ -83,6 +85,8 @@ dibu dibuja **89 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`code_anatomy`](estructuras/programacion/code_anatomy.md) | Anatomía de código | Estructuras de datos y algoritmos › Programación introductoria |
 | [`complex`](quimica/inorganica/complex.md) | Complejo de coordinación | Química › Química inorgánica |
 | [`complexity`](estructuras/algoritmos/complexity.md) | Complejidad | Estructuras de datos y algoritmos › Análisis de algoritmos |
+| [`concurrency_timeline`](estructuras/sistemas-c/concurrency_timeline.md) | Cronograma de concurrencia | Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C |
+| [`contract_box`](estructuras/sistemas-c/contract_box.md) | Contratos y Triples de Hoare | Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C |
 | [`convolution`](matematica/senales/convolution.md) | Convolución | Matemática aplicada › Señales y sistemas |
 | [`cost_table`](estructuras/algoritmos/cost_table.md) | Tabla de costos | Estructuras de datos y algoritmos › Análisis de algoritmos |
 | [`cpu_scheduling`](computacion/sistemas-operativos/cpu_scheduling.md) | Planificación de CPU | Sistemas de computación › Sistemas operativos |
@@ -105,6 +109,7 @@ dibu dibuja **89 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`grafcet`](control/automatizacion/grafcet.md) | GRAFCET | Control de procesos › Instrumentación, automatización y seguridad |
 | [`hash_table`](estructuras/arboles/hash_table.md) | Tabla de hash | Estructuras de datos y algoritmos › Árboles y tablas |
 | [`heap`](estructuras/arboles/heap.md) | Montículo (heap) | Estructuras de datos y algoritmos › Árboles y tablas |
+| [`heap_allocator`](estructuras/sistemas-c/heap_allocator.md) | Asignador del heap | Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C |
 | [`heating_curve`](quimica/termodinamica/heating_curve.md) | Curva de calentamiento | Química › Termodinámica |
 | [`ics_zone`](control/automatizacion/ics_zone.md) | Segmentación Purdue / IEC 62443 | Control de procesos › Instrumentación, automatización y seguridad |
 | [`ieee754`](computacion/arquitectura/ieee754.md) | IEEE 754 | Sistemas de computación › Arquitectura de computadoras |
@@ -117,6 +122,7 @@ dibu dibuja **89 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`logic_circuit`](computacion/digital/logic_circuit.md) | Circuito lógico | Sistemas de computación › Sistemas digitales |
 | [`loop_diagram`](control/automatizacion/loop_diagram.md) | Diagrama de Lazo | Control de procesos › Instrumentación, automatización y seguridad |
 | [`matrix`](estructuras/lineales/matrix.md) | Matriz | Estructuras de datos y algoritmos › Estructuras lineales |
+| [`memory_map`](estructuras/sistemas-c/memory_map.md) | Mapa de segmentos del proceso | Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C |
 | [`molecule`](quimica/estructura/molecule.md) | Molécula | Química › Estructura y enlace |
 | [`newman`](quimica/organica/newman.md) | Proyección de Newman | Química › Química orgánica |
 | [`number_line`](matematica/recta/number_line.md) | Recta numérica | Matemática aplicada › Recta real, geometría y vectores |
@@ -141,6 +147,7 @@ dibu dibuja **89 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`speciation`](quimica/equilibrio/speciation.md) | Especiación | Química › Equilibrio y análisis |
 | [`spectrum`](quimica/equilibrio/spectrum.md) | Espectro | Química › Equilibrio y análisis |
 | [`stack`](estructuras/lineales/stack.md) | Pila | Estructuras de datos y algoritmos › Estructuras lineales |
+| [`stream_io`](estructuras/sistemas-c/stream_io.md) | Flujos estándar y cursor FILE * | Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C |
 | [`struct`](estructuras/memoria/struct.md) | Struct | Estructuras de datos y algoritmos › Memoria, tipos y recursión |
 | [`subnetting`](computacion/redes/subnetting.md) | Subnetting | Sistemas de computación › Redes |
 | [`time_response`](control/respuesta/time_response.md) | Respuesta temporal | Control de procesos › Respuesta temporal |

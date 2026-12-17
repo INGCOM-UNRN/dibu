@@ -2,9 +2,9 @@
 
 # Referencia de los tipos de dibu
 
-Los 89 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
+Los 95 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
 
-- **Estructuras de datos y algoritmos**: [`array`](#array), [`matrix`](#matrix), [`linked_list`](#linked_list), [`stack`](#stack), [`queue`](#queue), [`call_stack`](#call_stack), [`call_tree`](#call_tree), [`scopes`](#scopes), [`struct`](#struct), [`byte_layout`](#byte_layout), [`object_heap`](#object_heap), [`adt`](#adt), [`tree`](#tree), [`heap`](#heap), [`avl`](#avl), [`bplus_tree`](#bplus_tree), [`hash_table`](#hash_table), [`complexity`](#complexity), [`flowchart`](#flowchart), [`cost_table`](#cost_table), [`trace_table`](#trace_table), [`dp_table`](#dp_table), [`dijkstra`](#dijkstra), [`turing`](#turing), [`code_anatomy`](#code_anatomy), [`expr_eval`](#expr_eval), [`func_box`](#func_box), [`sequence_op`](#sequence_op), [`format_grid`](#format_grid), [`exception_flow`](#exception_flow)
+- **Estructuras de datos y algoritmos**: [`array`](#array), [`matrix`](#matrix), [`linked_list`](#linked_list), [`stack`](#stack), [`queue`](#queue), [`call_stack`](#call_stack), [`call_tree`](#call_tree), [`scopes`](#scopes), [`struct`](#struct), [`byte_layout`](#byte_layout), [`object_heap`](#object_heap), [`adt`](#adt), [`tree`](#tree), [`heap`](#heap), [`avl`](#avl), [`bplus_tree`](#bplus_tree), [`hash_table`](#hash_table), [`complexity`](#complexity), [`flowchart`](#flowchart), [`cost_table`](#cost_table), [`trace_table`](#trace_table), [`dp_table`](#dp_table), [`dijkstra`](#dijkstra), [`turing`](#turing), [`code_anatomy`](#code_anatomy), [`expr_eval`](#expr_eval), [`func_box`](#func_box), [`sequence_op`](#sequence_op), [`format_grid`](#format_grid), [`exception_flow`](#exception_flow), [`memory_map`](#memory_map), [`heap_allocator`](#heap_allocator), [`bitwise_op`](#bitwise_op), [`stream_io`](#stream_io), [`contract_box`](#contract_box), [`concurrency_timeline`](#concurrency_timeline)
 - **Sistemas de computación**: [`truth_table`](#truth_table), [`karnaugh`](#karnaugh), [`logic_circuit`](#logic_circuit), [`pipeline`](#pipeline), [`ieee754`](#ieee754), [`cache`](#cache), [`cpu_scheduling`](#cpu_scheduling), [`page_table`](#page_table), [`page_replacement`](#page_replacement), [`subnetting`](#subnetting), [`transaction_schedule`](#transaction_schedule)
 - **Control de procesos**: [`block_diagram`](#block_diagram), [`time_response`](#time_response), [`bode`](#bode), [`nyquist`](#nyquist), [`pole_zero`](#pole_zero), [`root_locus`](#root_locus), [`instrumentation`](#instrumentation), [`ladder`](#ladder), [`grafcet`](#grafcet), [`cause_effect`](#cause_effect), [`loop_diagram`](#loop_diagram), [`single_line`](#single_line), [`fault_tree`](#fault_tree), [`attack_tree`](#attack_tree), [`ics_zone`](#ics_zone)
 - **Química**: [`molecule`](#molecule), [`vsepr`](#vsepr), [`orbitals`](#orbitals), [`unit_cell`](#unit_cell), [`reaction`](#reaction), [`energy_profile`](#energy_profile), [`kinetics`](#kinetics), [`phase_diagram`](#phase_diagram), [`heating_curve`](#heating_curve), [`titration`](#titration), [`speciation`](#speciation), [`spectrum`](#spectrum), [`galvanic_cell`](#galvanic_cell), [`latimer`](#latimer), [`frost`](#frost), [`newman`](#newman), [`chair`](#chair), [`fischer`](#fischer), [`crystal_field`](#crystal_field), [`complex`](#complex), [`born_haber`](#born_haber)
@@ -47,8 +47,8 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `typeSize` | número |  | Tamaño de cada elemento en bytes (por omisión 4, un `int`). |
 | `blankValues` | sí/no |  | Deja los valores en blanco, para completar. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco, para calcularlas. |
-| `variant` | texto | `c_string`, `python_sequence` | Variante, ver arriba. |
-| `text` |  |  | En `c_string`, la cadena (ASCII); se le agrega el terminador si entra en `capacity`. |
+| `variant` | texto | `c_string`, `python_sequence`, `pointer_arith` | Variante, ver arriba. |
+| `text` | texto |  | En `c_string`, la cadena (ASCII); se le agrega el terminador si entra en `capacity`. |
 | `bytes` | lista |  | En `c_string`, los bytes uno por uno: un carácter (`'a'`), `'\0'` o `0` (el terminador), `'\n'`, un número de 0 a 255, o `null` (una posición sin dato declarado). |
 | `blank` | lista |  | En `c_string`, los índices de las celdas que se dejan en blanco, para completar. |
 | `blankLength` | sí/no |  | En `c_string`, deja en blanco la longitud (`strlen`) y las bandas que la delatan. |
@@ -59,6 +59,9 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `slice` | objeto |  | Un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. En `python_sequence` o arreglo estándar resalta las celdas elegidas y dibuja arcos direccionales cuando `step != 1`. |
 | `dualIndices` | sí/no |  | Muestra índices positivos arriba (`0..n-1`) y negativos abajo (`-n..-1`). |
 | `cursor` | objeto |  | Cursor de iteración `{index, label}` o `{before, after, removed, label}` para ilustrar `for x in lista` y mutaciones al iterar. |
+| `basePtr` | texto |  | En `pointer_arith`, nombre del puntero base (por omisión `p`). |
+| `showGarbage` | sí/no |  | En `c_string`, muestra `?` (basura) en las celdas no inicializadas. |
+| `showSizeof` | sí/no |  | En `c_string`, agrega una llave inferior con `sizeof(nombre) = capacity`. |
 
 **Modo ejercicio:** En `python_sequence`, `slice` con `blankSelection: true` deja el corte para resolver: se ve la
 expresión (`a[-4:-1:2]`) y un casillero para el resultado. Campos: `blankValues`, `blankAddrs`, `blank`, `blankLength`.
@@ -167,6 +170,29 @@ slice: { start: 3, stop: null, step: -2 }
 cursor: { before: 1, after: 2, removed: 1, label: "for x" }
 ```
 
+Ejemplo: Aritmética de punteros (+ i * sizeof(int))
+
+```yaml
+type: array
+variant: pointer_arith
+title: "Aritmética de punteros (+ i * sizeof(int))"
+values: [10, 20, 30, 40]
+typeSize: 4
+basePtr: p
+```
+
+Ejemplo: strlen vs sizeof y celdas sin inicializar
+
+```yaml
+type: array
+variant: c_string
+title: "strlen vs sizeof y celdas sin inicializar"
+text: "hi"
+capacity: 6
+showGarbage: true
+showSizeof: true
+```
+
 - Para un arreglo de dos dimensiones, ver [`matrix`](#matrix).
 - En `python_sequence` no hay direcciones de memoria; hasta 16 elementos. En `c_string`, hasta 24 bytes.
 
@@ -200,7 +226,7 @@ ocupa cada fila y la cuenta de cada celda elegida; la de Java, un arreglo de arr
 | `values` | lista |  | Lista de filas (o lista plana junto con `cols`). En la dinámica, `null` es una fila que es NULL; en la de Java, una referencia `null`, y `[]` una fila de largo cero. |
 | `rows` | número |  | Cantidad de filas, si no salen de `values` (de 1 a 10). |
 | `cols` | número |  | Cantidad de columnas (de 1 a 10). |
-| `variant` | texto | `static`, `dynamic`, `jagged`, `flat`, `mapping`, `row_pointers`, `java` | Variante, ver arriba. |
+| `variant` | texto | `static`, `dynamic`, `jagged`, `flat`, `mapping`, `row_pointers`, `java`, `multiply`, `3d_slice` | Variante, ver arriba. |
 | `name` | texto |  | Nombre de la variable (por omisión `m`). |
 | `elementType` | texto |  | Tipo de los elementos, para la declaración (por omisión `int`). |
 | `typeSize` | número |  | Tamaño de cada elemento en bytes. |
@@ -232,6 +258,12 @@ ocupa cada fila y la cuenta de cada celda elegida; la de Java, un arreglo de arr
 | `showLogical` | sí/no |  | En la plana, agrega la matriz como la piensa el programa. |
 | `zones` | sí/no |  | Enmarca el stack y el heap; `true` usa esos títulos, o `{stack, heap}` con títulos propios. |
 | `owner` | objeto |  | Una estructura dueña de la matriz en lugar del puntero: `name`, `type` y `fields` (`"filas -> rows"`, `"largos -> lengths"`). |
+| `a` | lista |  | En `multiply`, la matriz izquierda A (`m×k`). |
+| `b` | lista |  | En `multiply`, la matriz derecha B (`k×n`). |
+| `highlightRow` | número |  | En `multiply`, la fila resaltada de A (por omisión 0). |
+| `highlightCol` | número |  | En `multiply`, la columna resaltada de B (por omisión 0). |
+| `layers` | lista |  | En `3d_slice`, lista de capas 2D (`m[Z][Y][X]`). |
+| `highlightLayer` | número |  | En `3d_slice`, índice de la capa resaltada. |
 
 **Modo ejercicio:** Campos: `blankValues`, `blankAddrs`, `blankPointers`, `blankLengths`, `blankMapping`.
 
@@ -358,6 +390,30 @@ name: vacia
 values: []
 blankLengths: true
 inkSaver: false
+```
+
+Ejemplo: Multiplicación de matrices A × B = C
+
+```yaml
+type: matrix
+variant: multiply
+title: "Multiplicación de matrices A × B = C"
+a: [[1, 2, 3], [4, 5, 6]]
+b: [[7, 8], [9, 10], [11, 12]]
+highlightRow: 0
+highlightCol: 1
+```
+
+Ejemplo: Matriz tridimensional por capas
+
+```yaml
+type: matrix
+variant: 3d_slice
+title: "Matriz tridimensional por capas"
+layers:
+  - [[1, 2], [3, 4]]
+  - [[5, 6], [7, 8]]
+highlightLayer: 1
 ```
 
 - El máximo es 10 filas por 10 columnas; en la plana, en el mapeo y en `row_pointers`, 24 celdas.
@@ -559,6 +615,7 @@ de retornar y se dibuja punteado.
 | `showTypes` | sí/no |  | Muestra el tipo de cada variable. |
 | `blankValues` | sí/no |  | Deja los valores en blanco. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco. |
+| `links` | lista |  | Flechas tipadas entre marcos `[{from, to, kind, label}]` (`kind`: `copy` punteada, `pointer` sólida o `return`). |
 
 **Modo ejercicio:** Campos: `blankValues`, `blankAddrs`.
 
@@ -600,6 +657,19 @@ steps:
       - {function: fact, params: {n: 2}}
       - {function: fact, params: {n: 1}, returns: 1, popped: true}
 inkSaver: false
+```
+
+Ejemplo: Pasaje por valor (copia) vs puntero
+
+```yaml
+type: call_stack
+title: "Pasaje por valor (copia) vs puntero"
+frames:
+  - { function: main, vars: [{ name: x, value: 5 }, { name: y, value: 9 }] }
+  - { function: modificar, params: [{ name: a, value: 5 }, { name: p, value: "&y" }] }
+links:
+  - { from: "main.x", to: "modificar.a", kind: copy }
+  - { from: "modificar.p", to: "main.y", kind: pointer }
 ```
 
 - Hasta 10 marcos.
@@ -924,7 +994,7 @@ puntero y el `.c` con los campos. Con `union`, los miembros superpuestos desde e
 | `fields` | lista |  | Los campos: `"char nombre[8]"`, `"int edad = 30"` o `{name, type, value, size, align, blank}` (hasta 16). `size` y `align` sirven para un tipo que dibu no conoce, como un struct anidado. |
 | `name` | texto |  | Nombre del struct (`struct persona`). |
 | `typedef` | texto |  | Nombre del `typedef`. |
-| `variant` | texto | `layout`, `opaque`, `union` | Variante, ver arriba. |
+| `variant` | texto | `layout`, `opaque`, `union`, `bitfield` | Variante, ver arriba. |
 | `packed` | sí/no |  | Sin relleno, como `__attribute__((packed))`. |
 | `showAddresses` | sí/no |  | Muestra la dirección de cada campo. |
 | `baseAddr` | número |  | Dirección del comienzo del struct. |
@@ -945,6 +1015,7 @@ puntero y el `.c` con los campos. Con `union`, los miembros superpuestos desde e
 | `compareStruct` | sí/no |  | En `union`, compara con el `sizeof` de una struct con los mismos campos. |
 | `blankLayout` | sí/no |  | En `union`, deja en blanco los tamaños, los offsets y el `sizeof`. |
 | `blankTag` | sí/no |  | En `union`, deja en blanco el valor del discriminante y qué miembro está activo. |
+| `unitBits` | número | por defecto `32` | En `bitfield`, ancho de la palabra en bits (8, 16 o 32; por omisión 32). |
 
 **Modo ejercicio:** Campos: `blankValues`, `blankOffsets`, `blankSizes`, `blankPadding`, `blankSizeof`, `blankLayout`, `blankTag`.
 
@@ -1009,6 +1080,21 @@ title: "Partícula en un arreglo de structs (AoS)"
 name: struct particula
 fields: ["float x", "float y", "float z", "float m"]
 summary: ["Recorrer sólo x lee 4 de cada 16 bytes", "el resto de la línea de caché se desperdicia"]
+```
+
+Ejemplo: Bit-fields en C (8 bits)
+
+```yaml
+type: struct
+variant: bitfield
+title: "Bit-fields en C (8 bits)"
+name: "struct permisos"
+unitBits: 8
+fields:
+  - { name: r, bits: 1 }
+  - { name: w, bits: 1 }
+  - { name: x, bits: 1 }
+  - { name: mode, bits: 3 }
 ```
 
 <a id="byte_layout"></a>
@@ -1118,6 +1204,7 @@ la vida terminada.
 | `objects` | lista |  | Los objetos del heap. Cada uno con `id`, `type` y uno de `fields` (como las variables), `elements` (las celdas de un arreglo: valores sueltos, `{value}` o `{ref}`) o `value` (el contenido, como un `String`). `group` los agrupa, como el String Pool. |
 | `snapshots` | lista |  | Varios instantes (hasta 6), cada uno con `label`, `frames` y `objects`. Un mismo ID en dos instantes es el mismo objeto. |
 | `steps` | lista |  | Alias secuencial de `snapshots`: conecta cada estado de memoria con una flecha rotulada con `statement` (o `label`). En objetos de Python, los tipos inmutables (`int`, `float`, `str`, `bool`, `tuple`) muestran borde doble y candado (también configurable con `immutable: true`). |
+| `args` | lista |  | En `variant: argv`, lista de argumentos de línea de comandos (`["./prog", "-v", "datos.txt"]`) para generar automáticamente `argc`, `argv` terminado en `NULL` y sus cadenas. |
 | `direction` |  |  | Con `snapshots`, `column` (por omisión) los apila y `row` los pone lado a lado. |
 | `variant` | texto |  | `java` (por omisión), `python` o `c`. En Python, los nombres se agrupan por ámbito (`<módulo>`, las funciones activas), una referencia nula es `None` (un valor rotulado, no una flecha sin destino) y los valores se escriben como en Python (`'texto'`, `True`). En C, ver abajo. |
 | `zones` |  |  | Los títulos del stack y del heap (`{stack, heap}`); `false` quita los recuadros. |
@@ -1400,6 +1487,15 @@ steps:
     objects:
       - { id: L1, type: list, elements: [1, 2] }
       - { id: N1, type: int, value: 10 }
+```
+
+Ejemplo: Estructura de argc y argv en C
+
+```yaml
+type: object_heap
+variant: argv
+title: "Estructura de argc y argv en C"
+args: ["./prog", "-v", "datos.txt"]
 ```
 
 - En C: Una variable con `id` es un destino: `{name: pp, type: "int **", ref: q}` apunta a la variable `q` del llamador, para un parámetro `T **`.
@@ -1687,7 +1783,7 @@ clases de complejidad.
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `curves` | lista |  | Las curvas: `1`, `log n`, `sqrt n`, `n`, `n log n`, `n^2`, `n^3`, `2^n`, `n!` (también como `O(n²)`), o `{label, points}` para mediciones. |
-| `variant` | texto | `growth`, `classes` | Variante, ver arriba. |
+| `variant` | texto | `growth`, `classes`, `asymptotic_bound` | Variante, ver arriba. |
 | `maxN` | número |  | El n máximo del eje horizontal. |
 | `maxY` | número |  | El máximo del eje vertical; las curvas que se salen se cortan. |
 | `xLabel` | texto |  | Rótulo del eje horizontal. |
@@ -1696,6 +1792,12 @@ clases de complejidad.
 | `classes` | lista |  | En `classes`, la jerarquía, de la más chica a la más grande (por omisión los órdenes comunes; también `[P, NP, EXPTIME]`). |
 | `items` | objeto |  | En `classes`, ejemplos dentro de cada clase: `{"O(n)": [búsqueda lineal]}`. |
 | `blankClasses` | sí/no |  | Deja en blanco los nombres de las clases. |
+| `bound` | texto | `O`, `Theta`, `Omega` | En `asymptotic_bound`: `O`, `Theta` (por omisión) u `Omega`. |
+| `n0` | número |  | En `asymptotic_bound`: umbral vertical `n₀`. |
+| `c1` | número |  | En `asymptotic_bound`: constante inferior `c₁`. |
+| `c2` | número |  | En `asymptotic_bound`: constante superior `c₂`. |
+| `fLabel` | texto |  | En `asymptotic_bound`: rótulo de `f(n)`. |
+| `gLabel` | texto |  | En `asymptotic_bound`: rótulo de `g(n)`. |
 
 **Modo ejercicio:** Campos: `blankLabels`, `blankClasses`.
 
@@ -1721,6 +1823,20 @@ classes: ["P", "NP"]
 items:
   P: ["ordenar"]
 inkSaver: false
+```
+
+Ejemplo: Definición de cota ajustada Θ(g(n))
+
+```yaml
+type: complexity
+variant: asymptotic_bound
+title: "Definición de cota ajustada Θ(g(n))"
+bound: Theta
+n0: 4
+c1: 0.55
+c2: 1.55
+fLabel: "f(n)"
+gLabel: "g(n)"
 ```
 
 <a id="flowchart"></a>
@@ -2174,6 +2290,7 @@ indentación opcionales (`showIndent: true`).
 
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
+| `variant` | texto | `c_decl` | Con `c_decl`, numera las anotaciones en orden (`1.`, `2.`, …) para la regla de la espiral en declaraciones de C. |
 | `code` | texto |  | El fragmento de código (cadena multilínea o lista de líneas). |
 | `lang` | texto |  | Lenguaje mostrado como insignia en la esquina superior derecha (`python`, `c`, `java`). |
 | `showIndent` | sí/no |  | Dibuja guías verticales punteadas por nivel de indentación. |
@@ -2201,6 +2318,21 @@ annotations:
   - { line: 1, match: "nombre", label: "Parámetro posicional", pos: bottom }
   - { line: 1, match: 'saludo="Hola"', label: "Parámetro por defecto", pos: bottom }
   - { line: 3, match: "return mensaje", label: "Valor de retorno", pos: right }
+```
+
+Ejemplo: Regla de la espiral en C
+
+```yaml
+type: code_anatomy
+variant: c_decl
+title: "Regla de la espiral en C"
+lang: c
+code: "int (*f)(int, int);"
+annotations:
+  - { line: 1, match: "f", label: "identificador", pos: top }
+  - { line: 1, match: "*", label: "puntero a", pos: bottom }
+  - { line: 1, match: "(int, int)", label: "función(int, int)", pos: top }
+  - { line: 1, match: "int", label: "retorna int", pos: bottom }
 ```
 
 <a id="expr_eval"></a>
@@ -2363,6 +2495,238 @@ frames:
   - { name: main, code: "except ValueError:", catches: ValueError }
   - { name: procesar_datos, code: "return calcular(x)" }
   - { name: calcular, code: "raise ValueError('negativo')", raises: ValueError }
+```
+
+<a id="memory_map"></a>
+
+## `memory_map`: Mapa de segmentos del proceso
+
+*Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C.* Espacio de direcciones virtuales con segmentos, permisos, dirección de crecimiento y variante multihilo.
+
+Dibuja el espacio de direcciones virtuales de un proceso C (`.text`, `.rodata`, `.data`, `.bss`,
+`Heap`, espacio libre y `Stack`) con sus direcciones, permisos (`r-x`, `rw-`) y flechas de
+crecimiento (`up`/`down`). Con `variant: threads`, agrega pilas privadas y TLS por hilo.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `variant` | texto | `process`, `threads` · por defecto `process` | `process` (por omisión) o `threads`. |
+| `direction` | texto | `low_to_high`, `high_to_low` · por defecto `low_to_high` | `low_to_high` (direcciones bajas abajo, por omisión) o `high_to_low`. |
+| `segments` | lista |  | Lista de segmentos `{name, addr, perms, grow, note, kind}` (`kind: gap` dibuja espacio libre punteado). |
+| `threads` | lista |  | En `variant: threads`, lista de nombres de hilos. |
+| `blank` | sí/no |  | Oculta nombres, permisos y notas de los segmentos. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Espacio de direcciones virtuales de un proceso C
+
+```yaml
+type: memory_map
+title: "Espacio de direcciones virtuales de un proceso C"
+variant: process
+direction: low_to_high
+segments:
+  - { name: ".text", addr: "0x00400000", perms: "r-x", note: "código máquina" }
+  - { name: ".rodata", addr: "0x00600000", perms: "r--", note: "literales" }
+  - { name: ".data", addr: "0x00601000", perms: "rw-", note: "globales" }
+  - { name: "Heap", perms: "rw-", grow: up, note: "malloc / free" }
+  - { name: "Libre", kind: gap }
+  - { name: "Stack", addr: "0x7fffffff", perms: "rw-", grow: down, note: "frames locales" }
+```
+
+<a id="heap_allocator"></a>
+
+## `heap_allocator`: Asignador del heap
+
+*Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C.* Bloques contiguos del heap con cabeceras, fragmentación, coalescing y desbordamientos.
+
+Representa una franja física contigua de bloques del heap con su cabecera de metadatos
+(`size|flag`), estado (`free`, `allocated`, `corrupted`), fusión de bloques libres
+(`variant: coalesce` con `steps`) y escritura fuera de límites (`variant: overflow`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `variant` | texto | `blocks`, `coalesce`, `overflow` · por defecto `blocks` | `blocks` (por omisión), `coalesce` u `overflow`. |
+| `blocks` | lista |  | Lista de bloques `{id, size, state, header, label, mergedFrom}`. |
+| `steps` | lista |  | Lista de estados `{label, blocks}` para mostrar antes y después (coalescing). |
+| `overflow` | objeto |  | En `variant: overflow`, `{label}` dibuja la invasión roja sobre bloques vecinos. |
+| `blank` | sí/no |  | Deja en blanco cabeceras y contenido de los bloques. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Coalescing de bloques libres adyacentes
+
+```yaml
+type: heap_allocator
+title: "Coalescing de bloques libres adyacentes"
+variant: coalesce
+steps:
+  - label: "Antes de free(B)"
+    blocks:
+      - { id: A, size: 32, state: free, header: "32|0" }
+      - { id: B, size: 64, state: allocated, header: "64|1", label: "bloque a liberar" }
+      - { id: C, size: 32, state: free, header: "32|0" }
+  - label: "Después de free(B) + coalescing"
+    blocks:
+      - { id: ABC, size: 128, state: free, header: "128|0", mergedFrom: [A, B, C] }
+```
+
+<a id="bitwise_op"></a>
+
+## `bitwise_op`: Operaciones bit a bit
+
+*Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C.* Alineación bit a bit de operandos (`&`, `|`, `^`, `~`), desplazamientos (`<<`, `>>`) y bitmasks.
+
+Alinea operandos en binario bit por bit con el resultado calculado automáticamente (en binario
+y hexadecimal). Soporta desplazamientos lógicos y aritméticos (`variant: shift`) y mapas de
+banderas nombradas por posición de bit (`variant: bitmask`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `variant` | texto | `binary_op`, `shift`, `bitmask` · por defecto `binary_op` | `binary_op` (por omisión), `shift` o `bitmask`. |
+| `bits` | número | por defecto `8` | Cantidad de bits (4 a 32; por omisión 8). |
+| `op` | texto | `&`, `|`, `^`, `~`, `<<`, `>>` | Operador: `&`, `\|`, `^`, `~`, `<<` o `>>`. |
+| `operands` | lista |  | Lista de operandos `{label, value, highlight, note}` (`value` acepta `0b…`, `0x…` o decimal). |
+| `result` | objeto |  | Resultado opcional `{label, value, hex, note}` (se calcula automáticamente si se omite). |
+| `amount` | número |  | En `shift`, cantidad de posiciones a desplazar. |
+| `arithmetic` | sí/no |  | En `shift` con `>>`, conserva el bit de signo (desplazamiento aritmético). |
+| `shift` |  |  | Objeto opcional `{amount, arithmetic}` como alternativa a los campos planos. |
+| `flags` | lista |  | En `bitmask`, lista de banderas `{bit, name, set}`. |
+| `blank` | sí/no |  | Deja en blanco los bits del resultado. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Activación de flags de error con máscara (OR)
+
+```yaml
+type: bitwise_op
+title: "Activación de flags de error con máscara (OR)"
+variant: binary_op
+bits: 8
+op: "|"
+operands:
+  - { label: estado, value: "0b00000101", note: "ERR_IO | ERR_EOF" }
+  - { label: mascara, value: "0b00010000", highlight: [4], note: "ERR_PERM (1 << 4)" }
+result: { label: nuevo, value: "0b00010101", hex: "0x15" }
+```
+
+<a id="stream_io"></a>
+
+## `stream_io`: Flujos estándar y cursor FILE *
+
+*Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C.* Descriptores `stdin`/`stdout`/`stderr`, redirecciones y posicionamiento con `fseek`/`ftell`.
+
+Con `variant: std_streams`, muestra los canales `0: stdin`, `1: stdout` y `2: stderr` de un
+proceso y sus redirecciones. Con `variant: file_cursor`, dibuja el buffer opcional, los
+registros/bytes en disco con offsets, el cursor actual y las anclas `SEEK_SET`, `SEEK_CUR` y
+`SEEK_END`.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `variant` | texto | `std_streams`, `file_cursor` | `std_streams` o `file_cursor`. |
+| `process` | texto |  | En `std_streams`, nombre del proceso. |
+| `stdin` | texto |  | En `std_streams`, origen de `stdin`. |
+| `stdout` | texto |  | En `std_streams`, destino de `stdout`. |
+| `stderr` | texto |  | En `std_streams`, destino de `stderr`. |
+| `file` | texto |  | En `file_cursor`, nombre del archivo. |
+| `records` | lista |  | En `file_cursor`, lista de registros o bloques. |
+| `recordSize` | número | por defecto `16` | En `file_cursor`, tamaño en bytes de cada registro (por omisión 16). |
+| `cursor` | número |  | En `file_cursor`, índice actual del cursor. |
+| `buffer` | texto |  | En `file_cursor`, contenido opcional del buffer en RAM. |
+| `anchors` | lista |  | En `file_cursor`, anclas `[{kind, index, label}]` (`SEEK_SET`, `SEEK_CUR`, `SEEK_END`). |
+| `blank` | sí/no |  | Oculta etiquetas de destino o desplazamiento del cursor. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Posicionamiento aleatorio con fseek
+
+```yaml
+type: stream_io
+title: "Posicionamiento aleatorio con fseek"
+variant: file_cursor
+file: "registros.bin"
+records: ["reg[0]", "reg[1]", "reg[2]", "reg[3]"]
+recordSize: 16
+cursor: 2
+anchors:
+  - { kind: SEEK_SET, index: 0 }
+  - { kind: SEEK_CUR, index: 2, label: "ftell() = 32" }
+  - { kind: SEEK_END, index: 4 }
+```
+
+<a id="contract_box"></a>
+
+## `contract_box`: Contratos y Triples de Hoare
+
+*Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C.* Diseño por contrato, triples `{P} S {Q}`, preservación de invariantes de lazo y obligaciones cliente/proveedor.
+
+Diagrama contratos formales en tres variantes: triple de Hoare (`hoare`), ciclo completo de un
+invariante de lazo (`loop_invariant`) y tabla de obligaciones/beneficios cliente vs proveedor
+(`responsibility`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `variant` | texto | `hoare`, `loop_invariant`, `responsibility` · por defecto `hoare` | `hoare` (por omisión), `loop_invariant` o `responsibility`. |
+| `pre` | texto |  | Precondición `{P}`. |
+| `stmt` | texto |  | Sentencia u operación `S`. |
+| `code` |  |  | Alias de `stmt`. |
+| `post` | texto |  | Postcondición `{Q}`. |
+| `roles` | objeto |  | En `hoare`, `{client, provider}` con las obligaciones al pie. |
+| `init` | texto |  | En `loop_invariant`, inicialización antes del lazo. |
+| `invariant` | texto |  | En `loop_invariant`, el invariante `{I}`. |
+| `guard` | texto |  | En `loop_invariant`, la guarda `B`. |
+| `body` | texto |  | En `loop_invariant`, el cuerpo del lazo. |
+| `blank` | sí/no |  | Oculta la postcondición, el invariante o las celdas de obligaciones. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Triple de Hoare para división segura
+
+```yaml
+type: contract_box
+title: "Triple de Hoare para división segura"
+variant: hoare
+pre: "b != 0 && res != NULL"
+stmt: "dividir(a, b, res)"
+post: "*res == a / b && ret == OK"
+roles:
+  client: "Garantiza precondición"
+  provider: "Garantiza postcondición"
+```
+
+<a id="concurrency_timeline"></a>
+
+## `concurrency_timeline`: Cronograma de concurrencia
+
+*Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C.* Carriles de hilos, secciones críticas, bloqueos en condvar, barreras y data races.
+
+Muestra la ejecución concurrente de varios hilos en el tiempo (`t0..tN`), distinguiendo
+secciones críticas, esperas bloqueadas, condiciones de carrera (`race`), barreras y flechas de
+señalización entre hilos (`target`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `variant` | texto | `race`, `mutex`, `condvar`, `barrier`, `rwlock` · por defecto `mutex` | `race`, `mutex` (por omisión), `condvar`, `barrier` o `rwlock`. |
+| `threads` | lista |  | Lista de nombres de hilos (hasta 6). |
+| `events` | lista |  | Lista de eventos `{t, thread, op, state, target, note}` (`state`: `normal`, `critical`, `blocked`, `race`, `barrier`). |
+| `blank` | sí/no |  | Oculta notas de los eventos. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Productor-Consumidor con mutex y condvar
+
+```yaml
+type: concurrency_timeline
+title: "Productor-Consumidor con mutex y condvar"
+variant: condvar
+threads: ["Consumidor", "Productor"]
+events:
+  - { t: 0, thread: "Consumidor", op: "lock(m)" }
+  - { t: 1, thread: "Consumidor", op: "cond_wait(cv, m)", state: blocked, note: "libera m" }
+  - { t: 2, thread: "Productor", op: "lock(m)" }
+  - { t: 3, thread: "Productor", op: "push(dato)" }
+  - { t: 4, thread: "Productor", op: "cond_signal(cv)", target: "Consumidor" }
+  - { t: 5, thread: "Productor", op: "unlock(m)" }
+  - { t: 6, thread: "Consumidor", op: "read(dato)", state: critical, note: "readquiere m" }
 ```
 
 <a id="truth_table"></a>

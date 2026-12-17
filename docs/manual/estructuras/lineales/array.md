@@ -40,8 +40,8 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `typeSize` | número |  | Tamaño de cada elemento en bytes (por omisión 4, un `int`). |
 | `blankValues` | sí/no |  | Deja los valores en blanco, para completar. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco, para calcularlas. |
-| `variant` | texto | `c_string`, `python_sequence` | Variante, ver arriba. |
-| `text` |  |  | En `c_string`, la cadena (ASCII); se le agrega el terminador si entra en `capacity`. |
+| `variant` | texto | `c_string`, `python_sequence`, `pointer_arith` | Variante, ver arriba. |
+| `text` | texto |  | En `c_string`, la cadena (ASCII); se le agrega el terminador si entra en `capacity`. |
 | `bytes` | lista |  | En `c_string`, los bytes uno por uno: un carácter (`'a'`), `'\0'` o `0` (el terminador), `'\n'`, un número de 0 a 255, o `null` (una posición sin dato declarado). |
 | `blank` | lista |  | En `c_string`, los índices de las celdas que se dejan en blanco, para completar. |
 | `blankLength` | sí/no |  | En `c_string`, deja en blanco la longitud (`strlen`) y las bandas que la delatan. |
@@ -52,6 +52,9 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `slice` | objeto |  | Un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. En `python_sequence` o arreglo estándar resalta las celdas elegidas y dibuja arcos direccionales cuando `step != 1`. |
 | `dualIndices` | sí/no |  | Muestra índices positivos arriba (`0..n-1`) y negativos abajo (`-n..-1`). |
 | `cursor` | objeto |  | Cursor de iteración `{index, label}` o `{before, after, removed, label}` para ilustrar `for x in lista` y mutaciones al iterar. |
+| `basePtr` | texto |  | En `pointer_arith`, nombre del puntero base (por omisión `p`). |
+| `showGarbage` | sí/no |  | En `c_string`, muestra `?` (basura) en las celdas no inicializadas. |
+| `showSizeof` | sí/no |  | En `c_string`, agrega una llave inferior con `sizeof(nombre) = capacity`. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -203,6 +206,37 @@ cursor: { before: 1, after: 2, removed: 1, label: "for x" }
 [![Índices duales, slice con paso negativo y cursor](img/ks_cs_array_dual_slice_cursor.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdGl0bGU6ICLDjW5kaWNlcyBkdWFsZXMsIHNsaWNlIGNvbiBwYXNvIG5lZ2F0aXZvIHkgY3Vyc29yIgp2YWx1ZXM6IFsxMCwgMjAsIDMwLCA0MF0KZHVhbEluZGljZXM6IHRydWUKc2xpY2U6IHsgc3RhcnQ6IDMsIHN0b3A6IG51bGwsIHN0ZXA6IC0yIH0KY3Vyc29yOiB7IGJlZm9yZTogMSwgYWZ0ZXI6IDIsIHJlbW92ZWQ6IDEsIGxhYmVsOiAiZm9yIHgiIH0K)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdGl0bGU6ICLDjW5kaWNlcyBkdWFsZXMsIHNsaWNlIGNvbiBwYXNvIG5lZ2F0aXZvIHkgY3Vyc29yIgp2YWx1ZXM6IFsxMCwgMjAsIDMwLCA0MF0KZHVhbEluZGljZXM6IHRydWUKc2xpY2U6IHsgc3RhcnQ6IDMsIHN0b3A6IG51bGwsIHN0ZXA6IC0yIH0KY3Vyc29yOiB7IGJlZm9yZTogMSwgYWZ0ZXI6IDIsIHJlbW92ZWQ6IDEsIGxhYmVsOiAiZm9yIHgiIH0K) para explorarlo y modificarlo.
+
+### Aritmética de punteros (+ i * sizeof(int))
+
+```yaml
+type: array
+variant: pointer_arith
+title: "Aritmética de punteros (+ i * sizeof(int))"
+values: [10, 20, 30, 40]
+typeSize: 4
+basePtr: p
+```
+
+[![Aritmética de punteros (+ i * sizeof(int))](img/ks_cs_array_pointer_arith.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogcG9pbnRlcl9hcml0aAp0aXRsZTogIkFyaXRtw6l0aWNhIGRlIHB1bnRlcm9zICgrIGkgKiBzaXplb2YoaW50KSkiCnZhbHVlczogWzEwLCAyMCwgMzAsIDQwXQp0eXBlU2l6ZTogNApiYXNlUHRyOiBwCg)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogcG9pbnRlcl9hcml0aAp0aXRsZTogIkFyaXRtw6l0aWNhIGRlIHB1bnRlcm9zICgrIGkgKiBzaXplb2YoaW50KSkiCnZhbHVlczogWzEwLCAyMCwgMzAsIDQwXQp0eXBlU2l6ZTogNApiYXNlUHRyOiBwCg) para explorarlo y modificarlo.
+
+### strlen vs sizeof y celdas sin inicializar
+
+```yaml
+type: array
+variant: c_string
+title: "strlen vs sizeof y celdas sin inicializar"
+text: "hi"
+capacity: 6
+showGarbage: true
+showSizeof: true
+```
+
+[![strlen vs sizeof y celdas sin inicializar](img/ks_cs_array_c_string_sizeof.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogY19zdHJpbmcKdGl0bGU6ICJzdHJsZW4gdnMgc2l6ZW9mIHkgY2VsZGFzIHNpbiBpbmljaWFsaXphciIKdGV4dDogImhpIgpjYXBhY2l0eTogNgpzaG93R2FyYmFnZTogdHJ1ZQpzaG93U2l6ZW9mOiB0cnVlCg)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogY19zdHJpbmcKdGl0bGU6ICJzdHJsZW4gdnMgc2l6ZW9mIHkgY2VsZGFzIHNpbiBpbmljaWFsaXphciIKdGV4dDogImhpIgpjYXBhY2l0eTogNgpzaG93R2FyYmFnZTogdHJ1ZQpzaG93U2l6ZW9mOiB0cnVlCg) para explorarlo y modificarlo.
 
 ## Notas
 

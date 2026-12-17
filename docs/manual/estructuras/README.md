@@ -7,7 +7,7 @@ algoritmos que se estudian sobre ellas: arreglos, matrices, listas, pilas y cola
 de llamadas y la recursión; árboles, heaps, tablas de hash; complejidad, trazas y
 programación dinámica. Las direcciones, los offsets y los resultados los calcula dibu.
 
-30 tipos, en 6 grupos. Crates: `dibu-cs` y `dibu-comp`.
+36 tipos, en 7 grupos. Crates: `dibu-cs` y `dibu-comp`.
 
 ## [Estructuras lineales](lineales/README.md)
 
@@ -68,3 +68,14 @@ Anatomía de código anotado, evaluación paso a paso de expresiones, funciones 
 - [`sequence_op`](programacion/sequence_op.md): Transformación de colección. Comparación visual antes/después de una operación sobre listas, cadenas o diccionarios (in-place vs copia).
 - [`format_grid`](programacion/format_grid.md): Grilla de formateo (f-strings). Visualización celda por celda del ancho, relleno y alineación de un f-string.
 - [`exception_flow`](programacion/exception_flow.md): Propagación de excepciones. Pila de llamadas mostrando `raise`, desenrollado de marcos y captura en `except` o `Traceback`.
+
+## [Sistemas, memoria y concurrencia en C](sistemas-c/README.md)
+
+Mapas de segmentos del proceso, asignador de heap y coalescing, operaciones bit a bit, flujos estándar y cursor FILE *, contratos y triples de Hoare, y cronogramas de concurrencia.
+
+- [`memory_map`](sistemas-c/memory_map.md): Mapa de segmentos del proceso. Espacio de direcciones virtuales con segmentos, permisos, dirección de crecimiento y variante multihilo.
+- [`heap_allocator`](sistemas-c/heap_allocator.md): Asignador del heap. Bloques contiguos del heap con cabeceras, fragmentación, coalescing y desbordamientos.
+- [`bitwise_op`](sistemas-c/bitwise_op.md): Operaciones bit a bit. Alineación bit a bit de operandos (`&`, `|`, `^`, `~`), desplazamientos (`<<`, `>>`) y bitmasks.
+- [`stream_io`](sistemas-c/stream_io.md): Flujos estándar y cursor FILE *. Descriptores `stdin`/`stdout`/`stderr`, redirecciones y posicionamiento con `fseek`/`ftell`.
+- [`contract_box`](sistemas-c/contract_box.md): Contratos y Triples de Hoare. Diseño por contrato, triples `{P} S {Q}`, preservación de invariantes de lazo y obligaciones cliente/proveedor.
+- [`concurrency_timeline`](sistemas-c/concurrency_timeline.md): Cronograma de concurrencia. Carriles de hilos, secciones críticas, bloqueos en condvar, barreras y data races.

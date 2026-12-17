@@ -2422,3 +2422,167 @@
     - { name: main, code: "except ValueError:", catches: ValueError }
     - { name: procesar_datos, code: "return calcular(x)" }
     - { name: calcular, code: "raise ValueError('negativo')", raises: ValueError }
+
+# === APUNTE C Y SISTEMAS (6 tipos nuevos + variantes) ===
+
+- id: ks_cs_memory_map_proceso
+  type: memory_map
+  title: "Espacio de direcciones virtuales de un proceso C"
+  variant: process
+  direction: low_to_high
+  segments:
+    - { name: ".text", addr: "0x00400000", perms: "r-x", note: "código máquina" }
+    - { name: ".rodata", addr: "0x00600000", perms: "r--", note: "literales" }
+    - { name: ".data", addr: "0x00601000", perms: "rw-", note: "globales" }
+    - { name: "Heap", perms: "rw-", grow: up, note: "malloc / free" }
+    - { name: "Libre", kind: gap }
+    - { name: "Stack", addr: "0x7fffffff", perms: "rw-", grow: down, note: "frames locales" }
+
+- id: ks_cs_heap_allocator_coalesce
+  type: heap_allocator
+  title: "Coalescing de bloques libres adyacentes"
+  variant: coalesce
+  steps:
+    - label: "Antes de free(B)"
+      blocks:
+        - { id: A, size: 32, state: free, header: "32|0" }
+        - { id: B, size: 64, state: allocated, header: "64|1", label: "bloque a liberar" }
+        - { id: C, size: 32, state: free, header: "32|0" }
+    - label: "Después de free(B) + coalescing"
+      blocks:
+        - { id: ABC, size: 128, state: free, header: "128|0", mergedFrom: [A, B, C] }
+
+- id: ks_cs_bitwise_op_or
+  type: bitwise_op
+  title: "Activación de flags de error con máscara (OR)"
+  variant: binary_op
+  bits: 8
+  op: "|"
+  operands:
+    - { label: estado, value: "0b00000101", note: "ERR_IO | ERR_EOF" }
+    - { label: mascara, value: "0b00010000", highlight: [4], note: "ERR_PERM (1 << 4)" }
+  result: { label: nuevo, value: "0b00010101", hex: "0x15" }
+
+- id: ks_cs_stream_io_fseek
+  type: stream_io
+  title: "Posicionamiento aleatorio con fseek"
+  variant: file_cursor
+  file: "registros.bin"
+  records: ["reg[0]", "reg[1]", "reg[2]", "reg[3]"]
+  recordSize: 16
+  cursor: 2
+  anchors:
+    - { kind: SEEK_SET, index: 0 }
+    - { kind: SEEK_CUR, index: 2, label: "ftell() = 32" }
+    - { kind: SEEK_END, index: 4 }
+
+- id: ks_cs_contract_box_hoare
+  type: contract_box
+  title: "Triple de Hoare para división segura"
+  variant: hoare
+  pre: "b != 0 && res != NULL"
+  stmt: "dividir(a, b, res)"
+  post: "*res == a / b && ret == OK"
+  roles:
+    client: "Garantiza precondición"
+    provider: "Garantiza postcondición"
+
+- id: ks_cs_concurrency_timeline_condvar
+  type: concurrency_timeline
+  title: "Productor-Consumidor con mutex y condvar"
+  variant: condvar
+  threads: ["Consumidor", "Productor"]
+  events:
+    - { t: 0, thread: "Consumidor", op: "lock(m)" }
+    - { t: 1, thread: "Consumidor", op: "cond_wait(cv, m)", state: blocked, note: "libera m" }
+    - { t: 2, thread: "Productor", op: "lock(m)" }
+    - { t: 3, thread: "Productor", op: "push(dato)" }
+    - { t: 4, thread: "Productor", op: "cond_signal(cv)", target: "Consumidor" }
+    - { t: 5, thread: "Productor", op: "unlock(m)" }
+    - { t: 6, thread: "Consumidor", op: "read(dato)", state: critical, note: "readquiere m" }
+
+- id: ks_cs_object_heap_argv
+  type: object_heap
+  variant: argv
+  title: "Estructura de argc y argv en C"
+  args: ["./prog", "-v", "datos.txt"]
+
+- id: ks_cs_array_pointer_arith
+  type: array
+  variant: pointer_arith
+  title: "Aritmética de punteros (+ i * sizeof(int))"
+  values: [10, 20, 30, 40]
+  typeSize: 4
+  basePtr: p
+
+- id: ks_cs_array_c_string_sizeof
+  type: array
+  variant: c_string
+  title: "strlen vs sizeof y celdas sin inicializar"
+  text: "hi"
+  capacity: 6
+  showGarbage: true
+  showSizeof: true
+
+- id: ks_cs_complexity_asymptotic_bound
+  type: complexity
+  variant: asymptotic_bound
+  title: "Definición de cota ajustada Θ(g(n))"
+  bound: Theta
+  n0: 4
+  c1: 0.55
+  c2: 1.55
+  fLabel: "f(n)"
+  gLabel: "g(n)"
+
+- id: ks_cs_matrix_multiply
+  type: matrix
+  variant: multiply
+  title: "Multiplicación de matrices A × B = C"
+  a: [[1, 2, 3], [4, 5, 6]]
+  b: [[7, 8], [9, 10], [11, 12]]
+  highlightRow: 0
+  highlightCol: 1
+
+- id: ks_cs_matrix_3d_slice
+  type: matrix
+  variant: 3d_slice
+  title: "Matriz tridimensional por capas"
+  layers:
+    - [[1, 2], [3, 4]]
+    - [[5, 6], [7, 8]]
+  highlightLayer: 1
+
+- id: ks_cs_struct_bitfield
+  type: struct
+  variant: bitfield
+  title: "Bit-fields en C (8 bits)"
+  name: "struct permisos"
+  unitBits: 8
+  fields:
+    - { name: r, bits: 1 }
+    - { name: w, bits: 1 }
+    - { name: x, bits: 1 }
+    - { name: mode, bits: 3 }
+
+- id: ks_cs_code_anatomy_c_decl
+  type: code_anatomy
+  variant: c_decl
+  title: "Regla de la espiral en C"
+  lang: c
+  code: "int (*f)(int, int);"
+  annotations:
+    - { line: 1, match: "f", label: "identificador", pos: top }
+    - { line: 1, match: "*", label: "puntero a", pos: bottom }
+    - { line: 1, match: "(int, int)", label: "función(int, int)", pos: top }
+    - { line: 1, match: "int", label: "retorna int", pos: bottom }
+
+- id: ks_cs_call_stack_links
+  type: call_stack
+  title: "Pasaje por valor (copia) vs puntero"
+  frames:
+    - { function: main, vars: [{ name: x, value: 5 }, { name: y, value: 9 }] }
+    - { function: modificar, params: [{ name: a, value: 5 }, { name: p, value: "&y" }] }
+  links:
+    - { from: "main.x", to: "modificar.a", kind: copy }
+    - { from: "modificar.p", to: "main.y", kind: pointer }

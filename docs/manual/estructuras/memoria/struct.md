@@ -27,7 +27,7 @@ puntero y el `.c` con los campos. Con `union`, los miembros superpuestos desde e
 | `fields` | lista |  | Los campos: `"char nombre[8]"`, `"int edad = 30"` o `{name, type, value, size, align, blank}` (hasta 16). `size` y `align` sirven para un tipo que dibu no conoce, como un struct anidado. |
 | `name` | texto |  | Nombre del struct (`struct persona`). |
 | `typedef` | texto |  | Nombre del `typedef`. |
-| `variant` | texto | `layout`, `opaque`, `union` | Variante, ver arriba. |
+| `variant` | texto | `layout`, `opaque`, `union`, `bitfield` | Variante, ver arriba. |
 | `packed` | sí/no |  | Sin relleno, como `__attribute__((packed))`. |
 | `showAddresses` | sí/no |  | Muestra la dirección de cada campo. |
 | `baseAddr` | número |  | Dirección del comienzo del struct. |
@@ -48,6 +48,7 @@ puntero y el `.c` con los campos. Con `union`, los miembros superpuestos desde e
 | `compareStruct` | sí/no |  | En `union`, compara con el `sizeof` de una struct con los mismos campos. |
 | `blankLayout` | sí/no |  | En `union`, deja en blanco los tamaños, los offsets y el `sizeof`. |
 | `blankTag` | sí/no |  | En `union`, deja en blanco el valor del discriminante y qué miembro está activo. |
+| `unitBits` | número | por defecto `32` | En `bitfield`, ancho de la palabra en bits (8, 16 o 32; por omisión 32). |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -139,6 +140,25 @@ summary: ["Recorrer sólo x lee 4 de cada 16 bytes", "el resto de la línea de c
 [![Partícula en un arreglo de structs (AoS)](img/ks_cs_struct_resumen.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc3RydWN0CnRpdGxlOiAiUGFydMOtY3VsYSBlbiB1biBhcnJlZ2xvIGRlIHN0cnVjdHMgKEFvUykiCm5hbWU6IHN0cnVjdCBwYXJ0aWN1bGEKZmllbGRzOiBbImZsb2F0IHgiLCAiZmxvYXQgeSIsICJmbG9hdCB6IiwgImZsb2F0IG0iXQpzdW1tYXJ5OiBbIlJlY29ycmVyIHPDs2xvIHggbGVlIDQgZGUgY2FkYSAxNiBieXRlcyIsICJlbCByZXN0byBkZSBsYSBsw61uZWEgZGUgY2FjaMOpIHNlIGRlc3BlcmRpY2lhIl0K)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc3RydWN0CnRpdGxlOiAiUGFydMOtY3VsYSBlbiB1biBhcnJlZ2xvIGRlIHN0cnVjdHMgKEFvUykiCm5hbWU6IHN0cnVjdCBwYXJ0aWN1bGEKZmllbGRzOiBbImZsb2F0IHgiLCAiZmxvYXQgeSIsICJmbG9hdCB6IiwgImZsb2F0IG0iXQpzdW1tYXJ5OiBbIlJlY29ycmVyIHPDs2xvIHggbGVlIDQgZGUgY2FkYSAxNiBieXRlcyIsICJlbCByZXN0byBkZSBsYSBsw61uZWEgZGUgY2FjaMOpIHNlIGRlc3BlcmRpY2lhIl0K) para explorarlo y modificarlo.
+
+### Bit-fields en C (8 bits)
+
+```yaml
+type: struct
+variant: bitfield
+title: "Bit-fields en C (8 bits)"
+name: "struct permisos"
+unitBits: 8
+fields:
+  - { name: r, bits: 1 }
+  - { name: w, bits: 1 }
+  - { name: x, bits: 1 }
+  - { name: mode, bits: 3 }
+```
+
+[![Bit-fields en C (8 bits)](img/ks_cs_struct_bitfield.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc3RydWN0CnZhcmlhbnQ6IGJpdGZpZWxkCnRpdGxlOiAiQml0LWZpZWxkcyBlbiBDICg4IGJpdHMpIgpuYW1lOiAic3RydWN0IHBlcm1pc29zIgp1bml0Qml0czogOApmaWVsZHM6CiAgLSB7IG5hbWU6IHIsIGJpdHM6IDEgfQogIC0geyBuYW1lOiB3LCBiaXRzOiAxIH0KICAtIHsgbmFtZTogeCwgYml0czogMSB9CiAgLSB7IG5hbWU6IG1vZGUsIGJpdHM6IDMgfQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogc3RydWN0CnZhcmlhbnQ6IGJpdGZpZWxkCnRpdGxlOiAiQml0LWZpZWxkcyBlbiBDICg4IGJpdHMpIgpuYW1lOiAic3RydWN0IHBlcm1pc29zIgp1bml0Qml0czogOApmaWVsZHM6CiAgLSB7IG5hbWU6IHIsIGJpdHM6IDEgfQogIC0geyBuYW1lOiB3LCBiaXRzOiAxIH0KICAtIHsgbmFtZTogeCwgYml0czogMSB9CiAgLSB7IG5hbWU6IG1vZGUsIGJpdHM6IDMgfQo) para explorarlo y modificarlo.
 
 ## Ver también
 

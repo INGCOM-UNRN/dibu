@@ -36,7 +36,7 @@ ocupa cada fila y la cuenta de cada celda elegida; la de Java, un arreglo de arr
 | `values` | lista |  | Lista de filas (o lista plana junto con `cols`). En la dinámica, `null` es una fila que es NULL; en la de Java, una referencia `null`, y `[]` una fila de largo cero. |
 | `rows` | número |  | Cantidad de filas, si no salen de `values` (de 1 a 10). |
 | `cols` | número |  | Cantidad de columnas (de 1 a 10). |
-| `variant` | texto | `static`, `dynamic`, `jagged`, `flat`, `mapping`, `row_pointers`, `java` | Variante, ver arriba. |
+| `variant` | texto | `static`, `dynamic`, `jagged`, `flat`, `mapping`, `row_pointers`, `java`, `multiply`, `3d_slice` | Variante, ver arriba. |
 | `name` | texto |  | Nombre de la variable (por omisión `m`). |
 | `elementType` | texto |  | Tipo de los elementos, para la declaración (por omisión `int`). |
 | `typeSize` | número |  | Tamaño de cada elemento en bytes. |
@@ -68,6 +68,12 @@ ocupa cada fila y la cuenta de cada celda elegida; la de Java, un arreglo de arr
 | `showLogical` | sí/no |  | En la plana, agrega la matriz como la piensa el programa. |
 | `zones` | sí/no |  | Enmarca el stack y el heap; `true` usa esos títulos, o `{stack, heap}` con títulos propios. |
 | `owner` | objeto |  | Una estructura dueña de la matriz en lugar del puntero: `name`, `type` y `fields` (`"filas -> rows"`, `"largos -> lengths"`). |
+| `a` | lista |  | En `multiply`, la matriz izquierda A (`m×k`). |
+| `b` | lista |  | En `multiply`, la matriz derecha B (`k×n`). |
+| `highlightRow` | número |  | En `multiply`, la fila resaltada de A (por omisión 0). |
+| `highlightCol` | número |  | En `multiply`, la columna resaltada de B (por omisión 0). |
+| `layers` | lista |  | En `3d_slice`, lista de capas 2D (`m[Z][Y][X]`). |
+| `highlightLayer` | número |  | En `3d_slice`, índice de la capa resaltada. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -237,6 +243,38 @@ inkSaver: false
 [![Arreglo exterior de largo cero (para completar)](img/ks_cs_matrix_java_vacia.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnRpdGxlOiBBcnJlZ2xvIGV4dGVyaW9yIGRlIGxhcmdvIGNlcm8gKHBhcmEgY29tcGxldGFyKQp2YXJpYW50OiBqYXZhCm5hbWU6IHZhY2lhCnZhbHVlczogW10KYmxhbmtMZW5ndGhzOiB0cnVlCmlua1NhdmVyOiBmYWxzZQo)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnRpdGxlOiBBcnJlZ2xvIGV4dGVyaW9yIGRlIGxhcmdvIGNlcm8gKHBhcmEgY29tcGxldGFyKQp2YXJpYW50OiBqYXZhCm5hbWU6IHZhY2lhCnZhbHVlczogW10KYmxhbmtMZW5ndGhzOiB0cnVlCmlua1NhdmVyOiBmYWxzZQo) para explorarlo y modificarlo.
+
+### Multiplicación de matrices A × B = C
+
+```yaml
+type: matrix
+variant: multiply
+title: "Multiplicación de matrices A × B = C"
+a: [[1, 2, 3], [4, 5, 6]]
+b: [[7, 8], [9, 10], [11, 12]]
+highlightRow: 0
+highlightCol: 1
+```
+
+[![Multiplicación de matrices A × B = C](img/ks_cs_matrix_multiply.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnZhcmlhbnQ6IG11bHRpcGx5CnRpdGxlOiAiTXVsdGlwbGljYWNpw7NuIGRlIG1hdHJpY2VzIEEgw5cgQiA9IEMiCmE6IFtbMSwgMiwgM10sIFs0LCA1LCA2XV0KYjogW1s3LCA4XSwgWzksIDEwXSwgWzExLCAxMl1dCmhpZ2hsaWdodFJvdzogMApoaWdobGlnaHRDb2w6IDEK)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnZhcmlhbnQ6IG11bHRpcGx5CnRpdGxlOiAiTXVsdGlwbGljYWNpw7NuIGRlIG1hdHJpY2VzIEEgw5cgQiA9IEMiCmE6IFtbMSwgMiwgM10sIFs0LCA1LCA2XV0KYjogW1s3LCA4XSwgWzksIDEwXSwgWzExLCAxMl1dCmhpZ2hsaWdodFJvdzogMApoaWdobGlnaHRDb2w6IDEK) para explorarlo y modificarlo.
+
+### Matriz tridimensional por capas
+
+```yaml
+type: matrix
+variant: 3d_slice
+title: "Matriz tridimensional por capas"
+layers:
+  - [[1, 2], [3, 4]]
+  - [[5, 6], [7, 8]]
+highlightLayer: 1
+```
+
+[![Matriz tridimensional por capas](img/ks_cs_matrix_3d_slice.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnZhcmlhbnQ6IDNkX3NsaWNlCnRpdGxlOiAiTWF0cml6IHRyaWRpbWVuc2lvbmFsIHBvciBjYXBhcyIKbGF5ZXJzOgogIC0gW1sxLCAyXSwgWzMsIDRdXQogIC0gW1s1LCA2XSwgWzcsIDhdXQpoaWdobGlnaHRMYXllcjogMQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbWF0cml4CnZhcmlhbnQ6IDNkX3NsaWNlCnRpdGxlOiAiTWF0cml6IHRyaWRpbWVuc2lvbmFsIHBvciBjYXBhcyIKbGF5ZXJzOgogIC0gW1sxLCAyXSwgWzMsIDRdXQogIC0gW1s1LCA2XSwgWzcsIDhdXQpoaWdobGlnaHRMYXllcjogMQo) para explorarlo y modificarlo.
 
 ## Notas
 

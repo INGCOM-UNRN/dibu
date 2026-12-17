@@ -95,13 +95,14 @@
      "tipo": "texto",
      "valores": [
       "c_string",
-      "python_sequence"
+      "python_sequence",
+      "pointer_arith"
      ],
      "defecto": null,
      "descripcion": "Variante, ver arriba."
     },
     "text": {
-     "tipo": "",
+     "tipo": "texto",
      "valores": [],
      "defecto": null,
      "descripcion": "En `c_string`, la cadena (ASCII); se le agrega el terminador si entra en `capacity`."
@@ -165,6 +166,24 @@
      "valores": [],
      "defecto": null,
      "descripcion": "Cursor de iteración `{index, label}` o `{before, after, removed, label}` para ilustrar `for x in lista` y mutaciones al iterar."
+    },
+    "basePtr": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `pointer_arith`, nombre del puntero base (por omisión `p`)."
+    },
+    "showGarbage": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `c_string`, muestra `?` (basura) en las celdas no inicializadas."
+    },
+    "showSizeof": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `c_string`, agrega una llave inferior con `sizeof(nombre) = capacity`."
     }
    },
    "aceptados": [],
@@ -187,7 +206,9 @@
     "type: array\ntitle: \"Recorrido de [a+1, a+n): fin señala el límite excluido\"\nvalues: [3, 1, 4, 1, 5]\npointers: \"p:1, fin:5\"\nrange: {start: 1, stop: 5, label: \"[a+1, a+n)\", order: true}",
     "type: array\nvariant: c_string\ntitle: \"Cadena terminada con espacio sobrante y cursores\"\nname: s\nbytes: ['h', 'o', 'l', 'a', '\\0', 'x', null, null]\npointers: \"w:1, r:2\"",
     "type: array\nvariant: c_string\ntitle: \"a, \\\\0, b, \\\\0 (para completar)\"\nbytes: ['a', 0, 'b', 0]\nblank: [1]\nblankLength: true\ninkSaver: false",
-    "type: array\ntitle: \"Índices duales, slice con paso negativo y cursor\"\nvalues: [10, 20, 30, 40]\ndualIndices: true\nslice: { start: 3, stop: null, step: -2 }\ncursor: { before: 1, after: 2, removed: 1, label: \"for x\" }"
+    "type: array\ntitle: \"Índices duales, slice con paso negativo y cursor\"\nvalues: [10, 20, 30, 40]\ndualIndices: true\nslice: { start: 3, stop: null, step: -2 }\ncursor: { before: 1, after: 2, removed: 1, label: \"for x\" }",
+    "type: array\nvariant: pointer_arith\ntitle: \"Aritmética de punteros (+ i * sizeof(int))\"\nvalues: [10, 20, 30, 40]\ntypeSize: 4\nbasePtr: p",
+    "type: array\nvariant: c_string\ntitle: \"strlen vs sizeof y celdas sin inicializar\"\ntext: \"hi\"\ncapacity: 6\nshowGarbage: true\nshowSizeof: true"
    ]
   },
   "matrix": {
@@ -222,7 +243,9 @@
       "flat",
       "mapping",
       "row_pointers",
-      "java"
+      "java",
+      "multiply",
+      "3d_slice"
      ],
      "defecto": null,
      "descripcion": "Variante, ver arriba."
@@ -412,6 +435,42 @@
      "valores": [],
      "defecto": null,
      "descripcion": "Una estructura dueña de la matriz en lugar del puntero: `name`, `type` y `fields` (`\"filas -> rows\"`, `\"largos -> lengths\"`)."
+    },
+    "a": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `multiply`, la matriz izquierda A (`m×k`)."
+    },
+    "b": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `multiply`, la matriz derecha B (`k×n`)."
+    },
+    "highlightRow": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `multiply`, la fila resaltada de A (por omisión 0)."
+    },
+    "highlightCol": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `multiply`, la columna resaltada de B (por omisión 0)."
+    },
+    "layers": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `3d_slice`, lista de capas 2D (`m[Z][Y][X]`)."
+    },
+    "highlightLayer": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `3d_slice`, índice de la capa resaltada."
     }
    },
    "aceptados": [],
@@ -440,7 +499,9 @@
     "type: matrix\ntitle: int m[2][3] como arreglo plano\nvariant: mapping\nvalues: [[1, 2, 3], [4, 5, 6]]\nshowAddresses: true\ntrace: \"1,2; 0,1\"",
     "type: matrix\ntitle: Por columnas, para completar el mapeo\nvariant: mapping\nstorage: heap\norder: column\nname: a\nelementType: double\ntypeSize: 8\nvalues: [[1.5, 2, 3], [4, 5, 6]]\nshowAddresses: true\ntrace: [[1, 2]]\nblankMapping: true",
     "type: matrix\ntitle: \"Arreglo de arreglos en Java\"\nvariant: java\nname: matriz\nvalues:\n  - [1, 2, 3]\n  - [4]\n  - null\n  - []\nzones: true",
-    "type: matrix\ntitle: Arreglo exterior de largo cero (para completar)\nvariant: java\nname: vacia\nvalues: []\nblankLengths: true\ninkSaver: false"
+    "type: matrix\ntitle: Arreglo exterior de largo cero (para completar)\nvariant: java\nname: vacia\nvalues: []\nblankLengths: true\ninkSaver: false",
+    "type: matrix\nvariant: multiply\ntitle: \"Multiplicación de matrices A × B = C\"\na: [[1, 2, 3], [4, 5, 6]]\nb: [[7, 8], [9, 10], [11, 12]]\nhighlightRow: 0\nhighlightCol: 1",
+    "type: matrix\nvariant: 3d_slice\ntitle: \"Matriz tridimensional por capas\"\nlayers:\n  - [[1, 2], [3, 4]]\n  - [[5, 6], [7, 8]]\nhighlightLayer: 1"
    ]
   },
   "linked_list": {
@@ -765,6 +826,12 @@
      "valores": [],
      "defecto": null,
      "descripcion": "Deja las direcciones en blanco."
+    },
+    "links": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Flechas tipadas entre marcos `[{from, to, kind, label}]` (`kind`: `copy` punteada, `pointer` sólida o `return`)."
     }
    },
    "aceptados": [],
@@ -775,7 +842,8 @@
    ],
    "ejemplos": [
     "type: call_stack\ntitle: Marcos de activación con punteros\nshowAddresses: true\nshowTypes: true\nframes:\n  - function: main\n    vars:\n      - {name: a, value: 3, type: int}\n      - {name: b, value: 7, type: int}\n  - function: intercambiar\n    returnTo: main\n    params:\n      - {name: x, value: \"&a\", type: \"int *\"}\n      - {name: y, value: \"&b\", type: \"int *\"}\n    vars: [\"aux = 3\"]\npointers: \"1.x -> 0.a; intercambiar.y -> main.b\"",
-    "type: call_stack\ntitle: Pila de llamadas por pasos\nblankValues: true\nsteps:\n  - label: \"llama a fact(2)\"\n    frames:\n      - {function: main, vars: {r: \"?\"}}\n      - {function: fact, params: {n: 2}}\n  - label: \"fact(1) devuelve 1\"\n    frames:\n      - {function: main, vars: {r: \"?\"}}\n      - {function: fact, params: {n: 2}}\n      - {function: fact, params: {n: 1}, returns: 1, popped: true}\ninkSaver: false"
+    "type: call_stack\ntitle: Pila de llamadas por pasos\nblankValues: true\nsteps:\n  - label: \"llama a fact(2)\"\n    frames:\n      - {function: main, vars: {r: \"?\"}}\n      - {function: fact, params: {n: 2}}\n  - label: \"fact(1) devuelve 1\"\n    frames:\n      - {function: main, vars: {r: \"?\"}}\n      - {function: fact, params: {n: 2}}\n      - {function: fact, params: {n: 1}, returns: 1, popped: true}\ninkSaver: false",
+    "type: call_stack\ntitle: \"Pasaje por valor (copia) vs puntero\"\nframes:\n  - { function: main, vars: [{ name: x, value: 5 }, { name: y, value: 9 }] }\n  - { function: modificar, params: [{ name: a, value: 5 }, { name: p, value: \"&y\" }] }\nlinks:\n  - { from: \"main.x\", to: \"modificar.a\", kind: copy }\n  - { from: \"modificar.p\", to: \"main.y\", kind: pointer }"
    ]
   },
   "call_tree": {
@@ -991,7 +1059,8 @@
      "valores": [
       "layout",
       "opaque",
-      "union"
+      "union",
+      "bitfield"
      ],
      "defecto": null,
      "descripcion": "Variante, ver arriba."
@@ -1115,6 +1184,12 @@
      "valores": [],
      "defecto": null,
      "descripcion": "En `union`, deja en blanco el valor del discriminante y qué miembro está activo."
+    },
+    "unitBits": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": "32",
+     "descripcion": "En `bitfield`, ancho de la palabra en bits (8, 16 o 32; por omisión 32)."
     }
    },
    "aceptados": [],
@@ -1137,7 +1212,8 @@
     "type: struct\ntitle: TAD opaco en C\nvariant: opaque\nname: struct pila\ntypedef: pila_t\noperations: [\"void f(pila_t p)\"]\nfields: [\"int *datos\", \"size_t tope\"]\nhidden: true\ninkSaver: false",
     "type: struct\nvariant: union\ntitle: Unión con discriminante\nname: union dato\nfields: [\"char c = 'A'\", \"int i = 65\", \"double d\"]\nactive: i\ntag: {outer: struct valor, name: tipo, type: enum tipo, value: ENTERO}\ncompareStruct: true",
     "type: struct\nvariant: union\ntitle: \"union con char e int (para completar)\"\nname: union u\nfields: [\"char c\", \"int i\"]\nactive: c\ntag: {outer: struct marcado, name: marca, value: CARACTER}\nblankLayout: true\nblankTag: true\ninkSaver: false",
-    "type: struct\ntitle: \"Partícula en un arreglo de structs (AoS)\"\nname: struct particula\nfields: [\"float x\", \"float y\", \"float z\", \"float m\"]\nsummary: [\"Recorrer sólo x lee 4 de cada 16 bytes\", \"el resto de la línea de caché se desperdicia\"]"
+    "type: struct\ntitle: \"Partícula en un arreglo de structs (AoS)\"\nname: struct particula\nfields: [\"float x\", \"float y\", \"float z\", \"float m\"]\nsummary: [\"Recorrer sólo x lee 4 de cada 16 bytes\", \"el resto de la línea de caché se desperdicia\"]",
+    "type: struct\nvariant: bitfield\ntitle: \"Bit-fields en C (8 bits)\"\nname: \"struct permisos\"\nunitBits: 8\nfields:\n  - { name: r, bits: 1 }\n  - { name: w, bits: 1 }\n  - { name: x, bits: 1 }\n  - { name: mode, bits: 3 }"
    ]
   },
   "byte_layout": {
@@ -1276,6 +1352,12 @@
      "defecto": null,
      "descripcion": "Alias secuencial de `snapshots`: conecta cada estado de memoria con una flecha rotulada con `statement` (o `label`). En objetos de Python, los tipos inmutables (`int`, `float`, `str`, `bool`, `tuple`) muestran borde doble y candado (también configurable con `immutable: true`)."
     },
+    "args": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `variant: argv`, lista de argumentos de línea de comandos (`[\"./prog\", \"-v\", \"datos.txt\"]`) para generar automáticamente `argc`, `argv` terminado en `NULL` y sus cadenas."
+    },
     "direction": {
      "tipo": "",
      "valores": [],
@@ -1338,7 +1420,8 @@
     "type: object_heap\nvariant: c\ntitle: \"realloc con éxito y con fallo (para completar los estados)\"\nblankStates: true\nblankValues: true\nsnapshots:\n  - label: \"Éxito: q = realloc(p, 16)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: A}, {name: q, type: \"int *\", ref: A2}]\n    objects:\n      - {id: A, type: \"int[2]\", ended: true, elements: [1, 2]}\n      - {id: A2, type: \"int[4]\", elements: [1, 2, {indeterminate: true}, {indeterminate: true}]}\n  - label: \"Fallo: q = realloc(p, 1 << 40)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: A}, {name: q, type: \"int *\", ref: null}]\n    objects:\n      - {id: A, type: \"int[2]\", elements: [1, 2]}",
     "type: object_heap\nvariant: python\ntitle: \"Copia superficial: copia = original.copy()\"\nframes:\n  - function: \"<módulo>\"\n    vars:\n      - {name: original, ref: A}\n      - {name: copia, ref: B}\n      - {name: resultado, value: null}\nobjects:\n  - id: A\n    type: list\n    elements: [{ref: I}, \"x\"]\n  - id: B\n    type: list\n    elements: [{ref: I}, \"x\"]\n  - id: I\n    type: list\n    elements: [{value: 4}, {value: 7}]",
     "type: object_heap\nvariant: python\ntitle: \"def agregar(lista): lista.append(9); lista = [0] (para completar)\"\nblankRefs: true\nsnapshots:\n  - label: \"Después de lista.append(9)\"\n    frames:\n      - function: \"<módulo>\"\n        vars: [{name: lista, ref: A}]\n      - function: agregar\n        params: [{name: lista, ref: A}]\n    objects:\n      - {id: A, type: list, elements: [1, 2, 9]}\n  - label: \"Después de lista = [0]\"\n    frames:\n      - function: \"<módulo>\"\n        vars: [{name: lista, ref: A}]\n      - function: agregar\n        params: [{name: lista, ref: B}]\n    objects:\n      - {id: A, type: list, elements: [1, 2, 9]}\n      - {id: B, type: list, elements: [0]}",
-    "type: object_heap\nvariant: python\ntitle: \"Mutabilidad y pasos sucesivos\"\nsteps:\n  - label: \"Inicio\"\n    frames: [{ function: \"<módulo>\", vars: [{ name: a, ref: L1 }, { name: n, ref: N1 }] }]\n    objects:\n      - { id: L1, type: list, elements: [1, 2] }\n      - { id: N1, type: int, value: 10 }\n  - statement: \"b = a\"\n    frames: [{ function: \"<módulo>\", vars: [{ name: a, ref: L1 }, { name: b, ref: L1 }, { name: n, ref: N1 }] }]\n    objects:\n      - { id: L1, type: list, elements: [1, 2] }\n      - { id: N1, type: int, value: 10 }"
+    "type: object_heap\nvariant: python\ntitle: \"Mutabilidad y pasos sucesivos\"\nsteps:\n  - label: \"Inicio\"\n    frames: [{ function: \"<módulo>\", vars: [{ name: a, ref: L1 }, { name: n, ref: N1 }] }]\n    objects:\n      - { id: L1, type: list, elements: [1, 2] }\n      - { id: N1, type: int, value: 10 }\n  - statement: \"b = a\"\n    frames: [{ function: \"<módulo>\", vars: [{ name: a, ref: L1 }, { name: b, ref: L1 }, { name: n, ref: N1 }] }]\n    objects:\n      - { id: L1, type: list, elements: [1, 2] }\n      - { id: N1, type: int, value: 10 }",
+    "type: object_heap\nvariant: argv\ntitle: \"Estructura de argc y argv en C\"\nargs: [\"./prog\", \"-v\", \"datos.txt\"]"
    ]
   },
   "adt": {
@@ -1721,7 +1804,8 @@
      "tipo": "texto",
      "valores": [
       "growth",
-      "classes"
+      "classes",
+      "asymptotic_bound"
      ],
      "defecto": null,
      "descripcion": "Variante, ver arriba."
@@ -1773,6 +1857,46 @@
      "valores": [],
      "defecto": null,
      "descripcion": "Deja en blanco los nombres de las clases."
+    },
+    "bound": {
+     "tipo": "texto",
+     "valores": [
+      "O",
+      "Theta",
+      "Omega"
+     ],
+     "defecto": null,
+     "descripcion": "En `asymptotic_bound`: `O`, `Theta` (por omisión) u `Omega`."
+    },
+    "n0": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `asymptotic_bound`: umbral vertical `n₀`."
+    },
+    "c1": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `asymptotic_bound`: constante inferior `c₁`."
+    },
+    "c2": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `asymptotic_bound`: constante superior `c₂`."
+    },
+    "fLabel": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `asymptotic_bound`: rótulo de `f(n)`."
+    },
+    "gLabel": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `asymptotic_bound`: rótulo de `g(n)`."
     }
    },
    "aceptados": [],
@@ -1786,7 +1910,8 @@
    ],
    "ejemplos": [
     "type: complexity\ntitle: Órdenes de crecimiento Θ(n²)\ncurves:\n  - \"Θ(n²)\"\n  - \"n log n\"\n  - label: medido\n    points: [[2, 5], [10, 90]]",
-    "type: complexity\ntitle: Clases de complejidad P vs NP\nvariant: classes\nclasses: [\"P\", \"NP\"]\nitems:\n  P: [\"ordenar\"]\ninkSaver: false"
+    "type: complexity\ntitle: Clases de complejidad P vs NP\nvariant: classes\nclasses: [\"P\", \"NP\"]\nitems:\n  P: [\"ordenar\"]\ninkSaver: false",
+    "type: complexity\nvariant: asymptotic_bound\ntitle: \"Definición de cota ajustada Θ(g(n))\"\nbound: Theta\nn0: 4\nc1: 0.55\nc2: 1.55\nfLabel: \"f(n)\"\ngLabel: \"g(n)\""
    ]
   },
   "flowchart": {
@@ -2225,6 +2350,14 @@
    "para": "Fragmentos breves de código con subrayados sobre tokens exactos, callouts y guías de indentación.",
    "area": "Estructuras de datos y algoritmos › Programación introductoria",
    "campos": {
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "c_decl"
+     ],
+     "defecto": null,
+     "descripcion": "Con `c_decl`, numera las anotaciones en orden (`1.`, `2.`, …) para la regla de la espiral en declaraciones de C."
+    },
     "code": {
      "tipo": "texto",
      "valores": [],
@@ -2274,7 +2407,8 @@
     "blank"
    ],
    "ejemplos": [
-    "type: code_anatomy\ntitle: \"Anatomía de una función en Python\"\nlang: python\nshowIndent: true\ncode: |\n  def saludar(nombre, saludo=\"Hola\"):\n      mensaje = f\"{saludo}, {nombre}\"\n      return mensaje\nannotations:\n  - { line: 1, match: \"def\", label: \"Palabra clave\", pos: top }\n  - { line: 1, match: \"saludar\", label: \"Nombre (snake_case)\", pos: top }\n  - { line: 1, match: \"nombre\", label: \"Parámetro posicional\", pos: bottom }\n  - { line: 1, match: 'saludo=\"Hola\"', label: \"Parámetro por defecto\", pos: bottom }\n  - { line: 3, match: \"return mensaje\", label: \"Valor de retorno\", pos: right }"
+    "type: code_anatomy\ntitle: \"Anatomía de una función en Python\"\nlang: python\nshowIndent: true\ncode: |\n  def saludar(nombre, saludo=\"Hola\"):\n      mensaje = f\"{saludo}, {nombre}\"\n      return mensaje\nannotations:\n  - { line: 1, match: \"def\", label: \"Palabra clave\", pos: top }\n  - { line: 1, match: \"saludar\", label: \"Nombre (snake_case)\", pos: top }\n  - { line: 1, match: \"nombre\", label: \"Parámetro posicional\", pos: bottom }\n  - { line: 1, match: 'saludo=\"Hola\"', label: \"Parámetro por defecto\", pos: bottom }\n  - { line: 3, match: \"return mensaje\", label: \"Valor de retorno\", pos: right }",
+    "type: code_anatomy\nvariant: c_decl\ntitle: \"Regla de la espiral en C\"\nlang: c\ncode: \"int (*f)(int, int);\"\nannotations:\n  - { line: 1, match: \"f\", label: \"identificador\", pos: top }\n  - { line: 1, match: \"*\", label: \"puntero a\", pos: bottom }\n  - { line: 1, match: \"(int, int)\", label: \"función(int, int)\", pos: top }\n  - { line: 1, match: \"int\", label: \"retorna int\", pos: bottom }"
    ]
   },
   "expr_eval": {
@@ -2513,6 +2647,412 @@
    ],
    "ejemplos": [
     "type: exception_flow\ntitle: \"Propagación de ValueError en la pila\"\nframes:\n  - { name: main, code: \"except ValueError:\", catches: ValueError }\n  - { name: procesar_datos, code: \"return calcular(x)\" }\n  - { name: calcular, code: \"raise ValueError('negativo')\", raises: ValueError }"
+   ]
+  },
+  "memory_map": {
+   "nombre": "Mapa de segmentos del proceso",
+   "para": "Espacio de direcciones virtuales con segmentos, permisos, dirección de crecimiento y variante multihilo.",
+   "area": "Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C",
+   "campos": {
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "process",
+      "threads"
+     ],
+     "defecto": "process",
+     "descripcion": "`process` (por omisión) o `threads`."
+    },
+    "direction": {
+     "tipo": "texto",
+     "valores": [
+      "low_to_high",
+      "high_to_low"
+     ],
+     "defecto": "low_to_high",
+     "descripcion": "`low_to_high` (direcciones bajas abajo, por omisión) o `high_to_low`."
+    },
+    "segments": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de segmentos `{name, addr, perms, grow, note, kind}` (`kind: gap` dibuja espacio libre punteado)."
+    },
+    "threads": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `variant: threads`, lista de nombres de hilos."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta nombres, permisos y notas de los segmentos."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: memory_map\ntitle: \"Espacio de direcciones virtuales de un proceso C\"\nvariant: process\ndirection: low_to_high\nsegments:\n  - { name: \".text\", addr: \"0x00400000\", perms: \"r-x\", note: \"código máquina\" }\n  - { name: \".rodata\", addr: \"0x00600000\", perms: \"r--\", note: \"literales\" }\n  - { name: \".data\", addr: \"0x00601000\", perms: \"rw-\", note: \"globales\" }\n  - { name: \"Heap\", perms: \"rw-\", grow: up, note: \"malloc / free\" }\n  - { name: \"Libre\", kind: gap }\n  - { name: \"Stack\", addr: \"0x7fffffff\", perms: \"rw-\", grow: down, note: \"frames locales\" }"
+   ]
+  },
+  "heap_allocator": {
+   "nombre": "Asignador del heap",
+   "para": "Bloques contiguos del heap con cabeceras, fragmentación, coalescing y desbordamientos.",
+   "area": "Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C",
+   "campos": {
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "blocks",
+      "coalesce",
+      "overflow"
+     ],
+     "defecto": "blocks",
+     "descripcion": "`blocks` (por omisión), `coalesce` u `overflow`."
+    },
+    "blocks": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de bloques `{id, size, state, header, label, mergedFrom}`."
+    },
+    "steps": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de estados `{label, blocks}` para mostrar antes y después (coalescing)."
+    },
+    "overflow": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `variant: overflow`, `{label}` dibuja la invasión roja sobre bloques vecinos."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Deja en blanco cabeceras y contenido de los bloques."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: heap_allocator\ntitle: \"Coalescing de bloques libres adyacentes\"\nvariant: coalesce\nsteps:\n  - label: \"Antes de free(B)\"\n    blocks:\n      - { id: A, size: 32, state: free, header: \"32|0\" }\n      - { id: B, size: 64, state: allocated, header: \"64|1\", label: \"bloque a liberar\" }\n      - { id: C, size: 32, state: free, header: \"32|0\" }\n  - label: \"Después de free(B) + coalescing\"\n    blocks:\n      - { id: ABC, size: 128, state: free, header: \"128|0\", mergedFrom: [A, B, C] }"
+   ]
+  },
+  "bitwise_op": {
+   "nombre": "Operaciones bit a bit",
+   "para": "Alineación bit a bit de operandos (`&`, `|`, `^`, `~`), desplazamientos (`<<`, `>>`) y bitmasks.",
+   "area": "Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C",
+   "campos": {
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "binary_op",
+      "shift",
+      "bitmask"
+     ],
+     "defecto": "binary_op",
+     "descripcion": "`binary_op` (por omisión), `shift` o `bitmask`."
+    },
+    "bits": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": "8",
+     "descripcion": "Cantidad de bits (4 a 32; por omisión 8)."
+    },
+    "op": {
+     "tipo": "texto",
+     "valores": [
+      "&",
+      "|",
+      "^",
+      "~",
+      "<<",
+      ">>"
+     ],
+     "defecto": null,
+     "descripcion": "Operador: `&`, `|`, `^`, `~`, `<<` o `>>`."
+    },
+    "operands": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de operandos `{label, value, highlight, note}` (`value` acepta `0b…`, `0x…` o decimal)."
+    },
+    "result": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Resultado opcional `{label, value, hex, note}` (se calcula automáticamente si se omite)."
+    },
+    "amount": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `shift`, cantidad de posiciones a desplazar."
+    },
+    "arithmetic": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `shift` con `>>`, conserva el bit de signo (desplazamiento aritmético)."
+    },
+    "shift": {
+     "tipo": "",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Objeto opcional `{amount, arithmetic}` como alternativa a los campos planos."
+    },
+    "flags": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `bitmask`, lista de banderas `{bit, name, set}`."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Deja en blanco los bits del resultado."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: bitwise_op\ntitle: \"Activación de flags de error con máscara (OR)\"\nvariant: binary_op\nbits: 8\nop: \"|\"\noperands:\n  - { label: estado, value: \"0b00000101\", note: \"ERR_IO | ERR_EOF\" }\n  - { label: mascara, value: \"0b00010000\", highlight: [4], note: \"ERR_PERM (1 << 4)\" }\nresult: { label: nuevo, value: \"0b00010101\", hex: \"0x15\" }"
+   ]
+  },
+  "stream_io": {
+   "nombre": "Flujos estándar y cursor FILE *",
+   "para": "Descriptores `stdin`/`stdout`/`stderr`, redirecciones y posicionamiento con `fseek`/`ftell`.",
+   "area": "Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C",
+   "campos": {
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "std_streams",
+      "file_cursor"
+     ],
+     "defecto": null,
+     "descripcion": "`std_streams` o `file_cursor`."
+    },
+    "process": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `std_streams`, nombre del proceso."
+    },
+    "stdin": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `std_streams`, origen de `stdin`."
+    },
+    "stdout": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `std_streams`, destino de `stdout`."
+    },
+    "stderr": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `std_streams`, destino de `stderr`."
+    },
+    "file": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `file_cursor`, nombre del archivo."
+    },
+    "records": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `file_cursor`, lista de registros o bloques."
+    },
+    "recordSize": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": "16",
+     "descripcion": "En `file_cursor`, tamaño en bytes de cada registro (por omisión 16)."
+    },
+    "cursor": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `file_cursor`, índice actual del cursor."
+    },
+    "buffer": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `file_cursor`, contenido opcional del buffer en RAM."
+    },
+    "anchors": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `file_cursor`, anclas `[{kind, index, label}]` (`SEEK_SET`, `SEEK_CUR`, `SEEK_END`)."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta etiquetas de destino o desplazamiento del cursor."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: stream_io\ntitle: \"Posicionamiento aleatorio con fseek\"\nvariant: file_cursor\nfile: \"registros.bin\"\nrecords: [\"reg[0]\", \"reg[1]\", \"reg[2]\", \"reg[3]\"]\nrecordSize: 16\ncursor: 2\nanchors:\n  - { kind: SEEK_SET, index: 0 }\n  - { kind: SEEK_CUR, index: 2, label: \"ftell() = 32\" }\n  - { kind: SEEK_END, index: 4 }"
+   ]
+  },
+  "contract_box": {
+   "nombre": "Contratos y Triples de Hoare",
+   "para": "Diseño por contrato, triples `{P} S {Q}`, preservación de invariantes de lazo y obligaciones cliente/proveedor.",
+   "area": "Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C",
+   "campos": {
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "hoare",
+      "loop_invariant",
+      "responsibility"
+     ],
+     "defecto": "hoare",
+     "descripcion": "`hoare` (por omisión), `loop_invariant` o `responsibility`."
+    },
+    "pre": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Precondición `{P}`."
+    },
+    "stmt": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Sentencia u operación `S`."
+    },
+    "code": {
+     "tipo": "",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Alias de `stmt`."
+    },
+    "post": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Postcondición `{Q}`."
+    },
+    "roles": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `hoare`, `{client, provider}` con las obligaciones al pie."
+    },
+    "init": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `loop_invariant`, inicialización antes del lazo."
+    },
+    "invariant": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `loop_invariant`, el invariante `{I}`."
+    },
+    "guard": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `loop_invariant`, la guarda `B`."
+    },
+    "body": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `loop_invariant`, el cuerpo del lazo."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta la postcondición, el invariante o las celdas de obligaciones."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: contract_box\ntitle: \"Triple de Hoare para división segura\"\nvariant: hoare\npre: \"b != 0 && res != NULL\"\nstmt: \"dividir(a, b, res)\"\npost: \"*res == a / b && ret == OK\"\nroles:\n  client: \"Garantiza precondición\"\n  provider: \"Garantiza postcondición\""
+   ]
+  },
+  "concurrency_timeline": {
+   "nombre": "Cronograma de concurrencia",
+   "para": "Carriles de hilos, secciones críticas, bloqueos en condvar, barreras y data races.",
+   "area": "Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C",
+   "campos": {
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "race",
+      "mutex",
+      "condvar",
+      "barrier",
+      "rwlock"
+     ],
+     "defecto": "mutex",
+     "descripcion": "`race`, `mutex` (por omisión), `condvar`, `barrier` o `rwlock`."
+    },
+    "threads": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de nombres de hilos (hasta 6)."
+    },
+    "events": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de eventos `{t, thread, op, state, target, note}` (`state`: `normal`, `critical`, `blocked`, `race`, `barrier`)."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta notas de los eventos."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: concurrency_timeline\ntitle: \"Productor-Consumidor con mutex y condvar\"\nvariant: condvar\nthreads: [\"Consumidor\", \"Productor\"]\nevents:\n  - { t: 0, thread: \"Consumidor\", op: \"lock(m)\" }\n  - { t: 1, thread: \"Consumidor\", op: \"cond_wait(cv, m)\", state: blocked, note: \"libera m\" }\n  - { t: 2, thread: \"Productor\", op: \"lock(m)\" }\n  - { t: 3, thread: \"Productor\", op: \"push(dato)\" }\n  - { t: 4, thread: \"Productor\", op: \"cond_signal(cv)\", target: \"Consumidor\" }\n  - { t: 5, thread: \"Productor\", op: \"unlock(m)\" }\n  - { t: 6, thread: \"Consumidor\", op: \"read(dato)\", state: critical, note: \"readquiere m\" }"
    ]
   },
   "truth_table": {

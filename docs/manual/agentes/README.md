@@ -4,7 +4,7 @@
 
 Esta guía es para un agente (o una persona) que redacta apuntes, guías o exámenes y necesita
 **escribir diagramas de dibu e integrarlos** en el documento. Reúne en un lugar la sintaxis, el
-catálogo de los 89 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
+catálogo de los 95 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
 antes de entregar.
 
 | Archivo | Para qué |
@@ -128,6 +128,15 @@ Todos los tipos aceptan, además de los propios:
 - [`sequence_op`](referencia.md#sequence_op): Transformación de colección. Comparación visual antes/después de una operación sobre listas, cadenas o diccionarios (in-place vs copia).
 - [`format_grid`](referencia.md#format_grid): Grilla de formateo (f-strings). Visualización celda por celda del ancho, relleno y alineación de un f-string.
 - [`exception_flow`](referencia.md#exception_flow): Propagación de excepciones. Pila de llamadas mostrando `raise`, desenrollado de marcos y captura en `except` o `Traceback`.
+
+**Sistemas, memoria y concurrencia en C**
+
+- [`memory_map`](referencia.md#memory_map): Mapa de segmentos del proceso. Espacio de direcciones virtuales con segmentos, permisos, dirección de crecimiento y variante multihilo.
+- [`heap_allocator`](referencia.md#heap_allocator): Asignador del heap. Bloques contiguos del heap con cabeceras, fragmentación, coalescing y desbordamientos.
+- [`bitwise_op`](referencia.md#bitwise_op): Operaciones bit a bit. Alineación bit a bit de operandos (`&`, `|`, `^`, `~`), desplazamientos (`<<`, `>>`) y bitmasks.
+- [`stream_io`](referencia.md#stream_io): Flujos estándar y cursor FILE *. Descriptores `stdin`/`stdout`/`stderr`, redirecciones y posicionamiento con `fseek`/`ftell`.
+- [`contract_box`](referencia.md#contract_box): Contratos y Triples de Hoare. Diseño por contrato, triples `{P} S {Q}`, preservación de invariantes de lazo y obligaciones cliente/proveedor.
+- [`concurrency_timeline`](referencia.md#concurrency_timeline): Cronograma de concurrencia. Carriles de hilos, secciones críticas, bloqueos en condvar, barreras y data races.
 
 ### Sistemas de computación
 

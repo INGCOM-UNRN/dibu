@@ -25,6 +25,7 @@ la vida terminada.
 | `objects` | lista |  | Los objetos del heap. Cada uno con `id`, `type` y uno de `fields` (como las variables), `elements` (las celdas de un arreglo: valores sueltos, `{value}` o `{ref}`) o `value` (el contenido, como un `String`). `group` los agrupa, como el String Pool. |
 | `snapshots` | lista |  | Varios instantes (hasta 6), cada uno con `label`, `frames` y `objects`. Un mismo ID en dos instantes es el mismo objeto. |
 | `steps` | lista |  | Alias secuencial de `snapshots`: conecta cada estado de memoria con una flecha rotulada con `statement` (o `label`). En objetos de Python, los tipos inmutables (`int`, `float`, `str`, `bool`, `tuple`) muestran borde doble y candado (también configurable con `immutable: true`). |
+| `args` | lista |  | En `variant: argv`, lista de argumentos de línea de comandos (`["./prog", "-v", "datos.txt"]`) para generar automáticamente `argc`, `argv` terminado en `NULL` y sus cadenas. |
 | `direction` |  |  | Con `snapshots`, `column` (por omisión) los apila y `row` los pone lado a lado. |
 | `variant` | texto |  | `java` (por omisión), `python` o `c`. En Python, los nombres se agrupan por ámbito (`<módulo>`, las funciones activas), una referencia nula es `None` (un valor rotulado, no una flecha sin destino) y los valores se escriben como en Python (`'texto'`, `True`). En C, ver abajo. |
 | `zones` |  |  | Los títulos del stack y del heap (`{stack, heap}`); `false` quita los recuadros. |
@@ -364,6 +365,19 @@ steps:
 [![Mutabilidad y pasos sucesivos](img/ks_cs_object_heap_steps_inmutable.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogcHl0aG9uCnRpdGxlOiAiTXV0YWJpbGlkYWQgeSBwYXNvcyBzdWNlc2l2b3MiCnN0ZXBzOgogIC0gbGFiZWw6ICJJbmljaW8iCiAgICBmcmFtZXM6IFt7IGZ1bmN0aW9uOiAiPG3Ds2R1bG8-IiwgdmFyczogW3sgbmFtZTogYSwgcmVmOiBMMSB9LCB7IG5hbWU6IG4sIHJlZjogTjEgfV0gfV0KICAgIG9iamVjdHM6CiAgICAgIC0geyBpZDogTDEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMl0gfQogICAgICAtIHsgaWQ6IE4xLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCB9CiAgLSBzdGF0ZW1lbnQ6ICJiID0gYSIKICAgIGZyYW1lczogW3sgZnVuY3Rpb246ICI8bcOzZHVsbz4iLCB2YXJzOiBbeyBuYW1lOiBhLCByZWY6IEwxIH0sIHsgbmFtZTogYiwgcmVmOiBMMSB9LCB7IG5hbWU6IG4sIHJlZjogTjEgfV0gfV0KICAgIG9iamVjdHM6CiAgICAgIC0geyBpZDogTDEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMl0gfQogICAgICAtIHsgaWQ6IE4xLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCB9Cg)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogcHl0aG9uCnRpdGxlOiAiTXV0YWJpbGlkYWQgeSBwYXNvcyBzdWNlc2l2b3MiCnN0ZXBzOgogIC0gbGFiZWw6ICJJbmljaW8iCiAgICBmcmFtZXM6IFt7IGZ1bmN0aW9uOiAiPG3Ds2R1bG8-IiwgdmFyczogW3sgbmFtZTogYSwgcmVmOiBMMSB9LCB7IG5hbWU6IG4sIHJlZjogTjEgfV0gfV0KICAgIG9iamVjdHM6CiAgICAgIC0geyBpZDogTDEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMl0gfQogICAgICAtIHsgaWQ6IE4xLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCB9CiAgLSBzdGF0ZW1lbnQ6ICJiID0gYSIKICAgIGZyYW1lczogW3sgZnVuY3Rpb246ICI8bcOzZHVsbz4iLCB2YXJzOiBbeyBuYW1lOiBhLCByZWY6IEwxIH0sIHsgbmFtZTogYiwgcmVmOiBMMSB9LCB7IG5hbWU6IG4sIHJlZjogTjEgfV0gfV0KICAgIG9iamVjdHM6CiAgICAgIC0geyBpZDogTDEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMl0gfQogICAgICAtIHsgaWQ6IE4xLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCB9Cg) para explorarlo y modificarlo.
+
+### Estructura de argc y argv en C
+
+```yaml
+type: object_heap
+variant: argv
+title: "Estructura de argc y argv en C"
+args: ["./prog", "-v", "datos.txt"]
+```
+
+[![Estructura de argc y argv en C](img/ks_cs_object_heap_argv.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogYXJndgp0aXRsZTogIkVzdHJ1Y3R1cmEgZGUgYXJnYyB5IGFyZ3YgZW4gQyIKYXJnczogWyIuL3Byb2ciLCAiLXYiLCAiZGF0b3MudHh0Il0K)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogYXJndgp0aXRsZTogIkVzdHJ1Y3R1cmEgZGUgYXJnYyB5IGFyZ3YgZW4gQyIKYXJnczogWyIuL3Byb2ciLCAiLXYiLCAiZGF0b3MudHh0Il0K) para explorarlo y modificarlo.
 
 ## Notas
 

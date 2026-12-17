@@ -20,7 +20,7 @@ clases de complejidad.
 | :--- | :--- | :--- | :--- |
 | `type` | texto | `complexity` | Obligatorio. |
 | `curves` | lista |  | Las curvas: `1`, `log n`, `sqrt n`, `n`, `n log n`, `n^2`, `n^3`, `2^n`, `n!` (también como `O(n²)`), o `{label, points}` para mediciones. |
-| `variant` | texto | `growth`, `classes` | Variante, ver arriba. |
+| `variant` | texto | `growth`, `classes`, `asymptotic_bound` | Variante, ver arriba. |
 | `maxN` | número |  | El n máximo del eje horizontal. |
 | `maxY` | número |  | El máximo del eje vertical; las curvas que se salen se cortan. |
 | `xLabel` | texto |  | Rótulo del eje horizontal. |
@@ -29,6 +29,12 @@ clases de complejidad.
 | `classes` | lista |  | En `classes`, la jerarquía, de la más chica a la más grande (por omisión los órdenes comunes; también `[P, NP, EXPTIME]`). |
 | `items` | objeto |  | En `classes`, ejemplos dentro de cada clase: `{"O(n)": [búsqueda lineal]}`. |
 | `blankClasses` | sí/no |  | Deja en blanco los nombres de las clases. |
+| `bound` | texto | `O`, `Theta`, `Omega` | En `asymptotic_bound`: `O`, `Theta` (por omisión) u `Omega`. |
+| `n0` | número |  | En `asymptotic_bound`: umbral vertical `n₀`. |
+| `c1` | número |  | En `asymptotic_bound`: constante inferior `c₁`. |
+| `c2` | número |  | En `asymptotic_bound`: constante superior `c₂`. |
+| `fLabel` | texto |  | En `asymptotic_bound`: rótulo de `f(n)`. |
+| `gLabel` | texto |  | En `asymptotic_bound`: rótulo de `g(n)`. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -69,6 +75,24 @@ inkSaver: false
 [![Clases de complejidad P vs NP](img/ks_cs_complexity_classes.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY29tcGxleGl0eQp0aXRsZTogQ2xhc2VzIGRlIGNvbXBsZWppZGFkIFAgdnMgTlAKdmFyaWFudDogY2xhc3NlcwpjbGFzc2VzOiBbIlAiLCAiTlAiXQppdGVtczoKICBQOiBbIm9yZGVuYXIiXQppbmtTYXZlcjogZmFsc2UK)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY29tcGxleGl0eQp0aXRsZTogQ2xhc2VzIGRlIGNvbXBsZWppZGFkIFAgdnMgTlAKdmFyaWFudDogY2xhc3NlcwpjbGFzc2VzOiBbIlAiLCAiTlAiXQppdGVtczoKICBQOiBbIm9yZGVuYXIiXQppbmtTYXZlcjogZmFsc2UK) para explorarlo y modificarlo.
+
+### Definición de cota ajustada Θ(g(n))
+
+```yaml
+type: complexity
+variant: asymptotic_bound
+title: "Definición de cota ajustada Θ(g(n))"
+bound: Theta
+n0: 4
+c1: 0.55
+c2: 1.55
+fLabel: "f(n)"
+gLabel: "g(n)"
+```
+
+[![Definición de cota ajustada Θ(g(n))](img/ks_cs_complexity_asymptotic_bound.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY29tcGxleGl0eQp2YXJpYW50OiBhc3ltcHRvdGljX2JvdW5kCnRpdGxlOiAiRGVmaW5pY2nDs24gZGUgY290YSBhanVzdGFkYSDOmChnKG4pKSIKYm91bmQ6IFRoZXRhCm4wOiA0CmMxOiAwLjU1CmMyOiAxLjU1CmZMYWJlbDogImYobikiCmdMYWJlbDogImcobikiCg)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY29tcGxleGl0eQp2YXJpYW50OiBhc3ltcHRvdGljX2JvdW5kCnRpdGxlOiAiRGVmaW5pY2nDs24gZGUgY290YSBhanVzdGFkYSDOmChnKG4pKSIKYm91bmQ6IFRoZXRhCm4wOiA0CmMxOiAwLjU1CmMyOiAxLjU1CmZMYWJlbDogImYobikiCmdMYWJlbDogImcobikiCg) para explorarlo y modificarlo.
 
 ## Ver también
 

@@ -25,6 +25,7 @@ de retornar y se dibuja punteado.
 | `showTypes` | sí/no |  | Muestra el tipo de cada variable. |
 | `blankValues` | sí/no |  | Deja los valores en blanco. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco. |
+| `links` | lista |  | Flechas tipadas entre marcos `[{from, to, kind, label}]` (`kind`: `copy` punteada, `pointer` sólida o `return`). |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -81,6 +82,23 @@ inkSaver: false
 [![Pila de llamadas por pasos](img/ks_cs_call_stack_steps_blank.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY2FsbF9zdGFjawp0aXRsZTogUGlsYSBkZSBsbGFtYWRhcyBwb3IgcGFzb3MKYmxhbmtWYWx1ZXM6IHRydWUKc3RlcHM6CiAgLSBsYWJlbDogImxsYW1hIGEgZmFjdCgyKSIKICAgIGZyYW1lczoKICAgICAgLSB7ZnVuY3Rpb246IG1haW4sIHZhcnM6IHtyOiAiPyJ9fQogICAgICAtIHtmdW5jdGlvbjogZmFjdCwgcGFyYW1zOiB7bjogMn19CiAgLSBsYWJlbDogImZhY3QoMSkgZGV2dWVsdmUgMSIKICAgIGZyYW1lczoKICAgICAgLSB7ZnVuY3Rpb246IG1haW4sIHZhcnM6IHtyOiAiPyJ9fQogICAgICAtIHtmdW5jdGlvbjogZmFjdCwgcGFyYW1zOiB7bjogMn19CiAgICAgIC0ge2Z1bmN0aW9uOiBmYWN0LCBwYXJhbXM6IHtuOiAxfSwgcmV0dXJuczogMSwgcG9wcGVkOiB0cnVlfQppbmtTYXZlcjogZmFsc2UK)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY2FsbF9zdGFjawp0aXRsZTogUGlsYSBkZSBsbGFtYWRhcyBwb3IgcGFzb3MKYmxhbmtWYWx1ZXM6IHRydWUKc3RlcHM6CiAgLSBsYWJlbDogImxsYW1hIGEgZmFjdCgyKSIKICAgIGZyYW1lczoKICAgICAgLSB7ZnVuY3Rpb246IG1haW4sIHZhcnM6IHtyOiAiPyJ9fQogICAgICAtIHtmdW5jdGlvbjogZmFjdCwgcGFyYW1zOiB7bjogMn19CiAgLSBsYWJlbDogImZhY3QoMSkgZGV2dWVsdmUgMSIKICAgIGZyYW1lczoKICAgICAgLSB7ZnVuY3Rpb246IG1haW4sIHZhcnM6IHtyOiAiPyJ9fQogICAgICAtIHtmdW5jdGlvbjogZmFjdCwgcGFyYW1zOiB7bjogMn19CiAgICAgIC0ge2Z1bmN0aW9uOiBmYWN0LCBwYXJhbXM6IHtuOiAxfSwgcmV0dXJuczogMSwgcG9wcGVkOiB0cnVlfQppbmtTYXZlcjogZmFsc2UK) para explorarlo y modificarlo.
+
+### Pasaje por valor (copia) vs puntero
+
+```yaml
+type: call_stack
+title: "Pasaje por valor (copia) vs puntero"
+frames:
+  - { function: main, vars: [{ name: x, value: 5 }, { name: y, value: 9 }] }
+  - { function: modificar, params: [{ name: a, value: 5 }, { name: p, value: "&y" }] }
+links:
+  - { from: "main.x", to: "modificar.a", kind: copy }
+  - { from: "modificar.p", to: "main.y", kind: pointer }
+```
+
+[![Pasaje por valor (copia) vs puntero](img/ks_cs_call_stack_links.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY2FsbF9zdGFjawp0aXRsZTogIlBhc2FqZSBwb3IgdmFsb3IgKGNvcGlhKSB2cyBwdW50ZXJvIgpmcmFtZXM6CiAgLSB7IGZ1bmN0aW9uOiBtYWluLCB2YXJzOiBbeyBuYW1lOiB4LCB2YWx1ZTogNSB9LCB7IG5hbWU6IHksIHZhbHVlOiA5IH1dIH0KICAtIHsgZnVuY3Rpb246IG1vZGlmaWNhciwgcGFyYW1zOiBbeyBuYW1lOiBhLCB2YWx1ZTogNSB9LCB7IG5hbWU6IHAsIHZhbHVlOiAiJnkiIH1dIH0KbGlua3M6CiAgLSB7IGZyb206ICJtYWluLngiLCB0bzogIm1vZGlmaWNhci5hIiwga2luZDogY29weSB9CiAgLSB7IGZyb206ICJtb2RpZmljYXIucCIsIHRvOiAibWFpbi55Iiwga2luZDogcG9pbnRlciB9Cg)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY2FsbF9zdGFjawp0aXRsZTogIlBhc2FqZSBwb3IgdmFsb3IgKGNvcGlhKSB2cyBwdW50ZXJvIgpmcmFtZXM6CiAgLSB7IGZ1bmN0aW9uOiBtYWluLCB2YXJzOiBbeyBuYW1lOiB4LCB2YWx1ZTogNSB9LCB7IG5hbWU6IHksIHZhbHVlOiA5IH1dIH0KICAtIHsgZnVuY3Rpb246IG1vZGlmaWNhciwgcGFyYW1zOiBbeyBuYW1lOiBhLCB2YWx1ZTogNSB9LCB7IG5hbWU6IHAsIHZhbHVlOiAiJnkiIH1dIH0KbGlua3M6CiAgLSB7IGZyb206ICJtYWluLngiLCB0bzogIm1vZGlmaWNhci5hIiwga2luZDogY29weSB9CiAgLSB7IGZyb206ICJtb2RpZmljYXIucCIsIHRvOiAibWFpbi55Iiwga2luZDogcG9pbnRlciB9Cg) para explorarlo y modificarlo.
 
 ## Notas
 
