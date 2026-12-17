@@ -2293,3 +2293,132 @@
     - for: "i, letra in enumerate(palabra)"
       do:
         - { io: "print(i, letra)" }
+
+# === APUNTE INTRODUCTORIO PYTHON (variantes + 6 tipos nuevos) ===
+
+- id: ks_math_number_line_probes_unreachable
+  type: number_line
+  title: "Condicionales mal ordenados (probes + unreachable)"
+  range: [0, 30]
+  step: 5
+  probes:
+    - { value: 25, label: "edad = 25" }
+  lines:
+    - label: "if >= 13"
+      intervals: [{ from: 13, to: inf, label: "Adolescente", color: blue }]
+    - label: "elif >= 18"
+      intervals: [{ from: 18, to: inf, unreachable: true }]
+
+- id: ks_math_number_line_range
+  type: number_line
+  variant: range
+  start: 10
+  stop: 0
+  step: -2
+  title: "range(10, 0, -2)"
+
+- id: ks_dig_tt_python_short_circuit
+  type: truth_table
+  variant: python
+  shortCircuit: true
+  title: "Cortocircuito lógico en Python (and)"
+  expr: "edad_ok and tiene_entrada"
+
+- id: ks_cs_object_heap_steps_inmutable
+  type: object_heap
+  variant: python
+  title: "Mutabilidad y pasos sucesivos"
+  steps:
+    - label: "Inicio"
+      frames: [{ function: "<módulo>", vars: [{ name: a, ref: L1 }, { name: n, ref: N1 }] }]
+      objects:
+        - { id: L1, type: list, elements: [1, 2] }
+        - { id: N1, type: int, value: 10 }
+    - statement: "b = a"
+      frames: [{ function: "<módulo>", vars: [{ name: a, ref: L1 }, { name: b, ref: L1 }, { name: n, ref: N1 }] }]
+      objects:
+        - { id: L1, type: list, elements: [1, 2] }
+        - { id: N1, type: int, value: 10 }
+
+- id: ks_cs_array_dual_slice_cursor
+  type: array
+  title: "Índices duales, slice con paso negativo y cursor"
+  values: [10, 20, 30, 40]
+  dualIndices: true
+  slice: { start: 3, stop: null, step: -2 }
+  cursor: { before: 1, after: 2, removed: 1, label: "for x" }
+
+- id: ks_cs_trace_table_anidado_cambios
+  type: trace_table
+  variant: program
+  title: "Lazos anidados con cambios y saltos"
+  outerHeader: "Externo"
+  highlightChanges: true
+  columns: [i, j, suma]
+  rows:
+    - { group: "i = 1", stage: iteration, values: [1, 1, 1] }
+    - { group: "i = 1", stage: continue, values: [1, 2, 1] }
+    - { group: "i = 2", stage: break, values: [2, 1, 3] }
+
+- id: ks_cs_code_anatomy_funcion
+  type: code_anatomy
+  title: "Anatomía de una función en Python"
+  lang: python
+  showIndent: true
+  code: |
+    def saludar(nombre, saludo="Hola"):
+        mensaje = f"{saludo}, {nombre}"
+        return mensaje
+  annotations:
+    - { line: 1, match: "def", label: "Palabra clave", pos: top }
+    - { line: 1, match: "saludar", label: "Nombre (snake_case)", pos: top }
+    - { line: 1, match: "nombre", label: "Parámetro posicional", pos: bottom }
+    - { line: 1, match: 'saludo="Hola"', label: "Parámetro por defecto", pos: bottom }
+    - { line: 3, match: "return mensaje", label: "Valor de retorno", pos: right }
+
+- id: ks_cs_expr_eval_precedencia
+  type: expr_eval
+  title: "Orden de precedencia aritmética"
+  expr: "2 + 3 * 4 ** 2"
+  showTypes: true
+  steps:
+    - { sub: "4 ** 2", result: "16", rule: "1. Potencia (**)" }
+    - { sub: "3 * 16", result: "48", rule: "2. Multiplicación (*)" }
+    - { sub: "2 + 48", result: "50", rule: "3. Suma (+)" }
+
+- id: ks_cs_func_box_print_vs_return
+  type: func_box
+  title: "print() vs return implícito None"
+  name: "sumar_mal(a, b)"
+  inputs:
+    - { name: a, value: "3" }
+    - { name: b, value: "5" }
+  sideEffects:
+    - { target: consola, label: "print(8)" }
+  output: { value: "None", style: implicit }
+
+- id: ks_cs_sequence_op_pop
+  type: sequence_op
+  title: "Mutación in-place con pop()"
+  before: { id: L, type: list, items: [10, 20, 30] }
+  op: "L.pop(1)"
+  returns: "20"
+  inPlace: true
+  after: { id: L, type: list, items: [10, 30], removed: [1] }
+
+- id: ks_cs_format_grid_fstring
+  type: format_grid
+  title: "Formateo con f-string centrado"
+  expr: 'f"{42.5:*^10.2f}"'
+  width: 10
+  align: center
+  fill: "*"
+  output: "**42.50***"
+
+- id: ks_cs_exception_flow_captura
+  type: exception_flow
+  title: "Propagación de ValueError en la pila"
+  frames:
+    - { name: main, code: "except ValueError:", catches: ValueError }
+    - { name: procesar_datos, code: "return calcular(x)" }
+    - { name: calcular, code: "raise ValueError('negativo')", raises: ValueError }

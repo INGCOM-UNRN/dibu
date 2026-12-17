@@ -29,6 +29,10 @@ areas:
         nombre: Computabilidad
         descripcion: Máquinas de Turing con la traza de sus configuraciones.
         tipos: [turing]
+      - clave: programacion
+        nombre: Programación introductoria
+        descripcion: Anatomía de código anotado, evaluación paso a paso de expresiones, funciones como caja negra, transformaciones de colecciones, formateo de f-strings y propagación de excepciones.
+        tipos: [code_anatomy, expr_eval, func_box, sequence_op, format_grid, exception_flow]
 
   - clave: computacion
     nombre: Sistemas de computación

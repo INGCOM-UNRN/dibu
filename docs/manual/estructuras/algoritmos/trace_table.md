@@ -33,6 +33,8 @@ traza de statics, con una secuencia de operaciones sobre una estructura de capac
 | `stepHeader` | texto |  | En `program`, el encabezado de la columna de pasos (por omisión `Paso`). |
 | `inputHeader` | texto |  | En `program`, el encabezado de la entrada (por omisión `Entrada`). |
 | `outputHeader` | texto |  | En `program`, el encabezado de la salida (por omisión `Salida`). |
+| `outerHeader` | texto |  | En `program`, el encabezado de la columna de agrupación externa cuando las filas usan `group` u `outer` (por omisión `Externo`). |
+| `highlightChanges` | sí/no |  | En `program`, resalta automáticamente las celdas cuyo valor cambió respecto de la fila anterior (también se puede marcar manualmente por fila con `changed`). |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -114,6 +116,25 @@ inkSaver: false
 [![Seguimiento de pila (statics)](img/ks_cs_trace_table_statics_stack.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogdHJhY2VfdGFibGUKdGl0bGU6IFNlZ3VpbWllbnRvIGRlIHBpbGEgKHN0YXRpY3MpCnZhcmlhbnQ6IHN0YWNrCmNhcGFjaXR5OiA1CnBvaW50ZXJMYWJlbDogIlRPUEU6IF9fXyIKb3BlcmF0aW9uczogWyIxLiBwdXNoKDEwKSIsICIyLiBwb3AoKSJdCmlua1NhdmVyOiBmYWxzZQo)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogdHJhY2VfdGFibGUKdGl0bGU6IFNlZ3VpbWllbnRvIGRlIHBpbGEgKHN0YXRpY3MpCnZhcmlhbnQ6IHN0YWNrCmNhcGFjaXR5OiA1CnBvaW50ZXJMYWJlbDogIlRPUEU6IF9fXyIKb3BlcmF0aW9uczogWyIxLiBwdXNoKDEwKSIsICIyLiBwb3AoKSJdCmlua1NhdmVyOiBmYWxzZQo) para explorarlo y modificarlo.
+
+### Lazos anidados con cambios y saltos
+
+```yaml
+type: trace_table
+variant: program
+title: "Lazos anidados con cambios y saltos"
+outerHeader: "Externo"
+highlightChanges: true
+columns: [i, j, suma]
+rows:
+  - { group: "i = 1", stage: iteration, values: [1, 1, 1] }
+  - { group: "i = 1", stage: continue, values: [1, 2, 1] }
+  - { group: "i = 2", stage: break, values: [2, 1, 3] }
+```
+
+[![Lazos anidados con cambios y saltos](img/ks_cs_trace_table_anidado_cambios.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogdHJhY2VfdGFibGUKdmFyaWFudDogcHJvZ3JhbQp0aXRsZTogIkxhem9zIGFuaWRhZG9zIGNvbiBjYW1iaW9zIHkgc2FsdG9zIgpvdXRlckhlYWRlcjogIkV4dGVybm8iCmhpZ2hsaWdodENoYW5nZXM6IHRydWUKY29sdW1uczogW2ksIGosIHN1bWFdCnJvd3M6CiAgLSB7IGdyb3VwOiAiaSA9IDEiLCBzdGFnZTogaXRlcmF0aW9uLCB2YWx1ZXM6IFsxLCAxLCAxXSB9CiAgLSB7IGdyb3VwOiAiaSA9IDEiLCBzdGFnZTogY29udGludWUsIHZhbHVlczogWzEsIDIsIDFdIH0KICAtIHsgZ3JvdXA6ICJpID0gMiIsIHN0YWdlOiBicmVhaywgdmFsdWVzOiBbMiwgMSwgM10gfQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogdHJhY2VfdGFibGUKdmFyaWFudDogcHJvZ3JhbQp0aXRsZTogIkxhem9zIGFuaWRhZG9zIGNvbiBjYW1iaW9zIHkgc2FsdG9zIgpvdXRlckhlYWRlcjogIkV4dGVybm8iCmhpZ2hsaWdodENoYW5nZXM6IHRydWUKY29sdW1uczogW2ksIGosIHN1bWFdCnJvd3M6CiAgLSB7IGdyb3VwOiAiaSA9IDEiLCBzdGFnZTogaXRlcmF0aW9uLCB2YWx1ZXM6IFsxLCAxLCAxXSB9CiAgLSB7IGdyb3VwOiAiaSA9IDEiLCBzdGFnZTogY29udGludWUsIHZhbHVlczogWzEsIDIsIDFdIH0KICAtIHsgZ3JvdXA6ICJpID0gMiIsIHN0YWdlOiBicmVhaywgdmFsdWVzOiBbMiwgMSwgM10gfQo) para explorarlo y modificarlo.
 
 ## Notas
 

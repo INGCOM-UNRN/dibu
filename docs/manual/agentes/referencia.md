@@ -2,9 +2,9 @@
 
 # Referencia de los tipos de dibu
 
-Los 83 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
+Los 89 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
 
-- **Estructuras de datos y algoritmos**: [`array`](#array), [`matrix`](#matrix), [`linked_list`](#linked_list), [`stack`](#stack), [`queue`](#queue), [`call_stack`](#call_stack), [`call_tree`](#call_tree), [`scopes`](#scopes), [`struct`](#struct), [`byte_layout`](#byte_layout), [`object_heap`](#object_heap), [`adt`](#adt), [`tree`](#tree), [`heap`](#heap), [`avl`](#avl), [`bplus_tree`](#bplus_tree), [`hash_table`](#hash_table), [`complexity`](#complexity), [`flowchart`](#flowchart), [`cost_table`](#cost_table), [`trace_table`](#trace_table), [`dp_table`](#dp_table), [`dijkstra`](#dijkstra), [`turing`](#turing)
+- **Estructuras de datos y algoritmos**: [`array`](#array), [`matrix`](#matrix), [`linked_list`](#linked_list), [`stack`](#stack), [`queue`](#queue), [`call_stack`](#call_stack), [`call_tree`](#call_tree), [`scopes`](#scopes), [`struct`](#struct), [`byte_layout`](#byte_layout), [`object_heap`](#object_heap), [`adt`](#adt), [`tree`](#tree), [`heap`](#heap), [`avl`](#avl), [`bplus_tree`](#bplus_tree), [`hash_table`](#hash_table), [`complexity`](#complexity), [`flowchart`](#flowchart), [`cost_table`](#cost_table), [`trace_table`](#trace_table), [`dp_table`](#dp_table), [`dijkstra`](#dijkstra), [`turing`](#turing), [`code_anatomy`](#code_anatomy), [`expr_eval`](#expr_eval), [`func_box`](#func_box), [`sequence_op`](#sequence_op), [`format_grid`](#format_grid), [`exception_flow`](#exception_flow)
 - **Sistemas de computación**: [`truth_table`](#truth_table), [`karnaugh`](#karnaugh), [`logic_circuit`](#logic_circuit), [`pipeline`](#pipeline), [`ieee754`](#ieee754), [`cache`](#cache), [`cpu_scheduling`](#cpu_scheduling), [`page_table`](#page_table), [`page_replacement`](#page_replacement), [`subnetting`](#subnetting), [`transaction_schedule`](#transaction_schedule)
 - **Control de procesos**: [`block_diagram`](#block_diagram), [`time_response`](#time_response), [`bode`](#bode), [`nyquist`](#nyquist), [`pole_zero`](#pole_zero), [`root_locus`](#root_locus), [`instrumentation`](#instrumentation), [`ladder`](#ladder), [`grafcet`](#grafcet), [`cause_effect`](#cause_effect), [`loop_diagram`](#loop_diagram), [`single_line`](#single_line), [`fault_tree`](#fault_tree), [`attack_tree`](#attack_tree), [`ics_zone`](#ics_zone)
 - **Química**: [`molecule`](#molecule), [`vsepr`](#vsepr), [`orbitals`](#orbitals), [`unit_cell`](#unit_cell), [`reaction`](#reaction), [`energy_profile`](#energy_profile), [`kinetics`](#kinetics), [`phase_diagram`](#phase_diagram), [`heating_curve`](#heating_curve), [`titration`](#titration), [`speciation`](#speciation), [`spectrum`](#spectrum), [`galvanic_cell`](#galvanic_cell), [`latimer`](#latimer), [`frost`](#frost), [`newman`](#newman), [`chair`](#chair), [`fischer`](#fischer), [`crystal_field`](#crystal_field), [`complex`](#complex), [`born_haber`](#born_haber)
@@ -56,7 +56,9 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `name` | texto |  | En `python_sequence` y `c_string`, el nombre de la variable (por omisión `a`, `t` o `s`). |
 | `showNegativeIndices` | sí/no |  | En `python_sequence`, el índice negativo de cada elemento. |
 | `showBoundaries` | sí/no |  | En `python_sequence`, las fronteras entre celdas, de `0` a `n`. |
-| `slice` | objeto |  | En `python_sequence`, un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. Con `blankSelection: true` no se ve ninguna pista de la solución: ni las celdas elegidas, ni el inicio y el fin, ni el resultado. |
+| `slice` | objeto |  | Un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. En `python_sequence` o arreglo estándar resalta las celdas elegidas y dibuja arcos direccionales cuando `step != 1`. |
+| `dualIndices` | sí/no |  | Muestra índices positivos arriba (`0..n-1`) y negativos abajo (`-n..-1`). |
+| `cursor` | objeto |  | Cursor de iteración `{index, label}` o `{before, after, removed, label}` para ilustrar `for x in lista` y mutaciones al iterar. |
 
 **Modo ejercicio:** En `python_sequence`, `slice` con `blankSelection: true` deja el corte para resolver: se ve la
 expresión (`a[-4:-1:2]`) y un casillero para el resultado. Campos: `blankValues`, `blankAddrs`, `blank`, `blankLength`.
@@ -152,6 +154,17 @@ bytes: ['a', 0, 'b', 0]
 blank: [1]
 blankLength: true
 inkSaver: false
+```
+
+Ejemplo: Índices duales, slice con paso negativo y cursor
+
+```yaml
+type: array
+title: "Índices duales, slice con paso negativo y cursor"
+values: [10, 20, 30, 40]
+dualIndices: true
+slice: { start: 3, stop: null, step: -2 }
+cursor: { before: 1, after: 2, removed: 1, label: "for x" }
 ```
 
 - Para un arreglo de dos dimensiones, ver [`matrix`](#matrix).
@@ -1104,6 +1117,7 @@ la vida terminada.
 | `frames` | lista |  | Los marcos, de `main` al tope. Cada uno con `function` y `params` y `vars`: listas de `{name, type, value}` o `{name, type, ref}` (`ref: null` es una referencia nula), o `{x: 3}` para valores. |
 | `objects` | lista |  | Los objetos del heap. Cada uno con `id`, `type` y uno de `fields` (como las variables), `elements` (las celdas de un arreglo: valores sueltos, `{value}` o `{ref}`) o `value` (el contenido, como un `String`). `group` los agrupa, como el String Pool. |
 | `snapshots` | lista |  | Varios instantes (hasta 6), cada uno con `label`, `frames` y `objects`. Un mismo ID en dos instantes es el mismo objeto. |
+| `steps` | lista |  | Alias secuencial de `snapshots`: conecta cada estado de memoria con una flecha rotulada con `statement` (o `label`). En objetos de Python, los tipos inmutables (`int`, `float`, `str`, `bool`, `tuple`) muestran borde doble y candado (también configurable con `immutable: true`). |
 | `direction` |  |  | Con `snapshots`, `column` (por omisión) los apila y `row` los pone lado a lado. |
 | `variant` | texto |  | `java` (por omisión), `python` o `c`. En Python, los nombres se agrupan por ámbito (`<módulo>`, las funciones activas), una referencia nula es `None` (un valor rotulado, no una flecha sin destino) y los valores se escriben como en Python (`'texto'`, `True`). En C, ver abajo. |
 | `zones` |  |  | Los títulos del stack y del heap (`{stack, heap}`); `false` quita los recuadros. |
@@ -1367,6 +1381,25 @@ snapshots:
     objects:
       - {id: A, type: list, elements: [1, 2, 9]}
       - {id: B, type: list, elements: [0]}
+```
+
+Ejemplo: Mutabilidad y pasos sucesivos
+
+```yaml
+type: object_heap
+variant: python
+title: "Mutabilidad y pasos sucesivos"
+steps:
+  - label: "Inicio"
+    frames: [{ function: "<módulo>", vars: [{ name: a, ref: L1 }, { name: n, ref: N1 }] }]
+    objects:
+      - { id: L1, type: list, elements: [1, 2] }
+      - { id: N1, type: int, value: 10 }
+  - statement: "b = a"
+    frames: [{ function: "<módulo>", vars: [{ name: a, ref: L1 }, { name: b, ref: L1 }, { name: n, ref: N1 }] }]
+    objects:
+      - { id: L1, type: list, elements: [1, 2] }
+      - { id: N1, type: int, value: 10 }
 ```
 
 - En C: Una variable con `id` es un destino: `{name: pp, type: "int **", ref: q}` apunta a la variable `q` del llamador, para un parámetro `T **`.
@@ -1917,6 +1950,8 @@ traza de statics, con una secuencia de operaciones sobre una estructura de capac
 | `stepHeader` | texto |  | En `program`, el encabezado de la columna de pasos (por omisión `Paso`). |
 | `inputHeader` | texto |  | En `program`, el encabezado de la entrada (por omisión `Entrada`). |
 | `outputHeader` | texto |  | En `program`, el encabezado de la salida (por omisión `Salida`). |
+| `outerHeader` | texto |  | En `program`, el encabezado de la columna de agrupación externa cuando las filas usan `group` u `outer` (por omisión `Externo`). |
+| `highlightChanges` | sí/no |  | En `program`, resalta automáticamente las celdas cuyo valor cambió respecto de la fila anterior (también se puede marcar manualmente por fila con `changed`). |
 
 **Modo ejercicio:** En `program`, `blanks` en una fila oculta esas celdas (`[output]`, `[check]`, o el nombre de
 una variable): la respuesta no queda en el SVG. Campos: `blankValues`.
@@ -1973,6 +2008,21 @@ capacity: 5
 pointerLabel: "TOPE: ___"
 operations: ["1. push(10)", "2. pop()"]
 inkSaver: false
+```
+
+Ejemplo: Lazos anidados con cambios y saltos
+
+```yaml
+type: trace_table
+variant: program
+title: "Lazos anidados con cambios y saltos"
+outerHeader: "Externo"
+highlightChanges: true
+columns: [i, j, suma]
+rows:
+  - { group: "i = 1", stage: iteration, values: [1, 1, 1] }
+  - { group: "i = 1", stage: continue, values: [1, 2, 1] }
+  - { group: "i = 2", stage: break, values: [2, 1, 3] }
 ```
 
 - En `program`, `stage` puede ser `initial` (estado inicial), `iteration` (iteración), `output` (salida) u otro texto; se escribe en la primera fila de cada tramo. Una fila sin `values` no muestra las variables.
@@ -2112,6 +2162,209 @@ transitions:
   - "q1,_ -> qf,1,S"
 ```
 
+<a id="code_anatomy"></a>
+
+## `code_anatomy`: Anatomía de código
+
+*Estructuras de datos y algoritmos › Programación introductoria.* Fragmentos breves de código con subrayados sobre tokens exactos, callouts y guías de indentación.
+
+Dibuja un fragmento corto de código (de 1 a 16 líneas) resaltando subcadenas exactas con
+etiquetas arriba, abajo o a la derecha (`pos: top | bottom | right`) y guías verticales de
+indentación opcionales (`showIndent: true`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `code` | texto |  | El fragmento de código (cadena multilínea o lista de líneas). |
+| `lang` | texto |  | Lenguaje mostrado como insignia en la esquina superior derecha (`python`, `c`, `java`). |
+| `showIndent` | sí/no |  | Dibuja guías verticales punteadas por nivel de indentación. |
+| `indentSize` | número | por defecto `4` | Cantidad de espacios por nivel de indentación (por omisión 4). |
+| `showLineNumbers` | sí/no |  | Muestra números de línea a la izquierda (por omisión sí si hay más de una línea). |
+| `annotations` | lista |  | Lista de anotaciones `{line, match, label, pos, color, occurrence}` (hasta 16). |
+| `blank` | sí/no |  | Oculta las etiquetas de las anotaciones para completarlas. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Anatomía de una función en Python
+
+```yaml
+type: code_anatomy
+title: "Anatomía de una función en Python"
+lang: python
+showIndent: true
+code: |
+  def saludar(nombre, saludo="Hola"):
+      mensaje = f"{saludo}, {nombre}"
+      return mensaje
+annotations:
+  - { line: 1, match: "def", label: "Palabra clave", pos: top }
+  - { line: 1, match: "saludar", label: "Nombre (snake_case)", pos: top }
+  - { line: 1, match: "nombre", label: "Parámetro posicional", pos: bottom }
+  - { line: 1, match: 'saludo="Hola"', label: "Parámetro por defecto", pos: bottom }
+  - { line: 3, match: "return mensaje", label: "Valor de retorno", pos: right }
+```
+
+<a id="expr_eval"></a>
+
+## `expr_eval`: Evaluación de expresiones
+
+*Estructuras de datos y algoritmos › Programación introductoria.* Cascada de reducción paso a paso de una expresión con precedencia, tipos y cortocircuito.
+
+Muestra cómo se reduce una expresión paso a paso: en cada paso subraya la subexpresión de
+mayor precedencia, dibuja la flecha hacia el valor intermedio, indica la regla aplicada y
+opcionalmente muestra los tipos (`showTypes: true`) o ramas omitidas por cortocircuito.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `expr` | texto |  | La expresión inicial. |
+| `steps` | lista |  | Lista de pasos `{sub, result, rule, type, skipped, blank}` (hasta 12). |
+| `showTypes` | sí/no |  | Muestra insignias de tipo (`int`, `float`, `bool`, `str`, etc.) en cada paso y en el resultado final. |
+| `blank` | sí/no |  | Deja en blanco las reducciones intermedias y el resultado final. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Orden de precedencia aritmética
+
+```yaml
+type: expr_eval
+title: "Orden de precedencia aritmética"
+expr: "2 + 3 * 4 ** 2"
+showTypes: true
+steps:
+  - { sub: "4 ** 2", result: "16", rule: "1. Potencia (**)" }
+  - { sub: "3 * 16", result: "48", rule: "2. Multiplicación (*)" }
+  - { sub: "2 + 48", result: "50", rule: "3. Suma (+)" }
+```
+
+<a id="func_box"></a>
+
+## `func_box`: Función como caja negra
+
+*Estructuras de datos y algoritmos › Programación introductoria.* Entradas, proceso, valor de retorno (explícito o `None` implícito) y efectos secundarios como `print()`.
+
+Representa una función como una caja negra con argumentos entrando por la izquierda, el valor
+de retorno saliendo por la derecha (con flecha punteada cuando `style: implicit`) y efectos
+secundarios hacia abajo (por ejemplo salida a consola con `print()`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `name` | texto |  | Nombre o firma de la función dentro de la caja. |
+| `body` | texto |  | Línea breve opcional que resume el proceso interno. |
+| `inputs` | lista |  | Lista de entradas `{name, value, type}` (o valores simples). |
+| `output` | objeto |  | Salida `{value, type, style, label}` (`style`: `explicit`, `implicit` o `none`). |
+| `sideEffects` | lista |  | Lista de efectos secundarios `{target, label}` dibujados hacia abajo. |
+| `blank` | sí/no |  | Deja en blanco la salida y los efectos secundarios. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: print() vs return implícito None
+
+```yaml
+type: func_box
+title: "print() vs return implícito None"
+name: "sumar_mal(a, b)"
+inputs:
+  - { name: a, value: "3" }
+  - { name: b, value: "5" }
+sideEffects:
+  - { target: consola, label: "print(8)" }
+output: { value: "None", style: implicit }
+```
+
+<a id="sequence_op"></a>
+
+## `sequence_op`: Transformación de colección
+
+*Estructuras de datos y algoritmos › Programación introductoria.* Comparación visual antes/después de una operación sobre listas, cadenas o diccionarios (in-place vs copia).
+
+Dibuja el estado inicial de una colección, una flecha rotulada con la operación ejecutada y su
+valor de retorno, y el estado final, destacando elementos agregados o eliminados e indicando si
+la operación mutó el objeto original (`inPlace: true`) o creó una nueva copia.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `before` | objeto |  | Colección inicial `{id, type, items, removed}`. |
+| `op` | texto |  | Operación aplicada (por ejemplo `L.pop(1)` o `s.split(",")`). |
+| `returns` | texto |  | Valor retornado por la operación. |
+| `inPlace` | sí/no |  | Si es `true`, indica mutación sobre el mismo objeto; si no, creación de una nueva copia. |
+| `after` | objeto |  | Colección final `{id, type, items, added, removed}`. |
+| `blank` | sí/no |  | Oculta los valores del estado final y el retorno. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Mutación in-place con pop()
+
+```yaml
+type: sequence_op
+title: "Mutación in-place con pop()"
+before: { id: L, type: list, items: [10, 20, 30] }
+op: "L.pop(1)"
+returns: "20"
+inPlace: true
+after: { id: L, type: list, items: [10, 30], removed: [1] }
+```
+
+<a id="format_grid"></a>
+
+## `format_grid`: Grilla de formateo (f-strings)
+
+*Estructuras de datos y algoritmos › Programación introductoria.* Visualización celda por celda del ancho, relleno y alineación de un f-string.
+
+Dibuja una grilla de ancho fijo numerada de `1` a `width`, diferenciando caracteres de relleno,
+signo, dígitos y punto decimal, con llave inferior de alineación (`left`, `center` o `right`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `expr` | texto |  | Expresión f-string mostrada como subtítulo. |
+| `width` | número |  | Ancho total en celdas (hasta 32). |
+| `align` | texto | `left`, `center`, `right`, `<`, `^`, `>` | Alineación del contenido: `left` (`<`), `center` (`^`) o `right` (`>`). |
+| `fill` | texto | por defecto ` ` | Carácter de relleno (por omisión espacio). |
+| `output` | texto |  | Cadena resultante formateada. |
+| `blank` | sí/no |  | Deja las celdas en blanco para completar. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Formateo con f-string centrado
+
+```yaml
+type: format_grid
+title: "Formateo con f-string centrado"
+expr: 'f"{42.5:*^10.2f}"'
+width: 10
+align: center
+fill: "*"
+output: "**42.50***"
+```
+
+<a id="exception_flow"></a>
+
+## `exception_flow`: Propagación de excepciones
+
+*Estructuras de datos y algoritmos › Programación introductoria.* Pila de llamadas mostrando `raise`, desenrollado de marcos y captura en `except` o `Traceback`.
+
+Apila los marcos de llamada desde la base (`main`) hasta el tope y traza la propagación de una
+excepción lanzada con `raise`, marcando los marcos que se desenrollan sin capturarla y el
+bloque `except` donde se detiene (o el `Traceback` final si no es capturada).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `frames` | lista |  | Lista de marcos desde la base al tope: `{name, code, raises, catches, status}`. |
+| `exception` | texto |  | Nombre de la excepción (si no se infiere de `raises`). |
+| `unhandled` | sí/no |  | Fuerza la caja final de `Traceback` no capturada. |
+| `blank` | sí/no |  | Oculta la etiqueta de captura o el `Traceback` final. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Propagación de ValueError en la pila
+
+```yaml
+type: exception_flow
+title: "Propagación de ValueError en la pila"
+frames:
+  - { name: main, code: "except ValueError:", catches: ValueError }
+  - { name: procesar_datos, code: "return calcular(x)" }
+  - { name: calcular, code: "raise ValueError('negativo')", raises: ValueError }
+```
+
 <a id="truth_table"></a>
 
 ## `truth_table`: Tabla de verdad
@@ -2137,8 +2390,10 @@ y el producto de maxtérminos.
 | `steps` | sí/no |  | Agrega una columna por cada subexpresión (hasta 10). |
 | `canonical` | sí/no |  | Escribe las formas canónicas debajo. |
 | `index` | sí/no |  | La columna con el número de mintérmino (por omisión, sí). |
-| `notation` | texto |  | Cómo se escribe la negación en los encabezados: `overline` (barra), `prime` (A') o `neg` (¬A). |
-| `multiLetterVars` | sí/no |  | Con `true`, `AB` es una variable; por omisión, varias mayúsculas juntas son variables de una letra. |
+| `notation` | texto | `overline`, `prime`, `neg`, `python` | Cómo se escribe la negación en los encabezados: `overline` (barra), `prime` (A'), `neg` (¬A) o `python` (`and`/`or`/`not`). |
+| `multiLetterVars` | sí/no |  | Con `true`, `AB` es una variable; por omisión, varias mayúsculas juntas son variables de una letra (en `variant: python` es `true` por omisión). |
+| `variant` | texto | `python` | Con `python`, formatea `True`/`False`, acepta `and`/`or`/`not` y oculta la columna `m` por omisión. |
+| `shortCircuit` | sí/no |  | Con `true`, atenúa las celdas de los operandos derechos omitidos por cortocircuito en Python. |
 | `blank` | sí/no |  | Deja en blanco las salidas, las columnas intermedias y las formas canónicas. |
 
 **Modo ejercicio:** Campos: `blank`.
@@ -2174,6 +2429,16 @@ minterms: [1, 3, 7, 11, 15]
 dontcares: [0, 2, 5]
 blank: true
 canonical: true
+```
+
+Ejemplo: Cortocircuito lógico en Python (and)
+
+```yaml
+type: truth_table
+variant: python
+shortCircuit: true
+title: "Cortocircuito lógico en Python (and)"
+expr: "edad_ok and tiene_entrada"
 ```
 
 <a id="karnaugh"></a>
@@ -4900,6 +5165,12 @@ corchetes/paréntesis).
 | `showNotation` | sí/no |  | Muestra la notación de intervalos formateada a la derecha. |
 | `width` | número |  | Ancho del eje en píxeles (por omisión 520). |
 | `blank` | sí/no |  | Dibuja la recta con su escala pero sin los intervalos ni puntos, para completar. |
+| `probes` | lista |  | Puntos de prueba transversales `[{value, label, color}]` que trazan una línea punteada sobre todas las filas y resaltan las que contienen el valor. |
+| `variant` | texto | `range` | Con `range`, genera automáticamente los enteros discretos visitados por `range(start, stop, step)`, sus saltos y el `stop` excluido. |
+| `discrete` | sí/no |  | Alias booleano de `variant: range`. |
+| `start` | número |  | Inicio de `variant: range` (por omisión 0). |
+| `stop` | número |  | Límite excluido de `variant: range`. |
+| `tickStep` | número |  | Paso de las marcas del eje en `variant: range`. |
 
 **Modo ejercicio:** Campos: `blank`.
 
@@ -4967,7 +5238,35 @@ jumps:
   - { from: 0, to: "pi/2", label: "+π/2", color: red }
 ```
 
+Ejemplo: Condicionales mal ordenados (probes + unreachable)
+
+```yaml
+type: number_line
+title: "Condicionales mal ordenados (probes + unreachable)"
+range: [0, 30]
+step: 5
+probes:
+  - { value: 25, label: "edad = 25" }
+lines:
+  - label: "if >= 13"
+    intervals: [{ from: 13, to: inf, label: "Adolescente", color: blue }]
+  - label: "elif >= 18"
+    intervals: [{ from: 18, to: inf, unreachable: true }]
+```
+
+Ejemplo: range(10, 0, -2)
+
+```yaml
+type: number_line
+variant: range
+start: 10
+stop: 0
+step: -2
+title: "range(10, 0, -2)"
+```
+
 - Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`), inecuaciones (`x >= -2`, `-1 < x <= 4`, `|x - 2| < 3`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).
+- Los intervalos admiten `unreachable: true` (o `shadowed: true`) para renderizar ramas inalcanzables con patrón rayado, ícono `⊘` y etiqueta consistente entre temas.
 - Los colores aceptan nombres (`blue`, `red`, `green`, `amber`, `orange`, `purple`, `teal`, `pink`, `gray`, y sus equivalentes en español) o hex (`#rrggbb`).
 
 <a id="geometry"></a>

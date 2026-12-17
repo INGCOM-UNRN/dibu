@@ -4,7 +4,7 @@
 
 Esta guía es para un agente (o una persona) que redacta apuntes, guías o exámenes y necesita
 **escribir diagramas de dibu e integrarlos** en el documento. Reúne en un lugar la sintaxis, el
-catálogo de los 83 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
+catálogo de los 89 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
 antes de entregar.
 
 | Archivo | Para qué |
@@ -119,6 +119,15 @@ Todos los tipos aceptan, además de los propios:
 **Computabilidad**
 
 - [`turing`](referencia.md#turing): Máquina de Turing. La traza de configuraciones de una máquina de Turing y su tabla de transiciones.
+
+**Programación introductoria**
+
+- [`code_anatomy`](referencia.md#code_anatomy): Anatomía de código. Fragmentos breves de código con subrayados sobre tokens exactos, callouts y guías de indentación.
+- [`expr_eval`](referencia.md#expr_eval): Evaluación de expresiones. Cascada de reducción paso a paso de una expresión con precedencia, tipos y cortocircuito.
+- [`func_box`](referencia.md#func_box): Función como caja negra. Entradas, proceso, valor de retorno (explícito o `None` implícito) y efectos secundarios como `print()`.
+- [`sequence_op`](referencia.md#sequence_op): Transformación de colección. Comparación visual antes/después de una operación sobre listas, cadenas o diccionarios (in-place vs copia).
+- [`format_grid`](referencia.md#format_grid): Grilla de formateo (f-strings). Visualización celda por celda del ancho, relleno y alineación de un f-string.
+- [`exception_flow`](referencia.md#exception_flow): Propagación de excepciones. Pila de llamadas mostrando `raise`, desenrollado de marcos y captura en `except` o `Traceback`.
 
 ### Sistemas de computación
 

@@ -152,10 +152,17 @@ number_line:
     showNotation: Muestra la notación de intervalos formateada a la derecha.
     width: Ancho del eje en píxeles (por omisión 520).
     blank: Dibuja la recta con su escala pero sin los intervalos ni puntos, para completar.
+    probes: 'Puntos de prueba transversales `[{value, label, color}]` que trazan una línea punteada sobre todas las filas y resaltan las que contienen el valor.'
+    variant: 'Con `range`, genera automáticamente los enteros discretos visitados por `range(start, stop, step)`, sus saltos y el `stop` excluido.'
+    discrete: 'Alias booleano de `variant: range`.'
+    start: 'Inicio de `variant: range` (por omisión 0).'
+    stop: 'Límite excluido de `variant: range`.'
+    tickStep: 'Paso de las marcas del eje en `variant: range`.'
   notas:
     - 'Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`), inecuaciones (`x >= -2`, `-1 < x <= 4`, `|x - 2| < 3`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).'
+    - 'Los intervalos admiten `unreachable: true` (o `shadowed: true`) para renderizar ramas inalcanzables con patrón rayado, ícono `⊘` y etiqueta consistente entre temas.'
     - 'Los colores aceptan nombres (`blue`, `red`, `green`, `amber`, `orange`, `purple`, `teal`, `pink`, `gray`, y sus equivalentes en español) o hex (`#rrggbb`).'
-  sin_ejemplo: [interval, rows, arcs, scale, width, blank]
+  sin_ejemplo: [interval, rows, arcs, scale, width, blank, discrete, tickStep]
 
 geometry:
   nombre: Geometría plana

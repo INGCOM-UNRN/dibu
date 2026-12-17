@@ -30,6 +30,12 @@ corchetes/paréntesis).
 | `showNotation` | sí/no |  | Muestra la notación de intervalos formateada a la derecha. |
 | `width` | número |  | Ancho del eje en píxeles (por omisión 520). |
 | `blank` | sí/no |  | Dibuja la recta con su escala pero sin los intervalos ni puntos, para completar. |
+| `probes` | lista |  | Puntos de prueba transversales `[{value, label, color}]` que trazan una línea punteada sobre todas las filas y resaltan las que contienen el valor. |
+| `variant` | texto | `range` | Con `range`, genera automáticamente los enteros discretos visitados por `range(start, stop, step)`, sus saltos y el `stop` excluido. |
+| `discrete` | sí/no |  | Alias booleano de `variant: range`. |
+| `start` | número |  | Inicio de `variant: range` (por omisión 0). |
+| `stop` | número |  | Límite excluido de `variant: range`. |
+| `tickStep` | número |  | Paso de las marcas del eje en `variant: range`. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -119,9 +125,45 @@ jumps:
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbnVtYmVyX2xpbmUKdGl0bGU6IFJlY3RhIG51bcOpcmljYSDigJQgaW5lY3VhY2lvbmVzLCBzYWx0b3MgeSBzaW1iw7NsaWNvCnN5bWJvbGljOiAicGkvMiIKcmFuZ2U6IFsiLXBpIiwgInBpIl0KaW50ZXJ2YWxzOgogIC0geyBpbnRlcnZhbDogInx4fCA8PSBwaS8yIiwgY29sb3I6IGJsdWUsIHN0eWxlOiBiYW5kIH0KanVtcHM6CiAgLSB7IGZyb206IDAsIHRvOiAicGkvMiIsIGxhYmVsOiAiK8-ALzIiLCBjb2xvcjogcmVkIH0K) para explorarlo y modificarlo.
 
+### Condicionales mal ordenados (probes + unreachable)
+
+```yaml
+type: number_line
+title: "Condicionales mal ordenados (probes + unreachable)"
+range: [0, 30]
+step: 5
+probes:
+  - { value: 25, label: "edad = 25" }
+lines:
+  - label: "if >= 13"
+    intervals: [{ from: 13, to: inf, label: "Adolescente", color: blue }]
+  - label: "elif >= 18"
+    intervals: [{ from: 18, to: inf, unreachable: true }]
+```
+
+[![Condicionales mal ordenados (probes + unreachable)](img/ks_math_number_line_probes_unreachable.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbnVtYmVyX2xpbmUKdGl0bGU6ICJDb25kaWNpb25hbGVzIG1hbCBvcmRlbmFkb3MgKHByb2JlcyArIHVucmVhY2hhYmxlKSIKcmFuZ2U6IFswLCAzMF0Kc3RlcDogNQpwcm9iZXM6CiAgLSB7IHZhbHVlOiAyNSwgbGFiZWw6ICJlZGFkID0gMjUiIH0KbGluZXM6CiAgLSBsYWJlbDogImlmID49IDEzIgogICAgaW50ZXJ2YWxzOiBbeyBmcm9tOiAxMywgdG86IGluZiwgbGFiZWw6ICJBZG9sZXNjZW50ZSIsIGNvbG9yOiBibHVlIH1dCiAgLSBsYWJlbDogImVsaWYgPj0gMTgiCiAgICBpbnRlcnZhbHM6IFt7IGZyb206IDE4LCB0bzogaW5mLCB1bnJlYWNoYWJsZTogdHJ1ZSB9XQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbnVtYmVyX2xpbmUKdGl0bGU6ICJDb25kaWNpb25hbGVzIG1hbCBvcmRlbmFkb3MgKHByb2JlcyArIHVucmVhY2hhYmxlKSIKcmFuZ2U6IFswLCAzMF0Kc3RlcDogNQpwcm9iZXM6CiAgLSB7IHZhbHVlOiAyNSwgbGFiZWw6ICJlZGFkID0gMjUiIH0KbGluZXM6CiAgLSBsYWJlbDogImlmID49IDEzIgogICAgaW50ZXJ2YWxzOiBbeyBmcm9tOiAxMywgdG86IGluZiwgbGFiZWw6ICJBZG9sZXNjZW50ZSIsIGNvbG9yOiBibHVlIH1dCiAgLSBsYWJlbDogImVsaWYgPj0gMTgiCiAgICBpbnRlcnZhbHM6IFt7IGZyb206IDE4LCB0bzogaW5mLCB1bnJlYWNoYWJsZTogdHJ1ZSB9XQo) para explorarlo y modificarlo.
+
+### range(10, 0, -2)
+
+```yaml
+type: number_line
+variant: range
+start: 10
+stop: 0
+step: -2
+title: "range(10, 0, -2)"
+```
+
+[![range(10, 0, -2)](img/ks_math_number_line_range.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbnVtYmVyX2xpbmUKdmFyaWFudDogcmFuZ2UKc3RhcnQ6IDEwCnN0b3A6IDAKc3RlcDogLTIKdGl0bGU6ICJyYW5nZSgxMCwgMCwgLTIpIgo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogbnVtYmVyX2xpbmUKdmFyaWFudDogcmFuZ2UKc3RhcnQ6IDEwCnN0b3A6IDAKc3RlcDogLTIKdGl0bGU6ICJyYW5nZSgxMCwgMCwgLTIpIgo) para explorarlo y modificarlo.
+
 ## Notas
 
 - Los extremos aceptan expresiones (`pi/2`, `sqrt(2)`, `1/2`), inecuaciones (`x >= -2`, `-1 < x <= 4`, `|x - 2| < 3`) e infinito (`-inf`, `+inf`, `-∞`, `+∞`).
+- Los intervalos admiten `unreachable: true` (o `shadowed: true`) para renderizar ramas inalcanzables con patrón rayado, ícono `⊘` y etiqueta consistente entre temas.
 - Los colores aceptan nombres (`blue`, `red`, `green`, `amber`, `orange`, `purple`, `teal`, `pink`, `gray`, y sus equivalentes en español) o hex (`#rrggbb`).
 
 ## Ver también

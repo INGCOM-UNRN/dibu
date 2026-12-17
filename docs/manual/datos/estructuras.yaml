@@ -40,7 +40,9 @@ array:
     name: En `python_sequence` y `c_string`, el nombre de la variable (por omisión `a`, `t` o `s`).
     showNegativeIndices: En `python_sequence`, el índice negativo de cada elemento.
     showBoundaries: En `python_sequence`, las fronteras entre celdas, de `0` a `n`.
-    slice: "En `python_sequence`, un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. Con `blankSelection: true` no se ve ninguna pista de la solución: ni las celdas elegidas, ni el inicio y el fin, ni el resultado."
+    slice: "Un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. En `python_sequence` o arreglo estándar resalta las celdas elegidas y dibuja arcos direccionales cuando `step != 1`."
+    dualIndices: Muestra índices positivos arriba (`0..n-1`) y negativos abajo (`-n..-1`).
+    cursor: 'Cursor de iteración `{index, label}` o `{before, after, removed, label}` para ilustrar `for x in lista` y mutaciones al iterar.'
   ejercicio: |
     En `python_sequence`, `slice` con `blankSelection: true` deja el corte para resolver: se ve la
     expresión (`a[-4:-1:2]`) y un casillero para el resultado.
@@ -369,6 +371,7 @@ object_heap:
     frames: 'Los marcos, de `main` al tope. Cada uno con `function` y `params` y `vars`: listas de `{name, type, value}` o `{name, type, ref}` (`ref: null` es una referencia nula), o `{x: 3}` para valores.'
     objects: 'Los objetos del heap. Cada uno con `id`, `type` y uno de `fields` (como las variables), `elements` (las celdas de un arreglo: valores sueltos, `{value}` o `{ref}`) o `value` (el contenido, como un `String`). `group` los agrupa, como el String Pool.'
     snapshots: 'Varios instantes (hasta 6), cada uno con `label`, `frames` y `objects`. Un mismo ID en dos instantes es el mismo objeto.'
+    steps: 'Alias secuencial de `snapshots`: conecta cada estado de memoria con una flecha rotulada con `statement` (o `label`). En objetos de Python, los tipos inmutables (`int`, `float`, `str`, `bool`, `tuple`) muestran borde doble y candado (también configurable con `immutable: true`).'
     direction: Con `snapshots`, `column` (por omisión) los apila y `row` los pone lado a lado.
     variant: "`java` (por omisión), `python` o `c`. En Python, los nombres se agrupan por ámbito (`<módulo>`, las funciones activas), una referencia nula es `None` (un valor rotulado, no una flecha sin destino) y los valores se escriben como en Python (`'texto'`, `True`). En C, ver abajo."
     zones: Los títulos del stack y del heap (`{stack, heap}`); `false` quita los recuadros.
@@ -602,6 +605,8 @@ trace_table:
     stepHeader: En `program`, el encabezado de la columna de pasos (por omisión `Paso`).
     inputHeader: En `program`, el encabezado de la entrada (por omisión `Entrada`).
     outputHeader: En `program`, el encabezado de la salida (por omisión `Salida`).
+    outerHeader: En `program`, el encabezado de la columna de agrupación externa cuando las filas usan `group` u `outer` (por omisión `Externo`).
+    highlightChanges: En `program`, resalta automáticamente las celdas cuyo valor cambió respecto de la fila anterior (también se puede marcar manualmente por fila con `changed`).
   ejercicio: |
     En `program`, `blanks` en una fila oculta esas celdas (`[output]`, `[check]`, o el nombre de
     una variable): la respuesta no queda en el SVG.
@@ -669,3 +674,95 @@ turing:
     maxSteps: Pasos máximos de la simulación (de 1 a 200, por omisión 40).
     table: Agrega la tabla de transiciones (por omisión, sí).
     blank: Dibuja sólo la configuración inicial, para completar la traza.
+
+code_anatomy:
+  nombre: Anatomía de código
+  para: Fragmentos breves de código con subrayados sobre tokens exactos, callouts y guías de indentación.
+  resumen: |
+    Dibuja un fragmento corto de código (de 1 a 16 líneas) resaltando subcadenas exactas con
+    etiquetas arriba, abajo o a la derecha (`pos: top | bottom | right`) y guías verticales de
+    indentación opcionales (`showIndent: true`).
+  campos:
+    code: El fragmento de código (cadena multilínea o lista de líneas).
+    lang: Lenguaje mostrado como insignia en la esquina superior derecha (`python`, `c`, `java`).
+    showIndent: Dibuja guías verticales punteadas por nivel de indentación.
+    indentSize: Cantidad de espacios por nivel de indentación (por omisión 4).
+    showLineNumbers: Muestra números de línea a la izquierda (por omisión sí si hay más de una línea).
+    annotations: 'Lista de anotaciones `{line, match, label, pos, color, occurrence}` (hasta 16).'
+    blank: Oculta las etiquetas de las anotaciones para completarlas.
+  sin_ejemplo: [indentSize, showLineNumbers, blank]
+
+expr_eval:
+  nombre: Evaluación de expresiones
+  para: Cascada de reducción paso a paso de una expresión con precedencia, tipos y cortocircuito.
+  resumen: |
+    Muestra cómo se reduce una expresión paso a paso: en cada paso subraya la subexpresión de
+    mayor precedencia, dibuja la flecha hacia el valor intermedio, indica la regla aplicada y
+    opcionalmente muestra los tipos (`showTypes: true`) o ramas omitidas por cortocircuito.
+  campos:
+    expr: La expresión inicial.
+    steps: 'Lista de pasos `{sub, result, rule, type, skipped, blank}` (hasta 12).'
+    showTypes: Muestra insignias de tipo (`int`, `float`, `bool`, `str`, etc.) en cada paso y en el resultado final.
+    blank: Deja en blanco las reducciones intermedias y el resultado final.
+  sin_ejemplo: [blank]
+
+func_box:
+  nombre: Función como caja negra
+  para: Entradas, proceso, valor de retorno (explícito o `None` implícito) y efectos secundarios como `print()`.
+  resumen: |
+    Representa una función como una caja negra con argumentos entrando por la izquierda, el valor
+    de retorno saliendo por la derecha (con flecha punteada cuando `style: implicit`) y efectos
+    secundarios hacia abajo (por ejemplo salida a consola con `print()`).
+  campos:
+    name: Nombre o firma de la función dentro de la caja.
+    body: Línea breve opcional que resume el proceso interno.
+    inputs: 'Lista de entradas `{name, value, type}` (o valores simples).'
+    output: 'Salida `{value, type, style, label}` (`style`: `explicit`, `implicit` o `none`).'
+    sideEffects: 'Lista de efectos secundarios `{target, label}` dibujados hacia abajo.'
+    blank: Deja en blanco la salida y los efectos secundarios.
+  sin_ejemplo: [body, blank]
+
+sequence_op:
+  nombre: Transformación de colección
+  para: Comparación visual antes/después de una operación sobre listas, cadenas o diccionarios (in-place vs copia).
+  resumen: |
+    Dibuja el estado inicial de una colección, una flecha rotulada con la operación ejecutada y su
+    valor de retorno, y el estado final, destacando elementos agregados o eliminados e indicando si
+    la operación mutó el objeto original (`inPlace: true`) o creó una nueva copia.
+  campos:
+    before: 'Colección inicial `{id, type, items, removed}`.'
+    op: Operación aplicada (por ejemplo `L.pop(1)` o `s.split(",")`).
+    returns: Valor retornado por la operación.
+    inPlace: Si es `true`, indica mutación sobre el mismo objeto; si no, creación de una nueva copia.
+    after: 'Colección final `{id, type, items, added, removed}`.'
+    blank: Oculta los valores del estado final y el retorno.
+  sin_ejemplo: [blank]
+
+format_grid:
+  nombre: Grilla de formateo (f-strings)
+  para: Visualización celda por celda del ancho, relleno y alineación de un f-string.
+  resumen: |
+    Dibuja una grilla de ancho fijo numerada de `1` a `width`, diferenciando caracteres de relleno,
+    signo, dígitos y punto decimal, con llave inferior de alineación (`left`, `center` o `right`).
+  campos:
+    expr: Expresión f-string mostrada como subtítulo.
+    width: Ancho total en celdas (hasta 32).
+    align: 'Alineación del contenido: `left` (`<`), `center` (`^`) o `right` (`>`).'
+    fill: Carácter de relleno (por omisión espacio).
+    output: Cadena resultante formateada.
+    blank: Deja las celdas en blanco para completar.
+  sin_ejemplo: [blank]
+
+exception_flow:
+  nombre: Propagación de excepciones
+  para: Pila de llamadas mostrando `raise`, desenrollado de marcos y captura en `except` o `Traceback`.
+  resumen: |
+    Apila los marcos de llamada desde la base (`main`) hasta el tope y traza la propagación de una
+    excepción lanzada con `raise`, marcando los marcos que se desenrollan sin capturarla y el
+    bloque `except` donde se detiene (o el `Traceback` final si no es capturada).
+  campos:
+    frames: 'Lista de marcos desde la base al tope: `{name, code, raises, catches, status}`.'
+    exception: Nombre de la excepción (si no se infiere de `raises`).
+    unhandled: Fuerza la caja final de `Traceback` no capturada.
+    blank: Oculta la etiqueta de captura o el `Traceback` final.
+  sin_ejemplo: [exception, unhandled, blank]

@@ -49,7 +49,9 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `name` | texto |  | En `python_sequence` y `c_string`, el nombre de la variable (por omisión `a`, `t` o `s`). |
 | `showNegativeIndices` | sí/no |  | En `python_sequence`, el índice negativo de cada elemento. |
 | `showBoundaries` | sí/no |  | En `python_sequence`, las fronteras entre celdas, de `0` a `n`. |
-| `slice` | objeto |  | En `python_sequence`, un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. Con `blankSelection: true` no se ve ninguna pista de la solución: ni las celdas elegidas, ni el inicio y el fin, ni el resultado. |
+| `slice` | objeto |  | Un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. En `python_sequence` o arreglo estándar resalta las celdas elegidas y dibuja arcos direccionales cuando `step != 1`. |
+| `dualIndices` | sí/no |  | Muestra índices positivos arriba (`0..n-1`) y negativos abajo (`-n..-1`). |
+| `cursor` | objeto |  | Cursor de iteración `{index, label}` o `{before, after, removed, label}` para ilustrar `for x in lista` y mutaciones al iterar. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -186,6 +188,21 @@ inkSaver: false
 [![a, \0, b, \0 (para completar)](img/ks_cs_array_cadena_c_blank.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogY19zdHJpbmcKdGl0bGU6ICJhLCBcXDAsIGIsIFxcMCAocGFyYSBjb21wbGV0YXIpIgpieXRlczogWydhJywgMCwgJ2InLCAwXQpibGFuazogWzFdCmJsYW5rTGVuZ3RoOiB0cnVlCmlua1NhdmVyOiBmYWxzZQo)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogY19zdHJpbmcKdGl0bGU6ICJhLCBcXDAsIGIsIFxcMCAocGFyYSBjb21wbGV0YXIpIgpieXRlczogWydhJywgMCwgJ2InLCAwXQpibGFuazogWzFdCmJsYW5rTGVuZ3RoOiB0cnVlCmlua1NhdmVyOiBmYWxzZQo) para explorarlo y modificarlo.
+
+### Índices duales, slice con paso negativo y cursor
+
+```yaml
+type: array
+title: "Índices duales, slice con paso negativo y cursor"
+values: [10, 20, 30, 40]
+dualIndices: true
+slice: { start: 3, stop: null, step: -2 }
+cursor: { before: 1, after: 2, removed: 1, label: "for x" }
+```
+
+[![Índices duales, slice con paso negativo y cursor](img/ks_cs_array_dual_slice_cursor.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdGl0bGU6ICLDjW5kaWNlcyBkdWFsZXMsIHNsaWNlIGNvbiBwYXNvIG5lZ2F0aXZvIHkgY3Vyc29yIgp2YWx1ZXM6IFsxMCwgMjAsIDMwLCA0MF0KZHVhbEluZGljZXM6IHRydWUKc2xpY2U6IHsgc3RhcnQ6IDMsIHN0b3A6IG51bGwsIHN0ZXA6IC0yIH0KY3Vyc29yOiB7IGJlZm9yZTogMSwgYWZ0ZXI6IDIsIHJlbW92ZWQ6IDEsIGxhYmVsOiAiZm9yIHgiIH0K)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdGl0bGU6ICLDjW5kaWNlcyBkdWFsZXMsIHNsaWNlIGNvbiBwYXNvIG5lZ2F0aXZvIHkgY3Vyc29yIgp2YWx1ZXM6IFsxMCwgMjAsIDMwLCA0MF0KZHVhbEluZGljZXM6IHRydWUKc2xpY2U6IHsgc3RhcnQ6IDMsIHN0b3A6IG51bGwsIHN0ZXA6IC0yIH0KY3Vyc29yOiB7IGJlZm9yZTogMSwgYWZ0ZXI6IDIsIHJlbW92ZWQ6IDEsIGxhYmVsOiAiZm9yIHgiIH0K) para explorarlo y modificarlo.
 
 ## Notas
 

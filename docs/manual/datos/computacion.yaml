@@ -22,8 +22,10 @@ truth_table:
     steps: Agrega una columna por cada subexpresión (hasta 10).
     canonical: Escribe las formas canónicas debajo.
     index: La columna con el número de mintérmino (por omisión, sí).
-    notation: 'Cómo se escribe la negación en los encabezados: `overline` (barra), `prime` (A'') o `neg` (¬A).'
-    multiLetterVars: 'Con `true`, `AB` es una variable; por omisión, varias mayúsculas juntas son variables de una letra.'
+    notation: 'Cómo se escribe la negación en los encabezados: `overline` (barra), `prime` (A''), `neg` (¬A) o `python` (`and`/`or`/`not`).'
+    multiLetterVars: 'Con `true`, `AB` es una variable; por omisión, varias mayúsculas juntas son variables de una letra (en `variant: python` es `true` por omisión).'
+    variant: 'Con `python`, formatea `True`/`False`, acepta `and`/`or`/`not` y oculta la columna `m` por omisión.'
+    shortCircuit: 'Con `true`, atenúa las celdas de los operandos derechos omitidos por cortocircuito en Python.'
     blank: Deja en blanco las salidas, las columnas intermedias y las formas canónicas.
   sin_ejemplo: [notation]
 

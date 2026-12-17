@@ -24,6 +24,7 @@ la vida terminada.
 | `frames` | lista |  | Los marcos, de `main` al tope. Cada uno con `function` y `params` y `vars`: listas de `{name, type, value}` o `{name, type, ref}` (`ref: null` es una referencia nula), o `{x: 3}` para valores. |
 | `objects` | lista |  | Los objetos del heap. Cada uno con `id`, `type` y uno de `fields` (como las variables), `elements` (las celdas de un arreglo: valores sueltos, `{value}` o `{ref}`) o `value` (el contenido, como un `String`). `group` los agrupa, como el String Pool. |
 | `snapshots` | lista |  | Varios instantes (hasta 6), cada uno con `label`, `frames` y `objects`. Un mismo ID en dos instantes es el mismo objeto. |
+| `steps` | lista |  | Alias secuencial de `snapshots`: conecta cada estado de memoria con una flecha rotulada con `statement` (o `label`). En objetos de Python, los tipos inmutables (`int`, `float`, `str`, `bool`, `tuple`) muestran borde doble y candado (también configurable con `immutable: true`). |
 | `direction` |  |  | Con `snapshots`, `column` (por omisión) los apila y `row` los pone lado a lado. |
 | `variant` | texto |  | `java` (por omisión), `python` o `c`. En Python, los nombres se agrupan por ámbito (`<módulo>`, las funciones activas), una referencia nula es `None` (un valor rotulado, no una flecha sin destino) y los valores se escriben como en Python (`'texto'`, `True`). En C, ver abajo. |
 | `zones` |  |  | Los títulos del stack y del heap (`{stack, heap}`); `false` quita los recuadros. |
@@ -340,6 +341,29 @@ snapshots:
 [![def agregar(lista): lista.append(9); lista = [0] (para completar)](img/ks_cs_object_heap_python_parametro_blank.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogcHl0aG9uCnRpdGxlOiAiZGVmIGFncmVnYXIobGlzdGEpOiBsaXN0YS5hcHBlbmQoOSk7IGxpc3RhID0gWzBdIChwYXJhIGNvbXBsZXRhcikiCmJsYW5rUmVmczogdHJ1ZQpzbmFwc2hvdHM6CiAgLSBsYWJlbDogIkRlc3B1w6lzIGRlIGxpc3RhLmFwcGVuZCg5KSIKICAgIGZyYW1lczoKICAgICAgLSBmdW5jdGlvbjogIjxtw7NkdWxvPiIKICAgICAgICB2YXJzOiBbe25hbWU6IGxpc3RhLCByZWY6IEF9XQogICAgICAtIGZ1bmN0aW9uOiBhZ3JlZ2FyCiAgICAgICAgcGFyYW1zOiBbe25hbWU6IGxpc3RhLCByZWY6IEF9XQogICAgb2JqZWN0czoKICAgICAgLSB7aWQ6IEEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMiwgOV19CiAgLSBsYWJlbDogIkRlc3B1w6lzIGRlIGxpc3RhID0gWzBdIgogICAgZnJhbWVzOgogICAgICAtIGZ1bmN0aW9uOiAiPG3Ds2R1bG8-IgogICAgICAgIHZhcnM6IFt7bmFtZTogbGlzdGEsIHJlZjogQX1dCiAgICAgIC0gZnVuY3Rpb246IGFncmVnYXIKICAgICAgICBwYXJhbXM6IFt7bmFtZTogbGlzdGEsIHJlZjogQn1dCiAgICBvYmplY3RzOgogICAgICAtIHtpZDogQSwgdHlwZTogbGlzdCwgZWxlbWVudHM6IFsxLCAyLCA5XX0KICAgICAgLSB7aWQ6IEIsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMF19Cg)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogcHl0aG9uCnRpdGxlOiAiZGVmIGFncmVnYXIobGlzdGEpOiBsaXN0YS5hcHBlbmQoOSk7IGxpc3RhID0gWzBdIChwYXJhIGNvbXBsZXRhcikiCmJsYW5rUmVmczogdHJ1ZQpzbmFwc2hvdHM6CiAgLSBsYWJlbDogIkRlc3B1w6lzIGRlIGxpc3RhLmFwcGVuZCg5KSIKICAgIGZyYW1lczoKICAgICAgLSBmdW5jdGlvbjogIjxtw7NkdWxvPiIKICAgICAgICB2YXJzOiBbe25hbWU6IGxpc3RhLCByZWY6IEF9XQogICAgICAtIGZ1bmN0aW9uOiBhZ3JlZ2FyCiAgICAgICAgcGFyYW1zOiBbe25hbWU6IGxpc3RhLCByZWY6IEF9XQogICAgb2JqZWN0czoKICAgICAgLSB7aWQ6IEEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMiwgOV19CiAgLSBsYWJlbDogIkRlc3B1w6lzIGRlIGxpc3RhID0gWzBdIgogICAgZnJhbWVzOgogICAgICAtIGZ1bmN0aW9uOiAiPG3Ds2R1bG8-IgogICAgICAgIHZhcnM6IFt7bmFtZTogbGlzdGEsIHJlZjogQX1dCiAgICAgIC0gZnVuY3Rpb246IGFncmVnYXIKICAgICAgICBwYXJhbXM6IFt7bmFtZTogbGlzdGEsIHJlZjogQn1dCiAgICBvYmplY3RzOgogICAgICAtIHtpZDogQSwgdHlwZTogbGlzdCwgZWxlbWVudHM6IFsxLCAyLCA5XX0KICAgICAgLSB7aWQ6IEIsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMF19Cg) para explorarlo y modificarlo.
+
+### Mutabilidad y pasos sucesivos
+
+```yaml
+type: object_heap
+variant: python
+title: "Mutabilidad y pasos sucesivos"
+steps:
+  - label: "Inicio"
+    frames: [{ function: "<módulo>", vars: [{ name: a, ref: L1 }, { name: n, ref: N1 }] }]
+    objects:
+      - { id: L1, type: list, elements: [1, 2] }
+      - { id: N1, type: int, value: 10 }
+  - statement: "b = a"
+    frames: [{ function: "<módulo>", vars: [{ name: a, ref: L1 }, { name: b, ref: L1 }, { name: n, ref: N1 }] }]
+    objects:
+      - { id: L1, type: list, elements: [1, 2] }
+      - { id: N1, type: int, value: 10 }
+```
+
+[![Mutabilidad y pasos sucesivos](img/ks_cs_object_heap_steps_inmutable.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogcHl0aG9uCnRpdGxlOiAiTXV0YWJpbGlkYWQgeSBwYXNvcyBzdWNlc2l2b3MiCnN0ZXBzOgogIC0gbGFiZWw6ICJJbmljaW8iCiAgICBmcmFtZXM6IFt7IGZ1bmN0aW9uOiAiPG3Ds2R1bG8-IiwgdmFyczogW3sgbmFtZTogYSwgcmVmOiBMMSB9LCB7IG5hbWU6IG4sIHJlZjogTjEgfV0gfV0KICAgIG9iamVjdHM6CiAgICAgIC0geyBpZDogTDEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMl0gfQogICAgICAtIHsgaWQ6IE4xLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCB9CiAgLSBzdGF0ZW1lbnQ6ICJiID0gYSIKICAgIGZyYW1lczogW3sgZnVuY3Rpb246ICI8bcOzZHVsbz4iLCB2YXJzOiBbeyBuYW1lOiBhLCByZWY6IEwxIH0sIHsgbmFtZTogYiwgcmVmOiBMMSB9LCB7IG5hbWU6IG4sIHJlZjogTjEgfV0gfV0KICAgIG9iamVjdHM6CiAgICAgIC0geyBpZDogTDEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMl0gfQogICAgICAtIHsgaWQ6IE4xLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCB9Cg)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogcHl0aG9uCnRpdGxlOiAiTXV0YWJpbGlkYWQgeSBwYXNvcyBzdWNlc2l2b3MiCnN0ZXBzOgogIC0gbGFiZWw6ICJJbmljaW8iCiAgICBmcmFtZXM6IFt7IGZ1bmN0aW9uOiAiPG3Ds2R1bG8-IiwgdmFyczogW3sgbmFtZTogYSwgcmVmOiBMMSB9LCB7IG5hbWU6IG4sIHJlZjogTjEgfV0gfV0KICAgIG9iamVjdHM6CiAgICAgIC0geyBpZDogTDEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMl0gfQogICAgICAtIHsgaWQ6IE4xLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCB9CiAgLSBzdGF0ZW1lbnQ6ICJiID0gYSIKICAgIGZyYW1lczogW3sgZnVuY3Rpb246ICI8bcOzZHVsbz4iLCB2YXJzOiBbeyBuYW1lOiBhLCByZWY6IEwxIH0sIHsgbmFtZTogYiwgcmVmOiBMMSB9LCB7IG5hbWU6IG4sIHJlZjogTjEgfV0gfV0KICAgIG9iamVjdHM6CiAgICAgIC0geyBpZDogTDEsIHR5cGU6IGxpc3QsIGVsZW1lbnRzOiBbMSwgMl0gfQogICAgICAtIHsgaWQ6IE4xLCB0eXBlOiBpbnQsIHZhbHVlOiAxMCB9Cg) para explorarlo y modificarlo.
 
 ## Notas
 

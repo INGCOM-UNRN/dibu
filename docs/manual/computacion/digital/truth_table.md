@@ -27,8 +27,10 @@ y el producto de maxtérminos.
 | `steps` | sí/no |  | Agrega una columna por cada subexpresión (hasta 10). |
 | `canonical` | sí/no |  | Escribe las formas canónicas debajo. |
 | `index` | sí/no |  | La columna con el número de mintérmino (por omisión, sí). |
-| `notation` | texto |  | Cómo se escribe la negación en los encabezados: `overline` (barra), `prime` (A') o `neg` (¬A). |
-| `multiLetterVars` | sí/no |  | Con `true`, `AB` es una variable; por omisión, varias mayúsculas juntas son variables de una letra. |
+| `notation` | texto | `overline`, `prime`, `neg`, `python` | Cómo se escribe la negación en los encabezados: `overline` (barra), `prime` (A'), `neg` (¬A) o `python` (`and`/`or`/`not`). |
+| `multiLetterVars` | sí/no |  | Con `true`, `AB` es una variable; por omisión, varias mayúsculas juntas son variables de una letra (en `variant: python` es `true` por omisión). |
+| `variant` | texto | `python` | Con `python`, formatea `True`/`False`, acepta `and`/`or`/`not` y oculta la columna `m` por omisión. |
+| `shortCircuit` | sí/no |  | Con `true`, atenúa las celdas de los operandos derechos omitidos por cortocircuito en Python. |
 | `blank` | sí/no |  | Deja en blanco las salidas, las columnas intermedias y las formas canónicas. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
@@ -83,6 +85,20 @@ canonical: true
 [![Ejercicio: completar la salida](img/ks_dig_tt_ejercicio.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogdHJ1dGhfdGFibGUKdGl0bGU6ICJFamVyY2ljaW86IGNvbXBsZXRhciBsYSBzYWxpZGEiCnZhcnM6IFtBLCBCLCBDLCBEXQptaW50ZXJtczogWzEsIDMsIDcsIDExLCAxNV0KZG9udGNhcmVzOiBbMCwgMiwgNV0KYmxhbms6IHRydWUKY2Fub25pY2FsOiB0cnVlCg)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogdHJ1dGhfdGFibGUKdGl0bGU6ICJFamVyY2ljaW86IGNvbXBsZXRhciBsYSBzYWxpZGEiCnZhcnM6IFtBLCBCLCBDLCBEXQptaW50ZXJtczogWzEsIDMsIDcsIDExLCAxNV0KZG9udGNhcmVzOiBbMCwgMiwgNV0KYmxhbms6IHRydWUKY2Fub25pY2FsOiB0cnVlCg) para explorarlo y modificarlo.
+
+### Cortocircuito lógico en Python (and)
+
+```yaml
+type: truth_table
+variant: python
+shortCircuit: true
+title: "Cortocircuito lógico en Python (and)"
+expr: "edad_ok and tiene_entrada"
+```
+
+[![Cortocircuito lógico en Python (and)](img/ks_dig_tt_python_short_circuit.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogdHJ1dGhfdGFibGUKdmFyaWFudDogcHl0aG9uCnNob3J0Q2lyY3VpdDogdHJ1ZQp0aXRsZTogIkNvcnRvY2lyY3VpdG8gbMOzZ2ljbyBlbiBQeXRob24gKGFuZCkiCmV4cHI6ICJlZGFkX29rIGFuZCB0aWVuZV9lbnRyYWRhIgo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogdHJ1dGhfdGFibGUKdmFyaWFudDogcHl0aG9uCnNob3J0Q2lyY3VpdDogdHJ1ZQp0aXRsZTogIkNvcnRvY2lyY3VpdG8gbMOzZ2ljbyBlbiBQeXRob24gKGFuZCkiCmV4cHI6ICJlZGFkX29rIGFuZCB0aWVuZV9lbnRyYWRhIgo) para explorarlo y modificarlo.
 
 ## Ver también
 

@@ -1,6 +1,6 @@
 # Manual de dibu
 
-dibu dibuja **83 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
+dibu dibuja **89 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
 
 ## Primeros pasos
 
@@ -22,6 +22,7 @@ dibu dibuja **83 tipos** de diagramas educativos como SVG a partir de bloques YA
 - **[Árboles y tablas](estructuras/arboles/README.md)**: [`tree`](estructuras/arboles/tree.md), [`heap`](estructuras/arboles/heap.md), [`avl`](estructuras/arboles/avl.md), [`bplus_tree`](estructuras/arboles/bplus_tree.md), [`hash_table`](estructuras/arboles/hash_table.md)
 - **[Análisis de algoritmos](estructuras/algoritmos/README.md)**: [`complexity`](estructuras/algoritmos/complexity.md), [`flowchart`](estructuras/algoritmos/flowchart.md), [`cost_table`](estructuras/algoritmos/cost_table.md), [`trace_table`](estructuras/algoritmos/trace_table.md), [`dp_table`](estructuras/algoritmos/dp_table.md), [`dijkstra`](estructuras/algoritmos/dijkstra.md)
 - **[Computabilidad](estructuras/computabilidad/README.md)**: [`turing`](estructuras/computabilidad/turing.md)
+- **[Programación introductoria](estructuras/programacion/README.md)**: [`code_anatomy`](estructuras/programacion/code_anatomy.md), [`expr_eval`](estructuras/programacion/expr_eval.md), [`func_box`](estructuras/programacion/func_box.md), [`sequence_op`](estructuras/programacion/sequence_op.md), [`format_grid`](estructuras/programacion/format_grid.md), [`exception_flow`](estructuras/programacion/exception_flow.md)
 
 ### [Sistemas de computación](computacion/README.md)
 
@@ -79,6 +80,7 @@ dibu dibuja **83 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`cause_effect`](control/automatizacion/cause_effect.md) | Matriz Causa-Efecto | Control de procesos › Instrumentación, automatización y seguridad |
 | [`chair`](quimica/organica/chair.md) | Silla del ciclohexano | Química › Química orgánica |
 | [`circuit`](matematica/circuitos/circuit.md) | Circuito | Matemática aplicada › Circuitos eléctricos |
+| [`code_anatomy`](estructuras/programacion/code_anatomy.md) | Anatomía de código | Estructuras de datos y algoritmos › Programación introductoria |
 | [`complex`](quimica/inorganica/complex.md) | Complejo de coordinación | Química › Química inorgánica |
 | [`complexity`](estructuras/algoritmos/complexity.md) | Complejidad | Estructuras de datos y algoritmos › Análisis de algoritmos |
 | [`convolution`](matematica/senales/convolution.md) | Convolución | Matemática aplicada › Señales y sistemas |
@@ -89,11 +91,15 @@ dibu dibuja **83 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`distribution`](matematica/probabilidad/distribution.md) | Distribución | Matemática aplicada › Probabilidad |
 | [`dp_table`](estructuras/algoritmos/dp_table.md) | Tabla de programación dinámica | Estructuras de datos y algoritmos › Análisis de algoritmos |
 | [`energy_profile`](quimica/reacciones/energy_profile.md) | Perfil de energía | Química › Reacciones y cinética |
+| [`exception_flow`](estructuras/programacion/exception_flow.md) | Propagación de excepciones | Estructuras de datos y algoritmos › Programación introductoria |
+| [`expr_eval`](estructuras/programacion/expr_eval.md) | Evaluación de expresiones | Estructuras de datos y algoritmos › Programación introductoria |
 | [`fault_tree`](control/automatizacion/fault_tree.md) | Árbol de Fallas (FTA) y de Eventos (ETA) | Control de procesos › Instrumentación, automatización y seguridad |
 | [`fischer`](quimica/organica/fischer.md) | Proyección de Fischer | Química › Química orgánica |
 | [`flowchart`](estructuras/algoritmos/flowchart.md) | Diagrama de flujo | Estructuras de datos y algoritmos › Análisis de algoritmos |
+| [`format_grid`](estructuras/programacion/format_grid.md) | Grilla de formateo (f-strings) | Estructuras de datos y algoritmos › Programación introductoria |
 | [`fourier`](matematica/senales/fourier.md) | Fourier | Matemática aplicada › Señales y sistemas |
 | [`frost`](quimica/electroquimica/frost.md) | Diagrama de Frost | Química › Electroquímica |
+| [`func_box`](estructuras/programacion/func_box.md) | Función como caja negra | Estructuras de datos y algoritmos › Programación introductoria |
 | [`galvanic_cell`](quimica/electroquimica/galvanic_cell.md) | Pila | Química › Electroquímica |
 | [`geometry`](matematica/recta/geometry.md) | Geometría plana | Matemática aplicada › Recta real, geometría y vectores |
 | [`grafcet`](control/automatizacion/grafcet.md) | GRAFCET | Control de procesos › Instrumentación, automatización y seguridad |
@@ -129,6 +135,7 @@ dibu dibuja **83 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`root_locus`](control/plano-s/root_locus.md) | Lugar de las raíces | Control de procesos › Plano s |
 | [`sampling`](matematica/senales/sampling.md) | Muestreo | Matemática aplicada › Señales y sistemas |
 | [`scopes`](estructuras/memoria/scopes.md) | Ámbitos y visibilidad | Estructuras de datos y algoritmos › Memoria, tipos y recursión |
+| [`sequence_op`](estructuras/programacion/sequence_op.md) | Transformación de colección | Estructuras de datos y algoritmos › Programación introductoria |
 | [`signal`](matematica/senales/signal.md) | Señal | Matemática aplicada › Señales y sistemas |
 | [`single_line`](control/automatizacion/single_line.md) | Diagrama Unifilar Eléctrico | Control de procesos › Instrumentación, automatización y seguridad |
 | [`speciation`](quimica/equilibrio/speciation.md) | Especiación | Química › Equilibrio y análisis |

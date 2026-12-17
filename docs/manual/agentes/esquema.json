@@ -152,7 +152,19 @@
      "tipo": "objeto",
      "valores": [],
      "defecto": null,
-     "descripcion": "En `python_sequence`, un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. Con `blankSelection: true` no se ve ninguna pista de la solución: ni las celdas elegidas, ni el inicio y el fin, ni el resultado."
+     "descripcion": "Un corte `{start, stop, step, blankSelection}`; cualquiera se puede omitir, y `{step: -1}` es `[::-1]`. El paso 0 es un error. En `python_sequence` o arreglo estándar resalta las celdas elegidas y dibuja arcos direccionales cuando `step != 1`."
+    },
+    "dualIndices": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Muestra índices positivos arriba (`0..n-1`) y negativos abajo (`-n..-1`)."
+    },
+    "cursor": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Cursor de iteración `{index, label}` o `{before, after, removed, label}` para ilustrar `for x in lista` y mutaciones al iterar."
     }
    },
    "aceptados": [],
@@ -174,7 +186,8 @@
     "type: array\ntitle: Corte de una cadena (para completar)\nvariant: python_sequence\nkind: str\nvalues: \"hola mundo\"\nshowNegativeIndices: true\nslice: {step: -2, blankSelection: true}\ninkSaver: false",
     "type: array\ntitle: \"Recorrido de [a+1, a+n): fin señala el límite excluido\"\nvalues: [3, 1, 4, 1, 5]\npointers: \"p:1, fin:5\"\nrange: {start: 1, stop: 5, label: \"[a+1, a+n)\", order: true}",
     "type: array\nvariant: c_string\ntitle: \"Cadena terminada con espacio sobrante y cursores\"\nname: s\nbytes: ['h', 'o', 'l', 'a', '\\0', 'x', null, null]\npointers: \"w:1, r:2\"",
-    "type: array\nvariant: c_string\ntitle: \"a, \\\\0, b, \\\\0 (para completar)\"\nbytes: ['a', 0, 'b', 0]\nblank: [1]\nblankLength: true\ninkSaver: false"
+    "type: array\nvariant: c_string\ntitle: \"a, \\\\0, b, \\\\0 (para completar)\"\nbytes: ['a', 0, 'b', 0]\nblank: [1]\nblankLength: true\ninkSaver: false",
+    "type: array\ntitle: \"Índices duales, slice con paso negativo y cursor\"\nvalues: [10, 20, 30, 40]\ndualIndices: true\nslice: { start: 3, stop: null, step: -2 }\ncursor: { before: 1, after: 2, removed: 1, label: \"for x\" }"
    ]
   },
   "matrix": {
@@ -1256,6 +1269,12 @@
      "defecto": null,
      "descripcion": "Varios instantes (hasta 6), cada uno con `label`, `frames` y `objects`. Un mismo ID en dos instantes es el mismo objeto."
     },
+    "steps": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Alias secuencial de `snapshots`: conecta cada estado de memoria con una flecha rotulada con `statement` (o `label`). En objetos de Python, los tipos inmutables (`int`, `float`, `str`, `bool`, `tuple`) muestran borde doble y candado (también configurable con `immutable: true`)."
+    },
     "direction": {
      "tipo": "",
      "valores": [],
@@ -1317,7 +1336,8 @@
     "type: object_heap\nvariant: c\ntitle: \"free(p) con dos alias, y la dirección reutilizada\"\nsnapshots:\n  - label: \"Antes de free(p)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: B}, {name: q, type: \"int *\", ref: \"B[1]\"}]\n    objects:\n      - {id: B, type: \"int[3]\", address: \"0x5010\", elements: [1, 2, 3]}\n  - label: \"Después de free(p); r = malloc(...)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: B}, {name: q, type: \"int *\", ref: \"B[1]\"}, {name: r, type: \"int *\", ref: N}]\n    objects:\n      - {id: B, type: \"int[3]\", address: \"0x5010\", ended: true, elements: [1, 2, 3]}\n      - {id: N, type: \"int[2]\", address: \"0x5010\", elements: [8, 8]}",
     "type: object_heap\nvariant: c\ntitle: \"realloc con éxito y con fallo (para completar los estados)\"\nblankStates: true\nblankValues: true\nsnapshots:\n  - label: \"Éxito: q = realloc(p, 16)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: A}, {name: q, type: \"int *\", ref: A2}]\n    objects:\n      - {id: A, type: \"int[2]\", ended: true, elements: [1, 2]}\n      - {id: A2, type: \"int[4]\", elements: [1, 2, {indeterminate: true}, {indeterminate: true}]}\n  - label: \"Fallo: q = realloc(p, 1 << 40)\"\n    frames:\n      - function: main\n        vars: [{name: p, type: \"int *\", ref: A}, {name: q, type: \"int *\", ref: null}]\n    objects:\n      - {id: A, type: \"int[2]\", elements: [1, 2]}",
     "type: object_heap\nvariant: python\ntitle: \"Copia superficial: copia = original.copy()\"\nframes:\n  - function: \"<módulo>\"\n    vars:\n      - {name: original, ref: A}\n      - {name: copia, ref: B}\n      - {name: resultado, value: null}\nobjects:\n  - id: A\n    type: list\n    elements: [{ref: I}, \"x\"]\n  - id: B\n    type: list\n    elements: [{ref: I}, \"x\"]\n  - id: I\n    type: list\n    elements: [{value: 4}, {value: 7}]",
-    "type: object_heap\nvariant: python\ntitle: \"def agregar(lista): lista.append(9); lista = [0] (para completar)\"\nblankRefs: true\nsnapshots:\n  - label: \"Después de lista.append(9)\"\n    frames:\n      - function: \"<módulo>\"\n        vars: [{name: lista, ref: A}]\n      - function: agregar\n        params: [{name: lista, ref: A}]\n    objects:\n      - {id: A, type: list, elements: [1, 2, 9]}\n  - label: \"Después de lista = [0]\"\n    frames:\n      - function: \"<módulo>\"\n        vars: [{name: lista, ref: A}]\n      - function: agregar\n        params: [{name: lista, ref: B}]\n    objects:\n      - {id: A, type: list, elements: [1, 2, 9]}\n      - {id: B, type: list, elements: [0]}"
+    "type: object_heap\nvariant: python\ntitle: \"def agregar(lista): lista.append(9); lista = [0] (para completar)\"\nblankRefs: true\nsnapshots:\n  - label: \"Después de lista.append(9)\"\n    frames:\n      - function: \"<módulo>\"\n        vars: [{name: lista, ref: A}]\n      - function: agregar\n        params: [{name: lista, ref: A}]\n    objects:\n      - {id: A, type: list, elements: [1, 2, 9]}\n  - label: \"Después de lista = [0]\"\n    frames:\n      - function: \"<módulo>\"\n        vars: [{name: lista, ref: A}]\n      - function: agregar\n        params: [{name: lista, ref: B}]\n    objects:\n      - {id: A, type: list, elements: [1, 2, 9]}\n      - {id: B, type: list, elements: [0]}",
+    "type: object_heap\nvariant: python\ntitle: \"Mutabilidad y pasos sucesivos\"\nsteps:\n  - label: \"Inicio\"\n    frames: [{ function: \"<módulo>\", vars: [{ name: a, ref: L1 }, { name: n, ref: N1 }] }]\n    objects:\n      - { id: L1, type: list, elements: [1, 2] }\n      - { id: N1, type: int, value: 10 }\n  - statement: \"b = a\"\n    frames: [{ function: \"<módulo>\", vars: [{ name: a, ref: L1 }, { name: b, ref: L1 }, { name: n, ref: N1 }] }]\n    objects:\n      - { id: L1, type: list, elements: [1, 2] }\n      - { id: N1, type: int, value: 10 }"
    ]
   },
   "adt": {
@@ -1972,6 +1992,18 @@
      "valores": [],
      "defecto": null,
      "descripcion": "En `program`, el encabezado de la salida (por omisión `Salida`)."
+    },
+    "outerHeader": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `program`, el encabezado de la columna de agrupación externa cuando las filas usan `group` u `outer` (por omisión `Externo`)."
+    },
+    "highlightChanges": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `program`, resalta automáticamente las celdas cuyo valor cambió respecto de la fila anterior (también se puede marcar manualmente por fila con `changed`)."
     }
    },
    "aceptados": [],
@@ -1986,7 +2018,8 @@
     "type: trace_table\nvariant: program\ntitle: \"Suma hasta leer 0\"\ncondition: \"x != 0\"\ncolumns: [x, suma]\nrows:\n  - {stage: initial, step: \"Primera lectura\", input: 4, values: [4, 0]}\n  - {stage: iteration, step: \"Vuelta 1\", check: true, values: [4, 4]}\n  - {stage: iteration, step: \"Lectura\", input: 0, values: [0, 4]}\n  - {stage: iteration, step: \"Centinela\", check: false, values: [0, 4]}\n  - {stage: output, step: \"Mostrar\", output: 4}",
     "type: trace_table\nvariant: program\ntitle: \"Cero vueltas (para completar)\"\ncondition: \"x != 0\"\ncolumns: [x, suma]\nrows:\n  - {step: \"Primera lectura\", input: 0, values: [0, 0]}\n  - {step: \"Condición\", check: false, values: [0, null], blanks: [check]}\n  - {step: \"Mostrar\", output: 0, blanks: [output]}\n  - {step: \"print('')\", output: \"\"}\ninkSaver: false",
     "type: trace_table\ntitle: Tabla de seguimiento de variables\ncolumns: [\"i\", \"suma\"]\nrows: [[0, 7], [1, null]]\nrowCount: 4",
-    "type: trace_table\ntitle: Seguimiento de pila (statics)\nvariant: stack\ncapacity: 5\npointerLabel: \"TOPE: ___\"\noperations: [\"1. push(10)\", \"2. pop()\"]\ninkSaver: false"
+    "type: trace_table\ntitle: Seguimiento de pila (statics)\nvariant: stack\ncapacity: 5\npointerLabel: \"TOPE: ___\"\noperations: [\"1. push(10)\", \"2. pop()\"]\ninkSaver: false",
+    "type: trace_table\nvariant: program\ntitle: \"Lazos anidados con cambios y saltos\"\nouterHeader: \"Externo\"\nhighlightChanges: true\ncolumns: [i, j, suma]\nrows:\n  - { group: \"i = 1\", stage: iteration, values: [1, 1, 1] }\n  - { group: \"i = 1\", stage: continue, values: [1, 2, 1] }\n  - { group: \"i = 2\", stage: break, values: [2, 1, 3] }"
    ]
   },
   "dp_table": {
@@ -2186,6 +2219,301 @@
     "type: turing\ntitle: Máquina de Turing que suma 1 en binario\ninput: \"1011\"\nstart: q0\naccept: [qf]\ntransitions:\n  - \"q0,0 -> q0,0,R\"\n  - \"q0,1 -> q0,1,R\"\n  - \"q0,_ -> q1,_,L\"\n  - \"q1,1 -> q1,0,L\"\n  - \"q1,0 -> qf,1,S\"\n  - \"q1,_ -> qf,1,S\""
    ]
   },
+  "code_anatomy": {
+   "nombre": "Anatomía de código",
+   "para": "Fragmentos breves de código con subrayados sobre tokens exactos, callouts y guías de indentación.",
+   "area": "Estructuras de datos y algoritmos › Programación introductoria",
+   "campos": {
+    "code": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "El fragmento de código (cadena multilínea o lista de líneas)."
+    },
+    "lang": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lenguaje mostrado como insignia en la esquina superior derecha (`python`, `c`, `java`)."
+    },
+    "showIndent": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Dibuja guías verticales punteadas por nivel de indentación."
+    },
+    "indentSize": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": "4",
+     "descripcion": "Cantidad de espacios por nivel de indentación (por omisión 4)."
+    },
+    "showLineNumbers": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Muestra números de línea a la izquierda (por omisión sí si hay más de una línea)."
+    },
+    "annotations": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de anotaciones `{line, match, label, pos, color, occurrence}` (hasta 16)."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta las etiquetas de las anotaciones para completarlas."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: code_anatomy\ntitle: \"Anatomía de una función en Python\"\nlang: python\nshowIndent: true\ncode: |\n  def saludar(nombre, saludo=\"Hola\"):\n      mensaje = f\"{saludo}, {nombre}\"\n      return mensaje\nannotations:\n  - { line: 1, match: \"def\", label: \"Palabra clave\", pos: top }\n  - { line: 1, match: \"saludar\", label: \"Nombre (snake_case)\", pos: top }\n  - { line: 1, match: \"nombre\", label: \"Parámetro posicional\", pos: bottom }\n  - { line: 1, match: 'saludo=\"Hola\"', label: \"Parámetro por defecto\", pos: bottom }\n  - { line: 3, match: \"return mensaje\", label: \"Valor de retorno\", pos: right }"
+   ]
+  },
+  "expr_eval": {
+   "nombre": "Evaluación de expresiones",
+   "para": "Cascada de reducción paso a paso de una expresión con precedencia, tipos y cortocircuito.",
+   "area": "Estructuras de datos y algoritmos › Programación introductoria",
+   "campos": {
+    "expr": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "La expresión inicial."
+    },
+    "steps": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de pasos `{sub, result, rule, type, skipped, blank}` (hasta 12)."
+    },
+    "showTypes": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Muestra insignias de tipo (`int`, `float`, `bool`, `str`, etc.) en cada paso y en el resultado final."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Deja en blanco las reducciones intermedias y el resultado final."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: expr_eval\ntitle: \"Orden de precedencia aritmética\"\nexpr: \"2 + 3 * 4 ** 2\"\nshowTypes: true\nsteps:\n  - { sub: \"4 ** 2\", result: \"16\", rule: \"1. Potencia (**)\" }\n  - { sub: \"3 * 16\", result: \"48\", rule: \"2. Multiplicación (*)\" }\n  - { sub: \"2 + 48\", result: \"50\", rule: \"3. Suma (+)\" }"
+   ]
+  },
+  "func_box": {
+   "nombre": "Función como caja negra",
+   "para": "Entradas, proceso, valor de retorno (explícito o `None` implícito) y efectos secundarios como `print()`.",
+   "area": "Estructuras de datos y algoritmos › Programación introductoria",
+   "campos": {
+    "name": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Nombre o firma de la función dentro de la caja."
+    },
+    "body": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Línea breve opcional que resume el proceso interno."
+    },
+    "inputs": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de entradas `{name, value, type}` (o valores simples)."
+    },
+    "output": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Salida `{value, type, style, label}` (`style`: `explicit`, `implicit` o `none`)."
+    },
+    "sideEffects": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de efectos secundarios `{target, label}` dibujados hacia abajo."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Deja en blanco la salida y los efectos secundarios."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: func_box\ntitle: \"print() vs return implícito None\"\nname: \"sumar_mal(a, b)\"\ninputs:\n  - { name: a, value: \"3\" }\n  - { name: b, value: \"5\" }\nsideEffects:\n  - { target: consola, label: \"print(8)\" }\noutput: { value: \"None\", style: implicit }"
+   ]
+  },
+  "sequence_op": {
+   "nombre": "Transformación de colección",
+   "para": "Comparación visual antes/después de una operación sobre listas, cadenas o diccionarios (in-place vs copia).",
+   "area": "Estructuras de datos y algoritmos › Programación introductoria",
+   "campos": {
+    "before": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Colección inicial `{id, type, items, removed}`."
+    },
+    "op": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Operación aplicada (por ejemplo `L.pop(1)` o `s.split(\",\")`)."
+    },
+    "returns": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Valor retornado por la operación."
+    },
+    "inPlace": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Si es `true`, indica mutación sobre el mismo objeto; si no, creación de una nueva copia."
+    },
+    "after": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Colección final `{id, type, items, added, removed}`."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta los valores del estado final y el retorno."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: sequence_op\ntitle: \"Mutación in-place con pop()\"\nbefore: { id: L, type: list, items: [10, 20, 30] }\nop: \"L.pop(1)\"\nreturns: \"20\"\ninPlace: true\nafter: { id: L, type: list, items: [10, 30], removed: [1] }"
+   ]
+  },
+  "format_grid": {
+   "nombre": "Grilla de formateo (f-strings)",
+   "para": "Visualización celda por celda del ancho, relleno y alineación de un f-string.",
+   "area": "Estructuras de datos y algoritmos › Programación introductoria",
+   "campos": {
+    "expr": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Expresión f-string mostrada como subtítulo."
+    },
+    "width": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Ancho total en celdas (hasta 32)."
+    },
+    "align": {
+     "tipo": "texto",
+     "valores": [
+      "left",
+      "center",
+      "right",
+      "<",
+      "^",
+      ">"
+     ],
+     "defecto": null,
+     "descripcion": "Alineación del contenido: `left` (`<`), `center` (`^`) o `right` (`>`)."
+    },
+    "fill": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": " ",
+     "descripcion": "Carácter de relleno (por omisión espacio)."
+    },
+    "output": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Cadena resultante formateada."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Deja las celdas en blanco para completar."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: format_grid\ntitle: \"Formateo con f-string centrado\"\nexpr: 'f\"{42.5:*^10.2f}\"'\nwidth: 10\nalign: center\nfill: \"*\"\noutput: \"**42.50***\""
+   ]
+  },
+  "exception_flow": {
+   "nombre": "Propagación de excepciones",
+   "para": "Pila de llamadas mostrando `raise`, desenrollado de marcos y captura en `except` o `Traceback`.",
+   "area": "Estructuras de datos y algoritmos › Programación introductoria",
+   "campos": {
+    "frames": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de marcos desde la base al tope: `{name, code, raises, catches, status}`."
+    },
+    "exception": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Nombre de la excepción (si no se infiere de `raises`)."
+    },
+    "unhandled": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Fuerza la caja final de `Traceback` no capturada."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta la etiqueta de captura o el `Traceback` final."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: exception_flow\ntitle: \"Propagación de ValueError en la pila\"\nframes:\n  - { name: main, code: \"except ValueError:\", catches: ValueError }\n  - { name: procesar_datos, code: \"return calcular(x)\" }\n  - { name: calcular, code: \"raise ValueError('negativo')\", raises: ValueError }"
+   ]
+  },
   "truth_table": {
    "nombre": "Tabla de verdad",
    "para": "Tablas de verdad de una o varias funciones, con columnas intermedias y formas canónicas.",
@@ -2253,15 +2581,34 @@
     },
     "notation": {
      "tipo": "texto",
-     "valores": [],
+     "valores": [
+      "overline",
+      "prime",
+      "neg",
+      "python"
+     ],
      "defecto": null,
-     "descripcion": "Cómo se escribe la negación en los encabezados: `overline` (barra), `prime` (A') o `neg` (¬A)."
+     "descripcion": "Cómo se escribe la negación en los encabezados: `overline` (barra), `prime` (A'), `neg` (¬A) o `python` (`and`/`or`/`not`)."
     },
     "multiLetterVars": {
      "tipo": "sí/no",
      "valores": [],
      "defecto": null,
-     "descripcion": "Con `true`, `AB` es una variable; por omisión, varias mayúsculas juntas son variables de una letra."
+     "descripcion": "Con `true`, `AB` es una variable; por omisión, varias mayúsculas juntas son variables de una letra (en `variant: python` es `true` por omisión)."
+    },
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "python"
+     ],
+     "defecto": null,
+     "descripcion": "Con `python`, formatea `True`/`False`, acepta `and`/`or`/`not` y oculta la columna `m` por omisión."
+    },
+    "shortCircuit": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Con `true`, atenúa las celdas de los operandos derechos omitidos por cortocircuito en Python."
     },
     "blank": {
      "tipo": "sí/no",
@@ -2278,7 +2625,8 @@
    "ejemplos": [
     "type: truth_table\ntitle: Función mayoría de tres entradas\nexpr: \"A·B + A·C + B·C\"\nname: M\ncanonical: true",
     "type: truth_table\ntitle: Tabla con columnas intermedias\noutputs:\n  - { name: F, expr: \"!(A + B) · C\" }\n  - { name: G, expr: \"A XOR C\" }\nsteps: true",
-    "type: truth_table\ntitle: \"Ejercicio: completar la salida\"\nvars: [A, B, C, D]\nminterms: [1, 3, 7, 11, 15]\ndontcares: [0, 2, 5]\nblank: true\ncanonical: true"
+    "type: truth_table\ntitle: \"Ejercicio: completar la salida\"\nvars: [A, B, C, D]\nminterms: [1, 3, 7, 11, 15]\ndontcares: [0, 2, 5]\nblank: true\ncanonical: true",
+    "type: truth_table\nvariant: python\nshortCircuit: true\ntitle: \"Cortocircuito lógico en Python (and)\"\nexpr: \"edad_ok and tiene_entrada\""
    ]
   },
   "karnaugh": {
@@ -5818,6 +6166,44 @@
      "valores": [],
      "defecto": null,
      "descripcion": "Dibuja la recta con su escala pero sin los intervalos ni puntos, para completar."
+    },
+    "probes": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Puntos de prueba transversales `[{value, label, color}]` que trazan una línea punteada sobre todas las filas y resaltan las que contienen el valor."
+    },
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "range"
+     ],
+     "defecto": null,
+     "descripcion": "Con `range`, genera automáticamente los enteros discretos visitados por `range(start, stop, step)`, sus saltos y el `stop` excluido."
+    },
+    "discrete": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Alias booleano de `variant: range`."
+    },
+    "start": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Inicio de `variant: range` (por omisión 0)."
+    },
+    "stop": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Límite excluido de `variant: range`."
+    },
+    "tickStep": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Paso de las marcas del eje en `variant: range`."
     }
    },
    "aceptados": [],
@@ -5829,7 +6215,9 @@
     "type: number_line\ntitle: Recta numérica — intervalos y puntos\nrange: [-5, 6]\nstep: 1\nlabel: \"ℝ\"\nshowNotation: true\nintervals:\n  - { interval: \"(-inf, -2]\", color: blue, label: \"x ≤ −2\" }\n  - { interval: \"(0, 4)\", color: green, style: band, label: \"0 < x < 4\" }\npoints:\n  - { value: -1, label: \"−1\", color: red }\n  - { value: 5, label: \"5\", open: true, color: purple }",
     "type: number_line\ntitle: Recta numérica — corchetes y rayado\nrange: [-4, 5]\nnotation: brackets\nsubticks: 2\nintervals:\n  - { interval: \"[-3, 1)\", color: \"#1d4ed8\", style: hatch, label: \"A\" }\n  - { interval: \"[2, +inf)\", color: amber, style: bar, label: \"B\" }",
     "type: number_line\ntitle: Intersección de intervalos\nrange: [-4, 6]\nstep: 1\nshowNotation: true\nguides: true\nlines:\n  - label: \"A\"\n    intervals:\n      - { interval: \"[-2, 3)\", color: blue, style: hatch }\n  - label: \"B\"\n    intervals:\n      - { interval: \"(0, 5]\", color: red, style: hatch }\n  - label: \"A ∩ B\"\n    intervals:\n      - { interval: \"(0, 3)\", color: green, style: band }",
-    "type: number_line\ntitle: Recta numérica — inecuaciones, saltos y simbólico\nsymbolic: \"pi/2\"\nrange: [\"-pi\", \"pi\"]\nintervals:\n  - { interval: \"|x| <= pi/2\", color: blue, style: band }\njumps:\n  - { from: 0, to: \"pi/2\", label: \"+π/2\", color: red }"
+    "type: number_line\ntitle: Recta numérica — inecuaciones, saltos y simbólico\nsymbolic: \"pi/2\"\nrange: [\"-pi\", \"pi\"]\nintervals:\n  - { interval: \"|x| <= pi/2\", color: blue, style: band }\njumps:\n  - { from: 0, to: \"pi/2\", label: \"+π/2\", color: red }",
+    "type: number_line\ntitle: \"Condicionales mal ordenados (probes + unreachable)\"\nrange: [0, 30]\nstep: 5\nprobes:\n  - { value: 25, label: \"edad = 25\" }\nlines:\n  - label: \"if >= 13\"\n    intervals: [{ from: 13, to: inf, label: \"Adolescente\", color: blue }]\n  - label: \"elif >= 18\"\n    intervals: [{ from: 18, to: inf, unreachable: true }]",
+    "type: number_line\nvariant: range\nstart: 10\nstop: 0\nstep: -2\ntitle: \"range(10, 0, -2)\""
    ]
   },
   "geometry": {
