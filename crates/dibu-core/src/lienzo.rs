@@ -84,10 +84,10 @@ pub fn esc(texto: &str) -> String {
 }
 
 fn escribir_num_clean(out: &mut String, v: f64) {
-    if (v - v.round()).abs() < 1e-9 {
+    if (v - v.round()).abs() < 1e-12 && v.abs() < 1e15 {
         let _ = write!(out, "{}", v.round() as i64);
     } else {
-        let _ = write!(out, "{v:.1}");
+        let _ = write!(out, "{v}");
     }
 }
 
