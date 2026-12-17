@@ -856,6 +856,18 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
             CampoEsquema {
                 nombre: "notation",
                 tipo: TipoValor::Texto,
+                valores: &["overline", "prime", "neg", "python"],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "variant",
+                tipo: TipoValor::Texto,
+                valores: &["python"],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "shortCircuit",
+                tipo: TipoValor::Booleano,
                 valores: &[],
                 defecto: None,
             },
