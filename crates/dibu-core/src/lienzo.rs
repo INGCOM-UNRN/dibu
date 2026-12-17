@@ -52,10 +52,7 @@ impl ContextoRender {
     }
 }
 
-pub fn esc(texto: &str) -> String {
-    let mut out = String::with_capacity(texto.len());
-    // Un valor en blanco que llega acá (un texto que no pasa por `Lienzo::t`, o un atributo como
-    // `aria-label`) se escribe como `____`: nunca se ve su contenido.
+pub fn escribir_esc(out: &mut String, texto: &str) {
     let mut en_blanco = false;
     for ch in texto.chars() {
         if en_blanco {
@@ -78,7 +75,20 @@ pub fn esc(texto: &str) -> String {
             _ => out.push(ch),
         }
     }
+}
+
+pub fn esc(texto: &str) -> String {
+    let mut out = String::with_capacity(texto.len());
+    escribir_esc(&mut out, texto);
     out
+}
+
+fn escribir_num_clean(out: &mut String, v: f64) {
+    if (v - v.round()).abs() < 1e-9 {
+        let _ = write!(out, "{}", v.round() as i64);
+    } else {
+        let _ = write!(out, "{v:.1}");
+    }
 }
 
 /// Ancho estimado de un texto con la tipografía base (`scale = 1.0`, `char_width_factor = 0.62`).
@@ -293,17 +303,7 @@ impl Lienzo {
         fuente: &str,
         grosor_halo: Option<f64>,
     ) {
-        let fam = self.resolver_fuente(fuente).to_string();
         let sz = self.font_size(size);
-        let fill = self.pal.color(color).to_string();
-        let halo = match grosor_halo {
-            Some(w) if w > 0.0 => format!(
-                r#" paint-order="stroke fill" stroke="{}" stroke-width="{}" stroke-linejoin="round""#,
-                self.pal.background,
-                fmt_num_clean(w)
-            ),
-            _ => String::new(),
-        };
         let texto_enmascarado;
         let texto = if !texto.chars().any(es_marca) && !self.ctx.numeros_en_blanco.is_empty() {
             if let Some(m) = ocultar_numeros_en_blanco(&self.ctx.numeros_en_blanco, texto) {
@@ -316,13 +316,40 @@ impl Lienzo {
             texto
         };
         if !texto.chars().any(es_marca) {
-            self.add(format!(
-                r#"<text x="{x:.1}" y="{y:.1}" text-anchor="{ancla}" font-family="{fam}" font-size="{}" font-weight="{peso}" fill="{fill}"{halo}>{}</text>"#,
-                fmt_num_clean(sz),
-                esc(texto)
-            ));
+            let fam = self.resolver_fuente(fuente);
+            let fill = self.pal.color(color);
+            let mut s = String::with_capacity(140 + fam.len() + texto.len());
+            let _ = write!(
+                &mut s,
+                r#"<text x="{x:.1}" y="{y:.1}" text-anchor="{ancla}" font-family="{fam}" font-size=""#
+            );
+            escribir_num_clean(&mut s, sz);
+            let _ = write!(&mut s, r#"" font-weight="{peso}" fill="{fill}""#);
+            if let Some(w) = grosor_halo.filter(|&w| w > 0.0) {
+                let _ = write!(
+                    &mut s,
+                    r#" paint-order="stroke fill" stroke="{}" stroke-width=""#,
+                    self.pal.background
+                );
+                escribir_num_clean(&mut s, w);
+                s.push_str(r#"" stroke-linejoin="round""#);
+            }
+            s.push('>');
+            escribir_esc(&mut s, texto);
+            s.push_str("</text>");
+            self.partes.push(s);
             return;
         }
+        let fam = self.resolver_fuente(fuente).to_string();
+        let fill = self.pal.color(color).to_string();
+        let halo = match grosor_halo {
+            Some(w) if w > 0.0 => format!(
+                r#" paint-order="stroke fill" stroke="{}" stroke-width="{}" stroke-linejoin="round""#,
+                self.pal.background,
+                fmt_num_clean(w)
+            ),
+            _ => String::new(),
+        };
         // Con valores en blanco: el texto en tramos; cada valor en blanco es un renglón para
         // completar del ancho que tendría (al menos dos caracteres), y el resto se escribe igual.
         let mut tramos: Vec<(String, bool)> = Vec::new();
@@ -379,13 +406,21 @@ impl Lienzo {
 
     #[allow(clippy::too_many_arguments)]
     pub fn r(&mut self, x: f64, y: f64, w: f64, h: f64, relleno: &str, trazo: f64, rx: f64) {
-        self.add(format!(
-            r#"<rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx="{}" fill="{}" stroke="{}" stroke-width="{}"/>"#,
-            fmt_num_clean(rx),
+        let mut s = String::with_capacity(128);
+        let _ = write!(
+            &mut s,
+            r#"<rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" rx=""#
+        );
+        escribir_num_clean(&mut s, rx);
+        let _ = write!(
+            &mut s,
+            r#"" fill="{}" stroke="{}" stroke-width=""#,
             self.pal.color(relleno),
-            self.pal.stroke_main,
-            fmt_num_clean(trazo)
-        ));
+            self.pal.stroke_main
+        );
+        escribir_num_clean(&mut s, trazo);
+        s.push_str(r#""/>"#);
+        self.partes.push(s);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -400,22 +435,22 @@ impl Lienzo {
         flecha: Option<&str>,
         guiones: &str,
     ) {
-        let marca = match flecha {
-            Some(f) if !f.is_empty() => {
-                format!(r#" marker-end="url(#flecha-{f}-{})""#, self.sufijo)
-            }
-            _ => String::new(),
-        };
-        let dash = if guiones.is_empty() {
-            String::new()
-        } else {
-            format!(r#" stroke-dasharray="{guiones}""#)
-        };
-        self.add(format!(
-            r#"<line x1="{x1:.1}" y1="{y1:.1}" x2="{x2:.1}" y2="{y2:.1}" stroke="{}" stroke-width="{}"{dash}{marca}/>"#,
-            self.pal.color(color),
-            fmt_num_clean(ancho)
-        ));
+        let mut s = String::with_capacity(128);
+        let _ = write!(
+            &mut s,
+            r#"<line x1="{x1:.1}" y1="{y1:.1}" x2="{x2:.1}" y2="{y2:.1}" stroke="{}" stroke-width=""#,
+            self.pal.color(color)
+        );
+        escribir_num_clean(&mut s, ancho);
+        s.push('"');
+        if !guiones.is_empty() {
+            let _ = write!(&mut s, r#" stroke-dasharray="{guiones}""#);
+        }
+        if let Some(f) = flecha.filter(|f| !f.is_empty()) {
+            let _ = write!(&mut s, r#" marker-end="url(#flecha-{f}-{})""#, self.sufijo);
+        }
+        s.push_str("/>");
+        self.partes.push(s);
     }
 
     pub fn vacio(&mut self, x1: f64, x2: f64, y: f64) {
@@ -426,23 +461,28 @@ impl Lienzo {
         if puntos.is_empty() {
             return;
         }
-        let camino: String = puntos
-            .iter()
-            .map(|(x, y)| format!("{x:.1} {y:.1}"))
-            .collect::<Vec<_>>()
-            .join(" L ");
-        self.add(format!(
-            r#"<path d="M {camino}" fill="none" stroke="{}" stroke-width="1.6" marker-end="url(#flecha-main-{})"/>"#,
+        let mut s = String::with_capacity(96 + puntos.len() * 14);
+        s.push_str(r#"<path d="M "#);
+        for (i, (x, y)) in puntos.iter().enumerate() {
+            if i > 0 {
+                s.push_str(" L ");
+            }
+            let _ = write!(&mut s, "{x:.1} {y:.1}");
+        }
+        let _ = write!(
+            &mut s,
+            r#"" fill="none" stroke="{}" stroke-width="1.6" marker-end="url(#flecha-main-{})"/>"#,
             self.pal.accent_primary, self.sufijo
-        ));
+        );
+        self.partes.push(s);
     }
 
     pub fn punto(&mut self, x: f64, y: f64, color: &str, radio: f64) {
-        self.add(format!(
-            r#"<circle cx="{x:.1}" cy="{y:.1}" r="{}" fill="{}"/>"#,
-            fmt_num_clean(radio),
-            self.pal.color(color)
-        ));
+        let mut s = String::with_capacity(72);
+        let _ = write!(&mut s, r#"<circle cx="{x:.1}" cy="{y:.1}" r=""#);
+        escribir_num_clean(&mut s, radio);
+        let _ = write!(&mut s, r#"" fill="{}"/>"#, self.pal.color(color));
+        self.partes.push(s);
     }
 
     pub fn null(&mut self, x: f64, y: f64) {

@@ -434,7 +434,8 @@ impl Registro {
             r#"<defs><marker id="flecha-main-{sufijo}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="{}"/></marker><marker id="flecha-sub-{sufijo}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="{}"/></marker></defs>"#,
             tema.colors.accent_primary, tema.colors.stroke_sub
         );
-        let mut svg = String::with_capacity(512 + lienzo.partes.len() * 80);
+        let total_partes: usize = lienzo.partes.iter().map(String::len).sum();
+        let mut svg = String::with_capacity(512 + total_partes);
         let _ = write!(
             &mut svg,
             r#"<svg xmlns="http://www.w3.org/2000/svg" class="estructura" width="{w}" height="{h}" viewBox="{neg_m} {neg_m} {w} {h}" role="img" aria-label="{}">{defs}<rect x="{neg_m}" y="{neg_m}" width="{w}" height="{h}" fill="{}"/>"#,
@@ -505,7 +506,8 @@ impl Registro {
             fmt_num_clean((pagina.ancho * 100.0).round() / 100.0),
             fmt_num_clean((pagina.alto * 100.0).round() / 100.0),
         );
-        let mut svg = String::with_capacity(512 + hoja.partes.len() * 80);
+        let total_partes: usize = hoja.partes.iter().map(String::len).sum();
+        let mut svg = String::with_capacity(512 + total_partes);
         let _ = write!(
             &mut svg,
             r#"<svg xmlns="http://www.w3.org/2000/svg" class="estructura pagina" width="{}mm" height="{}mm" viewBox="0 0 {w} {h}" role="img" aria-label="{}">{defs}<rect x="0" y="0" width="{w}" height="{h}" fill="{}"/>"#,
