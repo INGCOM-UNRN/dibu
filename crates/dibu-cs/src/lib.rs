@@ -9,6 +9,7 @@ mod esquemas;
 pub mod lineal;
 pub mod objetos;
 pub mod octetos;
+pub mod oop;
 pub mod pedagogia;
 pub mod recursion;
 pub mod sistemas;
@@ -25,6 +26,7 @@ pub fn registrar(reg: &mut Registro) {
         octetos::registrar(reg);
         pedagogia::registrar(reg);
         sistemas::registrar(reg);
+        oop::registrar(reg);
         reg.registrar_esquemas(esquemas::ESQUEMAS);
     });
 }
