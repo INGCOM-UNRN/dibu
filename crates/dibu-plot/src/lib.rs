@@ -4,8 +4,58 @@
 #![warn(clippy::missing_safety_doc)]
 
 use dibu_core::{esc, Lienzo, Punto, MONO, SANS};
+use std::fmt::Write as _;
 
 pub const GUIONES: &[&str] = &["", "7 3", "2 3", "9 3 2 3", "4 2"];
+
+/// Simplificación Douglas-Peucker iterativa en coordenadas de pantalla (px).
+/// Reduce curvas densas manteniendo error perpendicular ≤ `tol` px.
+fn simplificar_polilinea(pts: &[Punto], tol: f64) -> Vec<Punto> {
+    let n = pts.len();
+    if n <= 8 {
+        return pts.to_vec();
+    }
+    let tol2 = tol * tol;
+    let mut mantener = vec![false; n];
+    mantener[0] = true;
+    mantener[n - 1] = true;
+    let mut pila = vec![(0usize, n - 1)];
+    while let Some((ini, fin)) = pila.pop() {
+        if fin <= ini + 1 {
+            continue;
+        }
+        let (ax, ay) = pts[ini];
+        let (bx, by) = pts[fin];
+        let dx = bx - ax;
+        let dy = by - ay;
+        let len2 = dx * dx + dy * dy;
+        let mut max_d2 = -1.0_f64;
+        let mut idx = ini;
+        for (i, &(px, py)) in pts.iter().enumerate().take(fin).skip(ini + 1) {
+            let d2 = if len2 < 1e-12 {
+                (px - ax).powi(2) + (py - ay).powi(2)
+            } else {
+                let t = (((px - ax) * dx + (py - ay) * dy) / len2).clamp(0.0, 1.0);
+                let cx = ax + t * dx;
+                let cy = ay + t * dy;
+                (px - cx).powi(2) + (py - cy).powi(2)
+            };
+            if d2 > max_d2 {
+                max_d2 = d2;
+                idx = i;
+            }
+        }
+        if max_d2 > tol2 {
+            mantener[idx] = true;
+            pila.push((ini, idx));
+            pila.push((idx, fin));
+        }
+    }
+    pts.iter()
+        .enumerate()
+        .filter_map(|(i, &p)| mantener[i].then_some(p))
+        .collect()
+}
 
 /// Formatea un número corto con coma decimal (paridad con `_g` de `alucarD`).
 pub fn fmt_g(x: Option<f64>, cifras: usize) -> String {
@@ -443,11 +493,14 @@ impl Ejes {
             format!(r#" stroke-dasharray="{guiones}""#)
         };
         for tramo in tramos {
-            let camino: String = tramo
-                .iter()
-                .map(|(x, y)| format!("{x:.1},{y:.1}"))
-                .collect::<Vec<_>>()
-                .join(" ");
+            let simpl = simplificar_polilinea(&tramo, 0.25);
+            let mut camino = String::with_capacity(simpl.len() * 12);
+            for (i, (x, y)) in simpl.iter().enumerate() {
+                if i > 0 {
+                    camino.push(' ');
+                }
+                let _ = write!(&mut camino, "{x:.1},{y:.1}");
+            }
             c.add(format!(
                 r#"<polyline points="{camino}" fill="none" stroke="{}" stroke-width="{}" stroke-linejoin="round"{dash}/>"#,
                 c.pal.color(color),
