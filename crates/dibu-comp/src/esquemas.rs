@@ -284,6 +284,30 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
         tipo: "hash_table",
         campos: &[
             CampoEsquema {
+                nombre: "variant",
+                tipo: TipoValor::Texto,
+                valores: &["java_hashmap"],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "capacity",
+                tipo: TipoValor::Numero,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "entries",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "treeifyThreshold",
+                tipo: TipoValor::Numero,
+                valores: &[],
+                defecto: Some("8"),
+            },
+            CampoEsquema {
                 nombre: "size",
                 tipo: TipoValor::Numero,
                 valores: &[],

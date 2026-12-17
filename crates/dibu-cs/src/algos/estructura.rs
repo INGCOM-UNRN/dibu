@@ -863,6 +863,9 @@ pub(super) fn render_tipo_opaco(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
 // ---------------------------------------------------------------------------
 
 pub(super) fn render_adt(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    if b.get("variant").and_then(Value::as_str) == Some("algebraic_contract") {
+        return render_adt_algebraico(c, b);
+    }
     let nombre = str_o(b, "name", "TAD");
     let operaciones = lista_de(b, "operations", "un TAD")?;
     if operaciones.len() > MAX_OPS_TAD {
@@ -1210,4 +1213,108 @@ fn render_bitfield(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         MONO,
     );
     Ok((x0 + ancho_total + 18.0, y0 + bar_h + 32.0))
+}
+
+/// Variante `algebraic_contract` de `adt`: Arquitectura de las Cuatro Fases (Sorts/Σ,
+/// Operaciones clasificadas, Axiomas E y Contratos).
+fn render_adt_algebraico(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let nombre = str_o(b, "name", "TAD");
+    let sorts: Vec<String> = match b.get("sorts").and_then(Value::as_array) {
+        Some(a) => a.iter().map(texto).collect(),
+        None => vec![nombre.clone(), "Elem".into(), "Boolean".into()],
+    };
+    let ops = lista_o_vacia(b, "operations")?;
+    let axiomas: Vec<String> = match b.get("axioms").and_then(Value::as_array) {
+        Some(a) => a.iter().map(texto).collect(),
+        None => Vec::new(),
+    };
+    let invariante = b.get("invariant").filter(|v| !v.is_null()).map(texto);
+    let complejidad = b.get("complexity").filter(|v| !v.is_null()).map(texto);
+    let en_blanco = b.get("blankOperations").is_some_and(es_truthy);
+
+    let mut op_lineas: Vec<String> = Vec::new();
+    for o in ops {
+        if let Some(obj) = o.as_object() {
+            let sig = obj.get("signature").map(texto).unwrap_or_default();
+            let k = obj
+                .get("kind")
+                .filter(|v| !v.is_null())
+                .map(texto)
+                .unwrap_or_default();
+            if k.is_empty() {
+                op_lineas.push(sig);
+            } else {
+                op_lineas.push(format!("[{k}] {sig}"));
+            }
+        } else {
+            op_lineas.push(texto(o));
+        }
+    }
+
+    let mut contratos: Vec<String> = Vec::new();
+    if let Some(inv) = invariante {
+        contratos.push(format!("Invariante: {inv}"));
+    }
+    if let Some(comp) = complejidad {
+        contratos.push(format!("Complejidad: {comp}"));
+    }
+
+    let ancho = op_lineas
+        .iter()
+        .chain(axiomas.iter())
+        .chain(contratos.iter())
+        .map(|s| c.ancho_texto(s, 10.5) + 32.0)
+        .fold(380.0_f64, f64::max);
+
+    let top = encabezado(c, b, &format!("Especificación algebraica · {nombre}"));
+    let x0 = 12.0;
+    let mut y = top + 10.0;
+
+    let dibujar_fase =
+        |c: &mut Lienzo, y_ini: f64, tit: &str, lineas: &[String], ocultar: bool| -> f64 {
+            let cab_h = 22.0;
+            let row_h = 18.0;
+            let h = cab_h + (lineas.len().max(1) as f64) * row_h + 8.0;
+            c.r(x0, y_ini, ancho, h, "fillCell", 1.4, 4.0);
+            c.r(x0, y_ini, ancho, cab_h, "fillHeader", 1.4, 4.0);
+            c.t(
+                x0 + 10.0,
+                y_ini + 15.0,
+                tit,
+                10.0,
+                700,
+                "textMain",
+                "start",
+                SANS,
+            );
+            for (i, l) in lineas.iter().enumerate() {
+                let ly = y_ini + cab_h + 15.0 + i as f64 * row_h;
+                if ocultar {
+                    c.vacio(x0 + 12.0, x0 + ancho - 24.0, ly + 2.0);
+                } else {
+                    c.t(x0 + 12.0, ly, l, 10.5, 600, "textMain", "start", MONO);
+                }
+            }
+            y_ini + h + 8.0
+        };
+
+    let s_linea = vec![format!("Sorts: {}", sorts.join(", "))];
+    y = dibujar_fase(c, y, "1. Sorts y Signatura (Σ)", &s_linea, false);
+    if !op_lineas.is_empty() {
+        y = dibujar_fase(
+            c,
+            y,
+            "2. Operaciones (Generadores · Modificadores · Observadores)",
+            &op_lineas,
+            en_blanco,
+        );
+    }
+    if !axiomas.is_empty() {
+        y = dibujar_fase(c, y, "3. Axiomas (E)", &axiomas, false);
+    }
+    if !contratos.is_empty() {
+        y = dibujar_fase(c, y, "4. Contratos e Invariantes", &contratos, false);
+    }
+
+    Ok((x0 + ancho + 14.0, y + 4.0))
 }

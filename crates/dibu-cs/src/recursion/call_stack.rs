@@ -268,6 +268,9 @@ pub(super) fn titulo_marco(m: &Marco) -> String {
 }
 
 pub(super) fn pila_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    if b.get("variant").and_then(Value::as_str) == Some("exception_unwinding") {
+        return render_exception_unwinding(c, b);
+    }
     let pasos: Vec<(String, Vec<Marco>, Vec<Flecha>)> =
         if let Some(steps_val) = b.get("steps").filter(|v| !v.is_null()) {
             let Some(pasos_dato) = steps_val.as_array() else {
@@ -663,4 +666,173 @@ pub(super) fn pila_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         pasos.len() as f64 * col_w - 40.0 + 4.0 + extra_links,
         y_base + 24.0,
     ))
+}
+
+/// Variante `exception_unwinding`: pila de marcos anotados con `try`/`catch`/`finally`,
+/// estado `unwound`, flecha roja de propagación y objeto excepción lateral en el heap.
+fn render_exception_unwinding(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let Some(arr) = b.get("frames").and_then(Value::as_array) else {
+        return Err(ErrorDiagrama::new(
+            "'variant: exception_unwinding' requiere 'frames'",
+        ));
+    };
+    if arr.is_empty() || arr.len() > MAX_MARCOS {
+        return Err(ErrorDiagrama::new(format!(
+            "'frames' debe tener entre 1 y {MAX_MARCOS} marcos"
+        )));
+    }
+    let top = encabezado(c, b, "");
+    let n = arr.len();
+    let frame_w = 240.0;
+    let frame_h = 56.0;
+    let gap = 18.0;
+    let x0 = 16.0;
+    let y_ini = top + 14.0;
+    let col_err = crate::pedagogia::color_acento(c, Some("red"), 4);
+    let col_ok = crate::pedagogia::color_acento(c, Some("green"), 1);
+
+    let mut idx_throw = n - 1;
+    let mut idx_catch: Option<usize> = None;
+    let mut exc_name = b
+        .get("exception")
+        .filter(|v| !v.is_null())
+        .map(texto)
+        .unwrap_or_else(|| "IOException".to_string());
+
+    for (i, item) in arr.iter().enumerate() {
+        if let Some(obj) = item.as_object() {
+            if let Some(th) = obj.get("throws").filter(|v| !v.is_null()).map(texto) {
+                idx_throw = i;
+                exc_name = th;
+            }
+            if obj.get("catchBlock").is_some_and(|v| !v.is_null()) {
+                idx_catch = Some(i);
+            }
+        }
+    }
+
+    let y_marco = |idx: usize| y_ini + ((n - 1 - idx) as f64) * (frame_h + gap);
+    for (i, item) in arr.iter().enumerate() {
+        let obj = item.as_object();
+        let func = obj
+            .and_then(|o| o.get("function").or_else(|| o.get("name")))
+            .map(texto)
+            .unwrap_or_else(|| format!("frame{i}"));
+        let unwound = obj.is_some_and(|o| o.get("unwound").is_some_and(es_truthy))
+            || (i < idx_throw && idx_catch.is_none_or(|ic| i > ic));
+        let catches = idx_catch == Some(i);
+        let throws = i == idx_throw;
+        let y = y_marco(i);
+
+        if throws {
+            c.add(format!(
+                r#"<rect x="{x0:.1}" y="{y:.1}" width="{frame_w:.1}" height="{frame_h:.1}" rx="5" fill="{col_err}" fill-opacity="0.12" stroke="{col_err}" stroke-width="2.0"/>"#
+            ));
+        } else if catches {
+            c.add(format!(
+                r#"<rect x="{x0:.1}" y="{y:.1}" width="{frame_w:.1}" height="{frame_h:.1}" rx="5" fill="{col_ok}" fill-opacity="0.12" stroke="{col_ok}" stroke-width="2.0"/>"#
+            ));
+        } else if unwound {
+            c.add(format!(
+                r#"<rect x="{x0:.1}" y="{y:.1}" width="{frame_w:.1}" height="{frame_h:.1}" rx="5" fill="none" stroke="{}" stroke-width="1.4" stroke-dasharray="5 3"/>"#,
+                c.pal.stroke_muted
+            ));
+        } else {
+            c.r(x0, y, frame_w, frame_h, "fillCell", 1.5, 5.0);
+        }
+
+        c.t(
+            x0 + 10.0,
+            y + 20.0,
+            &func,
+            11.5,
+            700,
+            if unwound { "textMuted" } else { "textMain" },
+            "start",
+            MONO,
+        );
+        let mut badges = Vec::new();
+        if let Some(o) = obj {
+            if let Some(tb) = o.get("tryBlock").filter(|v| !v.is_null()).map(texto) {
+                badges.push(format!("try {{ {tb} }}"));
+            }
+            if let Some(cb) = o.get("catchBlock").filter(|v| !v.is_null()).map(texto) {
+                badges.push(format!("catch ({cb})"));
+            }
+            if let Some(fb) = o.get("finallyBlock").filter(|v| !v.is_null()).map(texto) {
+                badges.push(format!("finally {{ {fb} }}"));
+            }
+        }
+        if badges.is_empty() && unwound {
+            badges.push("unwound (descartado)".to_string());
+        }
+        let sub = badges.join(" · ");
+        if !sub.is_empty() {
+            c.t(
+                x0 + 10.0,
+                y + 40.0,
+                &sub,
+                9.5,
+                600,
+                if unwound { "textMuted" } else { "textSub" },
+                "start",
+                MONO,
+            );
+        }
+    }
+
+    // Flecha de propagación + objeto excepción en el heap
+    let x_prop = x0 + frame_w + 22.0;
+    let y_src = y_marco(idx_throw) + frame_h / 2.0;
+    let y_dst = idx_catch
+        .map(|ic| y_marco(ic) + frame_h / 2.0)
+        .unwrap_or_else(|| y_marco(0) + frame_h + 12.0);
+    c.add(format!(
+        r#"<path d="M {:.1} {y_src:.1} L {x_prop:.1} {y_src:.1} L {x_prop:.1} {y_dst:.1}" fill="none" stroke="{col_err}" stroke-width="2.0"/>"#,
+        x0 + frame_w + 2.0
+    ));
+    if idx_catch.is_some() {
+        c.add(format!(
+            r#"<line x1="{x_prop:.1}" y1="{y_dst:.1}" x2="{:.1}" y2="{y_dst:.1}" stroke="{col_ok}" stroke-width="2.0"/>"#,
+            x0 + frame_w + 8.0
+        ));
+        c.add(format!(
+            r#"<polygon points="{:.1},{y_dst:.1} {:.1},{:.1} {:.1},{:.1}" fill="{col_ok}"/>"#,
+            x0 + frame_w + 2.0,
+            x0 + frame_w + 10.0,
+            y_dst - 4.0,
+            x0 + frame_w + 10.0,
+            y_dst + 4.0
+        ));
+    }
+
+    // Caja lateral del objeto excepción en el heap
+    let x_exc = x_prop + 18.0;
+    let exc_w = (c.ancho_texto(&exc_name, 10.5) + 34.0).max(126.0);
+    c.add(format!(
+        r#"<rect x="{x_exc:.1}" y="{:.1}" width="{exc_w:.1}" height="42.0" rx="5" fill="{col_err}" fill-opacity="0.10" stroke="{col_err}" stroke-width="1.5"/>"#,
+        y_src - 21.0
+    ));
+    c.t(
+        x_exc + exc_w / 2.0,
+        y_src - 5.0,
+        "Heap: excepción",
+        8.5,
+        700,
+        "textSub",
+        "middle",
+        SANS,
+    );
+    c.t(
+        x_exc + exc_w / 2.0,
+        y_src + 12.0,
+        &exc_name,
+        10.5,
+        700,
+        "textMain",
+        "middle",
+        MONO,
+    );
+
+    Ok((x_exc + exc_w + 16.0, y_marco(0) + frame_h + 24.0))
 }

@@ -358,6 +358,9 @@ fn primo_menor(m: usize) -> usize {
 }
 
 pub fn render_hash_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    if b.get("variant").and_then(Value::as_str) == Some("java_hashmap") {
+        return render_java_hashmap(c, b);
+    }
     let m = entero_b(b, "size", 11, 1, 101)? as usize;
     let metodo = opcion(
         b,
@@ -1093,6 +1096,204 @@ pub fn render_bplus_tree(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
     let (w, h) = dibujar_bplus(c, &t, y, blanco);
     ancho = ancho.max(w);
     Ok((ancho, y + h + 6.0))
+}
+
+/// Variante `java_hashmap`: tubería `clave → hashCode() → h & (n-1) → bucket`, cadenas `equals()`,
+/// factor de carga y marcador de treeification (Java 8+).
+fn render_java_hashmap(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let cap = entero_b(b, "capacity", entero_b(b, "size", 8, 2, 32)?, 2, 32)? as usize;
+    let treeify = entero_b(b, "treeifyThreshold", 8, 2, 16)? as usize;
+    let blanco = bool_opt(b, "blank", false);
+
+    let java_hash = |s: &str| -> i32 {
+        let mut h: i32 = 0;
+        for ch in s.chars() {
+            h = h.wrapping_mul(31).wrapping_add(ch as i32);
+        }
+        h
+    };
+
+    let mut entradas: Vec<(String, String, i32, usize)> = Vec::new();
+    if let Some(arr) = b.get("entries").and_then(Value::as_array) {
+        for item in arr.iter().take(24) {
+            if let Some(obj) = item.as_object() {
+                let k = obj.get("key").map(valor_str).unwrap_or_default();
+                let v = obj.get("value").map(valor_str).unwrap_or_default();
+                let h = obj
+                    .get("hash")
+                    .and_then(Value::as_i64)
+                    .map_or_else(|| java_hash(&k), |x| x as i32);
+                let spread = (h as u32) ^ ((h as u32) >> 16);
+                let idx = (spread as usize) % cap;
+                entradas.push((k, v, h, idx));
+            }
+        }
+    } else if let Ok(ks) = lista(b, "keys", true) {
+        for kv in ks.iter().take(24) {
+            let k = valor_str(kv);
+            let h = java_hash(&k);
+            let spread = (h as u32) ^ ((h as u32) >> 16);
+            let idx = (spread as usize) % cap;
+            entradas.push((k, String::new(), h, idx));
+        }
+    }
+
+    let mut buckets: Vec<Vec<(String, String)>> = vec![Vec::new(); cap];
+    for (k, v, _, idx) in &entradas {
+        buckets[*idx].push((k.clone(), v.clone()));
+    }
+
+    let top = encabezado(
+        c,
+        b,
+        "clave → hashCode() → (h ^ (h >>> 16)) & (n − 1) → bucket",
+    );
+    let mut y = top + 12.0;
+    let x0 = 14.0;
+
+    // Mostrar cálculo de la primera entrada como ejemplo de tubería
+    if let Some((k, _, h, idx)) = entradas.first() {
+        let pipe = if blanco {
+            format!("'{k}' → hashCode() = {h} → bucket [___]")
+        } else {
+            format!("'{k}' → hashCode() = {h} → bucket [{idx}]")
+        };
+        let pw = c.ancho_texto(&pipe, 10.0) + 18.0;
+        c.r(x0, y, pw, 22.0, "fillBadge", 1.1, 4.0);
+        c.t(
+            x0 + 9.0,
+            y + 14.5,
+            &pipe,
+            10.0,
+            700,
+            "accentPrimary",
+            "start",
+            MONO,
+        );
+        y += 32.0;
+    }
+
+    let idx_w = 46.0;
+    let row_h = 28.0;
+    let node_w = 94.0;
+    let gap = 22.0;
+    let mut max_x = x0 + idx_w + 180.0;
+
+    for (bi, chain) in buckets.iter().enumerate() {
+        let ry = y + bi as f64 * row_h;
+        c.r(x0, ry, idx_w, row_h, "fillHeader", 1.3, 0.0);
+        c.t(
+            x0 + idx_w / 2.0,
+            ry + row_h / 2.0 + 4.0,
+            &format!("[{bi}]"),
+            10.0,
+            700,
+            "textMain",
+            "middle",
+            MONO,
+        );
+        if chain.is_empty() {
+            c.t(
+                x0 + idx_w + 10.0,
+                ry + row_h / 2.0 + 4.0,
+                "null",
+                9.5,
+                400,
+                "textMuted",
+                "start",
+                MONO,
+            );
+            continue;
+        }
+        let mut nx = x0 + idx_w + gap;
+        let es_arbol = chain.len() >= treeify;
+        for (ni, (k, v)) in chain.iter().enumerate() {
+            let prev_x = if ni == 0 { x0 + idx_w } else { nx - gap };
+            c.linea(
+                prev_x,
+                ry + row_h / 2.0,
+                nx - 2.0,
+                ry + row_h / 2.0,
+                "accentPrimary",
+                1.4,
+                Some("main"),
+                "",
+            );
+            let txt = if v.is_empty() {
+                k.clone()
+            } else {
+                format!("{k}:{v}")
+            };
+            let w_n = (c.ancho_texto(&txt, 9.5) + 14.0).max(node_w);
+            c.r(
+                nx,
+                ry + 3.0,
+                w_n,
+                row_h - 6.0,
+                if es_arbol {
+                    "fillHighlight"
+                } else {
+                    "fillCell"
+                },
+                1.3,
+                3.0,
+            );
+            if blanco {
+                c.vacio(nx + 6.0, nx + w_n - 6.0, ry + row_h - 7.0);
+            } else {
+                c.t(
+                    nx + w_n / 2.0,
+                    ry + row_h / 2.0 + 3.5,
+                    &txt,
+                    9.5,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
+            }
+            nx += w_n + gap;
+            max_x = max_x.max(nx + 12.0);
+        }
+        if es_arbol {
+            c.t(
+                nx - gap + 8.0,
+                ry + row_h / 2.0 + 4.0,
+                "Árbol RB",
+                9.0,
+                700,
+                "accentPrimary",
+                "start",
+                SANS,
+            );
+            max_x = max_x.max(nx + 52.0);
+        } else if chain.len() >= 2 {
+            c.t(
+                nx - gap + 8.0,
+                ry + row_h / 2.0 + 4.0,
+                "equals()",
+                8.5,
+                600,
+                "textSub",
+                "start",
+                MONO,
+            );
+            max_x = max_x.max(nx + 48.0);
+        }
+    }
+
+    let y_pie = y + cap as f64 * row_h + 16.0;
+    let alfa = entradas.len() as f64 / cap as f64;
+    let pie = format!(
+        "size = {} · capacity = {} · α = {:.2} · treeify ≥ {}",
+        entradas.len(),
+        cap,
+        alfa,
+        treeify
+    );
+    c.t(x0, y_pie, &pie, 9.5, 600, "textSub", "start", MONO);
+    max_x = max_x.max(x0 + c.ancho_texto(&pie, 9.5) + 14.0);
+    Ok((max_x, y_pie + 12.0))
 }
 
 #[cfg(test)]

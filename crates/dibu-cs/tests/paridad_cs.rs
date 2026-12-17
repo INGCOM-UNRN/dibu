@@ -209,6 +209,22 @@ fn paridad_14_tipos_fixtures_cs_contra_alucard_en_ambas_paletas_y_determinismo()
                 "struct-bitfield",
                 "code-anatomy-c-decl",
                 "call-stack-links",
+                "generics-variance-java",
+                "generics-variance-pecs",
+                "generics-variance-erasure",
+                "vtable-polimorfismo",
+                "graph-bfs",
+                "trie-prefijos",
+                "disjoint-set-compresion",
+                "io-pipeline-decorator",
+                "flame-graph-cpu",
+                "object-heap-java-oop",
+                "object-heap-gc",
+                "call-stack-exception-unwinding",
+                "array-dynamic-array",
+                "array-stream-buffer",
+                "queue-circular-buffer",
+                "adt-algebraic-contract",
             ];
             if !SOLO_DIBU.contains(&id.as_str()) {
                 casos_rust.push(serde_json::json!({

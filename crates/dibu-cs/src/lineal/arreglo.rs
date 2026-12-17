@@ -14,9 +14,11 @@ pub(super) fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
         Some(Value::String(v)) if v == "python_sequence" => return render_secuencia_python(c, b),
         Some(Value::String(v)) if v == "c_string" => return render_cadena_c(c, b),
         Some(Value::String(v)) if v == "pointer_arith" => true,
+        Some(Value::String(v)) if v == "dynamic_array" => return render_dynamic_array(c, b),
+        Some(Value::String(v)) if v == "stream_buffer" => return render_stream_buffer(c, b),
         Some(otro) => {
             return Err(ErrorDiagrama::new(format!(
-                "variante de arreglo no soportada: {} (python_sequence, c_string o pointer_arith)",
+                "variante de arreglo no soportada: {} (python_sequence, c_string, pointer_arith, dynamic_array o stream_buffer)",
                 repr_val(otro)
             )));
         }
@@ -692,4 +694,226 @@ pub(super) fn dibujar_rango(c: &mut Lienzo, r: &Rango, x0: f64, celda_w: f64, y:
         ym + 30.0,
         (centro + c.ancho_texto(&rotulo, 10.0) / 2.0).max(xb + 8.0) + 8.0,
     )
+}
+
+/// Variante `dynamic_array`: distingue zona ocupada (`0..size-1`) de capacidad reservada
+/// (`size..capacity-1`), con llaves de `size` y `capacity` y créditos amortizados opcionales.
+fn render_dynamic_array(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let vals = valores(b)?;
+    let size = b
+        .get("size")
+        .and_then(Value::as_u64)
+        .map_or(vals.len(), |u| u as usize)
+        .min(16);
+    let cap = capacidad(b, size.max(vals.len()), size.max(4) as i64, 1, 16);
+    let sin_valores = flag_f(b, "blankValues");
+    let creditos: Vec<u64> = match b.get("credits").and_then(Value::as_array) {
+        Some(a) => a.iter().filter_map(Value::as_u64).collect(),
+        None => Vec::new(),
+    };
+    let hay_creditos = !creditos.is_empty();
+
+    let top = encabezado(c, b, &format!("size = {size} · capacity = {cap}"));
+    let x0 = 20.0;
+    let cw = 52.0;
+    let ch = 44.0;
+    let y = top + if hay_creditos { 46.0 } else { 26.0 };
+
+    for i in 0..cap {
+        let cx = x0 + i as f64 * cw;
+        let ocupado = i < size;
+        c.t(
+            cx + cw / 2.0,
+            y - 7.0,
+            &format!("[{i}]"),
+            10.0,
+            700,
+            "textSub",
+            "middle",
+            MONO,
+        );
+        if let Some(&cred) = creditos.get(i) {
+            if cred > 0 {
+                let monedas = "●".repeat((cred as usize).min(4));
+                c.t(
+                    cx + cw / 2.0,
+                    y - 22.0,
+                    &monedas,
+                    9.5,
+                    700,
+                    "accentPrimary",
+                    "middle",
+                    SANS,
+                );
+            }
+        }
+        if ocupado {
+            c.r(cx, y, cw, ch, "fillHighlight", 1.6, 0.0);
+            let txt = vals.get(i).map(String::as_str).unwrap_or("");
+            if !txt.is_empty() && !sin_valores {
+                c.t(
+                    cx + cw / 2.0,
+                    y + ch / 2.0 + 4.5,
+                    txt,
+                    13.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
+            } else {
+                c.vacio(cx + 8.0, cx + cw - 8.0, y + ch - 10.0);
+            }
+        } else {
+            c.add(format!(
+                r#"<rect x="{cx:.1}" y="{y:.1}" width="{cw:.1}" height="{ch:.1}" fill="none" stroke="{}" stroke-width="1.3" stroke-dasharray="4 3"/>"#,
+                c.pal.stroke_muted
+            ));
+            c.t(
+                cx + cw / 2.0,
+                y + ch / 2.0 + 4.0,
+                "libre",
+                9.0,
+                500,
+                "textMuted",
+                "middle",
+                SANS,
+            );
+        }
+    }
+
+    let mut yb = y + ch + 10.0;
+    if size > 0 {
+        let xa = x0 + 2.0;
+        let xb = x0 + size as f64 * cw - 2.0;
+        c.linea(xa, yb, xa, yb + 6.0, "accentPrimary", 1.4, None, "");
+        c.linea(xb, yb, xb, yb + 6.0, "accentPrimary", 1.4, None, "");
+        c.linea(xa, yb + 6.0, xb, yb + 6.0, "accentPrimary", 1.4, None, "");
+        c.t(
+            (xa + xb) / 2.0,
+            yb + 19.0,
+            &format!("size = {size}"),
+            9.5,
+            700,
+            "accentPrimary",
+            "middle",
+            MONO,
+        );
+        yb += 26.0;
+    }
+    let xa = x0 + 2.0;
+    let xz = x0 + cap as f64 * cw - 2.0;
+    c.linea(xa, yb, xa, yb + 6.0, "strokeSub", 1.2, None, "");
+    c.linea(xz, yb, xz, yb + 6.0, "strokeSub", 1.2, None, "");
+    c.linea(xa, yb + 6.0, xz, yb + 6.0, "strokeSub", 1.2, None, "");
+    c.t(
+        (xa + xz) / 2.0,
+        yb + 19.0,
+        &format!("capacity = {cap}"),
+        9.5,
+        600,
+        "textSub",
+        "middle",
+        MONO,
+    );
+
+    Ok((x0 + cap as f64 * cw + 24.0, yb + 28.0))
+}
+
+/// Variante `stream_buffer`: búfer de entrada/salida con símbolos visibles (`␣`, `\n`, `EOF`),
+/// cursor `pos` y resaltado del contenido consumido vs pendiente.
+fn render_stream_buffer(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let raw = b
+        .get("text")
+        .or_else(|| b.get("buffer"))
+        .filter(|v| !v.is_null())
+        .map(texto)
+        .unwrap_or_else(|| "25\nJuan\n".to_string());
+    let mut simbolos: Vec<String> = Vec::new();
+    let mut chars = raw.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' && chars.peek() == Some(&'n') {
+            chars.next();
+            simbolos.push("\\n".to_string());
+        } else if ch == '\n' {
+            simbolos.push("\\n".to_string());
+        } else if ch == ' ' {
+            simbolos.push("␣".to_string());
+        } else {
+            simbolos.push(ch.to_string());
+        }
+        if simbolos.len() >= 18 {
+            break;
+        }
+    }
+    simbolos.push("EOF".to_string());
+    let n = simbolos.len();
+    let pos = b
+        .get("pos")
+        .or_else(|| b.get("cursor"))
+        .and_then(Value::as_u64)
+        .map_or(0usize, |u| (u as usize).min(n - 1));
+    let pos_lbl = str_o(b, "cursorLabel", "pos");
+
+    let top = encabezado(c, b, "");
+    let x0 = 18.0;
+    let cw = 36.0;
+    let ch = 40.0;
+    let y = top + 52.0;
+
+    for (i, sym) in simbolos.iter().enumerate() {
+        let cx = x0 + i as f64 * cw;
+        let consumido = i < pos;
+        let es_eof = i + 1 == n;
+        let fill = if consumido {
+            "fillBadge"
+        } else if i == pos {
+            "fillHighlight"
+        } else {
+            "fillCell"
+        };
+        c.r(cx, y, cw, ch, fill, 1.3, 0.0);
+        c.t(
+            cx + cw / 2.0,
+            y - 6.0,
+            &i.to_string(),
+            9.0,
+            600,
+            "textMuted",
+            "middle",
+            MONO,
+        );
+        c.t(
+            cx + cw / 2.0,
+            y + ch / 2.0 + 4.5,
+            sym,
+            if es_eof { 9.5 } else { 12.5 },
+            if consumido { 400 } else { 700 },
+            if consumido {
+                "textMuted"
+            } else if sym == "\\n" || es_eof {
+                "accentPrimary"
+            } else {
+                "textMain"
+            },
+            "middle",
+            MONO,
+        );
+    }
+
+    let x_pos = x0 + pos as f64 * cw + cw / 2.0;
+    insignia_puntero(c, x_pos, y, &pos_lbl);
+
+    let yb = y + ch + 16.0;
+    c.t(
+        x0,
+        yb,
+        "atenuado: consumido · siguiente en cursor: pendiente en el búfer",
+        9.5,
+        600,
+        "textSub",
+        "start",
+        SANS,
+    );
+    Ok((x0 + n as f64 * cw + 22.0, yb + 12.0))
 }

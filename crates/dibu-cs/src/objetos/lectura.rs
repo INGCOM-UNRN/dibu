@@ -88,7 +88,9 @@ pub(super) fn leer_ranura(
         } else {
             None
         },
-        const_puntero: obj.get("constPointer").is_some_and(es_truthy),
+        const_puntero: obj.get("constPointer").is_some_and(es_truthy)
+            || obj.get("final").is_some_and(es_truthy)
+            || obj.get("isFinal").is_some_and(es_truthy),
         const_destino: obj.get("constTarget").is_some_and(es_truthy),
     })
 }
@@ -360,7 +362,11 @@ pub(super) fn leer_objetos(
         } else {
             Almacen::Heap
         };
-        let terminado = c && obj.get("ended").is_some_and(es_truthy);
+        let terminado = (c && obj.get("ended").is_some_and(es_truthy))
+            || obj
+                .get("gcState")
+                .and_then(Value::as_str)
+                .is_some_and(|s| s == "collected");
         if let Almacen::Automatico(None, f) = &almacen {
             if !terminado {
                 return Err(error(format!(
@@ -386,6 +392,9 @@ pub(super) fn leer_objetos(
             .get("kind")
             .and_then(Value::as_str)
             .is_some_and(|k| k == "code_fn" || k == "function");
+        let es_metaspace =
+            obj.get("static").is_some_and(es_truthy) || obj.get("metaspace").is_some_and(es_truthy);
+        let gen_gc = obj.get("gen").filter(|v| !v.is_null()).map(texto);
         objetos.push(Objeto {
             id,
             tipo: tipo_str,
@@ -394,6 +403,10 @@ pub(super) fn leer_objetos(
                 grupo.or_else(|| Some(ESTATICO.to_string()))
             } else if es_codigo_fn {
                 grupo.or_else(|| Some(".text".to_string()))
+            } else if es_metaspace {
+                grupo.or_else(|| Some("Metaspace / static".to_string()))
+            } else if gen_gc.is_some() {
+                grupo.or(gen_gc)
             } else {
                 grupo
             },

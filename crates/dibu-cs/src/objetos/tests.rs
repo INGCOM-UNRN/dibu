@@ -313,7 +313,7 @@ fn python_parametro_homonimo_e_identidad_estable() {
     assert_eq!(ys[0], ys[1]);
     assert!(
         error_de(json!({"type": "object_heap", "variant": "cobol", "objects": [{"id": "A"}]}))
-            .contains("java, python, c o argv")
+            .contains("java, java_oop, gc, python, c o argv")
     );
 }
 

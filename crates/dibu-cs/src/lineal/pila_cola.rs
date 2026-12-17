@@ -178,7 +178,7 @@ pub(super) fn render_queue(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
 
 pub(super) fn render_queue_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
     match b.get("variant").and_then(Value::as_str) {
-        Some("ring") => return render_cola_anillo(c, b, false),
+        Some("ring") | Some("circular_buffer") => return render_cola_anillo(c, b, false),
         Some("deque") => return render_cola_anillo(c, b, true),
         // Cualquier otra variante se dibuja como siempre: lineal (o circular).
         _ => {}

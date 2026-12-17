@@ -1151,19 +1151,34 @@ pub(super) fn render(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
         sintetico.insert("objects".to_string(), Value::Array(todos_objs));
         return render_con_estilo(c, &sintetico, Lenguaje::C);
     }
+    let variante_raw = b.get("variant").and_then(Value::as_str);
     let lenguaje = match b.get("variant") {
         None | Some(Value::Null) => Lenguaje::Java,
-        Some(Value::String(v)) if v == "java" => Lenguaje::Java,
+        Some(Value::String(v)) if v == "java" || v == "java_oop" || v == "gc" => Lenguaje::Java,
         Some(Value::String(v)) if v == "python" => Lenguaje::Python,
         Some(Value::String(v)) if v == "c" => Lenguaje::C,
         Some(otro) => {
             return Err(error(format!(
-                "variante no soportada: {} (java, python, c o argv)",
+                "variante no soportada: {} (java, java_oop, gc, python, c o argv)",
                 texto(otro)
             )))
         }
     };
-    render_con_estilo(c, b, lenguaje)
+    let mut bloque_adj = b.clone();
+    if !bloque_adj.contains_key("zones") {
+        if variante_raw == Some("gc") {
+            bloque_adj.insert(
+                "zones".to_string(),
+                serde_json::json!({ "stack": "GC Roots (Stack)", "heap": "Heap (GC)" }),
+            );
+        } else if variante_raw == Some("java_oop") {
+            bloque_adj.insert(
+                "zones".to_string(),
+                serde_json::json!({ "stack": "Stack", "heap": "Heap / Metaspace" }),
+            );
+        }
+    }
+    render_con_estilo(c, &bloque_adj, lenguaje)
 }
 
 pub(super) fn render_con_estilo(

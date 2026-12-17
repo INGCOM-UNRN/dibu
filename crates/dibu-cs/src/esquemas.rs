@@ -7,6 +7,30 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
         tipo: "adt",
         campos: &[
             CampoEsquema {
+                nombre: "variant",
+                tipo: TipoValor::Texto,
+                valores: &["algebraic_contract"],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "sorts",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "axioms",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "complexity",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
                 nombre: "name",
                 tipo: TipoValor::Texto,
                 valores: &[],
@@ -105,7 +129,43 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
             CampoEsquema {
                 nombre: "variant",
                 tipo: TipoValor::Texto,
-                valores: &["c_string", "python_sequence", "pointer_arith"],
+                valores: &[
+                    "c_string",
+                    "python_sequence",
+                    "pointer_arith",
+                    "dynamic_array",
+                    "stream_buffer",
+                ],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "size",
+                tipo: TipoValor::Numero,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "credits",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "pos",
+                tipo: TipoValor::Numero,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "cursorLabel",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "buffer",
+                tipo: TipoValor::Texto,
+                valores: &[],
                 defecto: None,
             },
             CampoEsquema {
@@ -318,6 +378,18 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
     EsquemaTipo {
         tipo: "call_stack",
         campos: &[
+            CampoEsquema {
+                nombre: "variant",
+                tipo: TipoValor::Texto,
+                valores: &["exception_unwinding"],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "exception",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
             CampoEsquema {
                 nombre: "baseAddr",
                 tipo: TipoValor::Numero,
@@ -1069,7 +1141,7 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
             CampoEsquema {
                 nombre: "variant",
                 tipo: TipoValor::Texto,
-                valores: &["linear", "circular", "ring", "deque"],
+                valores: &["linear", "circular", "ring", "circular_buffer", "deque"],
                 defecto: None,
             },
             CampoEsquema {
@@ -2125,6 +2197,216 @@ pub const ESQUEMAS: &[EsquemaTipo] = &[
             CampoEsquema {
                 nombre: "events",
                 tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "blank",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+        ],
+        aceptados: &[],
+    },
+    EsquemaTipo {
+        tipo: "generics_variance",
+        campos: &[
+            CampoEsquema {
+                nombre: "variant",
+                tipo: TipoValor::Texto,
+                valores: &["variance", "pecs", "erasure"],
+                defecto: Some("variance"),
+            },
+            CampoEsquema {
+                nombre: "base",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "sub",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "container",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "cases",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "source",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "bytecode",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "blank",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+        ],
+        aceptados: &[],
+    },
+    EsquemaTipo {
+        tipo: "vtable",
+        campos: &[
+            CampoEsquema {
+                nombre: "instance",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "call",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "classes",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "blank",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+        ],
+        aceptados: &[],
+    },
+    EsquemaTipo {
+        tipo: "graph",
+        campos: &[
+            CampoEsquema {
+                nombre: "directed",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "nodes",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "edges",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "blank",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+        ],
+        aceptados: &[],
+    },
+    EsquemaTipo {
+        tipo: "trie",
+        campos: &[
+            CampoEsquema {
+                nombre: "words",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "highlight",
+                tipo: TipoValor::Texto,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "blank",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+        ],
+        aceptados: &[],
+    },
+    EsquemaTipo {
+        tipo: "disjoint_set",
+        campos: &[
+            CampoEsquema {
+                nombre: "parent",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "rank",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "snapshots",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "blank",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+        ],
+        aceptados: &[],
+    },
+    EsquemaTipo {
+        tipo: "io_pipeline",
+        campos: &[
+            CampoEsquema {
+                nombre: "stages",
+                tipo: TipoValor::Lista,
+                valores: &[],
+                defecto: None,
+            },
+            CampoEsquema {
+                nombre: "showCloseOrder",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: Some("true"),
+            },
+            CampoEsquema {
+                nombre: "blank",
+                tipo: TipoValor::Booleano,
+                valores: &[],
+                defecto: None,
+            },
+        ],
+        aceptados: &[],
+    },
+    EsquemaTipo {
+        tipo: "flame_graph",
+        campos: &[
+            CampoEsquema {
+                nombre: "root",
+                tipo: TipoValor::Objeto,
                 valores: &[],
                 defecto: None,
             },
