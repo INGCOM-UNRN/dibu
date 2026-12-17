@@ -517,6 +517,33 @@ fn trace_table_statics_variables_y_show_index_header() {
     for esp in ["Línea", "a = 1", "a++"] {
         assert!(op_t.contains(&esp.to_string()));
     }
+
+    let estructurada = render_val(
+        json!({
+            "type": "trace_table",
+            "variant": "stack",
+            "title": "Traza de push / pop",
+            "operations": [
+                {"op": "push(10)", "stack": [10]},
+                {"op": "push(20)", "stack": [10, 20]},
+                {"op": "push(30)", "stack": [10, 20, 30]},
+                {"op": "pop()", "stack": [10, 20], "output": "30"}
+            ]
+        }),
+        true,
+    )
+    .unwrap();
+    let et = extraer_textos(&estructurada);
+    for esp in [
+        "push(10)", "push(20)", "push(30)", "pop()", "TOPE: 0", "TOPE: 1", "TOPE: 2", "Salida",
+        "10", "20", "30",
+    ] {
+        assert!(et.contains(&esp.to_string()), "falta {esp} en {et:?}");
+    }
+    assert!(
+        !et.iter().any(|t| t.contains("\"op\"")),
+        "volcó JSON crudo: {et:?}"
+    );
 }
 
 #[test]

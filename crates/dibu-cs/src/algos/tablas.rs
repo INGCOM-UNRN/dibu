@@ -596,7 +596,26 @@ pub(super) fn render_trace_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
         ));
     }
 
-    let cap = entero_b(b, "capacity", 6, 3, 10) as usize;
+    let cap_explicita = b.get("capacity").filter(|v| !v.is_null()).is_some();
+    let max_estado = ops_raw
+        .iter()
+        .filter_map(Value::as_object)
+        .filter_map(|o| {
+            o.get("stack")
+                .or_else(|| o.get("queue"))
+                .or_else(|| o.get("values"))
+                .and_then(Value::as_array)
+                .map(Vec::len)
+        })
+        .max();
+    let cap = if cap_explicita {
+        entero_b(b, "capacity", 6, 3, 10) as usize
+    } else if let Some(m) = max_estado {
+        m.clamp(3, 10)
+    } else {
+        6
+    };
+    let sin_valores = b.get("blankValues").is_some_and(es_truthy);
     let pila = b.get("variant").and_then(Value::as_str) == Some("stack");
     let puntero = str_o(
         b,
@@ -618,18 +637,87 @@ pub(super) fn render_trace_table(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
     } else {
         vec![" ".to_string(); cap]
     };
+    let hay_salida = ops_raw.iter().filter_map(Value::as_object).any(|o| {
+        o.get("output")
+            .or_else(|| o.get("returns"))
+            .or_else(|| o.get("result"))
+            .is_some_and(|v| !v.is_null())
+    });
 
-    let mut encabezados: Vec<String> = Vec::with_capacity(cap + 2);
-    encabezados.push("Operación / Instrucción C".to_string());
+    let mut encabezados: Vec<String> = Vec::with_capacity(cap + 2 + usize::from(hay_salida));
+    encabezados.push(str_o(b, "operationHeader", "Operación / Instrucción C"));
     encabezados.extend(indices);
     encabezados.push(puntero);
+    if hay_salida {
+        encabezados.push(str_o(b, "outputHeader", "Salida"));
+    }
 
-    let mut filas = Vec::with_capacity(operaciones.len());
-    for op in operaciones {
-        let mut fila = Vec::with_capacity(cap + 2);
-        fila.push(op);
-        fila.extend(std::iter::repeat_n(String::new(), cap));
-        fila.push(marca.clone());
+    let mut filas = Vec::with_capacity(ops_raw.len());
+    for raw in ops_raw {
+        let mut fila = Vec::with_capacity(encabezados.len());
+        if let Some(obj) = raw.as_object() {
+            let op_txt = obj
+                .get("op")
+                .or_else(|| obj.get("operation"))
+                .or_else(|| obj.get("label"))
+                .filter(|v| !v.is_null())
+                .map(texto)
+                .unwrap_or_default();
+            fila.push(op_txt);
+            let estado = obj
+                .get("stack")
+                .or_else(|| obj.get("queue"))
+                .or_else(|| obj.get("values"))
+                .and_then(Value::as_array);
+            for i in 0..cap {
+                let celda = if sin_valores {
+                    String::new()
+                } else {
+                    estado
+                        .and_then(|arr| arr.get(i))
+                        .filter(|v| !v.is_null())
+                        .map(texto)
+                        .unwrap_or_default()
+                };
+                fila.push(celda);
+            }
+            let ptr_txt = if sin_valores {
+                marca.clone()
+            } else if let Some(p) = obj.get("pointer").filter(|v| !v.is_null()) {
+                texto(p)
+            } else if let Some(t) = obj.get("top").filter(|v| !v.is_null()) {
+                format!("TOPE: {}", texto(t))
+            } else if pila {
+                if let Some(arr) = estado {
+                    format!("TOPE: {}", arr.len() as i64 - 1)
+                } else {
+                    marca.clone()
+                }
+            } else {
+                marca.clone()
+            };
+            fila.push(ptr_txt);
+            if hay_salida {
+                let out_txt = if sin_valores {
+                    String::new()
+                } else {
+                    obj.get("output")
+                        .or_else(|| obj.get("returns"))
+                        .or_else(|| obj.get("result"))
+                        .filter(|v| !v.is_null())
+                        .map(texto)
+                        .unwrap_or_default()
+                };
+                fila.push(out_txt);
+            }
+        } else {
+            fila.push(texto(raw));
+            fila.extend(std::iter::repeat_n(String::new(), cap));
+            fila.push(marca.clone());
+            if hay_salida {
+                fila.push(String::new());
+            }
+        }
         filas.push(fila);
     }
 
