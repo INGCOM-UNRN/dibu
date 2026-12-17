@@ -156,11 +156,31 @@ impl Titulacion {
     }
 }
 
-pub fn ph_de(a: &Analito, ct: f64, vt: f64) -> f64 {
+/// Calcula `Σ (z0 - j) * α_j(h)` sin alocar vectores intermedios.
+fn carga_fracciones(h: f64, kas: &[f64], z0: i64) -> f64 {
+    let n = kas.len();
+    let mut producto = 1.0_f64;
+    let mut total = 0.0_f64;
+    let mut num = 0.0_f64;
+    for j in 0..=n {
+        if j > 0 {
+            producto *= kas[j - 1];
+        }
+        let t = h.powi((n - j) as i32) * producto;
+        total += t;
+        num += ((z0 - j as i64) as f64) * t;
+    }
+    if total == 0.0 || !total.is_finite() {
+        0.0
+    } else {
+        num / total
+    }
+}
+
+fn ph_de_con(a: &Analito, kas: &[f64], ct: f64, vt: f64, prev_log_h: Option<f64>) -> f64 {
     let v = a.volumen + vt;
     let c_sist = a.conc * a.volumen / v;
     let c_tit = ct * vt / v;
-    let kas: Vec<f64> = a.pkas.iter().map(|&p| 10_f64.powf(-p)).collect();
     let mut fijo = if a.es_acido() { c_tit } else { -c_tit };
     if a.tipo == "strong_acid" {
         fijo -= c_sist;
@@ -177,21 +197,52 @@ pub fn ph_de(a: &Analito, ct: f64, vt: f64) -> f64 {
 
     let z0 = a.z0_i64();
     let balance = |log_h: f64| -> f64 {
-        let h = 10_f64.powf(log_h);
+        let h = (log_h * std::f64::consts::LN_10).exp();
         let mut carga = h - KW / h + fijo;
         if !kas.is_empty() {
-            for (j, alfa) in fracciones(h, &kas).into_iter().enumerate() {
-                carga += ((z0 - j as i64) as f64) * c_sist * alfa;
-            }
+            carga += c_sist * carga_fracciones(h, kas, z0);
         }
         carga
     };
 
-    let mut lo = -15.5_f64;
-    let mut hi = 1.5_f64;
-    let mut flo = balance(lo);
+    // Bracketing adaptativo alrededor del paso anterior aprovechando la monotonía de pH(V).
+    let (mut lo, mut hi) = (-15.5_f64, 1.5_f64);
+    let mut flo;
+    if let Some(prev) = prev_log_h {
+        let p = prev.clamp(-15.5, 1.5);
+        if a.es_acido() {
+            // Al agregar base, pH sube => log_h baja (<= prev).
+            let cand_lo = (p - 0.25).max(-15.5);
+            let f_lo = balance(cand_lo);
+            let f_hi = balance(p);
+            if (f_lo > 0.0) != (f_hi > 0.0) {
+                lo = cand_lo;
+                hi = p;
+                flo = f_lo;
+            } else {
+                hi = p;
+                flo = balance(lo);
+            }
+        } else {
+            // Al agregar ácido, pH baja => log_h sube (>= prev).
+            let cand_hi = (p + 0.25).min(1.5);
+            let f_lo = balance(p);
+            let f_hi = balance(cand_hi);
+            if (f_lo > 0.0) != (f_hi > 0.0) {
+                lo = p;
+                hi = cand_hi;
+                flo = f_lo;
+            } else {
+                lo = p;
+                flo = f_lo;
+            }
+        }
+    } else {
+        flo = balance(lo);
+    }
+
     for _ in 0..200 {
-        let medio = (lo + hi) / 2.0;
+        let medio = (lo + hi) * 0.5;
         let fm = balance(medio);
         if (fm > 0.0) == (flo > 0.0) {
             lo = medio;
@@ -203,7 +254,12 @@ pub fn ph_de(a: &Analito, ct: f64, vt: f64) -> f64 {
             break;
         }
     }
-    -(lo + hi) / 2.0
+    -(lo + hi) * 0.5
+}
+
+pub fn ph_de(a: &Analito, ct: f64, vt: f64) -> f64 {
+    let kas: Vec<f64> = a.pkas.iter().map(|&p| 10_f64.powf(-p)).collect();
+    ph_de_con(a, &kas, ct, vt, None)
 }
 
 pub fn titulacion(
@@ -219,21 +275,28 @@ pub fn titulacion(
         Some(v) if !v.is_null() => num(v, "vMax", true, None)?,
         _ => veq * (a.equivalentes() as f64 + 0.6),
     };
+    let kas: Vec<f64> = a.pkas.iter().map(|&p| 10_f64.powf(-p)).collect();
     let n_pts = puntos.max(1);
     let volumenes: Vec<f64> = (0..=n_pts)
         .map(|i| vmax_val * i as f64 / n_pts as f64)
         .collect();
-    let phs: Vec<f64> = volumenes.iter().map(|&v| ph_de(&a, ct, v)).collect();
+    let mut phs = Vec::with_capacity(volumenes.len());
+    let mut prev_log_h: Option<f64> = None;
+    for &v in &volumenes {
+        let ph = ph_de_con(&a, &kas, ct, v, prev_log_h);
+        prev_log_h = Some(-ph);
+        phs.push(ph);
+    }
     let mut equivalencias = Vec::new();
     for k in 1..=a.equivalentes() {
         let v = k as f64 * veq;
         if v > vmax_val {
             break;
         }
-        let antes = ph_de(&a, ct, v * 0.97);
-        let despues = ph_de(&a, ct, v * 1.03);
+        let antes = ph_de_con(&a, &kas, ct, v * 0.97, None);
+        let despues = ph_de_con(&a, &kas, ct, v * 1.03, None);
         if (despues - antes).abs() >= 1.0 {
-            equivalencias.push((v, ph_de(&a, ct, v)));
+            equivalencias.push((v, ph_de_con(&a, &kas, ct, v, None)));
         }
     }
     let mut semi = Vec::new();
@@ -246,7 +309,7 @@ pub fn titulacion(
         for (k, pka) in pkas.into_iter().enumerate() {
             let v = (k as f64 + 0.5) * veq;
             if v <= vmax_val {
-                semi.push((v, ph_de(&a, ct, v), pka));
+                semi.push((v, ph_de_con(&a, &kas, ct, v, None), pka));
             }
         }
     }
