@@ -304,6 +304,26 @@ mod tests {
     }
 
     #[test]
+    fn recta_probes_unreachable_y_variant_range() {
+        let r = reg();
+        let b_probes = &leer_bloques(
+            "type: number_line\nrange: [0, 30]\nstep: 5\nprobes:\n  - { value: 25, label: 'edad = 25' }\nlines:\n  - label: 'if >= 18'\n    intervals: [{ from: 18, to: inf, label: Adulto, color: green }]\n  - label: 'elif >= 21'\n    intervals: [{ from: 21, to: inf, unreachable: true }]\n",
+        )
+        .unwrap()[0];
+        let svg_p = r.renderizar(b_probes, false).unwrap();
+        assert!(svg_p.contains(">edad = 25<"));
+        assert!(svg_p.contains("⊘ inalcanzable"));
+
+        let b_range = &leer_bloques(
+            "type: number_line\nvariant: range\nstart: 10\nstop: 0\nstep: -2\ntitle: 'range(10, 0, -2)'\n",
+        )
+        .unwrap()[0];
+        let svg_r = r.renderizar(b_range, false).unwrap();
+        assert!(svg_r.contains(">range(10, 0, -2)<"));
+        assert!(svg_r.contains(">−2<") && svg_r.contains(">stop<"));
+    }
+
+    #[test]
     fn fase16_signal_analisis_geometry_y_vector_2d() {
         let r = reg();
         // 16.1 signal con tangentes, secantes, riemann y área

@@ -16,6 +16,7 @@ const MAX_FILAS: usize = 12;
 const MAX_INTERVALOS: usize = 32;
 const MAX_PUNTOS: usize = 64;
 const MAX_SALTOS: usize = 32;
+const MAX_SONDAS: usize = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum EscalaRecta {
@@ -129,6 +130,14 @@ pub struct Intervalo {
     pub color: Option<String>,
     pub estilo: EstiloResalte,
     pub nivel: i32,
+    pub inalcanzable: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct SondaRecta {
+    pub valor: f64,
+    pub etiqueta: Option<String>,
+    pub color: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -278,6 +287,7 @@ pub fn parsear_notacion_intervalo(s: &str) -> Result<Intervalo, ErrorDiagrama> {
         color: None,
         estilo: EstiloResalte::Barra,
         nivel: 0,
+        inalcanzable: false,
     })
 }
 
@@ -345,6 +355,7 @@ fn iv_nuevo(
         color: None,
         estilo: EstiloResalte::Barra,
         nivel: 0,
+        inalcanzable: false,
     }
 }
 
@@ -831,20 +842,34 @@ fn parsear_intervalos(val: Option<&Value>) -> Result<Vec<Intervalo>, ErrorDiagra
                     color: None,
                     estilo: EstiloResalte::Barra,
                     nivel: 0,
+                    inalcanzable: false,
                 }]
             };
-            let etiqueta = obj.get("label").and_then(|v| {
-                let s = valor_str(v);
-                if s.is_empty() {
-                    None
-                } else {
-                    Some(s)
-                }
-            });
+            let inalcanzable = obj
+                .get("unreachable")
+                .or_else(|| obj.get("shadowed"))
+                .is_some_and(es_verdad);
+            let etiqueta = obj
+                .get("label")
+                .and_then(|v| {
+                    let s = valor_str(v);
+                    if s.is_empty() {
+                        None
+                    } else {
+                        Some(s)
+                    }
+                })
+                .or_else(|| inalcanzable.then(|| "inalcanzable".to_string()));
             let color = obj
                 .get("color")
-                .and_then(|v| v.as_str().map(str::to_string));
-            let estilo = leer_estilo(obj.get("style").or_else(|| obj.get("fill")))?;
+                .and_then(|v| v.as_str().map(str::to_string))
+                .or_else(|| inalcanzable.then(|| "gray".to_string()));
+            let estilo_explicit = obj.get("style").or_else(|| obj.get("fill"));
+            let estilo = if estilo_explicit.is_none() && inalcanzable {
+                EstiloResalte::Rayado
+            } else {
+                leer_estilo(estilo_explicit)?
+            };
             let nivel = obj
                 .get("layer")
                 .or_else(|| obj.get("offset"))
@@ -855,6 +880,7 @@ fn parsear_intervalos(val: Option<&Value>) -> Result<Vec<Intervalo>, ErrorDiagra
                 iv.color = color.clone();
                 iv.estilo = estilo;
                 iv.nivel = nivel;
+                iv.inalcanzable = inalcanzable;
             }
             out.extend(ivs);
         } else {
@@ -1004,6 +1030,145 @@ fn parsear_puntos(val: Option<&Value>) -> Result<Vec<PuntoRecta>, ErrorDiagrama>
     Ok(out)
 }
 
+fn parsear_sondas(val: Option<&Value>) -> Result<Vec<SondaRecta>, ErrorDiagrama> {
+    let Some(v) = val else {
+        return Ok(Vec::new());
+    };
+    if v.is_null() {
+        return Ok(Vec::new());
+    }
+    let Some(arr) = v.as_array() else {
+        return Err(err("'probes' debe ser una lista"));
+    };
+    if arr.len() > MAX_SONDAS {
+        return Err(err(format!(
+            "demasiadas sondas en 'probes' (máximo {MAX_SONDAS})"
+        )));
+    }
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        if let Some(obj) = item.as_object() {
+            let val_v = obj
+                .get("value")
+                .or_else(|| obj.get("x"))
+                .ok_or_else(|| err("cada sonda de 'probes' necesita 'value'"))?;
+            let valor = evaluar_numero_o_expr(val_v, "probes.value")?;
+            let etiqueta = obj.get("label").and_then(|v| {
+                let s = valor_str(v);
+                if s.is_empty() {
+                    None
+                } else {
+                    Some(s)
+                }
+            });
+            let color = obj
+                .get("color")
+                .and_then(|v| v.as_str().map(str::to_string));
+            out.push(SondaRecta {
+                valor,
+                etiqueta,
+                color,
+            });
+        } else {
+            let valor = evaluar_numero_o_expr(item, "probes")?;
+            out.push(SondaRecta {
+                valor,
+                etiqueta: Some(fmt_num_recta(valor)),
+                color: None,
+            });
+        }
+    }
+    Ok(out)
+}
+
+fn intervalo_contiene(iv: &Intervalo, v: f64) -> bool {
+    if iv.inalcanzable {
+        return false;
+    }
+    let ok_izq = match iv.desde {
+        None => true,
+        Some(a) if iv.izq_abierto => v > a + 1e-9,
+        Some(a) => v >= a - 1e-9,
+    };
+    let ok_der = match iv.hasta {
+        None => true,
+        Some(b) if iv.der_abierto => v < b - 1e-9,
+        Some(b) => v <= b + 1e-9,
+    };
+    ok_izq && ok_der
+}
+
+fn construir_fila_range(b: &Bloque, notacion: NotacionExtremo) -> Result<FilaRecta, ErrorDiagrama> {
+    let start = match b.get("start") {
+        None | Some(Value::Null) => 0.0,
+        Some(v) => evaluar_numero_o_expr(v, "start")?,
+    };
+    let stop = evaluar_numero_o_expr(
+        b.get("stop")
+            .ok_or_else(|| err("'variant: range' requiere el campo 'stop'"))?,
+        "stop",
+    )?;
+    let step = match b.get("step") {
+        None | Some(Value::Null) => 1.0,
+        Some(v) => evaluar_numero_o_expr(v, "step")?,
+    };
+    if step.abs() < 1e-9 {
+        return Err(err("'step' en 'variant: range' no puede ser 0"));
+    }
+    let mut visitados = Vec::new();
+    let mut cur = start;
+    while (step > 0.0 && cur < stop - 1e-9) || (step < 0.0 && cur > stop + 1e-9) {
+        if visitados.len() >= MAX_SALTOS {
+            return Err(err(format!(
+                "'variant: range' genera demasiados valores (máximo {MAX_SALTOS})"
+            )));
+        }
+        visitados.push(cur);
+        cur += step;
+    }
+    let mut puntos: Vec<PuntoRecta> = visitados
+        .iter()
+        .map(|&v| PuntoRecta {
+            valor: v,
+            etiqueta: None,
+            abierto: false,
+            color: Some("primary".to_string()),
+            abajo: false,
+        })
+        .collect();
+    puntos.push(PuntoRecta {
+        valor: stop,
+        etiqueta: Some("stop".to_string()),
+        abierto: true,
+        color: Some("red".to_string()),
+        abajo: true,
+    });
+    let etiq_paso = if step > 0.0 {
+        format!("+{}", fmt_num_recta(step))
+    } else {
+        fmt_num_recta(step)
+    };
+    let mut saltos = Vec::new();
+    let mostrar_todas_etiq = visitados.len() <= 7;
+    for w in visitados.windows(2) {
+        let idx = saltos.len();
+        saltos.push(SaltoRecta {
+            desde: w[0],
+            hasta: w[1],
+            etiqueta: (mostrar_todas_etiq || idx == 0).then(|| etiq_paso.clone()),
+            color: Some("primary".to_string()),
+            abajo: false,
+        });
+    }
+    Ok(FilaRecta {
+        etiqueta: None,
+        notacion,
+        intervalos: Vec::new(),
+        puntos,
+        saltos,
+    })
+}
+
 // ---------------------------------------------------------------------------
 // Escala, formato y geometría
 // ---------------------------------------------------------------------------
@@ -1062,7 +1227,11 @@ fn paso_lindo(span: f64) -> f64 {
     base * mag
 }
 
-fn calcular_rango(b: &Bloque, filas: &[FilaRecta]) -> Result<Punto, ErrorDiagrama> {
+fn calcular_rango(
+    b: &Bloque,
+    filas: &[FilaRecta],
+    sondas: &[SondaRecta],
+) -> Result<Punto, ErrorDiagrama> {
     if let Some(v) = b.get("range") {
         if !v.is_null() {
             let Some(a) = v.as_array() else {
@@ -1092,6 +1261,9 @@ fn calcular_rango(b: &Bloque, filas: &[FilaRecta]) -> Result<Punto, ErrorDiagram
         for p in &f.puntos {
             vals.push(p.valor);
         }
+    }
+    for s in sondas {
+        vals.push(s.valor);
     }
     if vals.is_empty() {
         return Ok((-5.0, 5.0));
@@ -1220,14 +1392,20 @@ fn dibujar_intervalo(
             }
             EstiloResalte::Rayado => {
                 let bw = x_der - x_izq;
+                let opacidad = if iv.inalcanzable { "0.55" } else { "1.0" };
                 if let Some(pid) = patron_id {
                     c.add(format!(
-                        r#"<rect x="{x_izq:.1}" y="{:.1}" width="{bw:.1}" height="16.0" fill="url(#{pid})"/>"#,
+                        r#"<rect x="{x_izq:.1}" y="{:.1}" width="{bw:.1}" height="16.0" fill="url(#{pid})" opacity="{opacidad}"/>"#,
                         y - 8.0
                     ));
                 }
+                let dash = if iv.inalcanzable {
+                    r#" stroke-dasharray="5 3""#
+                } else {
+                    ""
+                };
                 c.add(format!(
-                    r#"<line x1="{x_izq:.1}" y1="{y:.1}" x2="{x_der:.1}" y2="{y:.1}" stroke="{color}" stroke-width="2.6"/>"#
+                    r#"<line x1="{x_izq:.1}" y1="{y:.1}" x2="{x_der:.1}" y2="{y:.1}" stroke="{color}" stroke-width="2.6"{dash} opacity="{opacidad}"/>"#
                 ));
             }
         }
@@ -1267,10 +1445,17 @@ fn dibujar_intervalo(
         let y_lbl = y - 13.0;
         let fam = c.resolver_fuente(SANS).to_string();
         let sz = c.font_size(10.5);
+        let texto_final = if iv.inalcanzable {
+            format!("⊘ {etiq}")
+        } else {
+            etiq.clone()
+        };
+        let peso = if iv.inalcanzable { "600" } else { "700" };
+        let op = if iv.inalcanzable { "0.85" } else { "1.0" };
         c.add(format!(
-            r#"<text x="{xm:.1}" y="{y_lbl:.1}" text-anchor="middle" font-family="{}" font-size="{sz}" font-weight="700" fill="{color}">{}</text>"#,
+            r#"<text x="{xm:.1}" y="{y_lbl:.1}" text-anchor="middle" font-family="{}" font-size="{sz}" font-weight="{peso}" fill="{color}" opacity="{op}">{}</text>"#,
             dibu_core::esc(&fam),
-            dibu_core::esc(etiq),
+            dibu_core::esc(&texto_final),
         ));
     }
 }
@@ -1369,8 +1554,14 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         .and_then(num)
         .map_or(ANCHO_DEFECTO, |w| w.clamp(240.0, 1200.0));
 
+    let es_range =
+        b.get("variant").and_then(Value::as_str) == Some("range") || bool_opt(b, "discrete", false);
+    let sondas = parsear_sondas(b.get("probes"))?;
+
     let mut filas: Vec<FilaRecta> = Vec::new();
-    if let Some(lines_v) = b.get("lines").or_else(|| b.get("rows")) {
+    if es_range {
+        filas.push(construir_fila_range(b, notacion_global)?);
+    } else if let Some(lines_v) = b.get("lines").or_else(|| b.get("rows")) {
         let Some(arr) = lines_v.as_array() else {
             return Err(err("'lines' debe ser una lista de filas"));
         };
@@ -1473,17 +1664,24 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
         });
     }
 
-    let rango = calcular_rango(b, &filas)?;
+    let rango = calcular_rango(b, &filas, &sondas)?;
     if escala == EscalaRecta::Log && rango.0 <= 0.0 {
         return Err(err(
             "con 'scale: log', el rango debe ser estrictamente positivo (desde > 0)",
         ));
     }
     let span = rango.1 - rango.0;
-    let paso = match b.get("step") {
+    let paso_campo = if es_range {
+        b.get("tickStep")
+    } else {
+        b.get("step")
+    };
+    let paso = match paso_campo {
         None | Some(Value::Null) => {
             if let Some(u) = simbolico {
                 u.valor()
+            } else if es_range && span <= 16.0 {
+                1.0
             } else {
                 paso_lindo(span)
             }
@@ -1587,7 +1785,12 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
     let margen_der = EXT_FLECHA + ancho_der_notacion.max(ancho_der_eje) + 14.0;
 
     let top = encabezado(c, b, "");
-    let mut y_cursor = top + 12.0;
+    let mut y_cursor = top
+        + if !sondas.is_empty() && !en_blanco {
+            30.0
+        } else {
+            12.0
+        };
 
     // Calcular posiciones Y de cada fila (teniendo en cuenta niveles superiores)
     let mut ys_eje = Vec::with_capacity(filas.len());
@@ -1865,6 +2068,61 @@ pub fn render_number_line(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiag
                     "start",
                     MONO,
                 );
+            }
+        }
+    }
+
+    // Sondas transversales (`probes`): línea vertical punteada + resaltado en filas coincidentes
+    if !sondas.is_empty() && !en_blanco {
+        if let (Some(&y_first), Some(&y_last)) = (ys_eje.first(), ys_eje.last()) {
+            let y_top = y_first - 22.0;
+            let y_bot = y_last + 18.0;
+            for (si, sonda) in sondas.iter().enumerate() {
+                if sonda.valor < rango.0 - 1e-9 || sonda.valor > rango.1 + 1e-9 {
+                    continue;
+                }
+                let px = map_x(sonda.valor);
+                let col = resolver_color(c, sonda.color.as_deref().or(Some("amber")), si)?;
+                c.add(format!(
+                    r#"<line x1="{px:.1}" y1="{y_top:.1}" x2="{px:.1}" y2="{y_bot:.1}" stroke="{col}" stroke-width="1.8" stroke-dasharray="4 3"/>"#
+                ));
+                if let Some(ref etiq) = sonda.etiqueta {
+                    let tw = c.ancho_texto(etiq, 10.0) + 12.0;
+                    let rx = px - tw / 2.0;
+                    let ry = y_top - 18.0;
+                    c.add(format!(
+                        r#"<rect x="{rx:.1}" y="{ry:.1}" width="{tw:.1}" height="17.0" rx="4" fill="{}" stroke="{col}" stroke-width="1.3"/>"#,
+                        c.pal.background
+                    ));
+                    let fam = c.resolver_fuente(MONO).to_string();
+                    let sz = c.font_size(10.0);
+                    c.add(format!(
+                        r#"<text x="{px:.1}" y="{:.1}" text-anchor="middle" font-family="{}" font-size="{sz}" font-weight="700" fill="{col}">{}</text>"#,
+                        ry + 12.0,
+                        dibu_core::esc(&fam),
+                        dibu_core::esc(etiq),
+                    ));
+                }
+                for (fi, fila) in filas.iter().enumerate() {
+                    let y_eje = ys_eje[fi];
+                    let coincide = fila
+                        .intervalos
+                        .iter()
+                        .any(|iv| intervalo_contiene(iv, sonda.valor));
+                    if coincide {
+                        c.add(format!(
+                            r#"<circle cx="{px:.1}" cy="{y_eje:.1}" r="8.0" fill="{col}" fill-opacity="0.22" stroke="{col}" stroke-width="1.8"/>"#
+                        ));
+                        c.add(format!(
+                            r#"<circle cx="{px:.1}" cy="{y_eje:.1}" r="3.5" fill="{col}"/>"#
+                        ));
+                    } else {
+                        c.add(format!(
+                            r#"<circle cx="{px:.1}" cy="{y_eje:.1}" r="3.2" fill="{}" stroke="{col}" stroke-width="1.2" stroke-opacity="0.6"/>"#,
+                            c.pal.background
+                        ));
+                    }
+                }
             }
         }
     }
