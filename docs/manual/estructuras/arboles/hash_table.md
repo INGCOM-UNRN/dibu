@@ -24,6 +24,10 @@ cuadrático o doble hashing.
 | `R` | número |  | En doble hashing, el R de h₂(k) = R − (k mod R); por omisión, el primo menor que m. |
 | `stringHash` | texto | `sum`, `poly` · por defecto `sum` | Hash de los textos: `sum` (suma de códigos) o `poly` (base 31). |
 | `blank` | sí/no |  | Deja en blanco la tabla y el registro, para completar. |
+| `variant` | texto | `java_hashmap` | Con `java_hashmap`, dibuja la tubería `clave → hashCode() → h & (n-1) → bucket`, cadenas `equals()`, factor de carga y umbral de treeification. |
+| `capacity` | número |  | En `java_hashmap`, capacidad de buckets (potencia de 2). |
+| `entries` | lista |  | En `java_hashmap`, lista de entradas `{key, value, hash}`. |
+| `treeifyThreshold` | número | por defecto `8` | En `java_hashmap`, umbral a partir del cual un bucket pasa a Árbol Rojo-Negro (por omisión 8). |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -60,6 +64,24 @@ collision: chaining
 [![Hashing con encadenamiento](img/ks_alg_hash_encadenado.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogaGFzaF90YWJsZQp0aXRsZTogSGFzaGluZyBjb24gZW5jYWRlbmFtaWVudG8Kc2l6ZTogNwprZXlzOiBbNTAsIDcwMCwgNzYsIDg1LCA5MiwgNzMsIDEwMV0KY29sbGlzaW9uOiBjaGFpbmluZwo)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogaGFzaF90YWJsZQp0aXRsZTogSGFzaGluZyBjb24gZW5jYWRlbmFtaWVudG8Kc2l6ZTogNwprZXlzOiBbNTAsIDcwMCwgNzYsIDg1LCA5MiwgNzMsIDEwMV0KY29sbGlzaW9uOiBjaGFpbmluZwo) para explorarlo y modificarlo.
+
+### HashMap de Java: hashCode, buckets y equals
+
+```yaml
+type: hash_table
+variant: java_hashmap
+title: "HashMap de Java: hashCode, buckets y equals"
+capacity: 8
+treeifyThreshold: 8
+entries:
+  - { key: "Ana", value: "10" }
+  - { key: "Luis", value: "20" }
+  - { key: "Eva", value: "30" }
+```
+
+[![HashMap de Java: hashCode, buckets y equals](img/ks_comp_hash_table_java_hashmap.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogaGFzaF90YWJsZQp2YXJpYW50OiBqYXZhX2hhc2htYXAKdGl0bGU6ICJIYXNoTWFwIGRlIEphdmE6IGhhc2hDb2RlLCBidWNrZXRzIHkgZXF1YWxzIgpjYXBhY2l0eTogOAp0cmVlaWZ5VGhyZXNob2xkOiA4CmVudHJpZXM6CiAgLSB7IGtleTogIkFuYSIsIHZhbHVlOiAiMTAiIH0KICAtIHsga2V5OiAiTHVpcyIsIHZhbHVlOiAiMjAiIH0KICAtIHsga2V5OiAiRXZhIiwgdmFsdWU6ICIzMCIgfQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogaGFzaF90YWJsZQp2YXJpYW50OiBqYXZhX2hhc2htYXAKdGl0bGU6ICJIYXNoTWFwIGRlIEphdmE6IGhhc2hDb2RlLCBidWNrZXRzIHkgZXF1YWxzIgpjYXBhY2l0eTogOAp0cmVlaWZ5VGhyZXNob2xkOiA4CmVudHJpZXM6CiAgLSB7IGtleTogIkFuYSIsIHZhbHVlOiAiMTAiIH0KICAtIHsga2V5OiAiTHVpcyIsIHZhbHVlOiAiMjAiIH0KICAtIHsga2V5OiAiRXZhIiwgdmFsdWU6ICIzMCIgfQo) para explorarlo y modificarlo.
 
 ## Ver también
 

@@ -96,7 +96,9 @@
      "valores": [
       "c_string",
       "python_sequence",
-      "pointer_arith"
+      "pointer_arith",
+      "dynamic_array",
+      "stream_buffer"
      ],
      "defecto": null,
      "descripcion": "Variante, ver arriba."
@@ -184,6 +186,36 @@
      "valores": [],
      "defecto": null,
      "descripcion": "En `c_string`, agrega una llave inferior con `sizeof(nombre) = capacity`."
+    },
+    "size": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `dynamic_array`, cantidad de elementos ocupados (`0..size-1`)."
+    },
+    "credits": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `dynamic_array`, monedas/créditos amortizados sobre cada celda."
+    },
+    "pos": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `stream_buffer`, posición actual del cursor."
+    },
+    "cursorLabel": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `stream_buffer`, rótulo del cursor (por omisión `pos`)."
+    },
+    "buffer": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `stream_buffer`, alias de `text`."
     }
    },
    "aceptados": [],
@@ -208,7 +240,9 @@
     "type: array\nvariant: c_string\ntitle: \"a, \\\\0, b, \\\\0 (para completar)\"\nbytes: ['a', 0, 'b', 0]\nblank: [1]\nblankLength: true\ninkSaver: false",
     "type: array\ntitle: \"Índices duales, slice con paso negativo y cursor\"\nvalues: [10, 20, 30, 40]\ndualIndices: true\nslice: { start: 3, stop: null, step: -2 }\ncursor: { before: 1, after: 2, removed: 1, label: \"for x\" }",
     "type: array\nvariant: pointer_arith\ntitle: \"Aritmética de punteros (+ i * sizeof(int))\"\nvalues: [10, 20, 30, 40]\ntypeSize: 4\nbasePtr: p",
-    "type: array\nvariant: c_string\ntitle: \"strlen vs sizeof y celdas sin inicializar\"\ntext: \"hi\"\ncapacity: 6\nshowGarbage: true\nshowSizeof: true"
+    "type: array\nvariant: c_string\ntitle: \"strlen vs sizeof y celdas sin inicializar\"\ntext: \"hi\"\ncapacity: 6\nshowGarbage: true\nshowSizeof: true",
+    "type: array\nvariant: dynamic_array\ntitle: \"ArrayList: size vs capacity y créditos amortizados\"\nvalues: [10, 20, 30]\nsize: 3\ncapacity: 6\ncredits: [0, 0, 2]",
+    "type: array\nvariant: stream_buffer\ntitle: \"Búfer de Scanner y salto de línea residual\"\ntext: \"25\\nJuan\\n\"\npos: 2\ncursorLabel: \"nextInt()\""
    ]
   },
   "matrix": {
@@ -702,6 +736,7 @@
       "linear",
       "circular",
       "ring",
+      "circular_buffer",
       "deque"
      ],
      "defecto": null,
@@ -832,6 +867,20 @@
      "valores": [],
      "defecto": null,
      "descripcion": "Flechas tipadas entre marcos `[{from, to, kind, label}]` (`kind`: `copy` punteada, `pointer` sólida o `return`)."
+    },
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "exception_unwinding"
+     ],
+     "defecto": null,
+     "descripcion": "Con `exception_unwinding`, dibuja marcos con bloques `try`/`catch`/`finally`, propagación roja y objeto excepción en el heap."
+    },
+    "exception": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `exception_unwinding`, nombre de la clase de excepción."
     }
    },
    "aceptados": [],
@@ -843,7 +892,8 @@
    "ejemplos": [
     "type: call_stack\ntitle: Marcos de activación con punteros\nshowAddresses: true\nshowTypes: true\nframes:\n  - function: main\n    vars:\n      - {name: a, value: 3, type: int}\n      - {name: b, value: 7, type: int}\n  - function: intercambiar\n    returnTo: main\n    params:\n      - {name: x, value: \"&a\", type: \"int *\"}\n      - {name: y, value: \"&b\", type: \"int *\"}\n    vars: [\"aux = 3\"]\npointers: \"1.x -> 0.a; intercambiar.y -> main.b\"",
     "type: call_stack\ntitle: Pila de llamadas por pasos\nblankValues: true\nsteps:\n  - label: \"llama a fact(2)\"\n    frames:\n      - {function: main, vars: {r: \"?\"}}\n      - {function: fact, params: {n: 2}}\n  - label: \"fact(1) devuelve 1\"\n    frames:\n      - {function: main, vars: {r: \"?\"}}\n      - {function: fact, params: {n: 2}}\n      - {function: fact, params: {n: 1}, returns: 1, popped: true}\ninkSaver: false",
-    "type: call_stack\ntitle: \"Pasaje por valor (copia) vs puntero\"\nframes:\n  - { function: main, vars: [{ name: x, value: 5 }, { name: y, value: 9 }] }\n  - { function: modificar, params: [{ name: a, value: 5 }, { name: p, value: \"&y\" }] }\nlinks:\n  - { from: \"main.x\", to: \"modificar.a\", kind: copy }\n  - { from: \"modificar.p\", to: \"main.y\", kind: pointer }"
+    "type: call_stack\ntitle: \"Pasaje por valor (copia) vs puntero\"\nframes:\n  - { function: main, vars: [{ name: x, value: 5 }, { name: y, value: 9 }] }\n  - { function: modificar, params: [{ name: a, value: 5 }, { name: p, value: \"&y\" }] }\nlinks:\n  - { from: \"main.x\", to: \"modificar.a\", kind: copy }\n  - { from: \"modificar.p\", to: \"main.y\", kind: pointer }",
+    "type: call_stack\nvariant: exception_unwinding\ntitle: \"Desenrollado de pila con try/catch/finally\"\nexception: IOException\nframes:\n  - { function: main, catchBlock: IOException }\n  - { function: leerConfig, finallyBlock: \"cerrar()\", unwound: true }\n  - { function: abrirArchivo, throws: IOException }"
    ]
   },
   "call_tree": {
@@ -1421,7 +1471,8 @@
     "type: object_heap\nvariant: python\ntitle: \"Copia superficial: copia = original.copy()\"\nframes:\n  - function: \"<módulo>\"\n    vars:\n      - {name: original, ref: A}\n      - {name: copia, ref: B}\n      - {name: resultado, value: null}\nobjects:\n  - id: A\n    type: list\n    elements: [{ref: I}, \"x\"]\n  - id: B\n    type: list\n    elements: [{ref: I}, \"x\"]\n  - id: I\n    type: list\n    elements: [{value: 4}, {value: 7}]",
     "type: object_heap\nvariant: python\ntitle: \"def agregar(lista): lista.append(9); lista = [0] (para completar)\"\nblankRefs: true\nsnapshots:\n  - label: \"Después de lista.append(9)\"\n    frames:\n      - function: \"<módulo>\"\n        vars: [{name: lista, ref: A}]\n      - function: agregar\n        params: [{name: lista, ref: A}]\n    objects:\n      - {id: A, type: list, elements: [1, 2, 9]}\n  - label: \"Después de lista = [0]\"\n    frames:\n      - function: \"<módulo>\"\n        vars: [{name: lista, ref: A}]\n      - function: agregar\n        params: [{name: lista, ref: B}]\n    objects:\n      - {id: A, type: list, elements: [1, 2, 9]}\n      - {id: B, type: list, elements: [0]}",
     "type: object_heap\nvariant: python\ntitle: \"Mutabilidad y pasos sucesivos\"\nsteps:\n  - label: \"Inicio\"\n    frames: [{ function: \"<módulo>\", vars: [{ name: a, ref: L1 }, { name: n, ref: N1 }] }]\n    objects:\n      - { id: L1, type: list, elements: [1, 2] }\n      - { id: N1, type: int, value: 10 }\n  - statement: \"b = a\"\n    frames: [{ function: \"<módulo>\", vars: [{ name: a, ref: L1 }, { name: b, ref: L1 }, { name: n, ref: N1 }] }]\n    objects:\n      - { id: L1, type: list, elements: [1, 2] }\n      - { id: N1, type: int, value: 10 }",
-    "type: object_heap\nvariant: argv\ntitle: \"Estructura de argc y argv en C\"\nargs: [\"./prog\", \"-v\", \"datos.txt\"]"
+    "type: object_heap\nvariant: argv\ntitle: \"Estructura de argc y argv en C\"\nargs: [\"./prog\", \"-v\", \"datos.txt\"]",
+    "type: object_heap\nvariant: java_oop\ntitle: \"Java OOP: static en Metaspace, final y subtipado\"\nframes:\n  - function: main\n    vars:\n      - { name: e, type: Empleado, ref: G1, final: true }\nobjects:\n  - { id: G1, type: Gerente, fields: [{ name: bono, type: int, value: 500 }] }\n  - { id: CFG, type: Config, static: true, fields: [{ name: MAX, type: int, value: 10 }] }"
    ]
   },
   "adt": {
@@ -1470,6 +1521,32 @@
      "valores": [],
      "defecto": null,
      "descripcion": "Deja en blanco la clase de cada operación."
+    },
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "algebraic_contract"
+     ],
+     "defecto": null,
+     "descripcion": "Con `algebraic_contract`, organiza el TAD en las 4 fases: Sorts (Σ), Operaciones clasificadas, Axiomas (E) y Contratos."
+    },
+    "sorts": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `algebraic_contract`, lista de sorts de la signatura."
+    },
+    "axioms": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `algebraic_contract`, lista de axiomas algebraicos."
+    },
+    "complexity": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `algebraic_contract`, nota de complejidad contractual."
     }
    },
    "aceptados": [],
@@ -1479,7 +1556,8 @@
     "blankKinds"
    ],
    "ejemplos": [
-    "type: adt\ntitle: Especificación TAD Pila\nname: Pila\nblankKinds: true\noperations:\n  - {signature: \"f()\", kind: observador, pre: \"p != NULL\"}\n  - {signature: \"g()\", post: \"tope' > 0\", blank: true}\nclient: [\"crear();\"]\ninvariant: \"tope >= 0\"\nrepresentations:\n  - Arreglo\n  - {name: Lista, fields: [\"nodo_t *cabeza\"]}"
+    "type: adt\ntitle: Especificación TAD Pila\nname: Pila\nblankKinds: true\noperations:\n  - {signature: \"f()\", kind: observador, pre: \"p != NULL\"}\n  - {signature: \"g()\", post: \"tope' > 0\", blank: true}\nclient: [\"crear();\"]\ninvariant: \"tope >= 0\"\nrepresentations:\n  - Arreglo\n  - {name: Lista, fields: [\"nodo_t *cabeza\"]}",
+    "type: adt\nvariant: algebraic_contract\ntitle: \"Especificación algebraica del TAD Pila\"\nname: Pila\nsorts: [Pila, Elem, Boolean]\noperations:\n  - { signature: \"vacia() -> Pila\", kind: generador }\n  - { signature: \"apilar(Pila, Elem) -> Pila\", kind: generador }\n  - { signature: \"tope(Pila) -> Elem\", kind: observador }\naxioms:\n  - \"tope(apilar(p, x)) == x\"\n  - \"esVacia(vacia()) == true\"\ninvariant: \"tamaño >= 0\"\ncomplexity: \"O(1) amortizado\""
    ]
   },
   "tree": {
@@ -1777,6 +1855,32 @@
      "valores": [],
      "defecto": null,
      "descripcion": "Deja en blanco la tabla y el registro, para completar."
+    },
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "java_hashmap"
+     ],
+     "defecto": null,
+     "descripcion": "Con `java_hashmap`, dibuja la tubería `clave → hashCode() → h & (n-1) → bucket`, cadenas `equals()`, factor de carga y umbral de treeification."
+    },
+    "capacity": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `java_hashmap`, capacidad de buckets (potencia de 2)."
+    },
+    "entries": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `java_hashmap`, lista de entradas `{key, value, hash}`."
+    },
+    "treeifyThreshold": {
+     "tipo": "número",
+     "valores": [],
+     "defecto": "8",
+     "descripcion": "En `java_hashmap`, umbral a partir del cual un bucket pasa a Árbol Rojo-Negro (por omisión 8)."
     }
    },
    "aceptados": [],
@@ -1786,7 +1890,8 @@
    ],
    "ejemplos": [
     "type: hash_table\ntitle: Hashing con sondeo lineal\nsize: 11\nkeys: [22, 1, 13, 11, 24, 33, 18, 42, 31]\ncollision: linear",
-    "type: hash_table\ntitle: Hashing con encadenamiento\nsize: 7\nkeys: [50, 700, 76, 85, 92, 73, 101]\ncollision: chaining"
+    "type: hash_table\ntitle: Hashing con encadenamiento\nsize: 7\nkeys: [50, 700, 76, 85, 92, 73, 101]\ncollision: chaining",
+    "type: hash_table\nvariant: java_hashmap\ntitle: \"HashMap de Java: hashCode, buckets y equals\"\ncapacity: 8\ntreeifyThreshold: 8\nentries:\n  - { key: \"Ana\", value: \"10\" }\n  - { key: \"Luis\", value: \"20\" }\n  - { key: \"Eva\", value: \"30\" }"
    ]
   },
   "complexity": {
@@ -3053,6 +3158,283 @@
    ],
    "ejemplos": [
     "type: concurrency_timeline\ntitle: \"Productor-Consumidor con mutex y condvar\"\nvariant: condvar\nthreads: [\"Consumidor\", \"Productor\"]\nevents:\n  - { t: 0, thread: \"Consumidor\", op: \"lock(m)\" }\n  - { t: 1, thread: \"Consumidor\", op: \"cond_wait(cv, m)\", state: blocked, note: \"libera m\" }\n  - { t: 2, thread: \"Productor\", op: \"lock(m)\" }\n  - { t: 3, thread: \"Productor\", op: \"push(dato)\" }\n  - { t: 4, thread: \"Productor\", op: \"cond_signal(cv)\", target: \"Consumidor\" }\n  - { t: 5, thread: \"Productor\", op: \"unlock(m)\" }\n  - { t: 6, thread: \"Consumidor\", op: \"read(dato)\", state: critical, note: \"readquiere m\" }"
+   ]
+  },
+  "generics_variance": {
+   "nombre": "Varianza de genéricos",
+   "para": "Invariancia, covarianza (`? extends T`), contravarianza (`? super T`), regla PECS y type erasure en Java.",
+   "area": "Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas",
+   "campos": {
+    "variant": {
+     "tipo": "texto",
+     "valores": [
+      "variance",
+      "pecs",
+      "erasure"
+     ],
+     "defecto": "variance",
+     "descripcion": "`variance` (por omisión), `pecs` o `erasure`."
+    },
+    "base": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Tipo base (`Animal`, `Number`, `T`)."
+    },
+    "sub": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Subtipo (`Perro`)."
+    },
+    "container": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Contenedor genérico (`List`)."
+    },
+    "cases": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista personalizada de casos `{left, right, relation, label}`."
+    },
+    "source": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `erasure`, código fuente genérico (`.java`)."
+    },
+    "bytecode": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "En `erasure`, código equivalente tras borrado de tipos (`.class`)."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta las relaciones o el resultado del borrado de tipos."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: generics_variance\ntitle: \"Varianza de genéricos en Java\"\nvariant: variance\nbase: Animal\nsub: Perro\ncontainer: List"
+   ]
+  },
+  "vtable": {
+   "nombre": "Tabla de métodos virtuales (vtable)",
+   "para": "Puntero `klass` desde una instancia en el heap hacia la vtable de su clase dinámica y despacho dinámico.",
+   "area": "Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas",
+   "campos": {
+    "instance": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Encabezado de la instancia en el heap (por ejemplo `e : Gerente`)."
+    },
+    "call": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Llamada resaltada para ilustrar el despacho dinámico."
+    },
+    "classes": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de tablas `{name, methods: [{name, target, overridden}]}`."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta los destinos de los métodos en la vtable."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: vtable\ntitle: \"Despacho dinámico mediante vtable\"\ninstance: \"e : Gerente\"\ncall: \"calcularBono()\"\nclasses:\n  - name: Gerente\n    methods:\n      - { name: \"calcularBono()\", target: \"Gerente::calcularBono\", overridden: true }\n      - { name: \"getNombre()\", target: \"Empleado::getNombre\" }"
+   ]
+  },
+  "graph": {
+   "nombre": "Grafo genérico",
+   "para": "Grafos dirigidos o no dirigidos, ponderados o no, con estados de recorrido por nodo y arista.",
+   "area": "Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas",
+   "campos": {
+    "directed": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Si es `true`, las aristas llevan flechas dirigidas."
+    },
+    "nodes": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de nodos (nombres u objetos `{id, state, x, y}`)."
+    },
+    "edges": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de aristas (`\"A-B:4\"`, `\"A->B:4\"` u objetos `{from, to, weight, state, directed}`)."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta las etiquetas de los nodos."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: graph\ntitle: \"Recorrido BFS en grafo ponderado\"\ndirected: true\nnodes:\n  - { id: A, state: visited }\n  - { id: B, state: visited }\n  - { id: C, state: frontier }\n  - { id: D, state: unvisited }\nedges:\n  - { from: A, to: B, weight: 4, state: tree }\n  - { from: A, to: C, weight: 2, state: tree }\n  - { from: B, to: D, weight: 5 }\n  - { from: C, to: D, weight: 1 }"
+   ]
+  },
+  "trie": {
+   "nombre": "Trie (árbol de prefijos)",
+   "para": "Árbol de prefijos con aristas etiquetadas por carácter y marcas de fin de palabra.",
+   "area": "Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas",
+   "campos": {
+    "words": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de palabras insertadas en el trie (hasta 16)."
+    },
+    "highlight": {
+     "tipo": "texto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Prefijo o palabra cuyo camino se resalta."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta las letras de las aristas."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: trie\ntitle: \"Trie de prefijos\"\nwords: [casa, caso, cama, copa]\nhighlight: casa"
+   ]
+  },
+  "disjoint_set": {
+   "nombre": "Conjuntos disjuntos (Union-Find)",
+   "para": "Bosque de conjuntos disjuntos con punteros al padre, rango y compresión de caminos.",
+   "area": "Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas",
+   "campos": {
+    "parent": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de índices padre (un nodo es raíz si `parent[i] == i`)."
+    },
+    "rank": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista opcional de rangos por nodo."
+    },
+    "snapshots": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de instantes `{label, parent, rank}` para comparar antes y después."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta los valores del arreglo `parent[]` y los nodos."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: disjoint_set\ntitle: \"Union-Find con compresión de caminos\"\nsnapshots:\n  - { label: \"Antes de find(3)\", parent: [0, 0, 1, 2], rank: [2, 1, 0, 0] }\n  - { label: \"Después de find(3)\", parent: [0, 0, 0, 0], rank: [2, 0, 0, 0] }"
+   ]
+  },
+  "io_pipeline": {
+   "nombre": "Tubería de I/O (Decorator)",
+   "para": "Encadenamiento de streams/decoradores y orden inverso de cierre (`try-with-resources`).",
+   "area": "Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas",
+   "campos": {
+    "stages": {
+     "tipo": "lista",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Lista de etapas (`{name, detail}` o texto, hasta 7)."
+    },
+    "showCloseOrder": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": "true",
+     "descripcion": "Muestra la flecha de cierre inverso (por omisión `true`)."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta el rótulo del orden de cierre."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: io_pipeline\ntitle: \"Cadena de decoradores I/O y try-with-resources\"\nshowCloseOrder: true\nstages:\n  - { name: \"datos.txt\", detail: \"bytes\" }\n  - { name: \"FileInputStream\", detail: \"stream\" }\n  - { name: \"InputStreamReader\", detail: \"UTF-8\" }\n  - { name: \"BufferedReader\", detail: \"buffer\" }"
+   ]
+  },
+  "flame_graph": {
+   "nombre": "Gráfico de llamas (Flame Graph)",
+   "para": "Distribución jerárquica de muestras de CPU por marco de pila.",
+   "area": "Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas",
+   "campos": {
+    "root": {
+     "tipo": "objeto",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Árbol jerárquico `{name, pct, children}` (profundidad máxima 8)."
+    },
+    "blank": {
+     "tipo": "sí/no",
+     "valores": [],
+     "defecto": null,
+     "descripcion": "Oculta los porcentajes de los marcos superiores."
+    }
+   },
+   "aceptados": [],
+   "variantes": {},
+   "ejercicio": [
+    "blank"
+   ],
+   "ejemplos": [
+    "type: flame_graph\ntitle: \"Perfil de CPU (Flame Graph)\"\nroot:\n  name: main\n  pct: 100\n  children:\n    - name: \"procesar()\"\n      pct: 70\n      children:\n        - { name: \"ordenar()\", pct: 45 }\n        - { name: \"filtrar()\", pct: 25 }\n    - { name: \"io()\", pct: 30 }"
    ]
   },
   "truth_table": {

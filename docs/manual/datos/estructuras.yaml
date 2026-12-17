@@ -46,6 +46,11 @@ array:
     basePtr: En `pointer_arith`, nombre del puntero base (por omisión `p`).
     showGarbage: En `c_string`, muestra `?` (basura) en las celdas no inicializadas.
     showSizeof: En `c_string`, agrega una llave inferior con `sizeof(nombre) = capacity`.
+    size: En `dynamic_array`, cantidad de elementos ocupados (`0..size-1`).
+    credits: En `dynamic_array`, monedas/créditos amortizados sobre cada celda.
+    pos: En `stream_buffer`, posición actual del cursor.
+    cursorLabel: En `stream_buffer`, rótulo del cursor (por omisión `pos`).
+    buffer: En `stream_buffer`, alias de `text`.
   ejercicio: |
     En `python_sequence`, `slice` con `blankSelection: true` deja el corte para resolver: se ve la
     expresión (`a[-4:-1:2]`) y un casillero para el resultado.
@@ -218,6 +223,8 @@ call_stack:
     blankValues: Deja los valores en blanco.
     blankAddrs: Deja las direcciones en blanco.
     links: 'Flechas tipadas entre marcos `[{from, to, kind, label}]` (`kind`: `copy` punteada, `pointer` sólida o `return`).'
+    variant: 'Con `exception_unwinding`, dibuja marcos con bloques `try`/`catch`/`finally`, propagación roja y objeto excepción en el heap.'
+    exception: En `exception_unwinding`, nombre de la clase de excepción.
   notas:
     - Hasta 10 marcos.
     - El árbol de las llamadas recursivas es [`call_tree`](call_tree.md).
@@ -423,6 +430,10 @@ adt:
     client: Código cliente que usa el TAD.
     blankOperations: Deja las operaciones en blanco.
     blankKinds: Deja en blanco la clase de cada operación.
+    variant: 'Con `algebraic_contract`, organiza el TAD en las 4 fases: Sorts (Σ), Operaciones clasificadas, Axiomas (E) y Contratos.'
+    sorts: En `algebraic_contract`, lista de sorts de la signatura.
+    axioms: En `algebraic_contract`, lista de axiomas algebraicos.
+    complexity: En `algebraic_contract`, nota de complejidad contractual.
 
 tree:
   nombre: Árbol binario
@@ -523,6 +534,10 @@ hash_table:
     R: En doble hashing, el R de h₂(k) = R − (k mod R); por omisión, el primo menor que m.
     stringHash: 'Hash de los textos: `sum` (suma de códigos) o `poly` (base 31).'
     blank: Deja en blanco la tabla y el registro, para completar.
+    variant: 'Con `java_hashmap`, dibuja la tubería `clave → hashCode() → h & (n-1) → bucket`, cadenas `equals()`, factor de carga y umbral de treeification.'
+    capacity: En `java_hashmap`, capacidad de buckets (potencia de 2).
+    entries: 'En `java_hashmap`, lista de entradas `{key, value, hash}`.'
+    treeifyThreshold: En `java_hashmap`, umbral a partir del cual un bucket pasa a Árbol Rojo-Negro (por omisión 8).
 
 complexity:
   nombre: Complejidad
@@ -892,4 +907,100 @@ concurrency_timeline:
     threads: Lista de nombres de hilos (hasta 6).
     events: 'Lista de eventos `{t, thread, op, state, target, note}` (`state`: `normal`, `critical`, `blocked`, `race`, `barrier`).'
     blank: Oculta notas de los eventos.
+  sin_ejemplo: [blank]
+
+generics_variance:
+  nombre: Varianza de genéricos
+  para: Invariancia, covarianza (`? extends T`), contravarianza (`? super T`), regla PECS y type erasure en Java.
+  resumen: |
+    Visualiza relaciones de subtipado entre tipos parametrizados (`variant: variance`), la regla
+    PECS (`variant: pecs`) y la transformación del código genérico a bytecode borrado por `javac`
+    (`variant: erasure`).
+  campos:
+    variant: '`variance` (por omisión), `pecs` o `erasure`.'
+    base: Tipo base (`Animal`, `Number`, `T`).
+    sub: Subtipo (`Perro`).
+    container: Contenedor genérico (`List`).
+    cases: 'Lista personalizada de casos `{left, right, relation, label}`.'
+    source: En `erasure`, código fuente genérico (`.java`).
+    bytecode: En `erasure`, código equivalente tras borrado de tipos (`.class`).
+    blank: Oculta las relaciones o el resultado del borrado de tipos.
+  sin_ejemplo: [cases, source, bytecode, blank]
+
+vtable:
+  nombre: Tabla de métodos virtuales (vtable)
+  para: Puntero `klass` desde una instancia en el heap hacia la vtable de su clase dinámica y despacho dinámico.
+  resumen: |
+    Muestra un objeto en el heap con su puntero `klass` apuntando a la tabla de métodos virtuales
+    de su clase dinámica, distinguiendo métodos heredados y sobrescritos y resaltando la llamada
+    despachada (`call`).
+  campos:
+    instance: 'Encabezado de la instancia en el heap (por ejemplo `e : Gerente`).'
+    call: Llamada resaltada para ilustrar el despacho dinámico.
+    classes: 'Lista de tablas `{name, methods: [{name, target, overridden}]}`.'
+    blank: Oculta los destinos de los métodos en la vtable.
+  sin_ejemplo: [blank]
+
+graph:
+  nombre: Grafo genérico
+  para: Grafos dirigidos o no dirigidos, ponderados o no, con estados de recorrido por nodo y arista.
+  resumen: |
+    Dibuja un grafo genérico con disposición circular automática (o coordenadas explícitas `x, y`),
+    pesos opcionales y estados visuales para algoritmos (`unvisited`, `frontier`, `visited`,
+    `tree`, `cycle`).
+  campos:
+    directed: Si es `true`, las aristas llevan flechas dirigidas.
+    nodes: 'Lista de nodos (nombres u objetos `{id, state, x, y}`).'
+    edges: 'Lista de aristas (`"A-B:4"`, `"A->B:4"` u objetos `{from, to, weight, state, directed}`).'
+    blank: Oculta las etiquetas de los nodos.
+  sin_ejemplo: [blank]
+
+trie:
+  nombre: Trie (árbol de prefijos)
+  para: Árbol de prefijos con aristas etiquetadas por carácter y marcas de fin de palabra.
+  resumen: |
+    Construye automáticamente el árbol de prefijos a partir de `words`, rotulando cada transición
+    con su carácter y marcando los nodos terminales con doble círculo. Con `highlight` resalta un
+    prefijo o palabra buscada.
+  campos:
+    words: Lista de palabras insertadas en el trie (hasta 16).
+    highlight: Prefijo o palabra cuyo camino se resalta.
+    blank: Oculta las letras de las aristas.
+  sin_ejemplo: [blank]
+
+disjoint_set:
+  nombre: Conjuntos disjuntos (Union-Find)
+  para: Bosque de conjuntos disjuntos con punteros al padre, rango y compresión de caminos.
+  resumen: |
+    Representa un bosque Union-Find a partir del arreglo `parent[]`, dibujando las raíces, las
+    flechas al padre, los rangos opcionales (`rank`) y el arreglo subyacente. Con `snapshots`
+    muestra el antes y después de una compresión de caminos.
+  campos:
+    parent: Lista de índices padre (un nodo es raíz si `parent[i] == i`).
+    rank: Lista opcional de rangos por nodo.
+    snapshots: 'Lista de instantes `{label, parent, rank}` para comparar antes y después.'
+    blank: Oculta los valores del arreglo `parent[]` y los nodos.
+  sin_ejemplo: [parent, rank, blank]
+
+io_pipeline:
+  nombre: Tubería de I/O (Decorator)
+  para: Encadenamiento de streams/decoradores y orden inverso de cierre (`try-with-resources`).
+  resumen: |
+    Muestra el flujo de datos a través de una cadena de envoltorios de I/O (`stages`) y, debajo,
+    la flecha de cierre en orden inverso tal como la ejecuta `try-with-resources` en Java.
+  campos:
+    stages: 'Lista de etapas (`{name, detail}` o texto, hasta 7).'
+    showCloseOrder: Muestra la flecha de cierre inverso (por omisión `true`).
+    blank: Oculta el rótulo del orden de cierre.
+  sin_ejemplo: [blank]
+
+flame_graph:
+  nombre: Gráfico de llamas (Flame Graph)
+  para: Distribución jerárquica de muestras de CPU por marco de pila.
+  resumen: |
+    Apila marcos de ejecución desde la base hacia arriba con anchos proporcionales al porcentaje
+    de muestras de CPU (`pct`), para leer perfiles de `async-profiler` o JFR de forma reproducible.
+  campos:
+    root: 'Árbol jerárquico `{name, pct, children}` (profundidad máxima 8).'
+    blank: Oculta los porcentajes de los marcos superiores.
   sin_ejemplo: [blank]

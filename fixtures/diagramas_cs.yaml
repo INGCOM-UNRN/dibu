@@ -1076,3 +1076,112 @@
   links:
     - {from: "main.x", to: "f.a", kind: copy}
     - {from: "f.p", to: "main.y", kind: pointer}
+- id: generics-variance-java
+  type: generics_variance
+  title: "Varianza de genéricos"
+  variant: variance
+  base: Animal
+  sub: Perro
+  container: List
+- id: generics-variance-pecs
+  type: generics_variance
+  title: "Regla PECS"
+  variant: pecs
+  base: Number
+- id: generics-variance-erasure
+  type: generics_variance
+  title: "Type Erasure"
+  variant: erasure
+- id: vtable-polimorfismo
+  type: vtable
+  title: "Tabla virtual"
+  instance: "e : Gerente"
+  call: "calcularBono()"
+  classes:
+    - name: Gerente
+      methods:
+        - {name: "calcularBono()", target: "Gerente::calcularBono", overridden: true}
+        - {name: "getNombre()", target: "Empleado::getNombre"}
+- id: graph-bfs
+  type: graph
+  title: "Grafo dirigido BFS"
+  directed: true
+  nodes: [{id: A, state: visited}, {id: B, state: frontier}, {id: C}]
+  edges: [{from: A, to: B, weight: 4, state: tree}, {from: B, to: C, weight: 2}]
+- id: trie-prefijos
+  type: trie
+  title: "Trie de palabras"
+  words: [casa, caso, cama, copa]
+  highlight: casa
+- id: disjoint-set-compresion
+  type: disjoint_set
+  title: "Compresión de caminos"
+  snapshots:
+    - {label: "Antes", parent: [0, 0, 1, 2], rank: [2, 1, 0, 0]}
+    - {label: "Después", parent: [0, 0, 0, 0], rank: [2, 0, 0, 0]}
+- id: io-pipeline-decorator
+  type: io_pipeline
+  title: "Tubería I/O"
+  showCloseOrder: true
+- id: flame-graph-cpu
+  type: flame_graph
+  title: "Flame graph CPU"
+- id: object-heap-java-oop
+  type: object_heap
+  variant: java_oop
+  title: "Java OOP: static y final"
+  frames:
+    - function: main
+      vars: [{name: e, type: Empleado, ref: G1, final: true}]
+  objects:
+    - {id: G1, type: Gerente, fields: [{name: bono, value: 500}]}
+    - {id: CFG, type: Config, static: true, fields: [{name: MAX, value: 10}]}
+- id: object-heap-gc
+  type: object_heap
+  variant: gc
+  title: "GC generacional"
+  frames:
+    - function: main
+      vars: [{name: a, type: A, ref: O1}]
+  objects:
+    - {id: O1, type: A, gen: Eden, value: "vivo"}
+    - {id: O2, type: B, gen: "Old Gen", gcState: collected, value: "viejo"}
+- id: call-stack-exception-unwinding
+  type: call_stack
+  variant: exception_unwinding
+  title: "Desenrollado de pila"
+  frames:
+    - {function: main, catchBlock: IOException}
+    - {function: leer, finallyBlock: "cerrar()", unwound: true}
+    - {function: abrir, throws: IOException}
+- id: array-dynamic-array
+  type: array
+  variant: dynamic_array
+  title: "ArrayList amortizado"
+  values: [10, 20, 30]
+  size: 3
+  capacity: 6
+  credits: [0, 0, 2]
+- id: array-stream-buffer
+  type: array
+  variant: stream_buffer
+  title: "Búfer Scanner"
+  text: "25\nJuan\n"
+  pos: 2
+- id: queue-circular-buffer
+  type: queue
+  variant: circular_buffer
+  title: "RingBuffer circular"
+  capacity: 5
+  frontIndex: 1
+  values: [3, 7]
+- id: adt-algebraic-contract
+  type: adt
+  variant: algebraic_contract
+  title: "TAD Pila algebraico"
+  name: Pila
+  sorts: [Pila, Elem, Boolean]
+  operations: [{signature: "apilar(Pila, Elem) -> Pila", kind: generador}]
+  axioms: ["tope(apilar(p, x)) == x"]
+  invariant: "tamaño >= 0"
+  complexity: "O(1)"

@@ -1,6 +1,6 @@
 # Manual de dibu
 
-dibu dibuja **95 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
+dibu dibuja **102 tipos** de diagramas educativos como SVG a partir de bloques YAML o JSON. Cada tipo parte de los datos del problema y calcula lo que dibuja, así que el mismo bloque sirve para el apunte, el ejercicio (con los casilleros en blanco) y la clave.
 
 ## Primeros pasos
 
@@ -24,6 +24,7 @@ dibu dibuja **95 tipos** de diagramas educativos como SVG a partir de bloques YA
 - **[Computabilidad](estructuras/computabilidad/README.md)**: [`turing`](estructuras/computabilidad/turing.md)
 - **[Programación introductoria](estructuras/programacion/README.md)**: [`code_anatomy`](estructuras/programacion/code_anatomy.md), [`expr_eval`](estructuras/programacion/expr_eval.md), [`func_box`](estructuras/programacion/func_box.md), [`sequence_op`](estructuras/programacion/sequence_op.md), [`format_grid`](estructuras/programacion/format_grid.md), [`exception_flow`](estructuras/programacion/exception_flow.md)
 - **[Sistemas, memoria y concurrencia en C](estructuras/sistemas-c/README.md)**: [`memory_map`](estructuras/sistemas-c/memory_map.md), [`heap_allocator`](estructuras/sistemas-c/heap_allocator.md), [`bitwise_op`](estructuras/sistemas-c/bitwise_op.md), [`stream_io`](estructuras/sistemas-c/stream_io.md), [`contract_box`](estructuras/sistemas-c/contract_box.md), [`concurrency_timeline`](estructuras/sistemas-c/concurrency_timeline.md)
+- **[OOP, JVM y estructuras avanzadas](estructuras/oop-avanzado/README.md)**: [`generics_variance`](estructuras/oop-avanzado/generics_variance.md), [`vtable`](estructuras/oop-avanzado/vtable.md), [`graph`](estructuras/oop-avanzado/graph.md), [`trie`](estructuras/oop-avanzado/trie.md), [`disjoint_set`](estructuras/oop-avanzado/disjoint_set.md), [`io_pipeline`](estructuras/oop-avanzado/io_pipeline.md), [`flame_graph`](estructuras/oop-avanzado/flame_graph.md)
 
 ### [Sistemas de computación](computacion/README.md)
 
@@ -92,6 +93,7 @@ dibu dibuja **95 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`cpu_scheduling`](computacion/sistemas-operativos/cpu_scheduling.md) | Planificación de CPU | Sistemas de computación › Sistemas operativos |
 | [`crystal_field`](quimica/inorganica/crystal_field.md) | Campo cristalino | Química › Química inorgánica |
 | [`dijkstra`](estructuras/algoritmos/dijkstra.md) | Dijkstra | Estructuras de datos y algoritmos › Análisis de algoritmos |
+| [`disjoint_set`](estructuras/oop-avanzado/disjoint_set.md) | Conjuntos disjuntos (Union-Find) | Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas |
 | [`distribution`](matematica/probabilidad/distribution.md) | Distribución | Matemática aplicada › Probabilidad |
 | [`dp_table`](estructuras/algoritmos/dp_table.md) | Tabla de programación dinámica | Estructuras de datos y algoritmos › Análisis de algoritmos |
 | [`energy_profile`](quimica/reacciones/energy_profile.md) | Perfil de energía | Química › Reacciones y cinética |
@@ -99,14 +101,17 @@ dibu dibuja **95 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`expr_eval`](estructuras/programacion/expr_eval.md) | Evaluación de expresiones | Estructuras de datos y algoritmos › Programación introductoria |
 | [`fault_tree`](control/automatizacion/fault_tree.md) | Árbol de Fallas (FTA) y de Eventos (ETA) | Control de procesos › Instrumentación, automatización y seguridad |
 | [`fischer`](quimica/organica/fischer.md) | Proyección de Fischer | Química › Química orgánica |
+| [`flame_graph`](estructuras/oop-avanzado/flame_graph.md) | Gráfico de llamas (Flame Graph) | Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas |
 | [`flowchart`](estructuras/algoritmos/flowchart.md) | Diagrama de flujo | Estructuras de datos y algoritmos › Análisis de algoritmos |
 | [`format_grid`](estructuras/programacion/format_grid.md) | Grilla de formateo (f-strings) | Estructuras de datos y algoritmos › Programación introductoria |
 | [`fourier`](matematica/senales/fourier.md) | Fourier | Matemática aplicada › Señales y sistemas |
 | [`frost`](quimica/electroquimica/frost.md) | Diagrama de Frost | Química › Electroquímica |
 | [`func_box`](estructuras/programacion/func_box.md) | Función como caja negra | Estructuras de datos y algoritmos › Programación introductoria |
 | [`galvanic_cell`](quimica/electroquimica/galvanic_cell.md) | Pila | Química › Electroquímica |
+| [`generics_variance`](estructuras/oop-avanzado/generics_variance.md) | Varianza de genéricos | Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas |
 | [`geometry`](matematica/recta/geometry.md) | Geometría plana | Matemática aplicada › Recta real, geometría y vectores |
 | [`grafcet`](control/automatizacion/grafcet.md) | GRAFCET | Control de procesos › Instrumentación, automatización y seguridad |
+| [`graph`](estructuras/oop-avanzado/graph.md) | Grafo genérico | Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas |
 | [`hash_table`](estructuras/arboles/hash_table.md) | Tabla de hash | Estructuras de datos y algoritmos › Árboles y tablas |
 | [`heap`](estructuras/arboles/heap.md) | Montículo (heap) | Estructuras de datos y algoritmos › Árboles y tablas |
 | [`heap_allocator`](estructuras/sistemas-c/heap_allocator.md) | Asignador del heap | Estructuras de datos y algoritmos › Sistemas, memoria y concurrencia en C |
@@ -114,6 +119,7 @@ dibu dibuja **95 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`ics_zone`](control/automatizacion/ics_zone.md) | Segmentación Purdue / IEC 62443 | Control de procesos › Instrumentación, automatización y seguridad |
 | [`ieee754`](computacion/arquitectura/ieee754.md) | IEEE 754 | Sistemas de computación › Arquitectura de computadoras |
 | [`instrumentation`](control/automatizacion/instrumentation.md) | P&ID | Control de procesos › Instrumentación, automatización y seguridad |
+| [`io_pipeline`](estructuras/oop-avanzado/io_pipeline.md) | Tubería de I/O (Decorator) | Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas |
 | [`karnaugh`](computacion/digital/karnaugh.md) | Mapa de Karnaugh | Sistemas de computación › Sistemas digitales |
 | [`kinetics`](quimica/reacciones/kinetics.md) | Cinética | Química › Reacciones y cinética |
 | [`ladder`](control/automatizacion/ladder.md) | Diagrama escalera | Control de procesos › Instrumentación, automatización y seguridad |
@@ -155,12 +161,14 @@ dibu dibuja **95 tipos** de diagramas educativos como SVG a partir de bloques YA
 | [`trace_table`](estructuras/algoritmos/trace_table.md) | Tabla de traza | Estructuras de datos y algoritmos › Análisis de algoritmos |
 | [`transaction_schedule`](computacion/bases-de-datos/transaction_schedule.md) | Planificación de transacciones | Sistemas de computación › Bases de datos |
 | [`tree`](estructuras/arboles/tree.md) | Árbol binario | Estructuras de datos y algoritmos › Árboles y tablas |
+| [`trie`](estructuras/oop-avanzado/trie.md) | Trie (árbol de prefijos) | Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas |
 | [`truth_table`](computacion/digital/truth_table.md) | Tabla de verdad | Sistemas de computación › Sistemas digitales |
 | [`turing`](estructuras/computabilidad/turing.md) | Máquina de Turing | Estructuras de datos y algoritmos › Computabilidad |
 | [`unit_cell`](quimica/estructura/unit_cell.md) | Celda unidad | Química › Estructura y enlace |
 | [`vector_2d`](matematica/recta/vector_2d.md) | Vectores 2D | Matemática aplicada › Recta real, geometría y vectores |
 | [`venn`](matematica/probabilidad/venn.md) | Diagrama de Venn | Matemática aplicada › Probabilidad |
 | [`vsepr`](quimica/estructura/vsepr.md) | Geometría molecular (TRePEV) | Química › Estructura y enlace |
+| [`vtable`](estructuras/oop-avanzado/vtable.md) | Tabla de métodos virtuales (vtable) | Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas |
 
 ---
 

@@ -2586,3 +2586,142 @@
   links:
     - { from: "main.x", to: "modificar.a", kind: copy }
     - { from: "modificar.p", to: "main.y", kind: pointer }
+
+# === APUNTE JAVA / OOP / TDA (7 tipos nuevos + variantes) ===
+
+- id: ks_cs_generics_variance
+  type: generics_variance
+  title: "Varianza de genéricos en Java"
+  variant: variance
+  base: Animal
+  sub: Perro
+  container: List
+
+- id: ks_cs_vtable_polimorfismo
+  type: vtable
+  title: "Despacho dinámico mediante vtable"
+  instance: "e : Gerente"
+  call: "calcularBono()"
+  classes:
+    - name: Gerente
+      methods:
+        - { name: "calcularBono()", target: "Gerente::calcularBono", overridden: true }
+        - { name: "getNombre()", target: "Empleado::getNombre" }
+
+- id: ks_cs_graph_bfs
+  type: graph
+  title: "Recorrido BFS en grafo ponderado"
+  directed: true
+  nodes:
+    - { id: A, state: visited }
+    - { id: B, state: visited }
+    - { id: C, state: frontier }
+    - { id: D, state: unvisited }
+  edges:
+    - { from: A, to: B, weight: 4, state: tree }
+    - { from: A, to: C, weight: 2, state: tree }
+    - { from: B, to: D, weight: 5 }
+    - { from: C, to: D, weight: 1 }
+
+- id: ks_cs_trie_palabras
+  type: trie
+  title: "Trie de prefijos"
+  words: [casa, caso, cama, copa]
+  highlight: casa
+
+- id: ks_cs_disjoint_set_compresion
+  type: disjoint_set
+  title: "Union-Find con compresión de caminos"
+  snapshots:
+    - { label: "Antes de find(3)", parent: [0, 0, 1, 2], rank: [2, 1, 0, 0] }
+    - { label: "Después de find(3)", parent: [0, 0, 0, 0], rank: [2, 0, 0, 0] }
+
+- id: ks_cs_io_pipeline_java
+  type: io_pipeline
+  title: "Cadena de decoradores I/O y try-with-resources"
+  showCloseOrder: true
+  stages:
+    - { name: "datos.txt", detail: "bytes" }
+    - { name: "FileInputStream", detail: "stream" }
+    - { name: "InputStreamReader", detail: "UTF-8" }
+    - { name: "BufferedReader", detail: "buffer" }
+
+- id: ks_cs_flame_graph_cpu
+  type: flame_graph
+  title: "Perfil de CPU (Flame Graph)"
+  root:
+    name: main
+    pct: 100
+    children:
+      - name: "procesar()"
+        pct: 70
+        children:
+          - { name: "ordenar()", pct: 45 }
+          - { name: "filtrar()", pct: 25 }
+      - { name: "io()", pct: 30 }
+
+- id: ks_cs_object_heap_java_oop
+  type: object_heap
+  variant: java_oop
+  title: "Java OOP: static en Metaspace, final y subtipado"
+  frames:
+    - function: main
+      vars:
+        - { name: e, type: Empleado, ref: G1, final: true }
+  objects:
+    - { id: G1, type: Gerente, fields: [{ name: bono, type: int, value: 500 }] }
+    - { id: CFG, type: Config, static: true, fields: [{ name: MAX, type: int, value: 10 }] }
+
+- id: ks_cs_call_stack_exception_unwinding
+  type: call_stack
+  variant: exception_unwinding
+  title: "Desenrollado de pila con try/catch/finally"
+  exception: IOException
+  frames:
+    - { function: main, catchBlock: IOException }
+    - { function: leerConfig, finallyBlock: "cerrar()", unwound: true }
+    - { function: abrirArchivo, throws: IOException }
+
+- id: ks_cs_array_dynamic_array
+  type: array
+  variant: dynamic_array
+  title: "ArrayList: size vs capacity y créditos amortizados"
+  values: [10, 20, 30]
+  size: 3
+  capacity: 6
+  credits: [0, 0, 2]
+
+- id: ks_cs_array_stream_buffer
+  type: array
+  variant: stream_buffer
+  title: "Búfer de Scanner y salto de línea residual"
+  text: "25\nJuan\n"
+  pos: 2
+  cursorLabel: "nextInt()"
+
+- id: ks_cs_adt_algebraic_contract
+  type: adt
+  variant: algebraic_contract
+  title: "Especificación algebraica del TAD Pila"
+  name: Pila
+  sorts: [Pila, Elem, Boolean]
+  operations:
+    - { signature: "vacia() -> Pila", kind: generador }
+    - { signature: "apilar(Pila, Elem) -> Pila", kind: generador }
+    - { signature: "tope(Pila) -> Elem", kind: observador }
+  axioms:
+    - "tope(apilar(p, x)) == x"
+    - "esVacia(vacia()) == true"
+  invariant: "tamaño >= 0"
+  complexity: "O(1) amortizado"
+
+- id: ks_comp_hash_table_java_hashmap
+  type: hash_table
+  variant: java_hashmap
+  title: "HashMap de Java: hashCode, buckets y equals"
+  capacity: 8
+  treeifyThreshold: 8
+  entries:
+    - { key: "Ana", value: "10" }
+    - { key: "Luis", value: "20" }
+    - { key: "Eva", value: "30" }

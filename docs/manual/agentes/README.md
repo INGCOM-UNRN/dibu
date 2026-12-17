@@ -4,7 +4,7 @@
 
 Esta guía es para un agente (o una persona) que redacta apuntes, guías o exámenes y necesita
 **escribir diagramas de dibu e integrarlos** en el documento. Reúne en un lugar la sintaxis, el
-catálogo de los 95 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
+catálogo de los 102 tipos, cómo se inserta un diagrama en cada destino y cómo comprobarlo
 antes de entregar.
 
 | Archivo | Para qué |
@@ -137,6 +137,16 @@ Todos los tipos aceptan, además de los propios:
 - [`stream_io`](referencia.md#stream_io): Flujos estándar y cursor FILE *. Descriptores `stdin`/`stdout`/`stderr`, redirecciones y posicionamiento con `fseek`/`ftell`.
 - [`contract_box`](referencia.md#contract_box): Contratos y Triples de Hoare. Diseño por contrato, triples `{P} S {Q}`, preservación de invariantes de lazo y obligaciones cliente/proveedor.
 - [`concurrency_timeline`](referencia.md#concurrency_timeline): Cronograma de concurrencia. Carriles de hilos, secciones críticas, bloqueos en condvar, barreras y data races.
+
+**OOP, JVM y estructuras avanzadas**
+
+- [`generics_variance`](referencia.md#generics_variance): Varianza de genéricos. Invariancia, covarianza (`? extends T`), contravarianza (`? super T`), regla PECS y type erasure en Java.
+- [`vtable`](referencia.md#vtable): Tabla de métodos virtuales (vtable). Puntero `klass` desde una instancia en el heap hacia la vtable de su clase dinámica y despacho dinámico.
+- [`graph`](referencia.md#graph): Grafo genérico. Grafos dirigidos o no dirigidos, ponderados o no, con estados de recorrido por nodo y arista.
+- [`trie`](referencia.md#trie): Trie (árbol de prefijos). Árbol de prefijos con aristas etiquetadas por carácter y marcas de fin de palabra.
+- [`disjoint_set`](referencia.md#disjoint_set): Conjuntos disjuntos (Union-Find). Bosque de conjuntos disjuntos con punteros al padre, rango y compresión de caminos.
+- [`io_pipeline`](referencia.md#io_pipeline): Tubería de I/O (Decorator). Encadenamiento de streams/decoradores y orden inverso de cierre (`try-with-resources`).
+- [`flame_graph`](referencia.md#flame_graph): Gráfico de llamas (Flame Graph). Distribución jerárquica de muestras de CPU por marco de pila.
 
 ### Sistemas de computación
 

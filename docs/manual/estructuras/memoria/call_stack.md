@@ -26,6 +26,8 @@ de retornar y se dibuja punteado.
 | `blankValues` | sí/no |  | Deja los valores en blanco. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco. |
 | `links` | lista |  | Flechas tipadas entre marcos `[{from, to, kind, label}]` (`kind`: `copy` punteada, `pointer` sólida o `return`). |
+| `variant` | texto | `exception_unwinding` | Con `exception_unwinding`, dibuja marcos con bloques `try`/`catch`/`finally`, propagación roja y objeto excepción en el heap. |
+| `exception` | texto |  | En `exception_unwinding`, nombre de la clase de excepción. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -99,6 +101,23 @@ links:
 [![Pasaje por valor (copia) vs puntero](img/ks_cs_call_stack_links.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY2FsbF9zdGFjawp0aXRsZTogIlBhc2FqZSBwb3IgdmFsb3IgKGNvcGlhKSB2cyBwdW50ZXJvIgpmcmFtZXM6CiAgLSB7IGZ1bmN0aW9uOiBtYWluLCB2YXJzOiBbeyBuYW1lOiB4LCB2YWx1ZTogNSB9LCB7IG5hbWU6IHksIHZhbHVlOiA5IH1dIH0KICAtIHsgZnVuY3Rpb246IG1vZGlmaWNhciwgcGFyYW1zOiBbeyBuYW1lOiBhLCB2YWx1ZTogNSB9LCB7IG5hbWU6IHAsIHZhbHVlOiAiJnkiIH1dIH0KbGlua3M6CiAgLSB7IGZyb206ICJtYWluLngiLCB0bzogIm1vZGlmaWNhci5hIiwga2luZDogY29weSB9CiAgLSB7IGZyb206ICJtb2RpZmljYXIucCIsIHRvOiAibWFpbi55Iiwga2luZDogcG9pbnRlciB9Cg)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY2FsbF9zdGFjawp0aXRsZTogIlBhc2FqZSBwb3IgdmFsb3IgKGNvcGlhKSB2cyBwdW50ZXJvIgpmcmFtZXM6CiAgLSB7IGZ1bmN0aW9uOiBtYWluLCB2YXJzOiBbeyBuYW1lOiB4LCB2YWx1ZTogNSB9LCB7IG5hbWU6IHksIHZhbHVlOiA5IH1dIH0KICAtIHsgZnVuY3Rpb246IG1vZGlmaWNhciwgcGFyYW1zOiBbeyBuYW1lOiBhLCB2YWx1ZTogNSB9LCB7IG5hbWU6IHAsIHZhbHVlOiAiJnkiIH1dIH0KbGlua3M6CiAgLSB7IGZyb206ICJtYWluLngiLCB0bzogIm1vZGlmaWNhci5hIiwga2luZDogY29weSB9CiAgLSB7IGZyb206ICJtb2RpZmljYXIucCIsIHRvOiAibWFpbi55Iiwga2luZDogcG9pbnRlciB9Cg) para explorarlo y modificarlo.
+
+### Desenrollado de pila con try/catch/finally
+
+```yaml
+type: call_stack
+variant: exception_unwinding
+title: "Desenrollado de pila con try/catch/finally"
+exception: IOException
+frames:
+  - { function: main, catchBlock: IOException }
+  - { function: leerConfig, finallyBlock: "cerrar()", unwound: true }
+  - { function: abrirArchivo, throws: IOException }
+```
+
+[![Desenrollado de pila con try/catch/finally](img/ks_cs_call_stack_exception_unwinding.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY2FsbF9zdGFjawp2YXJpYW50OiBleGNlcHRpb25fdW53aW5kaW5nCnRpdGxlOiAiRGVzZW5yb2xsYWRvIGRlIHBpbGEgY29uIHRyeS9jYXRjaC9maW5hbGx5IgpleGNlcHRpb246IElPRXhjZXB0aW9uCmZyYW1lczoKICAtIHsgZnVuY3Rpb246IG1haW4sIGNhdGNoQmxvY2s6IElPRXhjZXB0aW9uIH0KICAtIHsgZnVuY3Rpb246IGxlZXJDb25maWcsIGZpbmFsbHlCbG9jazogImNlcnJhcigpIiwgdW53b3VuZDogdHJ1ZSB9CiAgLSB7IGZ1bmN0aW9uOiBhYnJpckFyY2hpdm8sIHRocm93czogSU9FeGNlcHRpb24gfQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogY2FsbF9zdGFjawp2YXJpYW50OiBleGNlcHRpb25fdW53aW5kaW5nCnRpdGxlOiAiRGVzZW5yb2xsYWRvIGRlIHBpbGEgY29uIHRyeS9jYXRjaC9maW5hbGx5IgpleGNlcHRpb246IElPRXhjZXB0aW9uCmZyYW1lczoKICAtIHsgZnVuY3Rpb246IG1haW4sIGNhdGNoQmxvY2s6IElPRXhjZXB0aW9uIH0KICAtIHsgZnVuY3Rpb246IGxlZXJDb25maWcsIGZpbmFsbHlCbG9jazogImNlcnJhcigpIiwgdW53b3VuZDogdHJ1ZSB9CiAgLSB7IGZ1bmN0aW9uOiBhYnJpckFyY2hpdm8sIHRocm93czogSU9FeGNlcHRpb24gfQo) para explorarlo y modificarlo.
 
 ## Notas
 

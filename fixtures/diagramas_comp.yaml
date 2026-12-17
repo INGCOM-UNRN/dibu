@@ -299,3 +299,14 @@
   shortCircuit: true
   title: "Cortocircuito en Python: or"
   expr: "es_admin or tiene_permiso"
+
+- type: hash_table
+  id: hash-java-hashmap
+  variant: java_hashmap
+  title: "Java HashMap: hashCode, buckets y equals"
+  capacity: 8
+  treeifyThreshold: 8
+  entries:
+    - { key: "Ana", value: "10" }
+    - { key: "Luis", value: "20" }
+    - { key: "Eva", value: "30" }

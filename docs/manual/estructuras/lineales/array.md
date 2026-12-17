@@ -40,7 +40,7 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `typeSize` | número |  | Tamaño de cada elemento en bytes (por omisión 4, un `int`). |
 | `blankValues` | sí/no |  | Deja los valores en blanco, para completar. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco, para calcularlas. |
-| `variant` | texto | `c_string`, `python_sequence`, `pointer_arith` | Variante, ver arriba. |
+| `variant` | texto | `c_string`, `python_sequence`, `pointer_arith`, `dynamic_array`, `stream_buffer` | Variante, ver arriba. |
 | `text` | texto |  | En `c_string`, la cadena (ASCII); se le agrega el terminador si entra en `capacity`. |
 | `bytes` | lista |  | En `c_string`, los bytes uno por uno: un carácter (`'a'`), `'\0'` o `0` (el terminador), `'\n'`, un número de 0 a 255, o `null` (una posición sin dato declarado). |
 | `blank` | lista |  | En `c_string`, los índices de las celdas que se dejan en blanco, para completar. |
@@ -55,6 +55,11 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `basePtr` | texto |  | En `pointer_arith`, nombre del puntero base (por omisión `p`). |
 | `showGarbage` | sí/no |  | En `c_string`, muestra `?` (basura) en las celdas no inicializadas. |
 | `showSizeof` | sí/no |  | En `c_string`, agrega una llave inferior con `sizeof(nombre) = capacity`. |
+| `size` | número |  | En `dynamic_array`, cantidad de elementos ocupados (`0..size-1`). |
+| `credits` | lista |  | En `dynamic_array`, monedas/créditos amortizados sobre cada celda. |
+| `pos` | número |  | En `stream_buffer`, posición actual del cursor. |
+| `cursorLabel` | texto |  | En `stream_buffer`, rótulo del cursor (por omisión `pos`). |
+| `buffer` | texto |  | En `stream_buffer`, alias de `text`. |
 
 Además, los campos comunes a todos los tipos: `title`, `subtitle`, `id`, `inkSaver` y `theme` (ver [Campos comunes](../../campos-comunes.md)).
 
@@ -237,6 +242,37 @@ showSizeof: true
 [![strlen vs sizeof y celdas sin inicializar](img/ks_cs_array_c_string_sizeof.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogY19zdHJpbmcKdGl0bGU6ICJzdHJsZW4gdnMgc2l6ZW9mIHkgY2VsZGFzIHNpbiBpbmljaWFsaXphciIKdGV4dDogImhpIgpjYXBhY2l0eTogNgpzaG93R2FyYmFnZTogdHJ1ZQpzaG93U2l6ZW9mOiB0cnVlCg)
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogY19zdHJpbmcKdGl0bGU6ICJzdHJsZW4gdnMgc2l6ZW9mIHkgY2VsZGFzIHNpbiBpbmljaWFsaXphciIKdGV4dDogImhpIgpjYXBhY2l0eTogNgpzaG93R2FyYmFnZTogdHJ1ZQpzaG93U2l6ZW9mOiB0cnVlCg) para explorarlo y modificarlo.
+
+### ArrayList: size vs capacity y créditos amortizados
+
+```yaml
+type: array
+variant: dynamic_array
+title: "ArrayList: size vs capacity y créditos amortizados"
+values: [10, 20, 30]
+size: 3
+capacity: 6
+credits: [0, 0, 2]
+```
+
+[![ArrayList: size vs capacity y créditos amortizados](img/ks_cs_array_dynamic_array.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogZHluYW1pY19hcnJheQp0aXRsZTogIkFycmF5TGlzdDogc2l6ZSB2cyBjYXBhY2l0eSB5IGNyw6lkaXRvcyBhbW9ydGl6YWRvcyIKdmFsdWVzOiBbMTAsIDIwLCAzMF0Kc2l6ZTogMwpjYXBhY2l0eTogNgpjcmVkaXRzOiBbMCwgMCwgMl0K)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogZHluYW1pY19hcnJheQp0aXRsZTogIkFycmF5TGlzdDogc2l6ZSB2cyBjYXBhY2l0eSB5IGNyw6lkaXRvcyBhbW9ydGl6YWRvcyIKdmFsdWVzOiBbMTAsIDIwLCAzMF0Kc2l6ZTogMwpjYXBhY2l0eTogNgpjcmVkaXRzOiBbMCwgMCwgMl0K) para explorarlo y modificarlo.
+
+### Búfer de Scanner y salto de línea residual
+
+```yaml
+type: array
+variant: stream_buffer
+title: "Búfer de Scanner y salto de línea residual"
+text: "25\nJuan\n"
+pos: 2
+cursorLabel: "nextInt()"
+```
+
+[![Búfer de Scanner y salto de línea residual](img/ks_cs_array_stream_buffer.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogc3RyZWFtX2J1ZmZlcgp0aXRsZTogIkLDumZlciBkZSBTY2FubmVyIHkgc2FsdG8gZGUgbMOtbmVhIHJlc2lkdWFsIgp0ZXh0OiAiMjVcbkp1YW5cbiIKcG9zOiAyCmN1cnNvckxhYmVsOiAibmV4dEludCgpIgo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogYXJyYXkKdmFyaWFudDogc3RyZWFtX2J1ZmZlcgp0aXRsZTogIkLDumZlciBkZSBTY2FubmVyIHkgc2FsdG8gZGUgbMOtbmVhIHJlc2lkdWFsIgp0ZXh0OiAiMjVcbkp1YW5cbiIKcG9zOiAyCmN1cnNvckxhYmVsOiAibmV4dEludCgpIgo) para explorarlo y modificarlo.
 
 ## Notas
 

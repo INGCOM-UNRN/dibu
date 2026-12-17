@@ -2,9 +2,9 @@
 
 # Referencia de los tipos de dibu
 
-Los 95 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
+Los 102 tipos, con todos sus campos. Los valores admitidos y por defecto salen del código; los ejemplos se dibujan sin errores y pasan `validar.py` sin avisos. Además de los campos de cada tipo, todos aceptan `title`, `subtitle`, `id`, `inkSaver` y `theme`.
 
-- **Estructuras de datos y algoritmos**: [`array`](#array), [`matrix`](#matrix), [`linked_list`](#linked_list), [`stack`](#stack), [`queue`](#queue), [`call_stack`](#call_stack), [`call_tree`](#call_tree), [`scopes`](#scopes), [`struct`](#struct), [`byte_layout`](#byte_layout), [`object_heap`](#object_heap), [`adt`](#adt), [`tree`](#tree), [`heap`](#heap), [`avl`](#avl), [`bplus_tree`](#bplus_tree), [`hash_table`](#hash_table), [`complexity`](#complexity), [`flowchart`](#flowchart), [`cost_table`](#cost_table), [`trace_table`](#trace_table), [`dp_table`](#dp_table), [`dijkstra`](#dijkstra), [`turing`](#turing), [`code_anatomy`](#code_anatomy), [`expr_eval`](#expr_eval), [`func_box`](#func_box), [`sequence_op`](#sequence_op), [`format_grid`](#format_grid), [`exception_flow`](#exception_flow), [`memory_map`](#memory_map), [`heap_allocator`](#heap_allocator), [`bitwise_op`](#bitwise_op), [`stream_io`](#stream_io), [`contract_box`](#contract_box), [`concurrency_timeline`](#concurrency_timeline)
+- **Estructuras de datos y algoritmos**: [`array`](#array), [`matrix`](#matrix), [`linked_list`](#linked_list), [`stack`](#stack), [`queue`](#queue), [`call_stack`](#call_stack), [`call_tree`](#call_tree), [`scopes`](#scopes), [`struct`](#struct), [`byte_layout`](#byte_layout), [`object_heap`](#object_heap), [`adt`](#adt), [`tree`](#tree), [`heap`](#heap), [`avl`](#avl), [`bplus_tree`](#bplus_tree), [`hash_table`](#hash_table), [`complexity`](#complexity), [`flowchart`](#flowchart), [`cost_table`](#cost_table), [`trace_table`](#trace_table), [`dp_table`](#dp_table), [`dijkstra`](#dijkstra), [`turing`](#turing), [`code_anatomy`](#code_anatomy), [`expr_eval`](#expr_eval), [`func_box`](#func_box), [`sequence_op`](#sequence_op), [`format_grid`](#format_grid), [`exception_flow`](#exception_flow), [`memory_map`](#memory_map), [`heap_allocator`](#heap_allocator), [`bitwise_op`](#bitwise_op), [`stream_io`](#stream_io), [`contract_box`](#contract_box), [`concurrency_timeline`](#concurrency_timeline), [`generics_variance`](#generics_variance), [`vtable`](#vtable), [`graph`](#graph), [`trie`](#trie), [`disjoint_set`](#disjoint_set), [`io_pipeline`](#io_pipeline), [`flame_graph`](#flame_graph)
 - **Sistemas de computación**: [`truth_table`](#truth_table), [`karnaugh`](#karnaugh), [`logic_circuit`](#logic_circuit), [`pipeline`](#pipeline), [`ieee754`](#ieee754), [`cache`](#cache), [`cpu_scheduling`](#cpu_scheduling), [`page_table`](#page_table), [`page_replacement`](#page_replacement), [`subnetting`](#subnetting), [`transaction_schedule`](#transaction_schedule)
 - **Control de procesos**: [`block_diagram`](#block_diagram), [`time_response`](#time_response), [`bode`](#bode), [`nyquist`](#nyquist), [`pole_zero`](#pole_zero), [`root_locus`](#root_locus), [`instrumentation`](#instrumentation), [`ladder`](#ladder), [`grafcet`](#grafcet), [`cause_effect`](#cause_effect), [`loop_diagram`](#loop_diagram), [`single_line`](#single_line), [`fault_tree`](#fault_tree), [`attack_tree`](#attack_tree), [`ics_zone`](#ics_zone)
 - **Química**: [`molecule`](#molecule), [`vsepr`](#vsepr), [`orbitals`](#orbitals), [`unit_cell`](#unit_cell), [`reaction`](#reaction), [`energy_profile`](#energy_profile), [`kinetics`](#kinetics), [`phase_diagram`](#phase_diagram), [`heating_curve`](#heating_curve), [`titration`](#titration), [`speciation`](#speciation), [`spectrum`](#spectrum), [`galvanic_cell`](#galvanic_cell), [`latimer`](#latimer), [`frost`](#frost), [`newman`](#newman), [`chair`](#chair), [`fischer`](#fischer), [`crystal_field`](#crystal_field), [`complex`](#complex), [`born_haber`](#born_haber)
@@ -47,7 +47,7 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `typeSize` | número |  | Tamaño de cada elemento en bytes (por omisión 4, un `int`). |
 | `blankValues` | sí/no |  | Deja los valores en blanco, para completar. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco, para calcularlas. |
-| `variant` | texto | `c_string`, `python_sequence`, `pointer_arith` | Variante, ver arriba. |
+| `variant` | texto | `c_string`, `python_sequence`, `pointer_arith`, `dynamic_array`, `stream_buffer` | Variante, ver arriba. |
 | `text` | texto |  | En `c_string`, la cadena (ASCII); se le agrega el terminador si entra en `capacity`. |
 | `bytes` | lista |  | En `c_string`, los bytes uno por uno: un carácter (`'a'`), `'\0'` o `0` (el terminador), `'\n'`, un número de 0 a 255, o `null` (una posición sin dato declarado). |
 | `blank` | lista |  | En `c_string`, los índices de las celdas que se dejan en blanco, para completar. |
@@ -62,6 +62,11 @@ con su terminador; con `variant: python_sequence`, una lista, tupla o cadena de 
 | `basePtr` | texto |  | En `pointer_arith`, nombre del puntero base (por omisión `p`). |
 | `showGarbage` | sí/no |  | En `c_string`, muestra `?` (basura) en las celdas no inicializadas. |
 | `showSizeof` | sí/no |  | En `c_string`, agrega una llave inferior con `sizeof(nombre) = capacity`. |
+| `size` | número |  | En `dynamic_array`, cantidad de elementos ocupados (`0..size-1`). |
+| `credits` | lista |  | En `dynamic_array`, monedas/créditos amortizados sobre cada celda. |
+| `pos` | número |  | En `stream_buffer`, posición actual del cursor. |
+| `cursorLabel` | texto |  | En `stream_buffer`, rótulo del cursor (por omisión `pos`). |
+| `buffer` | texto |  | En `stream_buffer`, alias de `text`. |
 
 **Modo ejercicio:** En `python_sequence`, `slice` con `blankSelection: true` deja el corte para resolver: se ve la
 expresión (`a[-4:-1:2]`) y un casillero para el resultado. Campos: `blankValues`, `blankAddrs`, `blank`, `blankLength`.
@@ -191,6 +196,29 @@ text: "hi"
 capacity: 6
 showGarbage: true
 showSizeof: true
+```
+
+Ejemplo: ArrayList: size vs capacity y créditos amortizados
+
+```yaml
+type: array
+variant: dynamic_array
+title: "ArrayList: size vs capacity y créditos amortizados"
+values: [10, 20, 30]
+size: 3
+capacity: 6
+credits: [0, 0, 2]
+```
+
+Ejemplo: Búfer de Scanner y salto de línea residual
+
+```yaml
+type: array
+variant: stream_buffer
+title: "Búfer de Scanner y salto de línea residual"
+text: "25\nJuan\n"
+pos: 2
+cursorLabel: "nextInt()"
 ```
 
 - Para un arreglo de dos dimensiones, ver [`matrix`](#matrix).
@@ -544,7 +572,7 @@ orden lógico; dibu ubica cada valor en su celda física, con la vuelta del índ
 | Campo | Tipo | Valores · por defecto | Descripción |
 | :--- | :--- | :--- | :--- |
 | `values` | lista |  | Los valores en la cola, del frente al final. En `circular`, en orden físico; en `ring` y `deque`, en orden lógico (el primero va en `frontIndex`). |
-| `variant` | texto | `linear`, `circular`, `ring`, `deque` | Variante, ver arriba. |
+| `variant` | texto | `linear`, `circular`, `ring`, `circular_buffer`, `deque` | Variante, ver arriba. |
 | `capacity` | número |  | Cantidad de lugares. |
 | `frontIndex` | número |  | Índice del frente. |
 | `rearIndex` | número |  | Índice del final. |
@@ -616,6 +644,8 @@ de retornar y se dibuja punteado.
 | `blankValues` | sí/no |  | Deja los valores en blanco. |
 | `blankAddrs` | sí/no |  | Deja las direcciones en blanco. |
 | `links` | lista |  | Flechas tipadas entre marcos `[{from, to, kind, label}]` (`kind`: `copy` punteada, `pointer` sólida o `return`). |
+| `variant` | texto | `exception_unwinding` | Con `exception_unwinding`, dibuja marcos con bloques `try`/`catch`/`finally`, propagación roja y objeto excepción en el heap. |
+| `exception` | texto |  | En `exception_unwinding`, nombre de la clase de excepción. |
 
 **Modo ejercicio:** Campos: `blankValues`, `blankAddrs`.
 
@@ -670,6 +700,19 @@ frames:
 links:
   - { from: "main.x", to: "modificar.a", kind: copy }
   - { from: "modificar.p", to: "main.y", kind: pointer }
+```
+
+Ejemplo: Desenrollado de pila con try/catch/finally
+
+```yaml
+type: call_stack
+variant: exception_unwinding
+title: "Desenrollado de pila con try/catch/finally"
+exception: IOException
+frames:
+  - { function: main, catchBlock: IOException }
+  - { function: leerConfig, finallyBlock: "cerrar()", unwound: true }
+  - { function: abrirArchivo, throws: IOException }
 ```
 
 - Hasta 10 marcos.
@@ -1498,6 +1541,21 @@ title: "Estructura de argc y argv en C"
 args: ["./prog", "-v", "datos.txt"]
 ```
 
+Ejemplo: Java OOP: static en Metaspace, final y subtipado
+
+```yaml
+type: object_heap
+variant: java_oop
+title: "Java OOP: static en Metaspace, final y subtipado"
+frames:
+  - function: main
+    vars:
+      - { name: e, type: Empleado, ref: G1, final: true }
+objects:
+  - { id: G1, type: Gerente, fields: [{ name: bono, type: int, value: 500 }] }
+  - { id: CFG, type: Config, static: true, fields: [{ name: MAX, type: int, value: 10 }] }
+```
+
 - En C: Una variable con `id` es un destino: `{name: pp, type: "int **", ref: q}` apunta a la variable `q` del llamador, para un parámetro `T **`.
 - En C: Un destino puede ser un objeto (`B`), un campo (`B.sig`) o una celda (`A[2]`); `A[n]`, con `n` celdas, es el límite excluido, que se marca en el borde sin una celda.
 - En C: `storage` dice dónde vive un objeto: `heap` (por omisión), `static` (en un recuadro «estático») o `auto`, con `frame` (la función o su índice, 0 es `main`): un local agregado, como un `struct` o un arreglo, dentro de su marco.
@@ -1528,6 +1586,10 @@ las representaciones posibles con sus campos.
 | `client` | lista |  | Código cliente que usa el TAD. |
 | `blankOperations` | sí/no |  | Deja las operaciones en blanco. |
 | `blankKinds` | sí/no |  | Deja en blanco la clase de cada operación. |
+| `variant` | texto | `algebraic_contract` | Con `algebraic_contract`, organiza el TAD en las 4 fases: Sorts (Σ), Operaciones clasificadas, Axiomas (E) y Contratos. |
+| `sorts` | lista |  | En `algebraic_contract`, lista de sorts de la signatura. |
+| `axioms` | lista |  | En `algebraic_contract`, lista de axiomas algebraicos. |
+| `complexity` | texto |  | En `algebraic_contract`, nota de complejidad contractual. |
 
 **Modo ejercicio:** Campos: `blankOperations`, `blankKinds`.
 
@@ -1546,6 +1608,25 @@ invariant: "tope >= 0"
 representations:
   - Arreglo
   - {name: Lista, fields: ["nodo_t *cabeza"]}
+```
+
+Ejemplo: Especificación algebraica del TAD Pila
+
+```yaml
+type: adt
+variant: algebraic_contract
+title: "Especificación algebraica del TAD Pila"
+name: Pila
+sorts: [Pila, Elem, Boolean]
+operations:
+  - { signature: "vacia() -> Pila", kind: generador }
+  - { signature: "apilar(Pila, Elem) -> Pila", kind: generador }
+  - { signature: "tope(Pila) -> Elem", kind: observador }
+axioms:
+  - "tope(apilar(p, x)) == x"
+  - "esVacia(vacia()) == true"
+invariant: "tamaño >= 0"
+complexity: "O(1) amortizado"
 ```
 
 <a id="tree"></a>
@@ -1741,6 +1822,10 @@ cuadrático o doble hashing.
 | `R` | número |  | En doble hashing, el R de h₂(k) = R − (k mod R); por omisión, el primo menor que m. |
 | `stringHash` | texto | `sum`, `poly` · por defecto `sum` | Hash de los textos: `sum` (suma de códigos) o `poly` (base 31). |
 | `blank` | sí/no |  | Deja en blanco la tabla y el registro, para completar. |
+| `variant` | texto | `java_hashmap` | Con `java_hashmap`, dibuja la tubería `clave → hashCode() → h & (n-1) → bucket`, cadenas `equals()`, factor de carga y umbral de treeification. |
+| `capacity` | número |  | En `java_hashmap`, capacidad de buckets (potencia de 2). |
+| `entries` | lista |  | En `java_hashmap`, lista de entradas `{key, value, hash}`. |
+| `treeifyThreshold` | número | por defecto `8` | En `java_hashmap`, umbral a partir del cual un bucket pasa a Árbol Rojo-Negro (por omisión 8). |
 
 **Modo ejercicio:** Campos: `blank`.
 
@@ -1762,6 +1847,20 @@ title: Hashing con encadenamiento
 size: 7
 keys: [50, 700, 76, 85, 92, 73, 101]
 collision: chaining
+```
+
+Ejemplo: HashMap de Java: hashCode, buckets y equals
+
+```yaml
+type: hash_table
+variant: java_hashmap
+title: "HashMap de Java: hashCode, buckets y equals"
+capacity: 8
+treeifyThreshold: 8
+entries:
+  - { key: "Ana", value: "10" }
+  - { key: "Luis", value: "20" }
+  - { key: "Eva", value: "30" }
 ```
 
 <a id="complexity"></a>
@@ -2727,6 +2826,229 @@ events:
   - { t: 4, thread: "Productor", op: "cond_signal(cv)", target: "Consumidor" }
   - { t: 5, thread: "Productor", op: "unlock(m)" }
   - { t: 6, thread: "Consumidor", op: "read(dato)", state: critical, note: "readquiere m" }
+```
+
+<a id="generics_variance"></a>
+
+## `generics_variance`: Varianza de genéricos
+
+*Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas.* Invariancia, covarianza (`? extends T`), contravarianza (`? super T`), regla PECS y type erasure en Java.
+
+Visualiza relaciones de subtipado entre tipos parametrizados (`variant: variance`), la regla
+PECS (`variant: pecs`) y la transformación del código genérico a bytecode borrado por `javac`
+(`variant: erasure`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `variant` | texto | `variance`, `pecs`, `erasure` · por defecto `variance` | `variance` (por omisión), `pecs` o `erasure`. |
+| `base` | texto |  | Tipo base (`Animal`, `Number`, `T`). |
+| `sub` | texto |  | Subtipo (`Perro`). |
+| `container` | texto |  | Contenedor genérico (`List`). |
+| `cases` | lista |  | Lista personalizada de casos `{left, right, relation, label}`. |
+| `source` | texto |  | En `erasure`, código fuente genérico (`.java`). |
+| `bytecode` | texto |  | En `erasure`, código equivalente tras borrado de tipos (`.class`). |
+| `blank` | sí/no |  | Oculta las relaciones o el resultado del borrado de tipos. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Varianza de genéricos en Java
+
+```yaml
+type: generics_variance
+title: "Varianza de genéricos en Java"
+variant: variance
+base: Animal
+sub: Perro
+container: List
+```
+
+<a id="vtable"></a>
+
+## `vtable`: Tabla de métodos virtuales (vtable)
+
+*Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas.* Puntero `klass` desde una instancia en el heap hacia la vtable de su clase dinámica y despacho dinámico.
+
+Muestra un objeto en el heap con su puntero `klass` apuntando a la tabla de métodos virtuales
+de su clase dinámica, distinguiendo métodos heredados y sobrescritos y resaltando la llamada
+despachada (`call`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `instance` | texto |  | Encabezado de la instancia en el heap (por ejemplo `e : Gerente`). |
+| `call` | texto |  | Llamada resaltada para ilustrar el despacho dinámico. |
+| `classes` | lista |  | Lista de tablas `{name, methods: [{name, target, overridden}]}`. |
+| `blank` | sí/no |  | Oculta los destinos de los métodos en la vtable. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Despacho dinámico mediante vtable
+
+```yaml
+type: vtable
+title: "Despacho dinámico mediante vtable"
+instance: "e : Gerente"
+call: "calcularBono()"
+classes:
+  - name: Gerente
+    methods:
+      - { name: "calcularBono()", target: "Gerente::calcularBono", overridden: true }
+      - { name: "getNombre()", target: "Empleado::getNombre" }
+```
+
+<a id="graph"></a>
+
+## `graph`: Grafo genérico
+
+*Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas.* Grafos dirigidos o no dirigidos, ponderados o no, con estados de recorrido por nodo y arista.
+
+Dibuja un grafo genérico con disposición circular automática (o coordenadas explícitas `x, y`),
+pesos opcionales y estados visuales para algoritmos (`unvisited`, `frontier`, `visited`,
+`tree`, `cycle`).
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `directed` | sí/no |  | Si es `true`, las aristas llevan flechas dirigidas. |
+| `nodes` | lista |  | Lista de nodos (nombres u objetos `{id, state, x, y}`). |
+| `edges` | lista |  | Lista de aristas (`"A-B:4"`, `"A->B:4"` u objetos `{from, to, weight, state, directed}`). |
+| `blank` | sí/no |  | Oculta las etiquetas de los nodos. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Recorrido BFS en grafo ponderado
+
+```yaml
+type: graph
+title: "Recorrido BFS en grafo ponderado"
+directed: true
+nodes:
+  - { id: A, state: visited }
+  - { id: B, state: visited }
+  - { id: C, state: frontier }
+  - { id: D, state: unvisited }
+edges:
+  - { from: A, to: B, weight: 4, state: tree }
+  - { from: A, to: C, weight: 2, state: tree }
+  - { from: B, to: D, weight: 5 }
+  - { from: C, to: D, weight: 1 }
+```
+
+<a id="trie"></a>
+
+## `trie`: Trie (árbol de prefijos)
+
+*Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas.* Árbol de prefijos con aristas etiquetadas por carácter y marcas de fin de palabra.
+
+Construye automáticamente el árbol de prefijos a partir de `words`, rotulando cada transición
+con su carácter y marcando los nodos terminales con doble círculo. Con `highlight` resalta un
+prefijo o palabra buscada.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `words` | lista |  | Lista de palabras insertadas en el trie (hasta 16). |
+| `highlight` | texto |  | Prefijo o palabra cuyo camino se resalta. |
+| `blank` | sí/no |  | Oculta las letras de las aristas. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Trie de prefijos
+
+```yaml
+type: trie
+title: "Trie de prefijos"
+words: [casa, caso, cama, copa]
+highlight: casa
+```
+
+<a id="disjoint_set"></a>
+
+## `disjoint_set`: Conjuntos disjuntos (Union-Find)
+
+*Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas.* Bosque de conjuntos disjuntos con punteros al padre, rango y compresión de caminos.
+
+Representa un bosque Union-Find a partir del arreglo `parent[]`, dibujando las raíces, las
+flechas al padre, los rangos opcionales (`rank`) y el arreglo subyacente. Con `snapshots`
+muestra el antes y después de una compresión de caminos.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `parent` | lista |  | Lista de índices padre (un nodo es raíz si `parent[i] == i`). |
+| `rank` | lista |  | Lista opcional de rangos por nodo. |
+| `snapshots` | lista |  | Lista de instantes `{label, parent, rank}` para comparar antes y después. |
+| `blank` | sí/no |  | Oculta los valores del arreglo `parent[]` y los nodos. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Union-Find con compresión de caminos
+
+```yaml
+type: disjoint_set
+title: "Union-Find con compresión de caminos"
+snapshots:
+  - { label: "Antes de find(3)", parent: [0, 0, 1, 2], rank: [2, 1, 0, 0] }
+  - { label: "Después de find(3)", parent: [0, 0, 0, 0], rank: [2, 0, 0, 0] }
+```
+
+<a id="io_pipeline"></a>
+
+## `io_pipeline`: Tubería de I/O (Decorator)
+
+*Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas.* Encadenamiento de streams/decoradores y orden inverso de cierre (`try-with-resources`).
+
+Muestra el flujo de datos a través de una cadena de envoltorios de I/O (`stages`) y, debajo,
+la flecha de cierre en orden inverso tal como la ejecuta `try-with-resources` en Java.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `stages` | lista |  | Lista de etapas (`{name, detail}` o texto, hasta 7). |
+| `showCloseOrder` | sí/no | por defecto `true` | Muestra la flecha de cierre inverso (por omisión `true`). |
+| `blank` | sí/no |  | Oculta el rótulo del orden de cierre. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Cadena de decoradores I/O y try-with-resources
+
+```yaml
+type: io_pipeline
+title: "Cadena de decoradores I/O y try-with-resources"
+showCloseOrder: true
+stages:
+  - { name: "datos.txt", detail: "bytes" }
+  - { name: "FileInputStream", detail: "stream" }
+  - { name: "InputStreamReader", detail: "UTF-8" }
+  - { name: "BufferedReader", detail: "buffer" }
+```
+
+<a id="flame_graph"></a>
+
+## `flame_graph`: Gráfico de llamas (Flame Graph)
+
+*Estructuras de datos y algoritmos › OOP, JVM y estructuras avanzadas.* Distribución jerárquica de muestras de CPU por marco de pila.
+
+Apila marcos de ejecución desde la base hacia arriba con anchos proporcionales al porcentaje
+de muestras de CPU (`pct`), para leer perfiles de `async-profiler` o JFR de forma reproducible.
+
+| Campo | Tipo | Valores · por defecto | Descripción |
+| :--- | :--- | :--- | :--- |
+| `root` | objeto |  | Árbol jerárquico `{name, pct, children}` (profundidad máxima 8). |
+| `blank` | sí/no |  | Oculta los porcentajes de los marcos superiores. |
+
+**Modo ejercicio:** Campos: `blank`.
+
+Ejemplo: Perfil de CPU (Flame Graph)
+
+```yaml
+type: flame_graph
+title: "Perfil de CPU (Flame Graph)"
+root:
+  name: main
+  pct: 100
+  children:
+    - name: "procesar()"
+      pct: 70
+      children:
+        - { name: "ordenar()", pct: 45 }
+        - { name: "filtrar()", pct: 25 }
+    - { name: "io()", pct: 30 }
 ```
 
 <a id="truth_table"></a>

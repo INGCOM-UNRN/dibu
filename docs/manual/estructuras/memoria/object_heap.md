@@ -379,6 +379,25 @@ args: ["./prog", "-v", "datos.txt"]
 
 [Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogYXJndgp0aXRsZTogIkVzdHJ1Y3R1cmEgZGUgYXJnYyB5IGFyZ3YgZW4gQyIKYXJnczogWyIuL3Byb2ciLCAiLXYiLCAiZGF0b3MudHh0Il0K) para explorarlo y modificarlo.
 
+### Java OOP: static en Metaspace, final y subtipado
+
+```yaml
+type: object_heap
+variant: java_oop
+title: "Java OOP: static en Metaspace, final y subtipado"
+frames:
+  - function: main
+    vars:
+      - { name: e, type: Empleado, ref: G1, final: true }
+objects:
+  - { id: G1, type: Gerente, fields: [{ name: bono, type: int, value: 500 }] }
+  - { id: CFG, type: Config, static: true, fields: [{ name: MAX, type: int, value: 10 }] }
+```
+
+[![Java OOP: static en Metaspace, final y subtipado](img/ks_cs_object_heap_java_oop.svg)](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogamF2YV9vb3AKdGl0bGU6ICJKYXZhIE9PUDogc3RhdGljIGVuIE1ldGFzcGFjZSwgZmluYWwgeSBzdWJ0aXBhZG8iCmZyYW1lczoKICAtIGZ1bmN0aW9uOiBtYWluCiAgICB2YXJzOgogICAgICAtIHsgbmFtZTogZSwgdHlwZTogRW1wbGVhZG8sIHJlZjogRzEsIGZpbmFsOiB0cnVlIH0Kb2JqZWN0czoKICAtIHsgaWQ6IEcxLCB0eXBlOiBHZXJlbnRlLCBmaWVsZHM6IFt7IG5hbWU6IGJvbm8sIHR5cGU6IGludCwgdmFsdWU6IDUwMCB9XSB9CiAgLSB7IGlkOiBDRkcsIHR5cGU6IENvbmZpZywgc3RhdGljOiB0cnVlLCBmaWVsZHM6IFt7IG5hbWU6IE1BWCwgdHlwZTogaW50LCB2YWx1ZTogMTAgfV0gfQo)
+
+[Abrir en el editor](https://ingcom-unrn.github.io/dibu-web/#t=dHlwZTogb2JqZWN0X2hlYXAKdmFyaWFudDogamF2YV9vb3AKdGl0bGU6ICJKYXZhIE9PUDogc3RhdGljIGVuIE1ldGFzcGFjZSwgZmluYWwgeSBzdWJ0aXBhZG8iCmZyYW1lczoKICAtIGZ1bmN0aW9uOiBtYWluCiAgICB2YXJzOgogICAgICAtIHsgbmFtZTogZSwgdHlwZTogRW1wbGVhZG8sIHJlZjogRzEsIGZpbmFsOiB0cnVlIH0Kb2JqZWN0czoKICAtIHsgaWQ6IEcxLCB0eXBlOiBHZXJlbnRlLCBmaWVsZHM6IFt7IG5hbWU6IGJvbm8sIHR5cGU6IGludCwgdmFsdWU6IDUwMCB9XSB9CiAgLSB7IGlkOiBDRkcsIHR5cGU6IENvbmZpZywgc3RhdGljOiB0cnVlLCBmaWVsZHM6IFt7IG5hbWU6IE1BWCwgdHlwZTogaW50LCB2YWx1ZTogMTAgfV0gfQo) para explorarlo y modificarlo.
+
 ## Notas
 
 - En C: Una variable con `id` es un destino: `{name: pp, type: "int **", ref: q}` apunta a la variable `q` del llamador, para un parámetro `T **`.

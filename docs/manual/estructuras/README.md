@@ -7,7 +7,7 @@ algoritmos que se estudian sobre ellas: arreglos, matrices, listas, pilas y cola
 de llamadas y la recursión; árboles, heaps, tablas de hash; complejidad, trazas y
 programación dinámica. Las direcciones, los offsets y los resultados los calcula dibu.
 
-36 tipos, en 7 grupos. Crates: `dibu-cs` y `dibu-comp`.
+43 tipos, en 8 grupos. Crates: `dibu-cs` y `dibu-comp`.
 
 ## [Estructuras lineales](lineales/README.md)
 
@@ -79,3 +79,15 @@ Mapas de segmentos del proceso, asignador de heap y coalescing, operaciones bit 
 - [`stream_io`](sistemas-c/stream_io.md): Flujos estándar y cursor FILE *. Descriptores `stdin`/`stdout`/`stderr`, redirecciones y posicionamiento con `fseek`/`ftell`.
 - [`contract_box`](sistemas-c/contract_box.md): Contratos y Triples de Hoare. Diseño por contrato, triples `{P} S {Q}`, preservación de invariantes de lazo y obligaciones cliente/proveedor.
 - [`concurrency_timeline`](sistemas-c/concurrency_timeline.md): Cronograma de concurrencia. Carriles de hilos, secciones críticas, bloqueos en condvar, barreras y data races.
+
+## [OOP, JVM y estructuras avanzadas](oop-avanzado/README.md)
+
+Varianza de genéricos y PECS, tablas virtuales (vtable), grafos genéricos, tries, conjuntos disjuntos (Union-Find), tuberías de I/O con cierre inverso y gráficos de llamas.
+
+- [`generics_variance`](oop-avanzado/generics_variance.md): Varianza de genéricos. Invariancia, covarianza (`? extends T`), contravarianza (`? super T`), regla PECS y type erasure en Java.
+- [`vtable`](oop-avanzado/vtable.md): Tabla de métodos virtuales (vtable). Puntero `klass` desde una instancia en el heap hacia la vtable de su clase dinámica y despacho dinámico.
+- [`graph`](oop-avanzado/graph.md): Grafo genérico. Grafos dirigidos o no dirigidos, ponderados o no, con estados de recorrido por nodo y arista.
+- [`trie`](oop-avanzado/trie.md): Trie (árbol de prefijos). Árbol de prefijos con aristas etiquetadas por carácter y marcas de fin de palabra.
+- [`disjoint_set`](oop-avanzado/disjoint_set.md): Conjuntos disjuntos (Union-Find). Bosque de conjuntos disjuntos con punteros al padre, rango y compresión de caminos.
+- [`io_pipeline`](oop-avanzado/io_pipeline.md): Tubería de I/O (Decorator). Encadenamiento de streams/decoradores y orden inverso de cierre (`try-with-resources`).
+- [`flame_graph`](oop-avanzado/flame_graph.md): Gráfico de llamas (Flame Graph). Distribución jerárquica de muestras de CPU por marco de pila.

@@ -37,6 +37,10 @@ areas:
         nombre: Sistemas, memoria y concurrencia en C
         descripcion: Mapas de segmentos del proceso, asignador de heap y coalescing, operaciones bit a bit, flujos estándar y cursor FILE *, contratos y triples de Hoare, y cronogramas de concurrencia.
         tipos: [memory_map, heap_allocator, bitwise_op, stream_io, contract_box, concurrency_timeline]
+      - clave: oop-avanzado
+        nombre: OOP, JVM y estructuras avanzadas
+        descripcion: Varianza de genéricos y PECS, tablas virtuales (vtable), grafos genéricos, tries, conjuntos disjuntos (Union-Find), tuberías de I/O con cierre inverso y gráficos de llamas.
+        tipos: [generics_variance, vtable, graph, trie, disjoint_set, io_pipeline, flame_graph]
 
   - clave: computacion
     nombre: Sistemas de computación
