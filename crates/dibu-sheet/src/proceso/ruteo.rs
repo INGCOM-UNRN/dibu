@@ -1,6 +1,7 @@
 //! Ruteo ortogonal, detección de cruces, saltos y señales.
 
 use super::*;
+use std::fmt::Write as _;
 
 // --------------------------------------------------------------------------- líneas
 
@@ -556,14 +557,16 @@ pub(super) fn trazado_con_saltos(
     saltar: bool,
 ) -> (String, usize) {
     let r = 4.5;
-    let mut d = format!("M {:.1} {:.1}", puntos[0].0, puntos[0].1);
+    let mut d = String::with_capacity(puntos.len() * 24);
+    let _ = write!(&mut d, "M {:.1} {:.1}", puntos[0].0, puntos[0].1);
     let mut saltos = 0;
+    let mut cortes: Vec<f64> = Vec::new();
     for w in puntos.windows(2) {
         let (a, b) = (w[0], w[1]);
         let largo = (b.0 - a.0).hypot(b.1 - a.1);
         let horizontal = (a.1 - b.1).abs() < 0.05;
         let vertical = (a.0 - b.0).abs() < 0.05;
-        let mut cortes: Vec<f64> = Vec::new();
+        cortes.clear();
         if saltar && largo > 0.0 {
             if horizontal {
                 previos.cruces_con_horizontal(a, b, r, &mut cortes);
@@ -584,18 +587,19 @@ pub(super) fn trazado_con_saltos(
         } else {
             u8::from(uy > 0.0)
         };
-        for s in cortes {
+        for &s in &cortes {
             let (p, q) = (
                 (a.0 + ux * (s - r), a.1 + uy * (s - r)),
                 (a.0 + ux * (s + r), a.1 + uy * (s + r)),
             );
-            d.push_str(&format!(
+            let _ = write!(
+                &mut d,
                 " L {:.1} {:.1} A {r} {r} 0 0 {barrido} {:.1} {:.1}",
                 p.0, p.1, q.0, q.1
-            ));
+            );
             saltos += 1;
         }
-        d.push_str(&format!(" L {:.1} {:.1}", b.0, b.1));
+        let _ = write!(&mut d, " L {:.1} {:.1}", b.0, b.1);
     }
     (d, saltos)
 }
