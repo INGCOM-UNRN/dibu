@@ -9,23 +9,24 @@ pub(super) fn render_array(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDia
 }
 
 pub(super) fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
-    match b.get("variant") {
-        None | Some(Value::Null) => {}
+    let es_ptr_arith = match b.get("variant") {
+        None | Some(Value::Null) => false,
         Some(Value::String(v)) if v == "python_sequence" => return render_secuencia_python(c, b),
         Some(Value::String(v)) if v == "c_string" => return render_cadena_c(c, b),
+        Some(Value::String(v)) if v == "pointer_arith" => true,
         Some(otro) => {
             return Err(ErrorDiagrama::new(format!(
-                "variante de arreglo no soportada: {} (python_sequence o c_string)",
+                "variante de arreglo no soportada: {} (python_sequence, c_string o pointer_arith)",
                 repr_val(otro)
             )));
         }
-    }
+    };
     let vals = valores(b)?;
     let cap = capacidad(b, vals.len(), 8, 1, 16);
     let base = hex_b(b, "baseAddr", 0x1000);
     let paso = entero_b(b, "typeSize", 4, 1, 64);
-    let direcciones = flag_f(b, "showAddresses");
-    let offsets = flag_f(b, "showOffsets");
+    let direcciones = flag_f(b, "showAddresses") || es_ptr_arith;
+    let offsets = flag_f(b, "showOffsets") || es_ptr_arith;
     let indices = flag_t(b, "showIndices");
     let dual_indices = flag_f(b, "dualIndices");
     let sin_valores = flag_f(b, "blankValues");
@@ -487,6 +488,25 @@ pub(super) fn render_array_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
         }
         let fondo_cab = y_cab + campos.len() as f64 * FILA_CABECERA + 8.0;
         alto = alto.max(abajo - 6.0).max(fondo_cab);
+    }
+    if es_ptr_arith && cap >= 2 {
+        let base_ptr = str_o(b, "basePtr", "p");
+        let y_arco = alto + 4.0;
+        let x_base = x0 + celda_w / 2.0;
+        for i in 1..cap {
+            let x_dest = x0 + i as f64 * celda_w + celda_w / 2.0;
+            let xm = (x_base + x_dest) / 2.0;
+            let arco = 14.0 + i as f64 * 12.0;
+            let y_ctrl = y_arco + arco * 1.3;
+            c.add(format!(
+                r#"<path d="M {x_base:.1} {y_arco:.1} Q {xm:.1} {y_ctrl:.1} {x_dest:.1} {y_arco:.1}" fill="none" stroke="{}" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#flecha-main-{})"/>"#,
+                c.pal.accent_primary, c.sufijo
+            ));
+            let y_lbl = 0.5 * (y_arco + y_ctrl) + 10.0;
+            let txt = format!("{base_ptr}+{i} (+{}B)", i as i64 * paso);
+            c.t(xm, y_lbl, &txt, 9.0, 700, "accentPrimary", "middle", MONO);
+            alto = alto.max(y_lbl + 10.0);
+        }
     }
     if let Some(r) = &rango {
         let (a, w) = dibujar_rango(c, r, x0, celda_w, alto + 4.0);

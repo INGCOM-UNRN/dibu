@@ -88,6 +88,7 @@ pub fn render(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
         .map(es_truthy)
         .unwrap_or(lineas.len() > 1);
     let en_blanco = b.get("blank").is_some_and(es_truthy);
+    let es_c_decl = b.get("variant").and_then(Value::as_str) == Some("c_decl");
 
     let mut anotaciones: Vec<Anotacion> = Vec::new();
     if let Some(anns) = b.get("annotations").filter(|v| !v.is_null()) {
@@ -140,11 +141,16 @@ pub fn render(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
                     "anotación {idx}: no se encontró '{patron}' en la línea {linea_1}"
                 )));
             };
-            let etiqueta = obj
+            let etiqueta_raw = obj
                 .get("label")
                 .filter(|v| !v.is_null())
                 .map(texto)
                 .unwrap_or_default();
+            let etiqueta = if es_c_decl {
+                format!("{}. {etiqueta_raw}", idx + 1)
+            } else {
+                etiqueta_raw
+            };
             let pos = match obj
                 .get("pos")
                 .or_else(|| obj.get("position"))

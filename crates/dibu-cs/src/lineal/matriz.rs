@@ -247,8 +247,10 @@ pub(super) fn render_matrix_inner(c: &mut Lienzo, b: &Bloque) -> Result<Punto, E
         "static" => render_matrix_estatica(c, b),
         "java" => render_matrix_java(c, b),
         "row_pointers" => render_matrix_punteros_bloque(c, b),
+        "multiply" => render_matrix_multiply(c, b),
+        "3d_slice" => render_matrix_3d_slice(c, b),
         otra => Err(ErrorDiagrama::new(format!(
-            "variante de matriz no soportada: '{otra}' (static, dynamic, jagged, flat, mapping, row_pointers o java)"
+            "variante de matriz no soportada: '{otra}' (static, dynamic, jagged, flat, mapping, row_pointers, java, multiply o 3d_slice)"
         ))),
     }
 }
@@ -1155,4 +1157,254 @@ pub(super) fn render_matrix_plana(c: &mut Lienzo, b: &Bloque) -> Result<Punto, E
     }
 
     Ok((ancho, alto))
+}
+
+/// Variante `multiply`: `A (m×k) × B (k×n) = C (m×n)` con fila `i`, columna `j` y producto escalar.
+fn render_matrix_multiply(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let leer_mat = |clave: &str, defecto: Vec<Vec<i64>>| -> Vec<Vec<i64>> {
+        match b.get(clave).and_then(Value::as_array) {
+            Some(rows) if !rows.is_empty() => rows
+                .iter()
+                .filter_map(Value::as_array)
+                .map(|r| r.iter().map(|v| v.as_i64().unwrap_or(0)).collect())
+                .collect(),
+            _ => defecto,
+        }
+    };
+    let a = leer_mat("a", vec![vec![1, 2, 3], vec![4, 5, 6]]);
+    let bm = leer_mat("b", vec![vec![7, 8], vec![9, 10], vec![11, 12]]);
+    let m = a.len();
+    let k = a.first().map_or(0, Vec::len);
+    let k2 = bm.len();
+    let n = bm.first().map_or(0, Vec::len);
+    if m == 0 || k == 0 || n == 0 || k != k2 {
+        return Err(ErrorDiagrama::new(format!(
+            "dimensiones incompatibles para multiplicación: A({m}×{k}) × B({k2}×{n})"
+        )));
+    }
+    let mut prod = vec![vec![0i64; n]; m];
+    for i in 0..m {
+        for j in 0..n {
+            for t in 0..k {
+                prod[i][j] += a[i][t] * bm[t][j];
+            }
+        }
+    }
+    let hi_r = b
+        .get("highlightRow")
+        .and_then(Value::as_u64)
+        .map_or(0, |u| (u as usize).min(m - 1));
+    let hi_c = b
+        .get("highlightCol")
+        .and_then(Value::as_u64)
+        .map_or(0, |u| (u as usize).min(n - 1));
+    let en_blanco = flag_f(b, "blankValues");
+
+    let top = encabezado(c, b, &format!("A ({m}×{k}) × B ({k}×{n}) = C ({m}×{n})"));
+    let cw = 36.0;
+    let ch = 30.0;
+    let y0 = top + 24.0;
+    let mut x = 16.0;
+
+    let dibujar_m = |c: &mut Lienzo,
+                     mat: &[Vec<i64>],
+                     x_ini: f64,
+                     etiqueta: &str,
+                     resaltar: &dyn Fn(usize, usize) -> bool,
+                     ocultar: bool|
+     -> f64 {
+        let nf = mat.len();
+        let nc = mat[0].len();
+        let mw = nc as f64 * cw;
+        c.t(
+            x_ini + mw / 2.0,
+            y0 - 8.0,
+            &format!("{etiqueta} ({nf}×{nc})"),
+            10.5,
+            700,
+            "textSub",
+            "middle",
+            MONO,
+        );
+        for (i, fila) in mat.iter().enumerate() {
+            for (j, &val) in fila.iter().enumerate() {
+                let cx = x_ini + j as f64 * cw;
+                let cy = y0 + i as f64 * ch;
+                let hi = resaltar(i, j);
+                c.r(
+                    cx,
+                    cy,
+                    cw,
+                    ch,
+                    if hi { "fillHighlight" } else { "fillCell" },
+                    if hi { 1.8 } else { 1.2 },
+                    0.0,
+                );
+                if ocultar {
+                    c.vacio(cx + 6.0, cx + cw - 6.0, cy + ch - 7.0);
+                } else {
+                    c.t(
+                        cx + cw / 2.0,
+                        cy + ch / 2.0 + 4.0,
+                        &val.to_string(),
+                        11.5,
+                        if hi { 700 } else { 500 },
+                        if hi { "accentPrimary" } else { "textMain" },
+                        "middle",
+                        MONO,
+                    );
+                }
+            }
+        }
+        x_ini + mw
+    };
+
+    let x_a_fin = dibujar_m(c, &a, x, "A", &|i, _| i == hi_r, false);
+    let ym = y0 + (m.max(k) as f64 * ch) / 2.0 + 4.0;
+    c.t(
+        x_a_fin + 16.0,
+        ym,
+        "×",
+        16.0,
+        700,
+        "textMain",
+        "middle",
+        SANS,
+    );
+    x = x_a_fin + 32.0;
+
+    let x_b_fin = dibujar_m(c, &bm, x, "B", &|_, j| j == hi_c, false);
+    c.t(
+        x_b_fin + 16.0,
+        ym,
+        "=",
+        16.0,
+        700,
+        "textMain",
+        "middle",
+        SANS,
+    );
+    x = x_b_fin + 32.0;
+
+    let x_c_fin = dibujar_m(c, &prod, x, "C", &|i, j| i == hi_r && j == hi_c, en_blanco);
+
+    let y_pie = y0 + m.max(k) as f64 * ch + 22.0;
+    let terminos: Vec<String> = (0..k)
+        .map(|t| format!("{}·{}", a[hi_r][t], bm[t][hi_c]))
+        .collect();
+    let formula = if en_blanco {
+        format!("C[{hi_r}][{hi_c}] = {} = ____", terminos.join(" + "))
+    } else {
+        format!(
+            "C[{hi_r}][{hi_c}] = {} = {}",
+            terminos.join(" + "),
+            prod[hi_r][hi_c]
+        )
+    };
+    c.t(
+        16.0,
+        y_pie,
+        &formula,
+        10.5,
+        700,
+        "accentPrimary",
+        "start",
+        MONO,
+    );
+    let max_x = (x_c_fin + 16.0).max(16.0 + c.ancho_texto(&formula, 10.5) + 16.0);
+    Ok((max_x, y_pie + 14.0))
+}
+
+/// Variante `3d_slice`: capas 2D desplazadas representando una matriz tridimensional `m[Z][Y][X]`.
+fn render_matrix_3d_slice(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let nombre = str_o(b, "name", "m");
+    let capas: Vec<Vec<Vec<String>>> = match b.get("layers").and_then(Value::as_array) {
+        Some(arr) if !arr.is_empty() => arr
+            .iter()
+            .take(5)
+            .filter_map(Value::as_array)
+            .map(|mat| {
+                mat.iter()
+                    .filter_map(Value::as_array)
+                    .map(|row| row.iter().map(texto).collect())
+                    .collect()
+            })
+            .collect(),
+        _ => vec![
+            vec![vec!["1".into(), "2".into()], vec!["3".into(), "4".into()]],
+            vec![vec!["5".into(), "6".into()], vec!["7".into(), "8".into()]],
+            vec![
+                vec!["9".into(), "10".into()],
+                vec!["11".into(), "12".into()],
+            ],
+        ],
+    };
+    let z = capas.len();
+    let nf = capas.first().map_or(0, Vec::len);
+    let nc = capas.first().and_then(|m| m.first()).map_or(0, Vec::len);
+    if z == 0 || nf == 0 || nc == 0 {
+        return Err(ErrorDiagrama::new(
+            "'layers' debe contener matrices no vacías",
+        ));
+    }
+    let hi_z = b
+        .get("highlightLayer")
+        .and_then(Value::as_u64)
+        .map(|u| u as usize);
+    let top = encabezado(c, b, &format!("{nombre}[{z}][{nf}][{nc}]"));
+    let cw = 38.0;
+    let ch = 30.0;
+    let dx = 42.0;
+    let dy = 26.0;
+    let x0 = 20.0;
+    let y0 = top + 24.0;
+
+    // Dibujar de la capa más profunda (z-1) a la frontal (0) para dar sensación de profundidad
+    for k in (0..z).rev() {
+        let lx = x0 + k as f64 * dx;
+        let ly = y0 + (z - 1 - k) as f64 * dy;
+        let hi = hi_z == Some(k);
+        let mw = nc as f64 * cw;
+        let mh = nf as f64 * ch;
+        c.r(
+            lx - 4.0,
+            ly - 18.0,
+            mw + 8.0,
+            mh + 22.0,
+            if hi { "fillHighlight" } else { "fillCell" },
+            if hi { 2.0 } else { 1.3 },
+            4.0,
+        );
+        c.t(
+            lx,
+            ly - 5.0,
+            &format!("{nombre}[{k}]"),
+            9.5,
+            700,
+            if hi { "accentPrimary" } else { "textSub" },
+            "start",
+            MONO,
+        );
+        for (i, fila) in capas[k].iter().enumerate() {
+            for (j, val) in fila.iter().enumerate() {
+                let cx = lx + j as f64 * cw;
+                let cy = ly + i as f64 * ch;
+                c.r(cx, cy, cw, ch, "fillPointerBox", 1.1, 0.0);
+                c.t(
+                    cx + cw / 2.0,
+                    cy + ch / 2.0 + 4.0,
+                    val,
+                    11.0,
+                    700,
+                    "textMain",
+                    "middle",
+                    MONO,
+                );
+            }
+        }
+    }
+
+    let max_x = x0 + (z - 1) as f64 * dx + nc as f64 * cw + 24.0;
+    let max_y = y0 + (z - 1) as f64 * dy + nf as f64 * ch + 20.0;
+    Ok((max_x, max_y))
 }

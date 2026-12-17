@@ -75,6 +75,9 @@ struct Ranura {
     indeterminado: bool,
     /// En C, la dirección de una variable de un marco (`0x7ffc`), al lado de su nombre.
     direccion: Option<String>,
+    /// En C, puntero constante (`int * const p`) o destino constante (`const int *p`).
+    const_puntero: bool,
+    const_destino: bool,
 }
 
 impl Ranura {
@@ -131,6 +134,7 @@ struct Objeto {
     terminado: bool,
     direccion: Option<String>,
     inmutable: bool,
+    es_codigo_fn: bool,
 }
 
 impl Objeto {

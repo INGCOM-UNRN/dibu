@@ -356,7 +356,31 @@ pub(super) fn dibujar_objeto(
         ));
     } else {
         c.r(x, y, w, h, "fillCell", 1.6, 3.0);
-        c.r(x, y, w, ALTO_CABECERA, "fillHeader", 1.6, 3.0);
+        c.r(
+            x,
+            y,
+            w,
+            ALTO_CABECERA,
+            if o.es_codigo_fn {
+                "fillBadge"
+            } else {
+                "fillHeader"
+            },
+            1.6,
+            3.0,
+        );
+        if o.es_codigo_fn {
+            c.t(
+                x + w - 8.0,
+                y + 15.0,
+                "fn",
+                9.0,
+                700,
+                "accentPrimary",
+                "end",
+                MONO,
+            );
+        }
         if o.inmutable {
             // Borde doble sutil e ícono vectorial de candado para indicar inmutabilidad.
             c.add(format!(
@@ -785,6 +809,39 @@ pub(super) fn dibujar_vista(
                 );
             }
             c.r(vx, fy, ancho_valores, ALTO_CAJA, "fillPointerBox", 1.4, 2.0);
+            if r.const_puntero {
+                // Candado vectorial en la caja del puntero (`T * const p`)
+                let lx = vx + ancho_valores - 11.0;
+                let ly = fy + 2.5;
+                c.add(format!(
+                    r#"<path d="M {:.1} {:.1} V {:.1} A 2 2 0 0 1 {:.1} {:.1} V {:.1}" fill="none" stroke="{}" stroke-width="1.1"/>"#,
+                    lx + 1.0,
+                    ly + 3.2,
+                    ly + 1.8,
+                    lx + 5.0,
+                    ly + 1.8,
+                    ly + 3.2,
+                    c.pal.accent_primary
+                ));
+                c.add(format!(
+                    r#"<rect x="{lx:.1}" y="{:.1}" width="6.0" height="4.8" rx="1" fill="{}" fill-opacity="0.25" stroke="{}" stroke-width="1.0"/>"#,
+                    ly + 3.2,
+                    c.pal.accent_primary,
+                    c.pal.accent_primary
+                ));
+            }
+            if r.const_destino {
+                c.t(
+                    vx + ancho_valores + 5.0,
+                    fy + 10.0,
+                    "const*",
+                    8.0,
+                    700,
+                    "accentPrimary",
+                    "start",
+                    MONO,
+                );
+            }
             if let Some(id) = &r.id {
                 destinos.insert(
                     id.clone(),
@@ -1052,6 +1109,48 @@ pub(super) fn render_object_heap(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Er
 }
 
 pub(super) fn render(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    if b.get("variant").and_then(Value::as_str) == Some("argv") {
+        let args: Vec<String> = match b.get("args").and_then(Value::as_array) {
+            Some(a) if !a.is_empty() => a.iter().take(6).map(texto).collect(),
+            _ => vec![
+                "./prog".to_string(),
+                "-v".to_string(),
+                "datos.txt".to_string(),
+            ],
+        };
+        let n = args.len();
+        let mut elems: Vec<Value> = Vec::with_capacity(n + 1);
+        let mut objs: Vec<Value> = Vec::with_capacity(n + 1);
+        for (i, arg) in args.iter().enumerate() {
+            let sid = format!("S{i}");
+            elems.push(serde_json::json!({ "ref": sid }));
+            objs.push(serde_json::json!({
+                "id": sid,
+                "type": format!("char[{}]", arg.len() + 1),
+                "value": format!("\"{arg}\\0\""),
+            }));
+        }
+        elems.push(serde_json::json!({ "ref": null }));
+        let mut todos_objs = vec![serde_json::json!({
+            "id": "ARGV",
+            "type": format!("char *[{}]", n + 1),
+            "elements": elems,
+        })];
+        todos_objs.extend(objs);
+        let mut sintetico = b.clone();
+        sintetico.insert(
+            "frames".to_string(),
+            serde_json::json!([{
+                "function": "main",
+                "params": [
+                    { "name": "argc", "type": "int", "value": n },
+                    { "name": "argv", "type": "char **", "ref": "ARGV" }
+                ]
+            }]),
+        );
+        sintetico.insert("objects".to_string(), Value::Array(todos_objs));
+        return render_con_estilo(c, &sintetico, Lenguaje::C);
+    }
     let lenguaje = match b.get("variant") {
         None | Some(Value::Null) => Lenguaje::Java,
         Some(Value::String(v)) if v == "java" => Lenguaje::Java,
@@ -1059,7 +1158,7 @@ pub(super) fn render(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama>
         Some(Value::String(v)) if v == "c" => Lenguaje::C,
         Some(otro) => {
             return Err(error(format!(
-                "variante no soportada: {} (java, python o c)",
+                "variante no soportada: {} (java, python, c o argv)",
                 texto(otro)
             )))
         }

@@ -334,9 +334,10 @@ pub(super) fn render_complexity(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Err
         None => {}
         Some(Value::String(s)) if s == "growth" => {}
         Some(Value::String(s)) if s == "classes" => return render_clases(c, b),
+        Some(Value::String(s)) if s == "asymptotic_bound" => return render_cota_asintotica(c, b),
         Some(otro) => {
             return Err(ErrorDiagrama::new(format!(
-                "variante de complexity no soportada: {otro:?} (growth o classes)"
+                "variante de complexity no soportada: {otro:?} (growth, classes o asymptotic_bound)"
             )));
         }
     }
@@ -700,4 +701,219 @@ pub(super) fn render_clases(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
     }
 
     Ok((ancho_total, top + 4.0 + alto_total + 6.0))
+}
+
+/// Variante `asymptotic_bound`: umbral vertical `n₀`, banda `c₁·g(n) ≤ f(n) ≤ c₂·g(n)` (para Θ, O u Ω).
+fn render_cota_asintotica(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let bound = b.get("bound").and_then(Value::as_str).unwrap_or("Theta");
+    let n0 = b
+        .get("n0")
+        .and_then(Value::as_f64)
+        .unwrap_or(4.0)
+        .clamp(1.5, 8.0);
+    let c1 = b
+        .get("c1")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.55)
+        .clamp(0.1, 2.0);
+    let c2 = b
+        .get("c2")
+        .and_then(Value::as_f64)
+        .unwrap_or(1.55)
+        .clamp(c1 + 0.2, 4.0);
+    let f_lbl = str_o(b, "fLabel", "f(n)");
+    let g_lbl = str_o(b, "gLabel", "g(n)");
+    let es_theta = bound.eq_ignore_ascii_case("theta") || bound == "Θ";
+    let es_omega = bound.eq_ignore_ascii_case("omega") || bound == "Ω";
+    let con_inf = es_theta || es_omega;
+    let con_sup = !es_omega;
+
+    let top = encabezado(c, b, "");
+    let x0 = 52.0_f64;
+    let y0 = top + 24.0;
+    let w = 400.0_f64;
+    let h = 230.0_f64;
+    let max_n = 10.0_f64;
+
+    let g_val = |n: f64| 0.22 * n * n + 0.6 * n + 1.0;
+    let f_val = |n: f64| {
+        let base = 1.05 * g_val(n);
+        // Oscilación que cruza antes de n0 y se estabiliza dentro de la banda para n >= n0
+        let amp = (-(n - 1.0) * 0.45).exp() * 8.0;
+        (base + amp * (n * 1.4).cos()).max(0.5)
+    };
+    let max_y = (c2 * g_val(max_n) * 1.1).max(30.0);
+    let px = |n: f64| x0 + (n / max_n) * w;
+    let py = |v: f64| y0 + h - (v / max_y).clamp(0.0, 1.0) * h;
+
+    // Ejes
+    c.linea(
+        x0,
+        y0 + h,
+        x0 + w + 10.0,
+        y0 + h,
+        "strokeMain",
+        1.5,
+        Some("main"),
+        "",
+    );
+    c.linea(
+        x0,
+        y0 + h,
+        x0,
+        y0 - 8.0,
+        "strokeMain",
+        1.5,
+        Some("main"),
+        "",
+    );
+    c.t(
+        x0 + w + 14.0,
+        y0 + h + 4.0,
+        "n",
+        11.0,
+        700,
+        "textMain",
+        "start",
+        MONO,
+    );
+    c.t(
+        x0 - 8.0,
+        y0 - 10.0,
+        "T(n)",
+        11.0,
+        700,
+        "textMain",
+        "end",
+        MONO,
+    );
+
+    // Banda sombreada para n >= n0
+    let pasos = 48usize;
+    let mut poly = String::new();
+    for i in 0..=pasos {
+        let n = n0 + (max_n - n0) * (i as f64 / pasos as f64);
+        let y_sup = if con_sup { py(c2 * g_val(n)) } else { y0 };
+        if i == 0 {
+            poly.push_str(&format!("M {:.1} {:.1}", px(n), y_sup));
+        } else {
+            poly.push_str(&format!(" L {:.1} {:.1}", px(n), y_sup));
+        }
+    }
+    for i in (0..=pasos).rev() {
+        let n = n0 + (max_n - n0) * (i as f64 / pasos as f64);
+        let y_inf = if con_inf { py(c1 * g_val(n)) } else { y0 + h };
+        poly.push_str(&format!(" L {:.1} {:.1}", px(n), y_inf));
+    }
+    poly.push_str(" Z");
+    c.add(format!(
+        r#"<path d="{poly}" fill="{}" fill-opacity="0.14"/>"#,
+        c.pal.accent_primary
+    ));
+
+    // Umbral vertical n0
+    let xn0 = px(n0);
+    c.linea(xn0, y0, xn0, y0 + h, "strokeMuted", 1.4, None, "5 3");
+    c.t(
+        xn0,
+        y0 + h + 16.0,
+        "n₀",
+        11.0,
+        700,
+        "accentPrimary",
+        "middle",
+        MONO,
+    );
+
+    let trazar = |c: &mut Lienzo, fun: &dyn Fn(f64) -> f64, col: &str, grosor: f64, dash: &str| {
+        let mut d = String::new();
+        for i in 0..=60 {
+            let n = 0.2 + (max_n - 0.2) * (i as f64 / 60.0);
+            let x = px(n);
+            let y = py(fun(n));
+            if i == 0 {
+                d.push_str(&format!("M {x:.1} {y:.1}"));
+            } else {
+                d.push_str(&format!(" L {x:.1} {y:.1}"));
+            }
+        }
+        let dash_attr = if dash.is_empty() {
+            String::new()
+        } else {
+            format!(r#" stroke-dasharray="{dash}""#)
+        };
+        c.add(format!(
+            r#"<path d="{d}" fill="none" stroke="{col}" stroke-width="{grosor:.1}"{dash_attr}/>"#
+        ));
+    };
+
+    let col_g = c.pal.stroke_sub.to_string();
+    let col_f = c.pal.accent_primary.to_string();
+    if con_sup {
+        trazar(c, &|n| c2 * g_val(n), &col_g, 1.6, "6 3");
+        let lbl = if es_theta {
+            format!("c₂·{g_lbl}")
+        } else {
+            format!("c·{g_lbl}")
+        };
+        c.t(
+            px(max_n) + 6.0,
+            py(c2 * g_val(max_n)) + 4.0,
+            &lbl,
+            10.5,
+            700,
+            "textSub",
+            "start",
+            MONO,
+        );
+    }
+    if con_inf {
+        trazar(c, &|n| c1 * g_val(n), &col_g, 1.6, "6 3");
+        let lbl = if es_theta {
+            format!("c₁·{g_lbl}")
+        } else {
+            format!("c·{g_lbl}")
+        };
+        c.t(
+            px(max_n) + 6.0,
+            py(c1 * g_val(max_n)) + 4.0,
+            &lbl,
+            10.5,
+            700,
+            "textSub",
+            "start",
+            MONO,
+        );
+    }
+    trazar(c, &f_val, &col_f, 2.4, "");
+    c.t(
+        px(max_n) + 6.0,
+        py(f_val(max_n)) + 4.0,
+        &f_lbl,
+        11.0,
+        700,
+        "accentPrimary",
+        "start",
+        MONO,
+    );
+
+    let formula = if es_theta {
+        format!("∀ n ≥ n₀:  c₁·{g_lbl} ≤ {f_lbl} ≤ c₂·{g_lbl}   ⇒   {f_lbl} = Θ({g_lbl})")
+    } else if es_omega {
+        format!("∀ n ≥ n₀:  c·{g_lbl} ≤ {f_lbl}   ⇒   {f_lbl} = Ω({g_lbl})")
+    } else {
+        format!("∀ n ≥ n₀:  {f_lbl} ≤ c·{g_lbl}   ⇒   {f_lbl} = O({g_lbl})")
+    };
+    c.t(
+        x0,
+        y0 + h + 36.0,
+        &formula,
+        10.5,
+        700,
+        "textMain",
+        "start",
+        MONO,
+    );
+
+    Ok((x0 + w + 88.0, y0 + h + 46.0))
 }

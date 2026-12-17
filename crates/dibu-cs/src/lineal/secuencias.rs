@@ -590,6 +590,8 @@ pub(super) fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Error
     let sin_valores = flag_f(b, "blankValues");
     let sin_largo = flag_f(b, "blankLength");
     let indices = flag_t(b, "showIndices");
+    let mostrar_basura = flag_f(b, "showGarbage");
+    let mostrar_sizeof = flag_f(b, "showSizeof");
 
     let top = encabezado(c, b, &format!("char {nombre}[{cap}]"));
     let ptrs = punteros(b, cap + 1);
@@ -627,6 +629,17 @@ pub(super) fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Error
                 ));
                 if oculto {
                     c.vacio(cx + 8.0, cx + celda_w - 8.0, y + celda_h - 10.0);
+                } else if mostrar_basura {
+                    c.t(
+                        centro,
+                        y + celda_h / 2.0 + 4.5,
+                        "?",
+                        13.0,
+                        700,
+                        "textMuted",
+                        "middle",
+                        MONO,
+                    );
                 }
             }
             _ => {
@@ -725,6 +738,35 @@ pub(super) fn render_cadena_c(c: &mut Lienzo, b: &Bloque) -> Result<Punto, Error
         ancho = ancho.max((xa + xz) / 2.0 + ancho_rotulo / 2.0 + 6.0);
     }
     let mut y_fin = yb + if bandas.is_empty() { 4.0 } else { 36.0 };
+    if mostrar_sizeof && !oculta_largo {
+        let xa = x0 + 3.0;
+        let xz = x0 + cap as f64 * celda_w - 3.0;
+        c.linea(xa, y_fin, xa, y_fin + 6.0, "accentPrimary", 1.3, None, "");
+        c.linea(xz, y_fin, xz, y_fin + 6.0, "accentPrimary", 1.3, None, "");
+        c.linea(
+            xa,
+            y_fin + 6.0,
+            xz,
+            y_fin + 6.0,
+            "accentPrimary",
+            1.3,
+            None,
+            "",
+        );
+        let rot = format!("sizeof({nombre}) = {cap} bytes");
+        c.t(
+            (xa + xz) / 2.0,
+            y_fin + 19.0,
+            &rot,
+            9.5,
+            700,
+            "accentPrimary",
+            "middle",
+            MONO,
+        );
+        ancho = ancho.max((xa + xz) / 2.0 + c.ancho_texto(&rot, 9.5) / 2.0 + 10.0);
+        y_fin += 26.0;
+    }
     if let Some(r) = &rango {
         let (a, w) = dibujar_rango(c, r, x0, celda_w, y_fin);
         y_fin = a;

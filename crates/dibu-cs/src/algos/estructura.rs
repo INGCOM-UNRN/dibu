@@ -364,9 +364,10 @@ pub(super) fn render_struct(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         Some(Value::String(s)) if s == "layout" => {}
         Some(Value::String(s)) if s == "opaque" => return render_tipo_opaco(c, b),
         Some(Value::String(s)) if s == "union" => return render_union(c, b),
+        Some(Value::String(s)) if s == "bitfield" => return render_bitfield(c, b),
         Some(otro) => {
             return Err(ErrorDiagrama::new(format!(
-                "variante de struct no soportada: {otro:?} (layout, opaque o union)"
+                "variante de struct no soportada: {otro:?} (layout, opaque, union o bitfield)"
             )));
         }
     }
@@ -1068,4 +1069,145 @@ pub(super) fn render_adt(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagr
     }
 
     Ok((ancho, y + 8.0))
+}
+
+/// Variante `bitfield`: subdivisión de una palabra de `unitBits` (8, 16 o 32) en campos `: N` + relleno.
+fn render_bitfield(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDiagrama> {
+    let nombre = str_o(b, "name", "struct flags");
+    let unit_bits = b
+        .get("unitBits")
+        .and_then(Value::as_u64)
+        .map_or(32usize, |n| (n as usize).clamp(8, 32));
+    let Some(fields_arr) = b.get("fields").and_then(Value::as_array) else {
+        return Err(ErrorDiagrama::new(
+            "'variant: bitfield' requiere 'fields' ([{name, bits}])",
+        ));
+    };
+    let mut campos: Vec<(String, usize)> = Vec::new();
+    let mut usados = 0usize;
+    for (idx, item) in fields_arr.iter().enumerate() {
+        let Some(obj) = item.as_object() else {
+            return Err(ErrorDiagrama::new(format!(
+                "campo {idx}: debe ser {{name, bits}}"
+            )));
+        };
+        let n = obj
+            .get("name")
+            .filter(|v| !v.is_null())
+            .map(texto)
+            .unwrap_or_else(|| format!("f{idx}"));
+        let bits = obj
+            .get("bits")
+            .and_then(Value::as_u64)
+            .map_or(1usize, |u| (u as usize).max(1));
+        usados += bits;
+        campos.push((n, bits));
+    }
+    if usados > unit_bits {
+        return Err(ErrorDiagrama::new(format!(
+            "la suma de bits ({usados}) excede unitBits ({unit_bits})"
+        )));
+    }
+    let relleno = unit_bits - usados;
+    let en_blanco = b.get("blankValues").is_some_and(es_truthy);
+
+    let top = encabezado(c, b, &format!("{nombre} ({unit_bits} bits)"));
+    let x0 = 16.0;
+    let y0 = top + 24.0;
+    let ancho_total = 480.0_f64;
+    let bit_w = ancho_total / unit_bits as f64;
+    let bar_h = 44.0;
+
+    // Regla de posiciones de bits (0 .. unit_bits-1)
+    let mut bit_pos = 0usize;
+    for (idx, (n, bits)) in campos.iter().enumerate() {
+        let cx = x0 + bit_pos as f64 * bit_w;
+        let cw = *bits as f64 * bit_w;
+        let col = crate::pedagogia::color_acento(c, None, idx);
+        c.add(format!(
+            r#"<rect x="{cx:.1}" y="{y0:.1}" width="{cw:.1}" height="{bar_h:.1}" fill="{col}" fill-opacity="0.16" stroke="{col}" stroke-width="1.6"/>"#
+        ));
+        c.t(
+            cx + 2.0,
+            y0 - 6.0,
+            &bit_pos.to_string(),
+            8.5,
+            600,
+            "textMuted",
+            "start",
+            MONO,
+        );
+        if !en_blanco {
+            let lbl = if cw >= 52.0 {
+                format!("{n}:{bits}")
+            } else {
+                format!(":{bits}")
+            };
+            c.t(
+                cx + cw / 2.0,
+                y0 + bar_h / 2.0 + 4.0,
+                &lbl,
+                10.0,
+                700,
+                "textMain",
+                "middle",
+                MONO,
+            );
+        }
+        bit_pos += *bits;
+    }
+    if relleno > 0 {
+        let cx = x0 + bit_pos as f64 * bit_w;
+        let cw = relleno as f64 * bit_w;
+        c.add(format!(
+            r#"<rect x="{cx:.1}" y="{y0:.1}" width="{cw:.1}" height="{bar_h:.1}" fill="none" stroke="{}" stroke-width="1.3" stroke-dasharray="4 3"/>"#,
+            c.pal.stroke_muted
+        ));
+        c.t(
+            cx + 2.0,
+            y0 - 6.0,
+            &bit_pos.to_string(),
+            8.5,
+            600,
+            "textMuted",
+            "start",
+            MONO,
+        );
+        c.t(
+            cx + cw / 2.0,
+            y0 + bar_h / 2.0 + 4.0,
+            &format!("relleno ({relleno}b)"),
+            9.5,
+            500,
+            "textMuted",
+            "middle",
+            SANS,
+        );
+    }
+    c.t(
+        x0 + ancho_total,
+        y0 - 6.0,
+        &(unit_bits - 1).to_string(),
+        8.5,
+        600,
+        "textMuted",
+        "end",
+        MONO,
+    );
+
+    let pie = format!(
+        "usados: {usados} bits · relleno: {relleno} bits · sizeof = {} bytes",
+        unit_bits.div_ceil(8)
+    );
+    c.t(
+        x0,
+        y0 + bar_h + 22.0,
+        &pie,
+        10.0,
+        700,
+        "textSub",
+        "start",
+        MONO,
+    );
+    Ok((x0 + ancho_total + 18.0, y0 + bar_h + 32.0))
 }

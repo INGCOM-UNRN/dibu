@@ -29,6 +29,8 @@ pub(super) fn leer_ranura(
             id: None,
             indeterminado: false,
             direccion: None,
+            const_puntero: false,
+            const_destino: false,
         });
     };
     let nombre = obj
@@ -86,6 +88,8 @@ pub(super) fn leer_ranura(
         } else {
             None
         },
+        const_puntero: obj.get("constPointer").is_some_and(es_truthy),
+        const_destino: obj.get("constTarget").is_some_and(es_truthy),
     })
 }
 
@@ -178,6 +182,8 @@ pub(super) fn leer_ranuras(
                     id: None,
                     indeterminado: false,
                     direccion: None,
+                    const_puntero: false,
+                    const_destino: false,
                 })
             })
             .collect::<Result<_, ErrorDiagrama>>()?,
@@ -376,12 +382,18 @@ pub(super) fn leer_objetos(
             ),
             None => false,
         };
+        let es_codigo_fn = obj
+            .get("kind")
+            .and_then(Value::as_str)
+            .is_some_and(|k| k == "code_fn" || k == "function");
         objetos.push(Objeto {
             id,
             tipo: tipo_str,
             contenido,
             grupo: if almacen == Almacen::Estatico {
                 grupo.or_else(|| Some(ESTATICO.to_string()))
+            } else if es_codigo_fn {
+                grupo.or_else(|| Some(".text".to_string()))
             } else {
                 grupo
             },
@@ -393,6 +405,7 @@ pub(super) fn leer_objetos(
                 None
             },
             inmutable,
+            es_codigo_fn,
         });
     }
     Ok(objetos)

@@ -573,6 +573,74 @@ pub(super) fn pila_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
                 (borde_valor + 3.0, y2),
             ]);
         }
+        // Flechas tipadas entre frames (`links: [{from, to, kind: copy|pointer|return, label?}]`)
+        if let Some(links_arr) = b.get("links").and_then(Value::as_array) {
+            for (li, item) in links_arr.iter().enumerate() {
+                let Some(obj) = item.as_object() else {
+                    continue;
+                };
+                let (Some(from_s), Some(to_s)) = (
+                    obj.get("from").and_then(Value::as_str),
+                    obj.get("to").and_then(Value::as_str),
+                ) else {
+                    continue;
+                };
+                let (Ok((im, iv)), Ok((jm, jv))) = (
+                    ubicar_ref(from_s, marcos, "links.from"),
+                    ubicar_ref(to_s, marcos, "links.to"),
+                ) else {
+                    continue;
+                };
+                let (Some(&y1), Some(&y2)) = (filas_y.get(&(im, iv)), filas_y.get(&(jm, jv)))
+                else {
+                    continue;
+                };
+                let kind = obj.get("kind").and_then(Value::as_str).unwrap_or("pointer");
+                let dash = if kind == "copy" { "4 3" } else { "" };
+                let color = if kind == "copy" {
+                    "strokeSub"
+                } else {
+                    "accentPrimary"
+                };
+                let xm = x0 + marco_w + 18.0 + (flechas.len() + li) as f64 * 16.0;
+                c.add(format!(
+                    r#"<path d="M {:.1} {y1:.1} L {xm:.1} {y1:.1} L {xm:.1} {y2:.1} L {:.1} {y2:.1}" fill="none" stroke="{}" stroke-width="1.6"{} marker-end="url(#flecha-{}-{})"/>"#,
+                    borde_valor - 4.0,
+                    borde_valor + 3.0,
+                    if kind == "copy" {
+                        c.pal.stroke_sub.as_ref()
+                    } else {
+                        c.pal.accent_primary.as_ref()
+                    },
+                    if dash.is_empty() {
+                        String::new()
+                    } else {
+                        format!(r#" stroke-dasharray="{dash}""#)
+                    },
+                    if kind == "copy" { "sub" } else { "main" },
+                    c.sufijo
+                ));
+                let etiq = obj
+                    .get("label")
+                    .filter(|v| !v.is_null())
+                    .map(texto)
+                    .unwrap_or_else(|| match kind {
+                        "copy" => "copia".to_string(),
+                        "return" => "retorno".to_string(),
+                        _ => "puntero".to_string(),
+                    });
+                c.t(
+                    xm + 4.0,
+                    (y1 + y2) / 2.0 + 3.0,
+                    &etiq,
+                    8.5,
+                    700,
+                    color,
+                    "start",
+                    SANS,
+                );
+            }
+        }
     }
     c.t(
         0.0,
@@ -584,5 +652,15 @@ pub(super) fn pila_llamadas(c: &mut Lienzo, b: &Bloque) -> Result<Punto, ErrorDi
         "start",
         MONO,
     );
-    Ok((pasos.len() as f64 * col_w - 40.0 + 4.0, y_base + 24.0))
+    let extra_links = b.get("links").and_then(Value::as_array).map_or(0.0, |a| {
+        if a.is_empty() {
+            0.0
+        } else {
+            58.0 + a.len() as f64 * 16.0
+        }
+    });
+    Ok((
+        pasos.len() as f64 * col_w - 40.0 + 4.0 + extra_links,
+        y_base + 24.0,
+    ))
 }
