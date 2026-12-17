@@ -11,6 +11,7 @@ pub mod objetos;
 pub mod octetos;
 pub mod pedagogia;
 pub mod recursion;
+pub mod sistemas;
 
 use dibu_core::Registro;
 
@@ -23,6 +24,7 @@ pub fn registrar(reg: &mut Registro) {
         alcances::registrar(reg);
         octetos::registrar(reg);
         pedagogia::registrar(reg);
+        sistemas::registrar(reg);
         reg.registrar_esquemas(esquemas::ESQUEMAS);
     });
 }
